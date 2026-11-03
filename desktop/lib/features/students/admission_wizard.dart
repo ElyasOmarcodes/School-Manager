@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 
 import '../../core/data/afghanistan.dart';
 import '../../core/l10n/strings.dart';
+import '../../core/utils/calendars.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_motion.dart';
 import '../../core/theme/app_theme.dart';
@@ -661,9 +662,7 @@ class _AdmissionWizardState extends State<AdmissionWizard> {
             'د پلار نوم': _fatherName.text.trim(),
             'جنس': _gender == 'male' ? 'زلمی' : 'نجلۍ',
             if (_birthDate != null)
-              'د زېږېدنې نېټه': s.locale.num(
-                '${_birthDate!.year}-${_birthDate!.month.toString().padLeft(2, '0')}-${_birthDate!.day.toString().padLeft(2, '0')}',
-              ),
+              'د زېږېدنې نېټه': context.cal.short(_birthDate!),
           },
         ),
         _ReviewGroup(
@@ -1060,13 +1059,9 @@ class _DateField extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    final locale = S.of(context).locale;
     final text = value == null
         ? ''
-        : locale.num(
-            '${value!.year}-${value!.month.toString().padLeft(2, '0')}'
-            '-${value!.day.toString().padLeft(2, '0')}',
-          );
+        : context.cal.short(value!);
 
     return InkWell(
       onTap: () async {

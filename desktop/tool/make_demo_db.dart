@@ -546,14 +546,34 @@ Future<void> _timetable(AppDatabase db, List<int> teachers) async {
 
   // چې د استادانو رپوټ خالي نه وي، هغه کوټې چې استاد يې نشته
   // په وار سره استادانو ته ورکوو.
+  //
+  // **یوازې وزګار استاد.** پخوا استادان په وار ورکول کېدل، پرته
+  // له دې چې وکتل شي هغه ساعت بل ځای درس لري که نه — نو ډیمو
+  // ۲۹ ټکرونو سره پرانیستل کېده. اوس هر ساعت د بوخت استادانو
+  // لیست ساتل کېږي او یوازې وزګار استاد ټاکل کېږي.
   final rows = await db.select(db.timetableEntries).get();
+  final busy = <String>{
+    for (final r in rows)
+      if (r.teacherId != null) '${r.dayOfWeek}-${r.slotId}-${r.teacherId}',
+  };
   var i = 0;
   for (final r in rows) {
     if (r.teacherId != null) continue;
+    int? pick;
+    for (var k = 0; k < teachers.length; k++) {
+      final t = teachers[(i + k) % teachers.length];
+      if (!busy.contains('${r.dayOfWeek}-${r.slotId}-$t')) {
+        pick = t;
+        i += k + 1;
+        break;
+      }
+    }
+    if (pick == null) continue;
+    busy.add('${r.dayOfWeek}-${r.slotId}-$pick');
     await (db.update(db.timetableEntries)..where((t) => t.id.equals(r.id)))
         .write(
           TimetableEntriesCompanion(
-            teacherId: Value(teachers[i++ % teachers.length]),
+            teacherId: Value(pick),
             room: Value('کوټه ${1 + (r.sectionId % 12)}'),
           ),
         );

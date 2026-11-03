@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/l10n/strings.dart';
+import '../../core/utils/calendars.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_motion.dart';
 import '../../core/theme/app_theme.dart';
@@ -183,8 +184,8 @@ class _LeavePageState extends State<LeavePage> {
                   title: 'موده',
                   flex: 2,
                   cell: (context, r) => Text(
-                    '${locale.num(_d(r.request.fromDate))} → '
-                    '${locale.num(_d(r.request.toDate))}'
+                    '${context.cal.short(r.request.fromDate)} → '
+                    '${context.cal.short(r.request.toDate)}'
                     '  (${locale.num(r.days)} ورځې)',
                     style: AppTheme.tabular(
                       TextStyle(fontSize: 12, color: p.inkSoft),
@@ -264,9 +265,6 @@ class _LeavePageState extends State<LeavePage> {
     );
   }
 
-  String _d(DateTime t) =>
-      '${t.year}-${t.month.toString().padLeft(2, '0')}'
-      '-${t.day.toString().padLeft(2, '0')}';
 }
 
 class _Tab extends StatelessWidget {

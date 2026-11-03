@@ -49,35 +49,57 @@ class Sidebar extends StatelessWidget {
           left: BorderSide(color: p.line),
         ),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          _Brand(expanded: expanded, schoolName: schoolName),
-          Divider(height: 1, color: p.line),
-          Expanded(
-            child: ListView(
-              padding: const EdgeInsets.symmetric(vertical: 6),
-              children: [
-                for (final g in groups) ...[
-                  if (g.title(s).isNotEmpty)
-                    _GroupLabel(text: g.title(s), expanded: expanded),
-                  for (final item in g.items)
-                    if (item.visibleTo(permissions))
-                      _NavBranch(
-                        item: item,
-                        currentRoute: currentRoute,
-                        expanded: expanded,
-                        onNavigate: onNavigate,
-                      ),
-                  const SizedBox(height: 6),
-                ],
-              ],
-            ),
-          ),
-          Divider(height: 1, color: p.line),
-          _CollapseButton(expanded: expanded, onToggle: onToggle),
-        ],
+      // **محتوا تل په وروستۍ پلنوالي جوړېږي.** پخوا `expanded` سمدلاسه
+      // بدلېده خو پلنوالی ورو ورو لوېده — نو د یوې شېبې لپاره پراخه
+      // محتوا په ۷۲ پکسله کې ځایېده او ژېړ-تور «overflow» پټې
+      // ځلېدې (د ریښتینې وینډو ازموینې وموندې). اوس محتوا په خپل
+      // وروستي پلنوالي جوړېږي او یوازې پرې کېږي (clip) تر څو
+      // انیمیشن پای ته رسي.
+      child: ClipRect(
+        child: OverflowBox(
+          alignment: AlignmentDirectional.topStart,
+          minWidth: expanded ? widthExpanded : widthCollapsed,
+          maxWidth: expanded ? widthExpanded : widthCollapsed,
+          child: _content(context, p, s, groups),
+        ),
       ),
+    );
+  }
+
+  Widget _content(
+    BuildContext context,
+    AppPalette p,
+    S s,
+    List<NavGroup> groups,
+  ) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _Brand(expanded: expanded, schoolName: schoolName),
+        Divider(height: 1, color: p.line),
+        Expanded(
+          child: ListView(
+            padding: const EdgeInsets.symmetric(vertical: 6),
+            children: [
+              for (final g in groups) ...[
+                if (g.title(s).isNotEmpty)
+                  _GroupLabel(text: g.title(s), expanded: expanded),
+                for (final item in g.items)
+                  if (item.visibleTo(permissions))
+                    _NavBranch(
+                      item: item,
+                      currentRoute: currentRoute,
+                      expanded: expanded,
+                      onNavigate: onNavigate,
+                    ),
+                const SizedBox(height: 6),
+              ],
+            ],
+          ),
+        ),
+        Divider(height: 1, color: p.line),
+        _CollapseButton(expanded: expanded, onToggle: onToggle),
+      ],
     );
   }
 }

@@ -62,6 +62,10 @@ dependencies:
 dev_dependencies:
   flutter_test:
     sdk: flutter
+  # د اصلي اپ پر سر د پای‌تر‌پایه ازموینو لپاره — یوه ریښتینې کړکۍ،
+  # ریښتینی ډیټابیس فایل، ریښتیني کلیکونه.
+  integration_test:
+    sdk: flutter
   flutter_lints: ^4.0.0
   drift_dev: ^2.20.0
   build_runner: ^2.4.12

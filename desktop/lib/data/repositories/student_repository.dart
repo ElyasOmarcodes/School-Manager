@@ -465,7 +465,8 @@ ORDER BY admission_no DESC LIMIT 1
   }) async {
     final clean = rows
         .where(
-          (r) => r.firstName.trim().isNotEmpty && r.fatherName.trim().isNotEmpty,
+          (r) =>
+              r.firstName.trim().isNotEmpty && r.fatherName.trim().isNotEmpty,
         )
         .toList();
     if (clean.isEmpty) return 0;
@@ -473,14 +474,11 @@ ORDER BY admission_no DESC LIMIT 1
     return db.transaction(() async {
       // یو ځل شمېره اخلو، بیا يې پخپله زیاتوو — که هره کرښه جلا
       // پوښتنه کوله، د دوو سوو کسانو ثبت به دوه سوه ځله جدول لټاوه.
-      var next = int.parse(
-        (await nextAdmissionNo(yearPrefix)).split('-').last,
-      );
+      var next = int.parse((await nextAdmissionNo(yearPrefix)).split('-').last);
       var made = 0;
 
       for (final r in clean) {
-        final admissionNo =
-            '$yearPrefix-${next.toString().padLeft(4, '0')}';
+        final admissionNo = '$yearPrefix-${next.toString().padLeft(4, '0')}';
         next++;
 
         final studentId = await db
@@ -551,9 +549,8 @@ ORDER BY admission_no DESC LIMIT 1
   //  پروفایل
   // ═════════════════════════════════════════════════════════
 
-  Future<Student?> byId(int id) => (db.select(
-    db.students,
-  )..where((s) => s.id.equals(id))).getSingleOrNull();
+  Future<Student?> byId(int id) =>
+      (db.select(db.students)..where((s) => s.id.equals(id))).getSingleOrNull();
 
   /// د یوه شاګرد بشپړ حال — دوسیه، ټولګی، سرپرستان.
   Future<StudentProfile?> profile(int id) async {
@@ -779,7 +776,48 @@ ORDER BY sg.is_primary DESC, gu.id
         DateTime.fromMillisecondsSinceEpoch(
           r.read<int>('date') * 1000,
           isUtc: true,
-        ).toLocal().day: r.read<String>('status'),
+        ).toLocal().day: r.read<String>(
+          'status',
+        ),
+    };
+  }
+
+  /// د یوې مودې ورځ‌په‌ورځ حاضري — نېټه → حالت.
+  ///
+  /// **د کلیز له مخې جدولونو لپاره.** د میاشتې جدول اوس د ټاکل
+  /// شوي کلیز میاشت ښیي (حمل، ثور…)، نه میلادي — نو پوښتنه د
+  /// مودې ده، نه د میلادي میاشتې.
+  Future<Map<DateTime, String>> attendanceBetween({
+    required int studentId,
+    required DateTime from,
+    required DateTime to,
+    int sessionId = 0,
+  }) async {
+    final rows = await db
+        .customSelect(
+          'SELECT date, status FROM attendances '
+          'WHERE student_id = ? AND session_id = ? '
+          'AND date >= ? AND date <= ?',
+          variables: [
+            Variable<int>(studentId),
+            Variable<int>(sessionId),
+            Variable<DateTime>(DateTime(from.year, from.month, from.day)),
+            Variable<DateTime>(DateTime(to.year, to.month, to.day)),
+          ],
+          readsFrom: {db.attendances},
+        )
+        .get();
+    return {
+      for (final r in rows)
+        () {
+          final d = DateTime.fromMillisecondsSinceEpoch(
+            r.read<int>('date') * 1000,
+            isUtc: true,
+          ).toLocal();
+          return DateTime(d.year, d.month, d.day);
+        }(): r.read<String>(
+          'status',
+        ),
     };
   }
 
@@ -917,7 +955,8 @@ class StudentProfile {
 
   Guardian? get primaryGuardian => guardians.isEmpty
       ? null
-      : guardians.firstWhere((g) => g.isPrimary, orElse: () => guardians.first)
+      : guardians
+            .firstWhere((g) => g.isPrimary, orElse: () => guardians.first)
             .guardian;
 
   String get residenceLine => [

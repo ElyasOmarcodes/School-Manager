@@ -347,7 +347,7 @@ class _AttendancePageState extends State<AttendancePage> {
           // چې څوک نه دي راغلي — بیا به یې ټول «غیرحاضر» نښه کړي
           // وای، او د میاشتې رپوټ به يې خراب شوی و.
           if (_holiday != null)
-            _HolidayBanner(holiday: _holiday!, autoMarked: _autoLeave),
+            HolidayBanner(holiday: _holiday!, autoMarked: _autoLeave),
           // ── د ناستې سرلیک ─────────────────────────────────
           Row(
             children: [
@@ -837,10 +837,10 @@ class _RecentRow extends StatelessWidget {
 
 
 /// **د رسمي رخصتۍ کرښه** — د حاضرۍ پر سر.
-class _HolidayBanner extends StatelessWidget {
+class HolidayBanner extends StatelessWidget {
   final Holiday holiday;
   final int autoMarked;
-  const _HolidayBanner({required this.holiday, this.autoMarked = 0});
+  const HolidayBanner({super.key, required this.holiday, this.autoMarked = 0});
 
   @override
   Widget build(BuildContext context) {

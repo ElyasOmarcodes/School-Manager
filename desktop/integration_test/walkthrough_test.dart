@@ -1,0 +1,295 @@
+// ═══════════════════════════════════════════════════════════
+//  **د ټول پروګرام ریښتینی ازموینه — پر اصلي وینډو.**
+//
+//  دا ازموینه په fake ساعت کې نه ځغلي: اصلي پروګرام پرانیزي، یوه
+//  اصلي SQLite فایل کاروي، د کارن په څېر کېکاږي او لیکي، او د هر
+//  ګام وروسته د سکرین عکس اخلي. هره تېروتنه (exception، د Flutter
+//  layout تېروتنه، یا ورک شوی تڼۍ) ثبتېږي او په پای کې راپور جوړېږي.
+//
+//  ځغلول:
+//    xvfb-run -s "-screen 0 1440x900x24" flutter test \
+//      integration_test/walkthrough_test.dart -d linux \
+//      --dart-define=E2E_DB=/path/to/school.db \
+//      --dart-define=E2E_OUT=/path/to/out
+// ═══════════════════════════════════════════════════════════
+
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:integration_test/integration_test.dart';
+import 'package:school_manager/app.dart';
+import 'package:school_manager/core/config/app_config.dart';
+import 'package:school_manager/features/shell/sidebar.dart';
+import 'package:window_manager/window_manager.dart';
+
+import 'walkthrough_steps.dart';
+
+const _db = String.fromEnvironment('E2E_DB');
+const _out = String.fromEnvironment('E2E_OUT', defaultValue: 'build/e2e');
+
+void main() {
+  final binding = IntegrationTestWidgetsFlutterBinding.ensureInitialized();
+  binding.framePolicy = LiveTestWidgetsFlutterBindingFramePolicy.fullyLive;
+
+  testWidgets('walkthrough', (tester) async {
+    final out = Directory(_out)..createSync(recursive: true);
+    final w = Walker(tester, out);
+
+    // د Flutter تېروتنې راټولوو، نه دا چې ازموینه په لومړۍ کې ودریږي.
+    final previous = FlutterError.onError;
+    FlutterError.onError = (d) => w.flutterErrors.add(
+      '${d.exceptionAsString().split('\n').first} '
+      '(${d.library ?? ''}${d.context == null ? '' : ' — ${d.context}'})',
+    );
+
+    try {
+      // ── یوه پاکه کاپي، چې اصلي ډیمو خراب نه شي ──────────────
+      final dbCopy = File('${out.path}/school.db');
+      File(_db).copySync(dbCopy.path);
+
+      await windowManager.ensureInitialized();
+      await windowManager.setSize(const Size(1440, 900));
+      await windowManager.setPosition(Offset.zero);
+
+      final store = ConfigStore();
+      final cfg = AppConfig(
+        databasePath: dbCopy.absolute.path,
+        setupComplete: true,
+        calendar: 'jalali',
+        locale: 'ps',
+        themeMode: 'light',
+      );
+      await store.save(cfg);
+
+      await tester.pumpWidget(
+        SchoolManagerApp(store: store, initialConfig: cfg),
+      );
+      await w.settle(2500);
+
+      await runAllSteps(w, dbCopy.absolute.path);
+    } catch (e, st) {
+      w.fail('FATAL', '$e\n$st');
+    } finally {
+      FlutterError.onError = previous;
+      File('${out.path}/report.json').writeAsStringSync(
+        const JsonEncoder.withIndent('  ').convert(w.results),
+      );
+    }
+  }, timeout: const Timeout(Duration(minutes: 40)));
+}
+
+/// **د یوه ګام پایله** — نوم، حالت، یادونه، عکس.
+class StepResult {
+  final String area;
+  final String name;
+  bool ok = true;
+  final List<String> notes = [];
+  String? shot;
+  StepResult(this.area, this.name);
+
+  Map<String, dynamic> toJson() => {
+    'area': area,
+    'name': name,
+    'ok': ok,
+    'notes': notes,
+    'shot': shot,
+  };
+}
+
+class Walker {
+  final WidgetTester t;
+  final Directory out;
+  final List<String> flutterErrors = [];
+  final List<StepResult> results = [];
+  int _shotNo = 0;
+
+  Walker(this.t, this.out);
+
+  // ── وخت ─────────────────────────────────────────────────
+
+  /// **ریښتینی انتظار** — پرته له pumpAndSettle، ځکه چې ځینې
+  /// انیمیشنونه (ژوندۍ نښه، د ټکر رپېدل) هېڅکله نه ودرېږي.
+  Future<void> settle([int ms = 600]) async {
+    final end = DateTime.now().add(Duration(milliseconds: ms));
+    while (DateTime.now().isBefore(end)) {
+      await Future<void>.delayed(const Duration(milliseconds: 40));
+      await t.pump();
+    }
+  }
+
+  // ── لټون ────────────────────────────────────────────────
+
+  bool has(String text) => find.text(text).evaluate().isNotEmpty;
+  bool hasPart(String text) => find.textContaining(text).evaluate().isNotEmpty;
+
+  Future<void> waitFor(Finder f, {int ms = 6000}) async {
+    final end = DateTime.now().add(Duration(milliseconds: ms));
+    while (DateTime.now().isBefore(end)) {
+      if (f.evaluate().isNotEmpty) return;
+      await settle(120);
+    }
+    throw StateError('ونه موندل شو: $f');
+  }
+
+  // ── عمل ─────────────────────────────────────────────────
+
+  Future<void> tap(Finder f, {int wait = 700, bool last = false}) async {
+    await waitFor(f);
+    final target = last ? f.last : f.first;
+    await t.ensureVisible(target);
+    await settle(150);
+    await t.tap(target, warnIfMissed: false);
+    await settle(wait);
+  }
+
+  Future<void> tapText(String text, {int wait = 700, bool last = false}) =>
+      tap(find.text(text), wait: wait, last: last);
+
+  Future<void> tapIcon(IconData icon, {int wait = 700}) =>
+      tap(find.byIcon(icon), wait: wait);
+
+  /// د یوې تڼۍ لټون چې دا متن لري — FilledButton، OutlinedButton…
+  Finder button(String text) => find.ancestor(
+    of: find.text(text),
+    matching: find.byWidgetPredicate((w) => w is ButtonStyleButton),
+  );
+
+  Future<void> enter(Finder field, String text) async {
+    await waitFor(field);
+    await t.ensureVisible(field.first);
+    await t.enterText(field.first, text);
+    await settle(400);
+  }
+
+  Finder field(String label) => find.byWidgetPredicate(
+    (w) =>
+        w is TextField &&
+        (w.decoration?.labelText == label || w.decoration?.hintText == label),
+  );
+
+  /// سایډبار سر ته سکرول — ځکه چې `ListView` یوازې ښکاره توکي جوړوي.
+  Future<void> sidebarTop() async {
+    final sc = find.descendant(
+      of: find.byType(Sidebar),
+      matching: find.byType(Scrollable),
+    );
+    if (sc.evaluate().isEmpty) return;
+    await t.drag(sc.first, const Offset(0, 3000), warnIfMissed: false);
+    await settle(400);
+  }
+
+  /// یو سایډبار توکی ښکاره کوي — سر ته ځي، بیا ښکته لټوي.
+  Future<Finder> sidebarItem(String label, {bool last = false}) async {
+    final side = find.byType(Sidebar);
+    final f = find.descendant(of: side, matching: find.text(label));
+    if (f.evaluate().isNotEmpty) return f;
+    await sidebarTop();
+    final sc = find.descendant(of: side, matching: find.byType(Scrollable));
+    for (var i = 0; i < 12 && f.evaluate().isEmpty; i++) {
+      await t.drag(sc.first, const Offset(0, -160), warnIfMissed: false);
+      await settle(250);
+    }
+    return f;
+  }
+
+  /// **د سایډبار له لارې تګ** — لکه کارن.
+  Future<void> nav(String parent, [String? child]) async {
+    await tap(await sidebarItem(parent), wait: 900);
+    if (child != null) {
+      // که د فرعي توکي نوم د مور سره یو وي، فرعي وروستی دی.
+      await tap(await sidebarItem(child), wait: 1100, last: true);
+    }
+  }
+
+  Future<void> esc() async {
+    await t.sendKeyEvent(LogicalKeyboardKey.escape);
+    await settle(500);
+  }
+
+  bool get dialogOpen =>
+      find.byType(Dialog).evaluate().isNotEmpty ||
+      find.byType(AlertDialog).evaluate().isNotEmpty;
+
+  /// د ډیالوګ بندول — لومړی «لغوه»، بیا «بندول»، بیا Esc.
+  Future<void> closeDialog() async {
+    for (final label in const ['لغوه', 'بندول', 'بېرته']) {
+      final f = find.descendant(
+        of: find.byWidgetPredicate((w) => w is Dialog || w is AlertDialog),
+        matching: find.text(label),
+      );
+      if (f.evaluate().isNotEmpty) {
+        await tap(f, wait: 600, last: true);
+        if (!dialogOpen) return;
+      }
+    }
+    if (dialogOpen) await esc();
+  }
+
+  // ── عکس ─────────────────────────────────────────────────
+
+  Future<String> shot(String name) async {
+    await settle(250);
+    _shotNo++;
+    final file = '${out.path}/${_shotNo.toString().padLeft(3, '0')}-$name.png';
+    await Process.run('import', ['-window', 'root', file]);
+    return file;
+  }
+
+  // ── ګام ─────────────────────────────────────────────────
+
+  void fail(String area, String note) {
+    final r = StepResult(area, 'تېروتنه')..ok = false;
+    r.notes.add(note);
+    results.add(r);
+  }
+
+  /// **یو ګام** — که exception وغورځي یا د Flutter تېروتنه راشي،
+  /// ګام ❌ کېږي خو ازموینه دوام کوي.
+  Future<StepResult> step(
+    String area,
+    String name,
+    Future<void> Function(StepResult r) body, {
+    bool screenshot = true,
+  }) async {
+    final r = StepResult(area, name);
+    final before = flutterErrors.length;
+    stdout.writeln('▶ $area — $name');
+    try {
+      await body(r).timeout(const Duration(seconds: 90));
+    } catch (e) {
+      r.ok = false;
+      r.notes.add('exception: ${e.toString().split('\n').take(3).join(' ')}');
+    }
+    // هغه تېروتنې چې Flutter د tester دننه نیسي.
+    final caught = t.takeException();
+    if (caught != null) {
+      r.ok = false;
+      r.notes.add('flutter: ${caught.toString().split('\n').first}');
+    }
+    if (flutterErrors.length > before) {
+      r.ok = false;
+      r.notes.addAll(flutterErrors.sublist(before).take(4));
+    }
+    if (screenshot) {
+      r.shot = await shot('step');
+    }
+    // پاتې ډیالوګ نور ګامونه خرابوي.
+    if (dialogOpen) await closeDialog();
+    results.add(r);
+    stdout.writeln('${r.ok ? '  ✅' : '  ❌'} ${r.notes.join(' | ')}');
+    return r;
+  }
+
+  /// د یوې شرطي پایلې ثبت — که ناسم وي، ګام ❌ کېږي.
+  void expect(StepResult r, bool cond, String what) {
+    if (cond) {
+      r.notes.add('✓ $what');
+    } else {
+      r.ok = false;
+      r.notes.add('✗ $what');
+    }
+  }
+}

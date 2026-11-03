@@ -264,12 +264,7 @@ $orderSql
 LIMIT ? OFFSET ?
 ''',
           variables: [...args, Variable<int>(limit), Variable<int>(offset)],
-          readsFrom: {
-            db.teachers,
-            db.sections,
-            db.grades,
-            db.timetableEntries,
-          },
+          readsFrom: {db.teachers, db.sections, db.grades, db.timetableEntries},
         )
         .get();
 
@@ -315,9 +310,8 @@ LIMIT ? OFFSET ?
     return rows.map((r) => r.read<String>('qualification')).toList();
   }
 
-  Future<Teacher?> byId(int id) => (db.select(
-    db.teachers,
-  )..where((t) => t.id.equals(id))).getSingleOrNull();
+  Future<Teacher?> byId(int id) =>
+      (db.select(db.teachers)..where((t) => t.id.equals(id))).getSingleOrNull();
 
   /// د یوه استاد سمون.
   Future<void> update({
@@ -327,9 +321,9 @@ LIMIT ? OFFSET ?
     required String byUserName,
   }) async {
     await db.transaction(() async {
-      await (db.update(db.teachers)..where((t) => t.id.equals(id))).write(
-        patch,
-      );
+      await (db.update(
+        db.teachers,
+      )..where((t) => t.id.equals(id))).write(patch);
       await db
           .into(db.auditLogs)
           .insert(
@@ -345,7 +339,14 @@ LIMIT ? OFFSET ?
   }
 
   /// د یوه استاد بشپړ پروفایل — مضامین، مهالویش، مشري، حاضري.
-  Future<TeacherProfile?> profile(int id, {DateTime? month}) async {
+  /// [from]/[to] د کلیز میاشت ده (لکه ۱ تر ۳۰ عقرب). که ورکړل شي،
+  /// د حاضرۍ کلي د دې مودې د ورځې شمېره ده (۱…)، نه میلادي ورځ.
+  Future<TeacherProfile?> profile(
+    int id, {
+    DateTime? month,
+    DateTime? from,
+    DateTime? to,
+  }) async {
     final teacher = await byId(id);
     if (teacher == null) return null;
 
@@ -381,18 +382,13 @@ GROUP BY sub.id, sec.id, g.id
 ORDER BY sub.name, g.level, sec.name
 ''',
           variables: [Variable<int>(id)],
-          readsFrom: {
-            db.timetableEntries,
-            db.subjects,
-            db.sections,
-            db.grades,
-          },
+          readsFrom: {db.timetableEntries, db.subjects, db.sections, db.grades},
         )
         .get();
 
-    final at = month ?? DateTime.now();
-    final start = DateTime(at.year, at.month, 1);
-    final end = DateTime(at.year, at.month + 1, 0);
+    final at = month ?? from ?? DateTime.now();
+    final start = from ?? DateTime(at.year, at.month, 1);
+    final end = to ?? DateTime(at.year, at.month + 1, 0);
     final marks = await db
         .customSelect(
           'SELECT date, status FROM staff_attendances '
@@ -428,13 +424,22 @@ ORDER BY sub.name, g.level, sec.name
             periods: r.read<int>('periods'),
           ),
       ],
-      attendanceMonth: DateTime(at.year, at.month),
+      attendanceMonth: from ?? DateTime(at.year, at.month),
       attendance: {
         for (final r in marks)
-          DateTime.fromMillisecondsSinceEpoch(
-            r.read<int>('date') * 1000,
-            isUtc: true,
-          ).toLocal().day: r.read<String>('status'),
+          () {
+            final d = DateTime.fromMillisecondsSinceEpoch(
+              r.read<int>('date') * 1000,
+              isUtc: true,
+            ).toLocal();
+            if (from == null) return d.day;
+            return DateTime(d.year, d.month, d.day)
+                    .difference(DateTime(start.year, start.month, start.day))
+                    .inDays +
+                1;
+          }(): r.read<String>(
+            'status',
+          ),
       },
     );
   }

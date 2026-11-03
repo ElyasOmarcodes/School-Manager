@@ -239,6 +239,24 @@ class AppCalendar {
 ///  د ونې دننه لاسرسی — لکه `LocaleScope`.
 /// ═══════════════════════════════════════════════════════════
 
+/// **د پروګرام روان کلیز — د هغو برخو لپاره چې `BuildContext` نه لري.**
+///
+/// رپوټونه په ذخیره (repository) کې جوړېږي، او هلته نېټې پخوا تل
+/// میلادي ISO وې («۲۰۲۶-۱۰-۲۲»)، که څه هم پروګرام پر هجري شمسي و —
+/// ریښتینې وینډو ازموینې وموندل. د اپ چوکاټ دا هر ځل ټاکي.
+CalendarSystem? activeCalendarSystem;
+
+/// د روان کلیز لنډه نېټه، لاتیني شمېرې (`1405/08/01`) — یا ISO
+/// که کلیز نه وي ټاکل شوی (ازموینې).
+String calendarDate(DateTime t) {
+  final sys = activeCalendarSystem;
+  if (sys == null) {
+    return '${t.year}-${t.month.toString().padLeft(2, '0')}'
+        '-${t.day.toString().padLeft(2, '0')}';
+  }
+  return AppCalendar(system: sys, locale: AppLocale.fromCode('en')).short(t);
+}
+
 class CalendarScope extends InheritedWidget {
   final CalendarSystem system;
 

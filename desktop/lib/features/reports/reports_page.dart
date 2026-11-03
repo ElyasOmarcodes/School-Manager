@@ -8,6 +8,7 @@ import '../../core/l10n/strings.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_motion.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/utils/calendars.dart';
 import '../../core/utils/csv.dart';
 import '../../core/utils/numerals.dart';
 import '../../data/repositories/academic_repository.dart';
@@ -88,12 +89,28 @@ class _ReportsPageState extends State<ReportsPage> {
     await _load();
   }
 
+  /// د ټاکل شوي کلیز د میاشتې پیل او پای — میلادي نېټې.
+  DateTime _calMonthStart() {
+    final cal = context.cal;
+    final d = cal.parts(_month);
+    return cal.toGregorian(d.year, d.month, 1);
+  }
+
+  DateTime _calMonthEnd() {
+    final cal = context.cal;
+    final d = cal.parts(_month);
+    return cal.toGregorian(d.year, d.month, cal.daysInMonth(d.year, d.month));
+  }
+
   Future<void> _load() async {
     setState(() => _loading = true);
 
     final table = switch (_kind) {
       ReportKind.attendance => await widget.reports.attendance(
         month: _month,
+        from: _calMonthStart(),
+        to: _calMonthEnd(),
+        periodLabel: context.cal.monthYear(_month),
         sectionId: _section?.sectionId,
         sectionLabel: _section?.label,
       ),
@@ -529,10 +546,25 @@ class _MonthPicker extends StatelessWidget {
 
   const _MonthPicker({required this.month, required this.onChanged});
 
+  /// یوه میاشت مخکې/وروسته — د ټاکل شوي کلیز په حساب.
+  DateTime _shift(BuildContext context, int by) {
+    final cal = context.cal;
+    final d = cal.parts(month);
+    var y = d.year;
+    var m = d.month + by;
+    if (m < 1) {
+      m = 12;
+      y--;
+    } else if (m > 12) {
+      m = 1;
+      y++;
+    }
+    return cal.toGregorian(y, m, 1);
+  }
+
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    final locale = S.of(context).locale;
 
     return Container(
       height: 42,
@@ -549,15 +581,14 @@ class _MonthPicker extends StatelessWidget {
             iconSize: 18,
             padding: EdgeInsets.zero,
             constraints: const BoxConstraints(minWidth: 30, minHeight: 30),
-            onPressed: () =>
-                onChanged(DateTime(month.year, month.month - 1, 1)),
+            onPressed: () => onChanged(_shift(context, -1)),
             icon: Icon(Icons.chevron_right_rounded, color: p.muted),
           ),
           const SizedBox(width: 4),
+          // **د کلیز د میاشتې نوم** — پخوا تل «۲۰۲۶/۰۵» و، که څه هم
+          // پروګرام پر هجري شمسي و.
           Text(
-            locale.num(
-              '${month.year}/${month.month.toString().padLeft(2, '0')}',
-            ),
+            context.cal.monthYear(month),
             style: AppTheme.tabular(
               TextStyle(
                 fontSize: 12.5,
@@ -571,8 +602,7 @@ class _MonthPicker extends StatelessWidget {
             iconSize: 18,
             padding: EdgeInsets.zero,
             constraints: const BoxConstraints(minWidth: 30, minHeight: 30),
-            onPressed: () =>
-                onChanged(DateTime(month.year, month.month + 1, 1)),
+            onPressed: () => onChanged(_shift(context, 1)),
             icon: Icon(Icons.chevron_left_rounded, color: p.muted),
           ),
         ],

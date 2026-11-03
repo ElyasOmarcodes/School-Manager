@@ -135,16 +135,11 @@ class _StudentProfilePageState extends State<StudentProfilePage> {
 
     // که د حاضرۍ هېڅ ریکارډ نه وي، د روانې میاشتې تش جدول ښیو —
     // نه یوه تشه پاڼه چې کارن ونه پوهېږي ولې.
-    final month =
+    final latest =
         await widget.students.latestAttendanceMonth(widget.studentId) ?? _month;
-    final grid = await widget.students.attendanceGrid(
-      studentId: widget.studentId,
-      month: month,
-    );
-    final year = await widget.students.yearlyRollup(
-      studentId: widget.studentId,
-      year: month.year,
-    );
+    if (!mounted) return;
+    final month = _firstOfCalMonth(latest);
+    final (grid, year) = await _fetchAttendance(month);
 
     final st = profile.student;
     _first.text = st.firstName;
@@ -179,15 +174,59 @@ class _StudentProfilePageState extends State<StudentProfilePage> {
     });
   }
 
+  /// د کلیز د میاشتې لومړۍ ورځ (میلادي نېټه).
+  DateTime _firstOfCalMonth(DateTime g) {
+    final cal = context.cal;
+    final d = cal.parts(g);
+    return cal.toGregorian(d.year, d.month, 1);
+  }
+
+  /// **د ټاکل شوي کلیز میاشت او کال.** پخوا جدول میلادي و — سرلیک
+  /// «ثور» لیکه خو ورځې د مې وې. اوس هره ورځ د خپل کلیز په شمېره
+  /// ښکاري او د کال لنډیز د کلیز په میاشتو ډلبندي کېږي.
+  Future<
+    (Map<int, String>, List<({int month, int present, int absent, int leave})>)
+  >
+  _fetchAttendance(DateTime month) async {
+    final cal = context.cal;
+    final mp = cal.parts(month);
+    final yearFrom = cal.toGregorian(mp.year, 1, 1);
+    final yearTo = cal.toGregorian(mp.year, 12, cal.daysInMonth(mp.year, 12));
+    final all = await widget.students.attendanceBetween(
+      studentId: widget.studentId,
+      from: yearFrom,
+      to: yearTo,
+    );
+    final grid = <int, String>{};
+    final roll = <int, List<int>>{};
+    for (final e in all.entries) {
+      final d = cal.parts(e.key);
+      if (d.year != mp.year) continue;
+      if (d.month == mp.month) grid[d.day] = e.value;
+      final r = roll.putIfAbsent(d.month, () => [0, 0, 0]);
+      switch (e.value) {
+        case 'present' || 'late':
+          r[0]++;
+        case 'absent':
+          r[1]++;
+        case 'leave':
+          r[2]++;
+      }
+    }
+    final year = [
+      for (final m in roll.keys.toList()..sort())
+        (
+          month: m,
+          present: roll[m]![0],
+          absent: roll[m]![1],
+          leave: roll[m]![2],
+        ),
+    ];
+    return (grid, year);
+  }
+
   Future<void> _loadGrid() async {
-    final grid = await widget.students.attendanceGrid(
-      studentId: widget.studentId,
-      month: _month,
-    );
-    final year = await widget.students.yearlyRollup(
-      studentId: widget.studentId,
-      year: _month.year,
-    );
+    final (grid, year) = await _fetchAttendance(_month);
     if (!mounted) return;
     setState(() {
       _grid = grid;
@@ -286,17 +325,16 @@ class _StudentProfilePageState extends State<StudentProfilePage> {
 
   Future<void> _editDay(int day) async {
     if (!_canEditAttendance) return;
-    final date = DateTime(_month.year, _month.month, day);
+    final cal = context.cal;
+    final mp = cal.parts(_month);
+    final date = cal.toGregorian(mp.year, mp.month, day);
     // راتلونکې ورځ حاضري نه لري — یوه غلطه کېکاږنه به يې «غیرحاضر»
     // ثبت کړې وه او سبا به يې سکین بې‌ګټې و.
     if (date.isAfter(widget.clock())) return;
 
     final status = await showDialog<String>(
       context: context,
-      builder: (ctx) => _DayStatusDialog(
-        date: date,
-        current: _grid[day],
-      ),
+      builder: (ctx) => _DayStatusDialog(date: date, current: _grid[day]),
     );
     if (status == null) return;
 
@@ -413,10 +451,7 @@ class _StudentProfilePageState extends State<StudentProfilePage> {
                       'د زېږېدو نېټه',
                       st.birthDate == null
                           ? '—'
-                          : locale.num(
-                              '${st.birthDate!.year}-${st.birthDate!.month}'
-                              '-${st.birthDate!.day}',
-                            ),
+                          : context.cal.short(st.birthDate!),
                     ),
                     _Field(
                       'تذکره',
@@ -438,10 +473,7 @@ class _StudentProfilePageState extends State<StudentProfilePage> {
                       s.phone,
                       st.phone == null ? '—' : locale.num(st.phone!),
                     ),
-                    _Field(
-                      'سرپرست',
-                      p.primaryGuardian?.fullName ?? '—',
-                    ),
+                    _Field('سرپرست', p.primaryGuardian?.fullName ?? '—'),
                     _Field(
                       'د سرپرست ټیلیفون',
                       p.primaryGuardian?.phone == null
@@ -472,13 +504,7 @@ class _StudentProfilePageState extends State<StudentProfilePage> {
                       'د حاضرۍ نمبر',
                       p.rollNo == null ? '—' : locale.num(p.rollNo!),
                     ),
-                    _Field(
-                      'د داخلې نېټه',
-                      locale.num(
-                        '${st.admittedOn.year}-${st.admittedOn.month}'
-                        '-${st.admittedOn.day}',
-                      ),
-                    ),
+                    _Field('د داخلې نېټه', context.cal.short(st.admittedOn)),
                     _Field('حالت', _statusLabel(st.status)),
                     _Field(
                       s.fingerprint,
@@ -513,74 +539,90 @@ class _StudentProfilePageState extends State<StudentProfilePage> {
               spacing: 14,
               runSpacing: 14,
               children: [
-                _box(TextField(
-                  controller: _first,
-                  decoration: const InputDecoration(
-                    labelText: 'نوم',
-                    isDense: true,
-                  ),
-                )),
-                _box(TextField(
-                  controller: _last,
-                  decoration: const InputDecoration(
-                    labelText: 'تخلص',
-                    isDense: true,
-                  ),
-                )),
-                _box(TextField(
-                  controller: _father,
-                  decoration: const InputDecoration(
-                    labelText: 'د پلار نوم',
-                    isDense: true,
-                  ),
-                )),
-                _box(TextField(
-                  controller: _grandFather,
-                  decoration: const InputDecoration(
-                    labelText: 'د نیکه نوم',
-                    isDense: true,
-                  ),
-                )),
-                _box(TextField(
-                  controller: _birth,
-                  decoration: const InputDecoration(
-                    labelText: 'د زېږېدو نېټه',
-                    hintText: '2012-05-14',
-                    isDense: true,
-                  ),
-                )),
-                _box(TextField(
-                  controller: _nationalId,
-                  decoration: const InputDecoration(
-                    labelText: 'د تذکرې نمبر',
-                    isDense: true,
-                  ),
-                )),
-                _box(SegmentedChoice<String>(
-                  value: _gender,
-                  options: const [
-                    (value: 'male', label: 'هلک', icon: null),
-                    (value: 'female', label: 'نجلۍ', icon: null),
-                  ],
-                  onChanged: (v) => setState(() => _gender = v),
-                )),
-                _box(SegmentedChoice<String>(
-                  value: _residency,
-                  color: AppColors.modHostel,
-                  options: [
-                    (
-                      value: 'day',
-                      label: s.dayScholar,
-                      icon: Icons.wb_sunny_rounded,
+                _box(
+                  TextField(
+                    controller: _first,
+                    decoration: const InputDecoration(
+                      labelText: 'نوم',
+                      isDense: true,
                     ),
-                    (
-                      value: 'boarding',
-                      label: s.boarder,
-                      icon: Icons.night_shelter_rounded,
+                  ),
+                ),
+                _box(
+                  TextField(
+                    controller: _last,
+                    decoration: const InputDecoration(
+                      labelText: 'تخلص',
+                      isDense: true,
                     ),
-                  ],
-                  onChanged: (v) => setState(() => _residency = v),
-                )),
+                  ),
+                ),
+                _box(
+                  TextField(
+                    controller: _father,
+                    decoration: const InputDecoration(
+                      labelText: 'د پلار نوم',
+                      isDense: true,
+                    ),
+                  ),
+                ),
+                _box(
+                  TextField(
+                    controller: _grandFather,
+                    decoration: const InputDecoration(
+                      labelText: 'د نیکه نوم',
+                      isDense: true,
+                    ),
+                  ),
+                ),
+                _box(
+                  TextField(
+                    controller: _birth,
+                    decoration: const InputDecoration(
+                      labelText: 'د زېږېدو نېټه',
+                      hintText: '2012-05-14',
+                      isDense: true,
+                    ),
+                  ),
+                ),
+                _box(
+                  TextField(
+                    controller: _nationalId,
+                    decoration: const InputDecoration(
+                      labelText: 'د تذکرې نمبر',
+                      isDense: true,
+                    ),
+                  ),
+                ),
+                _box(
+                  SegmentedChoice<String>(
+                    value: _gender,
+                    options: const [
+                      (value: 'male', label: 'هلک', icon: null),
+                      (value: 'female', label: 'نجلۍ', icon: null),
+                    ],
+                    onChanged: (v) => setState(() => _gender = v),
+                  ),
+                ),
+                _box(
+                  SegmentedChoice<String>(
+                    value: _residency,
+                    color: AppColors.modHostel,
+                    options: [
+                      (
+                        value: 'day',
+                        label: s.dayScholar,
+                        icon: Icons.wb_sunny_rounded,
+                      ),
+                      (
+                        value: 'boarding',
+                        label: s.boarder,
+                        icon: Icons.night_shelter_rounded,
+                      ),
+                    ],
+                    onChanged: (v) => setState(() => _residency = v),
+                  ),
+                ),
               ],
             ),
           ),
@@ -594,52 +636,64 @@ class _StudentProfilePageState extends State<StudentProfilePage> {
               spacing: 14,
               runSpacing: 14,
               children: [
-                _box(TextField(
-                  controller: _phone,
-                  decoration: InputDecoration(
-                    labelText: s.phone,
-                    isDense: true,
+                _box(
+                  TextField(
+                    controller: _phone,
+                    decoration: InputDecoration(
+                      labelText: s.phone,
+                      isDense: true,
+                    ),
                   ),
-                )),
-                _box(TextField(
-                  controller: _guardianName,
-                  decoration: const InputDecoration(
-                    labelText: 'د سرپرست نوم',
-                    isDense: true,
+                ),
+                _box(
+                  TextField(
+                    controller: _guardianName,
+                    decoration: const InputDecoration(
+                      labelText: 'د سرپرست نوم',
+                      isDense: true,
+                    ),
                   ),
-                )),
-                _box(TextField(
-                  controller: _guardianPhone,
-                  decoration: const InputDecoration(
-                    labelText: 'د سرپرست ټیلیفون',
-                    isDense: true,
+                ),
+                _box(
+                  TextField(
+                    controller: _guardianPhone,
+                    decoration: const InputDecoration(
+                      labelText: 'د سرپرست ټیلیفون',
+                      isDense: true,
+                    ),
                   ),
-                )),
-                _box(TypeAheadField(
-                  label: s.province,
-                  icon: Icons.map_rounded,
-                  value: _province,
-                  options: provinceNames,
-                  onChanged: (v) => setState(() {
-                    _province = v;
-                    _district = null;
-                  }),
-                )),
-                _box(TypeAheadField(
-                  label: s.district,
-                  icon: Icons.place_rounded,
-                  enabled: _province != null,
-                  value: _district,
-                  options: districtsOf(_province),
-                  onChanged: (v) => setState(() => _district = v),
-                )),
-                _box(TextField(
-                  controller: _village,
-                  decoration: InputDecoration(
-                    labelText: s.village,
-                    isDense: true,
+                ),
+                _box(
+                  TypeAheadField(
+                    label: s.province,
+                    icon: Icons.map_rounded,
+                    value: _province,
+                    options: provinceNames,
+                    onChanged: (v) => setState(() {
+                      _province = v;
+                      _district = null;
+                    }),
                   ),
-                )),
+                ),
+                _box(
+                  TypeAheadField(
+                    label: s.district,
+                    icon: Icons.place_rounded,
+                    enabled: _province != null,
+                    value: _district,
+                    options: districtsOf(_province),
+                    onChanged: (v) => setState(() => _district = v),
+                  ),
+                ),
+                _box(
+                  TextField(
+                    controller: _village,
+                    decoration: InputDecoration(
+                      labelText: s.village,
+                      isDense: true,
+                    ),
+                  ),
+                ),
               ],
             ),
           ),
@@ -653,66 +707,77 @@ class _StudentProfilePageState extends State<StudentProfilePage> {
               spacing: 14,
               runSpacing: 14,
               children: [
-                _box(DropdownButtonFormField<int?>(
-                  initialValue: _sectionId,
-                  isDense: true,
-                  isExpanded: true,
-                  decoration: const InputDecoration(
-                    labelText: 'ټولګی — بخش',
+                _box(
+                  DropdownButtonFormField<int?>(
+                    initialValue: _sectionId,
                     isDense: true,
+                    isExpanded: true,
+                    decoration: const InputDecoration(
+                      labelText: 'ټولګی — بخش',
+                      isDense: true,
+                    ),
+                    items: [
+                      const DropdownMenuItem(value: null, child: Text('—')),
+                      for (final sec in _sections)
+                        DropdownMenuItem(
+                          value: sec.sectionId,
+                          child: Text(
+                            sec.label,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                    ],
+                    onChanged: (v) => setState(() => _sectionId = v),
                   ),
-                  items: [
-                    const DropdownMenuItem(value: null, child: Text('—')),
-                    for (final sec in _sections)
+                ),
+                _box(
+                  DropdownButtonFormField<String>(
+                    initialValue: _status,
+                    isDense: true,
+                    isExpanded: true,
+                    decoration: const InputDecoration(
+                      labelText: 'حالت',
+                      isDense: true,
+                    ),
+                    items: const [
+                      DropdownMenuItem(value: 'active', child: Text('فعال')),
+                      DropdownMenuItem(value: 'graduated', child: Text('فارغ')),
                       DropdownMenuItem(
-                        value: sec.sectionId,
-                        child: Text(sec.label, overflow: TextOverflow.ellipsis),
+                        value: 'transferred',
+                        child: Text('لېږدېدلی'),
                       ),
-                  ],
-                  onChanged: (v) => setState(() => _sectionId = v),
-                )),
-                _box(DropdownButtonFormField<String>(
-                  initialValue: _status,
-                  isDense: true,
-                  isExpanded: true,
-                  decoration: const InputDecoration(
-                    labelText: 'حالت',
-                    isDense: true,
+                      DropdownMenuItem(value: 'dropped', child: Text('پرېښی')),
+                      DropdownMenuItem(
+                        value: 'suspended',
+                        child: Text('ځنډول شوی'),
+                      ),
+                    ],
+                    onChanged: (v) => setState(() => _status = v ?? 'active'),
                   ),
-                  items: const [
-                    DropdownMenuItem(value: 'active', child: Text('فعال')),
-                    DropdownMenuItem(value: 'graduated', child: Text('فارغ')),
-                    DropdownMenuItem(
-                      value: 'transferred',
-                      child: Text('لېږدېدلی'),
+                ),
+                _box(
+                  TextField(
+                    controller: _fingerprint,
+                    decoration: InputDecoration(
+                      labelText: '${s.fingerprint} — اختیاري',
+                      hintText: 'د سکینر پېژندنه',
+                      isDense: true,
                     ),
-                    DropdownMenuItem(value: 'dropped', child: Text('پرېښی')),
-                    DropdownMenuItem(
-                      value: 'suspended',
-                      child: Text('ځنډول شوی'),
-                    ),
-                  ],
-                  onChanged: (v) => setState(() => _status = v ?? 'active'),
-                )),
-                _box(TextField(
-                  controller: _fingerprint,
-                  decoration: InputDecoration(
-                    labelText: '${s.fingerprint} — اختیاري',
-                    hintText: 'د سکینر پېژندنه',
-                    isDense: true,
                   ),
-                )),
+                ),
                 if (widget.databasePath != null)
-                  _box(OutlinedButton.icon(
-                    onPressed: _pickPhoto,
-                    icon: const Icon(Icons.photo_camera_rounded, size: 17),
-                    label: Text(
-                      _photoPath == null ? s.photo : 'انځور بدل کړه',
+                  _box(
+                    OutlinedButton.icon(
+                      onPressed: _pickPhoto,
+                      icon: const Icon(Icons.photo_camera_rounded, size: 17),
+                      label: Text(
+                        _photoPath == null ? s.photo : 'انځور بدل کړه',
+                      ),
+                      style: OutlinedButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(vertical: 15),
+                      ),
                     ),
-                    style: OutlinedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(vertical: 15),
-                    ),
-                  )),
+                  ),
               ],
             ),
           ),
@@ -920,10 +985,7 @@ class _Field extends StatelessWidget {
         children: [
           SizedBox(
             width: 118,
-            child: Text(
-              label,
-              style: TextStyle(fontSize: 12, color: p.faint),
-            ),
+            child: Text(label, style: TextStyle(fontSize: 12, color: p.faint)),
           ),
           Expanded(
             child: Text(
@@ -987,13 +1049,21 @@ class _AttendanceCard extends StatelessWidget {
 
   bool get _yearly => span == 'year';
 
+  /// څو میاشتې مخکې/وروسته — د ټاکل شوي کلیز په حساب.
+  DateTime _shift(BuildContext context, int by) {
+    final cal = context.cal;
+    final d = cal.parts(month);
+    final idx = d.year * 12 + (d.month - 1) + by;
+    return cal.toGregorian(idx ~/ 12, idx % 12 + 1, 1);
+  }
+
   @override
   Widget build(BuildContext context) {
     final locale = S.of(context).locale;
 
     return Panel(
       title: _yearly
-          ? 'حاضري — د ${locale.num(month.year)} کال'
+          ? 'حاضري — د ${locale.num(context.cal.parts(month).year)} کال'
           : 'حاضري — ${context.cal.monthYear(month)}',
       subtitle: _yearly
           ? 'میاشت‌په‌میاشت لنډیز. پر یوه میاشت کېکاږئ چې ورځې يې وګورئ.'
@@ -1015,20 +1085,12 @@ class _AttendanceCard extends StatelessWidget {
         const SizedBox(width: 8),
         IconButton(
           tooltip: _yearly ? 'تېر کال' : 'تېره میاشت',
-          onPressed: () => onMonth(
-            _yearly
-                ? DateTime(month.year - 1, month.month)
-                : DateTime(month.year, month.month - 1),
-          ),
+          onPressed: () => onMonth(_shift(context, _yearly ? -12 : -1)),
           icon: const Icon(Icons.chevron_right_rounded, size: 20),
         ),
         IconButton(
           tooltip: _yearly ? 'راتلونکی کال' : 'راتلونکې میاشت',
-          onPressed: () => onMonth(
-            _yearly
-                ? DateTime(month.year + 1, month.month)
-                : DateTime(month.year, month.month + 1),
-          ),
+          onPressed: () => onMonth(_shift(context, _yearly ? 12 : 1)),
           icon: const Icon(Icons.chevron_left_rounded, size: 20),
         ),
       ],
@@ -1037,7 +1099,12 @@ class _AttendanceCard extends StatelessWidget {
         curve: AppMotion.standard,
         alignment: Alignment.topCenter,
         child: _yearly
-            ? _YearView(year: year, locale: locale, onMonth: onMonth, base: month)
+            ? _YearView(
+                year: year,
+                locale: locale,
+                onMonth: onMonth,
+                base: month,
+              )
             : _MonthView(
                 month: month,
                 grid: grid,
@@ -1067,7 +1134,8 @@ class _MonthView extends StatelessWidget {
     final s = S.of(context);
     final locale = s.locale;
     final p = context.palette;
-    final days = DateTime(month.year, month.month + 1, 0).day;
+    final mp = context.cal.parts(month);
+    final days = context.cal.daysInMonth(mp.year, mp.month);
 
     final counts = <String, int>{};
     for (final v in grid.values) {
@@ -1134,20 +1202,6 @@ class _YearView extends StatelessWidget {
     required this.onMonth,
   });
 
-  static const _names = [
-    'جنوري',
-    'فبروري',
-    'مارچ',
-    'اپریل',
-    'می',
-    'جون',
-    'جولای',
-    'اګست',
-    'سپتمبر',
-    'اکتوبر',
-    'نومبر',
-    'دسمبر',
-  ];
 
   @override
   Widget build(BuildContext context) {
@@ -1159,7 +1213,7 @@ class _YearView extends StatelessWidget {
         padding: const EdgeInsets.symmetric(vertical: 26),
         child: Center(
           child: Text(
-            'د ${locale.num(base.year)} کال هېڅ حاضري نشته.',
+            'د ${locale.num(context.cal.parts(base).year)} کال هېڅ حاضري نشته.',
             style: TextStyle(fontSize: 12.5, color: p.muted),
           ),
         ),
@@ -1177,12 +1231,19 @@ class _YearView extends StatelessWidget {
       children: [
         for (var m = 1; m <= 12; m++)
           _YearRow(
-            label: _names[m - 1],
+            // د کلیز د میاشتې نوم — حمل، ثور… یا محرم، صفر…
+            label: context.cal
+                .parts(
+                  context.cal.toGregorian(context.cal.parts(base).year, m, 1),
+                )
+                .monthName,
             row: byMonth[m],
             locale: locale,
             onTap: byMonth[m] == null
                 ? null
-                : () => onMonth(DateTime(base.year, m)),
+                : () => onMonth(
+                    context.cal.toGregorian(context.cal.parts(base).year, m, 1),
+                  ),
           ),
         const SizedBox(height: 14),
         Divider(height: 1, color: p.line),

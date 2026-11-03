@@ -599,6 +599,7 @@ class _AppShellState extends State<AppShell> {
       }
       return SessionsPage(
         sessions: sessions,
+        holidays: widget.db == null ? null : HolidayRepository(widget.db!),
         onOpen: (s) => setState(() => _openSession = s),
         onCreate: widget.session.permissions.can('attendance', Perm.create)
             ? () => _go('/attendance/new')

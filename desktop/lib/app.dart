@@ -315,7 +315,7 @@ class _SchoolManagerAppState extends State<SchoolManagerApp> {
         // باید هرځای پخپله ولاړ وي — نه دا چې هره پاڼه يې بیا
         // بیا واخلي او یو ځای يې هېر شي.
         builder: (context, child) => CalendarScope(
-          system: calendarOf(_config.calendar),
+          system: activeCalendarSystem = calendarOf(_config.calendar),
           child: Directionality(
             textDirection: _locale.direction,
             child: PaperSurface(child: child!),

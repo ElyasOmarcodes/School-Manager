@@ -8,6 +8,8 @@ import '../../core/utils/numerals.dart';
 import '../../core/widgets/panel.dart';
 import '../../data/db/database.dart';
 import '../../data/repositories/attendance_session_repository.dart';
+import '../../data/repositories/holiday_repository.dart';
+import 'attendance_page.dart' show HolidayBanner;
 
 /// «حاضري اخیستل» — د موجودو ناستو لیست.
 ///
@@ -23,11 +25,16 @@ class SessionsPage extends StatefulWidget {
   final void Function(AttendanceSession?) onOpen;
   final VoidCallback? onCreate;
 
+  /// که ورکړل شي، د رخصتۍ په ورځ همدلته خبر ورکول کېږي — نه یوازې
+  /// وروسته له دې چې کارن یوه ناسته پرانیزي.
+  final HolidayRepository? holidays;
+
   const SessionsPage({
     super.key,
     required this.sessions,
     required this.onOpen,
     this.onCreate,
+    this.holidays,
     this.clock = DateTime.now,
   });
 
@@ -37,6 +44,7 @@ class SessionsPage extends StatefulWidget {
 
 class _SessionsPageState extends State<SessionsPage> {
   List<({AttendanceSession session, SessionStatus status})> _items = const [];
+  Holiday? _holiday;
   bool _loading = true;
 
   @override
@@ -58,9 +66,11 @@ class _SessionsPageState extends State<SessionsPage> {
         status: await widget.sessions.status(session: s, now: now),
       ));
     }
+    final holiday = await widget.holidays?.on(now);
     if (!mounted) return;
     setState(() {
       _items = items;
+      _holiday = holiday;
       _loading = false;
     });
   }
@@ -109,6 +119,14 @@ class _SessionsPageState extends State<SessionsPage> {
             ],
           ),
         ),
+        // **د رخصتۍ خبرتیا — مخکې له دې چې ناسته وټاکل شي.** د
+        // ریښتینې وینډو ازموینې وښودله چې پخوا کارن تر هغه نه پوهېده
+        // چې نن رخصتي ده، تر څو يې یوه ناسته نه وه پرانیستې.
+        if (_holiday != null)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(24, 0, 24, 0),
+            child: HolidayBanner(holiday: _holiday!),
+          ),
         Expanded(
           child: _items.isEmpty
               ? const EmptyState(

@@ -52,7 +52,33 @@ class HolidaysPage extends StatefulWidget {
 }
 
 class _HolidaysPageState extends State<HolidaysPage> {
-  late DateTime _month = DateTime(widget.clock().year, widget.clock().month);
+  /// **د ټاکل شوي کلیز میاشت** — د هغې لومړۍ ورځ، د میلادي نېټې په
+  /// بڼه. پخوا دا میلادي میاشت وه، خو سرلیک يې «عقرب» لیکه — یعنې
+  /// جدول د نومبر ورځې ښودلې (نن «۳» و، نه «۱۲ عقرب»). اوس جدول،
+  /// سرلیک او رخصتۍ ټول د یوه کلیز له مخې دي.
+  DateTime? _anchor;
+  CalendarSystem? _system;
+
+  AppCalendar get _cal => context.cal;
+  DateParts get _parts => _cal.parts(_anchor!);
+  int get _length => _cal.daysInMonth(_parts.year, _parts.month);
+  DateTime _dayOf(int n) => _cal.toGregorian(_parts.year, _parts.month, n);
+
+  DateTime _firstOfMonthContaining(DateTime g) {
+    final d = _cal.parts(g);
+    return _cal.toGregorian(d.year, d.month, 1);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // که کلیز بدل شي، هماغه ورځ ساتو خو د نوي کلیز میاشتې ته ځو.
+    final system = _cal.system;
+    if (_system != system) {
+      _anchor = _firstOfMonthContaining(_anchor ?? widget.clock());
+      _system = system;
+    }
+  }
   List<Holiday> _all = const [];
   Set<int> _weekend = const {4, 5};
   bool _loading = true;
@@ -82,9 +108,9 @@ class _HolidaysPageState extends State<HolidaysPage> {
   /// د دې میاشتې هغه ورځې چې رخصتي دي → کومه رخصتي.
   Map<int, Holiday> get _daysOfMonth {
     final out = <int, Holiday>{};
-    final last = DateTime(_month.year, _month.month + 1, 0).day;
+    final last = _length;
     for (var d = 1; d <= last; d++) {
-      final day = DateTime(_month.year, _month.month, d);
+      final day = _dayOf(d);
       for (final h in _all) {
         if (HolidayRepository.covers(h, day)) {
           out[d] = h;
@@ -95,8 +121,18 @@ class _HolidaysPageState extends State<HolidaysPage> {
     return out;
   }
 
-  void _shift(int by) =>
-      setState(() => _month = DateTime(_month.year, _month.month + by));
+  void _shift(int by) {
+    var y = _parts.year;
+    var m = _parts.month + by;
+    if (m < 1) {
+      m = 12;
+      y--;
+    } else if (m > 12) {
+      m = 1;
+      y++;
+    }
+    setState(() => _anchor = _cal.toGregorian(y, m, 1));
+  }
 
   Future<void> _edit({Holiday? existing, DateTime? preset}) async {
     final r = await showDialog<_HolidayDraft>(
@@ -167,12 +203,11 @@ class _HolidaysPageState extends State<HolidaysPage> {
                 ),
                 const SizedBox(width: 14),
                 _MonthNav(
-                  label: context.cal.monthYear(_month),
+                  label: _cal.monthYear(_anchor!),
                   onPrev: () => _shift(-1),
                   onNext: () => _shift(1),
                   onToday: () => setState(() {
-                    final n = widget.clock();
-                    _month = DateTime(n.year, n.month);
+                    _anchor = _firstOfMonthContaining(widget.clock());
                   }),
                 ),
                 const Spacer(),
@@ -209,19 +244,15 @@ class _HolidaysPageState extends State<HolidaysPage> {
                     color: AppColors.modLeave,
                     subtitle: 'پر یوه ورځ کلیک — رخصتي جوړېږي یا سمېږي.',
                     child: _MonthGrid(
-                      month: _month,
+                      length: _length,
+                      dayOf: _dayOf,
                       marked: marked,
                       weekend: _weekend,
                       today: widget.clock(),
                       onTapDay: !widget.canEdit
                           ? null
                           : (d) {
-                              final day = DateTime(
-                                _month.year,
-                                _month.month,
-                                d,
-                              );
-                              _edit(existing: marked[d], preset: day);
+                              _edit(existing: marked[d], preset: _dayOf(d));
                             },
                     ),
                   ),
@@ -274,14 +305,19 @@ const _weekLabels = ['شنبه', 'یکشنبه', 'دوشنبه', 'سه‌شنب�
 int _column(DateTime d) => (d.weekday + 1) % 7;
 
 class _MonthGrid extends StatelessWidget {
-  final DateTime month;
+  /// د میاشتې د ورځو شمېر — د ټاکل شوي کلیز په حساب.
+  final int length;
+
+  /// د میاشتې n-مه ورځ → میلادي نېټه.
+  final DateTime Function(int n) dayOf;
   final Map<int, Holiday> marked;
   final Set<int> weekend;
   final DateTime today;
   final ValueChanged<int>? onTapDay;
 
   const _MonthGrid({
-    required this.month,
+    required this.length,
+    required this.dayOf,
     required this.marked,
     required this.weekend,
     required this.today,
@@ -293,8 +329,8 @@ class _MonthGrid extends StatelessWidget {
     final locale = S.of(context).locale;
     final p = context.palette;
 
-    final first = DateTime(month.year, month.month);
-    final lastDay = DateTime(month.year, month.month + 1, 0).day;
+    final first = dayOf(1);
+    final lastDay = length;
     final lead = _column(first);
     final cells = lead + lastDay;
     final rows = (cells / 7).ceil();
@@ -331,7 +367,7 @@ class _MonthGrid extends StatelessWidget {
                       if (n < 1 || n > lastDay) {
                         return const SizedBox(height: 62);
                       }
-                      final day = DateTime(month.year, month.month, n);
+                      final day = dayOf(n);
                       return _DayCell(
                         day: n,
                         label: locale.num(n),
@@ -492,13 +528,13 @@ class _HolidayList extends StatelessWidget {
       color: AppColors.modLeave,
       subtitle: '${locale.num(all.length)} رخصتۍ په ټول کلیز کې',
       child: holidays.isEmpty
-          ? const SizedBox(
-              height: 180,
-              child: EmptyState(
-                icon: Icons.event_available_rounded,
-                text: 'دې میاشت کې رسمي رخصتي نشته',
-                hint: 'پر یوه ورځ کلیک وکړئ چې رخصتي جوړه شي.',
-              ),
+          // **ثابته لوړوالی نشته.** پخوا دا ۱۸۰ پکسله وه، خو تش حالت
+          // له یادښت سره ۲۰۶ غواړي — نو د ریښتینې وینډو ازموینې
+          // «۲۶ پکسله overflow» وموند. اوس خپله اندازه ټاکي.
+          ? const EmptyState(
+              icon: Icons.event_available_rounded,
+              text: 'دې میاشت کې رسمي رخصتي نشته',
+              hint: 'پر یوه ورځ کلیک وکړئ چې رخصتي جوړه شي.',
             )
           : Column(
               children: [

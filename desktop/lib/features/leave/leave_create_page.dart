@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/data/afghanistan.dart';
 import '../../core/l10n/strings.dart';
+import '../../core/utils/calendars.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_motion.dart';
 import '../../core/theme/app_theme.dart';
@@ -592,7 +593,6 @@ class _DateButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    final locale = S.of(context).locale;
 
     return InkWell(
       onTap: onTap,
@@ -610,10 +610,7 @@ class _DateButton extends StatelessWidget {
             Text(label, style: TextStyle(fontSize: 10.5, color: p.faint)),
             const SizedBox(height: 2),
             Text(
-              locale.num(
-                '${date.year}-${date.month.toString().padLeft(2, '0')}'
-                '-${date.day.toString().padLeft(2, '0')}',
-              ),
+              context.cal.short(date),
               style: AppTheme.tabular(
                 TextStyle(
                   fontSize: 13,

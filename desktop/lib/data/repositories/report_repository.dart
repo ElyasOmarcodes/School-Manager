@@ -1,5 +1,6 @@
 import 'package:drift/drift.dart';
 
+import '../../core/utils/calendars.dart';
 import '../db/database.dart';
 import 'attendance_repository.dart' show dateOnly;
 
@@ -231,9 +232,8 @@ class ReportRepository {
 
   static String _n(num v) => v.toStringAsFixed(0);
   static String _pct(num v) => '${v.toStringAsFixed(0)}٪';
-  static String _iso(DateTime t) =>
-      '${t.year}-${t.month.toString().padLeft(2, '0')}'
-      '-${t.day.toString().padLeft(2, '0')}';
+  /// د رپوټ نېټه — د پروګرام په کلیز (شمسي/قمري/میلادي).
+  static String _iso(DateTime t) => calendarDate(t);
 
   /// هغه وروستۍ میاشت چې حاضري پکې ثبت شوې.
   ///
@@ -269,9 +269,14 @@ class ReportRepository {
     required DateTime month,
     int? sectionId,
     String? sectionLabel,
+    // **د کلیز میاشت.** که ورکړل شي، د میلادي میاشتې پر ځای دا موده
+    // کارول کېږي — نو «عقرب» رښتیا له ۱ عقرب تر ۳۰ عقرب وي.
+    DateTime? from,
+    DateTime? to,
+    String? periodLabel,
   }) async {
-    final start = DateTime(month.year, month.month, 1);
-    final end = DateTime(month.year, month.month + 1, 0);
+    final start = from ?? DateTime(month.year, month.month, 1);
+    final end = to ?? DateTime(month.year, month.month + 1, 0);
 
     final rows = await db
         .customSelect(
@@ -348,7 +353,7 @@ ORDER BY g.level, sec.name, s.first_name
       title: ReportKind.attendance.label,
       subtitle:
           '${sectionLabel ?? 'ټول ښوونځی'} — '
-          '${month.year}/${month.month.toString().padLeft(2, '0')}',
+          '${periodLabel ?? '${month.year}/${month.month.toString().padLeft(2, '0')}'}',
       columns: const [
         'شاګرد',
         'د داخلې نمبر',

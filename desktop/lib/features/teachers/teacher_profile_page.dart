@@ -46,11 +46,24 @@ class TeacherProfilePage extends StatefulWidget {
 class _TeacherProfilePageState extends State<TeacherProfilePage> {
   TeacherProfile? _profile;
   bool _loading = true;
-  late DateTime _month = DateTime(widget.clock().year, widget.clock().month);
+
+  /// د ټاکل شوي کلیز د میاشتې لومړۍ ورځ — میلادي نېټه.
+  DateTime? _anchor;
+  CalendarSystem? _system;
+  DateTime get _month => _anchor!;
+
+  DateTime _firstOf(DateTime g) {
+    final d = context.cal.parts(g);
+    return context.cal.toGregorian(d.year, d.month, 1);
+  }
 
   @override
-  void initState() {
-    super.initState();
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final system = context.cal.system;
+    if (_system == system) return;
+    _system = system;
+    _anchor = _firstOf(_anchor ?? widget.clock());
     _load();
   }
 
@@ -61,8 +74,18 @@ class _TeacherProfilePageState extends State<TeacherProfilePage> {
   }
 
   Future<void> _load() async {
-    setState(() => _loading = true);
-    final p = await widget.repo.profile(widget.teacherId, month: _month);
+    if (!_loading) setState(() => _loading = true);
+    final cal = context.cal;
+    final mp = cal.parts(_month);
+    final p = await widget.repo.profile(
+      widget.teacherId,
+      from: _month,
+      to: cal.toGregorian(
+        mp.year,
+        mp.month,
+        cal.daysInMonth(mp.year, mp.month),
+      ),
+    );
     if (!mounted) return;
     setState(() {
       _profile = p;
@@ -71,7 +94,11 @@ class _TeacherProfilePageState extends State<TeacherProfilePage> {
   }
 
   void _shiftMonth(int by) {
-    setState(() => _month = DateTime(_month.year, _month.month + by));
+    final d = context.cal.parts(_month);
+    final idx = d.year * 12 + (d.month - 1) + by;
+    setState(
+      () => _anchor = context.cal.toGregorian(idx ~/ 12, idx % 12 + 1, 1),
+    );
     _load();
   }
 
@@ -614,7 +641,8 @@ class _MonthStrip extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = S.of(context);
     final p = context.palette;
-    final days = DateTime(month.year, month.month + 1, 0).day;
+    final mp = context.cal.parts(month);
+    final days = context.cal.daysInMonth(mp.year, mp.month);
 
     final counts = <String, int>{};
     for (final v in grid.values) {

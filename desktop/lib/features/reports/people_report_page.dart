@@ -74,6 +74,39 @@ class _PeopleReportPageState extends State<PeopleReportPage> {
     _boot();
   }
 
+  CalendarSystem? _system;
+
+  /// **د کلیز میاشت، نه میلادي.** سرلیک «میزان ۱۴۰۵» لیکه خو
+  /// ډاټا د اکتوبر له ۱ تر ۳۱ وه — نو د میاشتې پیل او پای اوس
+  /// د ټاکل شوي کلیز له مخې حسابېږي.
+  (DateTime, DateTime) _window(ReportRange r, DateTime anchor) {
+    if (r != ReportRange.month) return PeopleReportFilter.window(r, anchor);
+    final cal = context.cal;
+    final d = cal.parts(anchor);
+    return (
+      cal.toGregorian(d.year, d.month, 1),
+      cal.toGregorian(d.year, d.month, cal.daysInMonth(d.year, d.month)),
+    );
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final system = context.cal.system;
+    if (_system == system) return;
+    final first = _system == null;
+    _system = system;
+    if (_filter.range != ReportRange.month) return;
+    final (from, to) = _window(ReportRange.month, _anchor);
+    final next = _filter.copyWith(from: from, to: to);
+    // لومړی ځل: `_boot` لا روان دی او همدا فلټر به ولولي.
+    if (first) {
+      _filter = next;
+    } else {
+      _set(next);
+    }
+  }
+
   @override
   void didUpdateWidget(PeopleReportPage old) {
     super.didUpdateWidget(old);
@@ -134,7 +167,7 @@ class _PeopleReportPageState extends State<PeopleReportPage> {
       _pickRange();
       return;
     }
-    final (from, to) = PeopleReportFilter.window(r, _anchor);
+    final (from, to) = _window(r, _anchor);
     _set(_filter.copyWith(range: r, from: from, to: to));
   }
 
@@ -157,9 +190,12 @@ class _PeopleReportPageState extends State<PeopleReportPage> {
     _anchor = switch (_filter.range) {
       ReportRange.day => _anchor.add(Duration(days: by)),
       ReportRange.week => _anchor.add(Duration(days: 7 * by)),
-      _ => DateTime(_anchor.year, _anchor.month + by, 1),
+      // د کلیز یوه میاشت: د اوسنۍ کړکۍ له پای وروسته یا له پیل مخکې.
+      _ => by > 0
+          ? _filter.to.add(const Duration(days: 1))
+          : _filter.from.subtract(const Duration(days: 1)),
     };
-    final (from, to) = PeopleReportFilter.window(_filter.range, _anchor);
+    final (from, to) = _window(_filter.range, _anchor);
     _set(_filter.copyWith(from: from, to: to));
   }
 

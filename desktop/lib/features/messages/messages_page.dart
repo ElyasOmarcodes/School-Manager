@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/l10n/strings.dart';
+import '../../core/utils/calendars.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_motion.dart';
 import '../../core/theme/app_theme.dart';
@@ -271,7 +272,7 @@ class _MessagesPageState extends State<MessagesPage> {
               Row(
                 children: [
                   Text(
-                    'د ${locale.num(_iso(_date))} غیرحاضران',
+                    'د ${context.cal.short(_date)} غیرحاضران',
                     style: TextStyle(
                       fontSize: 14,
                       fontWeight: FontWeight.w700,

@@ -258,8 +258,7 @@ class _TeachersPageState extends State<TeachersPage> {
                     icon: Icons.psychology_rounded,
                     value: _filter.specialization,
                     options: [
-                      for (final x in _specializations)
-                        (value: x, label: x),
+                      for (final x in _specializations) (value: x, label: x),
                     ],
                     onChanged: (v) => _setFilter(
                       v == null
@@ -900,9 +899,7 @@ class _TeacherFormDialogState extends State<TeacherFormDialog> {
                     child: TextField(
                       controller: _email,
                       textDirection: TextDirection.ltr,
-                      decoration: const InputDecoration(
-                        labelText: 'برېښنالیک',
-                      ),
+                      decoration: const InputDecoration(labelText: 'برېښنالیک'),
                     ),
                   ),
                 ],
