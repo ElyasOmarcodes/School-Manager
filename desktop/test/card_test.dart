@@ -236,52 +236,49 @@ void main() {
       expect(fieldRatioH(set), 0.44);
     });
 
-    test('هره ډله خپلې کینډۍ لري، او سره توپیر لري', () {
+    test('هره ډله خپله کینډۍ لري، او په رنګ سره توپیر لري', () {
       final s = builtInCardTemplates('student');
       final t = builtInCardTemplates('teacher');
       final f = builtInCardTemplates('staff');
 
-      expect(s, isNotEmpty);
-      expect(t, isNotEmpty);
-      expect(f, isNotEmpty);
-      expect(s.every((x) => x.audience == 'student'), isTrue);
-      expect(t.every((x) => x.audience == 'teacher'), isTrue);
+      expect(s.single.audience, 'student');
+      expect(t.single.audience, 'teacher');
+      expect(f.single.audience, 'staff');
 
-      // **د رنګ توپیر** — دروازې ته د یوه متره پېژندنه.
-      expect(s.first.layout.bandColor, isNot(t.first.layout.bandColor));
-      expect(t.first.layout.bandColor, isNot(f.first.layout.bandColor));
+      // **د رنګ توپیر** — دروازې ته د یوه متره پېژندنه. د هرې کینډۍ
+      // اصلي رنګ د هغې تر ټولو لویې (لومړۍ ګرادیانت) بڼې رنګ دی.
+      int main(BuiltInTemplate x) => [
+        ...x.layout.shapes,
+        ...x.layout.back!.shapes,
+      ].firstWhere((sh) => sh.color2 != null).color;
+      expect({main(s.single), main(t.single), main(f.single)}, hasLength(3));
 
-      // ټولې کینډۍ د پای نېټه لري — هغه څه چې مخکې نه و.
+      // ټولې کینډۍ د پای نېټه لري — مخ یا شا کې.
       for (final tpl in [...s, ...t, ...f]) {
+        final all = [...tpl.layout.fields, ...tpl.layout.back!.fields];
         expect(
-          tpl.layout.fields.any((x) => x.kind == CardFieldKind.expiry),
+          all.any((x) => x.kind == CardFieldKind.expiry),
           isTrue,
           reason: '${tpl.key} د پای نېټه نه لري',
         );
       }
     });
 
-    test('**کینډۍ په جوړښت سره بېلې دي، نه یوازې په رنګ**', () {
-      final all = builtInCardTemplates('student');
-      expect(all.length, greaterThanOrEqualTo(5));
+    test('**درې کینډۍ په جوړښت سره بېلې دي، نه یوازې په رنګ**', () {
+      final all = [
+        for (final a in ['student', 'teacher', 'staff'])
+          builtInCardTemplates(a).single,
+      ];
 
-      // هره کینډۍ یو بېل «نښان» لري: د کرښې خوا + پنډوالی + د
-      // انځور ځای + د QR اندازه. که دوه یو شان وو، یوه يې د بلې
-      // رنګ‌بدله کاپي وه.
+      // نښان: د انځور بڼه (ګرد/څلورضلعي) + ځای + د QR مخ + د شا جوړښت.
       String shape(BuiltInTemplate t) {
         final l = t.layout;
-        final photo = l.fields.firstWhere(
-          (f) => f.kind == CardFieldKind.photo,
-          orElse: () => const CardField(kind: CardFieldKind.text, x: -1, y: -1),
-        );
-        final qr = l.fields.firstWhere(
-          (f) => f.kind == CardFieldKind.qr,
-          orElse: () => const CardField(kind: CardFieldKind.text, x: -1, y: -1),
-        );
-        return '${l.bandSide.name}/${l.bandHeight.toStringAsFixed(2)}'
+        final photo = l.fields.firstWhere((f) => f.kind == CardFieldKind.photo);
+        final qrFront = l.fields.any((f) => f.kind == CardFieldKind.qr);
+        return '${photo.radius.toStringAsFixed(2)}'
             '/${photo.x.toStringAsFixed(2)},${photo.w.toStringAsFixed(2)}'
-            '/${qr.x.toStringAsFixed(2)},${qr.w.toStringAsFixed(2)}'
-            '/${t.widthMm.toStringAsFixed(0)}x${t.heightMm.toStringAsFixed(0)}';
+            '/qr-front:$qrFront'
+            '/back:${l.back!.shapes.length},${l.back!.fields.length}';
       }
 
       final shapes = all.map(shape).toList();
@@ -290,20 +287,8 @@ void main() {
         shapes.length,
         reason: 'دوه کینډۍ یو جوړښت لري: $shapes',
       );
-
-      // **لږ تر لږه یوه عمودي** — د غاړې لاسبند لپاره.
-      expect(all.any((t) => t.isPortrait), isTrue);
-      // **لږ تر لږه یوه پرته له پورتنۍ کرښې.**
-      expect(all.any((t) => t.layout.bandSide != BandSide.top), isTrue);
-      // **لږ تر لږه یوه چې انځور يې نیم کارت نیسي.**
-      expect(
-        all.any(
-          (t) => t.layout.fields.any(
-            (f) => f.kind == CardFieldKind.photo && f.w >= 0.4,
-          ),
-        ),
-        isTrue,
-      );
+      // ټولې عمودي او دوه مخیزې — د غاړې د لاسبند لپاره.
+      expect(all.every((t) => t.isPortrait && t.layout.hasBack), isTrue);
     });
 
     test('عمودي کینډۍ ریښتیا عمودي ده', () {
@@ -322,6 +307,94 @@ void main() {
 
   // ═══════════════════════════════════════════════════════
   group('کینډۍ ذخیره', () {
+    // ── تلوالې کینډۍ: زړې لرې، نوې ځای پر ځای ───────────────
+    Future<List<CardTemplate>> live(String audience) => cards.templates(audience);
+
+    test('تش ډیټابیس: د هرې ډلې یوه فعاله، دوه مخیزه تلواله', () async {
+      await cards.ensureDefaultTemplates();
+      for (final a in ['student', 'teacher', 'staff']) {
+        final list = await live(a);
+        expect(list, hasLength(1), reason: a);
+        final t = list.single;
+        expect(t.isBuiltIn, isTrue);
+        expect(t.isActive, isTrue);
+        expect(t.orientation, 'portrait');
+        expect(t.widthMm, cr80HeightMm);
+        expect(t.layoutJson, builtInCardTemplates(a).single.layout.encode());
+        expect(CardLayout.decode(t.layoutJson).hasBack, isTrue);
+      }
+    });
+
+    test('زړې ساده کینډۍ لرې کېږي؛ د کارن خپله کینډۍ پاتې کېږي', () async {
+      final legacy = await cards.saveTemplate(
+        name: 'پورتنۍ کرښه',
+        audience: 'student',
+        layoutJson: const CardLayout().encode(),
+        activate: true,
+      );
+      await cards.saveTemplate(
+        name: 'ساده',
+        audience: 'student',
+        layoutJson: const CardLayout().encode(),
+      );
+      final mine = await cards.saveTemplate(
+        name: 'زما ځانګړی کارت',
+        audience: 'teacher',
+        layoutJson: const CardLayout().encode(),
+        activate: true,
+      );
+
+      await cards.ensureDefaultTemplates();
+
+      final students = await live('student');
+      expect(students.map((t) => t.name), isNot(contains('پورتنۍ کرښه')));
+      expect(students.map((t) => t.name), isNot(contains('ساده')));
+      expect(students.any((t) => t.id == legacy), isFalse);
+      // د زړې فعالې ځای نوې تلواله فعاله شوه.
+      expect((await cards.active('student'))!.isBuiltIn, isTrue);
+
+      // د کارن خپله کینډۍ نه لمسېږي — او فعاله پاتې کېږي.
+      final teachers = await live('teacher');
+      expect(teachers.any((t) => t.id == mine), isTrue);
+      expect((await cards.active('teacher'))!.id, mine);
+      expect(teachers.where((t) => t.isBuiltIn), hasLength(1));
+    });
+
+    test('څو ځله چلول یو شان پایله لري (idempotent)', () async {
+      await cards.ensureDefaultTemplates();
+      await cards.ensureDefaultTemplates();
+      await cards.ensureDefaultTemplates();
+      for (final a in ['student', 'teacher', 'staff']) {
+        expect((await live(a)).where((t) => t.isBuiltIn), hasLength(1));
+      }
+    });
+
+    test('تلواله کینډۍ تل تازه کېږي — که بدله شوې وي', () async {
+      await cards.ensureDefaultTemplates();
+      final t = (await live('staff')).single;
+      await (db.update(db.cardTemplates)..where((x) => x.id.equals(t.id)))
+          .write(CardTemplatesCompanion(layoutJson: Value(const CardLayout().encode())));
+      await cards.ensureDefaultTemplates();
+      final again = (await live('staff')).single;
+      expect(again.id, t.id, reason: 'همغه کرښه، نوې نه');
+      expect(again.layoutJson, builtInCardTemplates('staff').single.layout.encode());
+    });
+
+    test('تلواله کینډۍ نه ړنګېږي', () async {
+      await cards.ensureDefaultTemplates();
+      final t = (await live('student')).single;
+      // فعاله ده — بیا هم یوه بله فعاله کړو چې یوازې د «تلواله» قاعده وازمویو.
+      final other = await cards.saveTemplate(
+        name: 'بله',
+        audience: 'student',
+        layoutJson: const CardLayout().encode(),
+        activate: true,
+      );
+      expect((await cards.active('student'))!.id, other);
+      expect(await cards.removeTemplate(t.id), isFalse);
+      expect((await live('student')).any((x) => x.id == t.id), isTrue);
+    });
+
     test('ساتل، فعالول او یوازې یوه فعاله', () async {
       final a = await cards.saveTemplate(
         name: 'لومړی',
@@ -441,6 +514,21 @@ void main() {
       expect(t.single.subtitle, 'ریاضي');
       final f = await cards.holders(audience: 'staff', now: now);
       expect(f.single.subtitle, 'محاسب');
+    });
+
+    test('د شاګرد تلیفون، د وینې ګروپ او د زېږېدو نېټه کارت ته راځي', () async {
+      final id = await admit('1405-0007', 'احمد');
+      await (db.update(db.students)..where((x) => x.id.equals(id))).write(
+        StudentsCompanion(
+          phone: const Value('0700111222'),
+          bloodGroup: const Value('AB-'),
+          birthDate: Value(DateTime(2012, 4, 9)),
+        ),
+      );
+      final h = (await cards.holders(audience: 'student', now: now)).single;
+      expect(h.phone, '0700111222');
+      expect(h.bloodGroup, 'AB-');
+      expect(h.birthDate, DateTime(2012, 4, 9));
     });
 
     test('پلټنه په نوم او نمبر دواړو', () async {

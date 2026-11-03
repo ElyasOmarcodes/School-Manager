@@ -77,8 +77,10 @@ class _CardsPageState extends State<CardsPage> {
   /// `grid` (لوی کارتونه) | `list`
   String _view = 'grid';
 
-  bool get _canEdit =>
-      widget.session.permissions.can('id_cards', Perm.edit);
+  /// کوم مخ ښکاري — `front` یا `back`. (یوازې دوه مخیز ډیزاین.)
+  String _side = 'front';
+
+  bool get _canEdit => widget.session.permissions.can('id_cards', Perm.edit);
 
   @override
   void initState() {
@@ -152,9 +154,11 @@ class _CardsPageState extends State<CardsPage> {
       ? builtInCardTemplates(widget.audience).first.layout
       : CardLayout.decode(_active!.layoutJson);
 
-  double get _aspect => _active == null
-      ? cr80WidthMm / cr80HeightMm
-      : _active!.widthMm / _active!.heightMm;
+  BuiltInTemplate get _default => builtInCardTemplates(widget.audience).first;
+
+  double get _widthMm => _active?.widthMm ?? _default.widthMm;
+  double get _heightMm => _active?.heightMm ?? _default.heightMm;
+  double get _aspect => _widthMm / _heightMm;
 
   CardValues _valuesFor(CardHolder h) => CardValues(
     schoolName: widget.schoolName,
@@ -168,6 +172,12 @@ class _CardsPageState extends State<CardsPage> {
     photoPath: h.photoPath,
     logoPath: _school?.logoPath,
     expiresOn: h.expiresOn,
+    // د شا مخ: پته، تلیفون، د صادرېدو ورځ (چاپ = صادرېدل).
+    schoolAddress: _school?.address ?? '',
+    schoolPhone: _school?.phone,
+    issuedOn: widget.clock(),
+    bloodGroup: h.bloodGroup,
+    birthDate: h.birthDate,
     // پرته له پټ کلي، QR جوړول د یوه جعلي کارت جوړول دي — سکینر
     // به يې رد کړ او هېڅوک به پوه نه شو ولې.
     qrPayload: h.qrSecret == null || h.qrSecret!.isEmpty
@@ -220,8 +230,8 @@ class _CardsPageState extends State<CardsPage> {
         cards: withExpiry,
         layout: _layout,
         locale: locale,
-        widthMm: _active?.widthMm ?? cr80WidthMm,
-        heightMm: _active?.heightMm ?? cr80HeightMm,
+        widthMm: _widthMm,
+        heightMm: _heightMm,
       );
       await Printing.layoutPdf(onLayout: (_) async => bytes);
     } finally {
@@ -276,7 +286,9 @@ class _CardsPageState extends State<CardsPage> {
                         for (final sec in _sections)
                           DropdownMenuItem(
                             value: sec.sectionId,
-                            child: Text('${sec.gradeName} — ${sec.sectionName}'),
+                            child: Text(
+                              '${sec.gradeName} — ${sec.sectionName}',
+                            ),
                           ),
                       ],
                       onChanged: (v) {
@@ -332,6 +344,24 @@ class _CardsPageState extends State<CardsPage> {
                   ],
                   onChanged: (v) => setState(() => _view = v),
                 ),
+                // **مخ / شا** — دوه مخیز کارت دواړه مخونه لري؛ مدیر
+                // باید مخکې له چاپه شا هم ووینې.
+                if (_layout.hasBack && _view == 'grid') ...[
+                  const SizedBox(width: 10),
+                  SegmentedChoice<String>(
+                    value: _side,
+                    color: AppColors.modIdCards,
+                    options: const [
+                      (value: 'front', label: 'مخ', icon: Icons.badge_rounded),
+                      (
+                        value: 'back',
+                        label: 'شا',
+                        icon: Icons.qr_code_2_rounded,
+                      ),
+                    ],
+                    onChanged: (v) => setState(() => _side = v),
+                  ),
+                ],
               ],
             ),
           ),
@@ -349,7 +379,8 @@ class _CardsPageState extends State<CardsPage> {
                   style: TextStyle(fontSize: 12.5, color: p.muted),
                 ),
                 Text(
-                  _active?.name ?? builtInCardTemplates(widget.audience).first.name,
+                  _active?.name ??
+                      builtInCardTemplates(widget.audience).first.name,
                   style: TextStyle(
                     fontSize: 12.5,
                     fontWeight: FontWeight.w700,
@@ -467,10 +498,13 @@ class _CardsPageState extends State<CardsPage> {
                 if (!_selected.remove(h.id)) _selected.add(h.id);
               }),
               child: CardCanvas(
-                layout: _layout,
+                layout: _side == 'back' && _layout.hasBack
+                    ? _layout.back!
+                    : _layout,
                 values: _valuesFor(h),
                 locale: locale,
-                width: 306,
+                // عمودي کارت لوړ دی — کم پلن، چې په یوه کرښه کې زیات ځای شي.
+                width: _aspect < 1 ? 220 : 306,
                 aspect: _aspect,
               ),
             ),
@@ -733,9 +767,7 @@ class _TemplateChip extends StatelessWidget {
                 ? AppColors.modIdCards.withValues(alpha: 0.1)
                 : p.surface,
             borderRadius: BorderRadius.circular(AppTheme.radiusSm),
-            border: Border.all(
-              color: active ? AppColors.modIdCards : p.line,
-            ),
+            border: Border.all(color: active ? AppColors.modIdCards : p.line),
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,

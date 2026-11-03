@@ -1,6 +1,8 @@
 import 'package:drift/drift.dart';
 
 import '../../core/utils/numerals.dart';
+import '../../core/utils/qr_token.dart';
+import '../../features/id_cards/card_layout.dart';
 import '../db/database.dart';
 
 /// یو کس چې کارت ورته جوړېږي — شاګرد، استاد یا کارمند.
@@ -25,6 +27,10 @@ class CardHolder {
   final DateTime? expiresOn;
   final String status;
 
+  /// د شاګرد د وینې ګروپ او د زېږېدو نېټه — د کارت د معلوماتو جدول.
+  final String? bloodGroup;
+  final DateTime? birthDate;
+
   /// د ترتیب لپاره — د بخش id (شاګردان) یا صفر.
   final int groupId;
 
@@ -42,6 +48,8 @@ class CardHolder {
     this.qrSecret,
     this.expiresOn,
     this.groupId = 0,
+    this.bloodGroup,
+    this.birthDate,
   });
 
   bool get hasKey => qrSecret != null && qrSecret!.isNotEmpty;
@@ -90,7 +98,7 @@ class CardRepository {
             '''
 SELECT s.id, s.admission_no AS id_no, s.first_name, s.last_name,
        s.father_name, s.photo_path, s.qr_secret, s.card_version,
-       s.card_expires_on, s.status,
+       s.card_expires_on, s.status, s.phone, s.blood_group, s.birth_date,
        COALESCE(g.name || ' — ' || sec.name, '') AS subtitle,
        COALESCE(sec.id, 0) AS group_id
 FROM students s
@@ -131,12 +139,15 @@ ORDER BY g.level, sec.name, s.first_name
             ].join(' '),
             fatherName: x.data['father_name'] as String? ?? '',
             subtitle: x.read<String>('subtitle'),
+            phone: x.data['phone'] as String?,
             photoPath: x.data['photo_path'] as String?,
             qrSecret: x.data['qr_secret'] as String?,
             cardVersion: x.data['card_version'] as int? ?? 1,
             expiresOn: _date(x.data['card_expires_on']),
             status: x.data['status'] as String? ?? 'active',
             groupId: x.read<int>('group_id'),
+            bloodGroup: x.data['blood_group'] as String?,
+            birthDate: _date(x.data['birth_date']),
           ),
         );
       }
@@ -327,11 +338,124 @@ ORDER BY full_name
     final t = await (db.select(
       db.cardTemplates,
     )..where((x) => x.id.equals(id))).getSingleOrNull();
-    if (t == null || t.isActive) return false;
+    // **تلواله کینډۍ نه ړنګېږي** — هر ځل به بېرته راتله او کارن به
+    // حیران شو. فعاله هم نه — چاپ به بې‌ډیزاینه پاتې و.
+    if (t == null || t.isActive || t.isBuiltIn) return false;
     await (db.update(db.cardTemplates)..where((x) => x.id.equals(id))).write(
       CardTemplatesCompanion(deletedAt: Value(DateTime.now())),
     );
     return true;
+  }
+
+  /// **هر کس ته QR کلید — شاګرد، استاد او کارمند.**
+  ///
+  /// هغه ریکارډونه چې له بلې لارې راغلي (واردول، زاړه ډیټابیسونه،
+  /// ډیمو) ښايي کلید ونه لري؛ پرته له کلي کارت QR نه لري او سکینر يې
+  /// نه پېژني. د پروګرام په هر پیل کې چلېږي او بې‌ضرره ده.
+  ///
+  /// د بدل شویو کسانو شمېر راګرځوي.
+  Future<int> backfillQrSecrets() async {
+    var changed = 0;
+    await db.transaction(() async {
+      for (final table in const ['students', 'teachers', 'staff_members']) {
+        final rows = await db
+            .customSelect(
+              "SELECT id FROM $table WHERE qr_secret IS NULL OR qr_secret = ''",
+            )
+            .get();
+        for (final r in rows) {
+          // هر کس خپل کلید — که ګډ وای، د یوه کارت له مخې به د ټولو
+          // جوړېدل ممکن وو.
+          await db.customStatement(
+            'UPDATE $table SET qr_secret = ? WHERE id = ?',
+            [QrToken.newSchoolKey(), r.read<int>('id')],
+          );
+          changed++;
+        }
+      }
+    });
+    if (changed > 0) {
+      db.markTablesUpdated({db.students, db.teachers, db.staffMembers});
+    }
+    return changed;
+  }
+
+  /// **تلوالې کینډۍ — زړې لرې، نوې ځای پر ځای.**
+  ///
+  /// هر ځل چې پروګرام پرانیستل شي، چلېږي او بې‌ضرره ده:
+  ///
+  ///  ۱. پخوانۍ شپږ ساده کینډۍ (پورتنۍ کرښه، څنډه، …) پټېږي — هغه
+  ///     لومړني ډیزاینونه وو او نوو مسلکي ډیزاینونو یې ځای نیولی.
+  ///     د کارن خپلې کینډۍ (بل نوم) لاسته نه وړل کېږي.
+  ///  ۲. د هرې ډلې نوې دوه مخیزه کینډۍ شته کېږي — او **تل تازه**
+  ///     ساتل کېږي (د پروګرام سره راځي؛ د کارن سمونونه جلا کاپي کېږي).
+  ///  ۳. که د یوې ډلې هېڅ فعاله کینډۍ نه وي، نوې تلواله فعالېږي.
+  Future<void> ensureDefaultTemplates() async {
+    await db.transaction(() async {
+      await (db.update(db.cardTemplates)..where(
+            (t) =>
+                t.name.isIn(legacyCardTemplateNames) &
+                t.deletedAt.isNull() &
+                t.isBuiltIn.equals(false),
+          ))
+          .write(
+            CardTemplatesCompanion(
+              deletedAt: Value(DateTime.now()),
+              isActive: const Value(false),
+            ),
+          );
+
+      for (final audience in const ['student', 'teacher', 'staff']) {
+        final def = builtInCardTemplates(audience).first;
+        final json = def.layout.encode();
+        final existing = await (db.select(db.cardTemplates)..where(
+              (t) =>
+                  t.audience.equals(audience) &
+                  t.isBuiltIn.equals(true) &
+                  t.deletedAt.isNull(),
+            ))
+            .get();
+
+        int id;
+        if (existing.isEmpty) {
+          id = await db.into(db.cardTemplates).insert(
+            CardTemplatesCompanion.insert(
+              name: def.name,
+              audience: audience,
+              layoutJson: json,
+              widthMm: Value(def.widthMm),
+              heightMm: Value(def.heightMm),
+              orientation: Value(def.isPortrait ? 'portrait' : 'landscape'),
+              isBuiltIn: const Value(true),
+            ),
+          );
+        } else {
+          final row = existing.first;
+          id = row.id;
+          if (row.layoutJson != json ||
+              row.widthMm != def.widthMm ||
+              row.heightMm != def.heightMm) {
+            await (db.update(db.cardTemplates)
+                  ..where((t) => t.id.equals(row.id)))
+                .write(
+                  CardTemplatesCompanion(
+                    name: Value(def.name),
+                    layoutJson: Value(json),
+                    widthMm: Value(def.widthMm),
+                    heightMm: Value(def.heightMm),
+                    orientation: Value(
+                      def.isPortrait ? 'portrait' : 'landscape',
+                    ),
+                    updatedAt: Value(DateTime.now()),
+                  ),
+                );
+          }
+        }
+
+        final active = await this.active(audience);
+        if (active == null) await _activate(id, audience);
+      }
+    });
   }
 
   /// یوه کینډۍ کاپي کوي — د «له دې څخه پیل وکړه» لپاره.

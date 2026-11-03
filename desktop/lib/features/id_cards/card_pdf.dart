@@ -24,7 +24,9 @@ class CardPdf {
   const CardPdf._();
 
   static Future<pw.Font> _font(String weight) async {
-    final data = await rootBundle.load('assets/fonts/Vazirmatn-$weight.ttf');
+    final data = await rootBundle.load(
+      'assets/fonts/Vazirmatn-Pdf-$weight.ttf',
+    );
     return pw.Font.ttf(data);
   }
 
@@ -56,22 +58,39 @@ class CardPdf {
       theme: pw.ThemeData.withFont(base: regular, bold: bold),
     );
 
+    // **دوه مخیز چاپ.** د هرې مخکنۍ پاڼې وروسته د شا پاڼه راځي،
+    // او ستنې يې **هنداره** شوې دي: کله چې پاڼه د اوږدې غاړې له
+    // مخې واړول شي، هر کارت چې ښي خوا و، کیڼ خوا ته ځي. پرته له دې،
+    // د یوه شاګرد شا به د بل شاګرد پر مخ چاپېده.
+    final back = layout.back;
     for (var start = 0; start < cards.length; start += perPage) {
       final slice = cards.skip(start).take(perPage).toList();
-      doc.addPage(
-        pw.Page(
-          pageFormat: PdfPageFormat.a4,
-          margin: const pw.EdgeInsets.all(margin),
-          textDirection: pw.TextDirection.rtl,
-          build: (context) => pw.Wrap(
-            spacing: gap,
-            runSpacing: gap,
-            children: [
-              for (final c in slice) _card(c, layout, locale, cardW, cardH),
-            ],
+      for (final side in [layout, if (back != null) back]) {
+        final isBack = identical(side, back);
+        doc.addPage(
+          pw.Page(
+            pageFormat: PdfPageFormat.a4,
+            margin: const pw.EdgeInsets.all(margin),
+            textDirection: pw.TextDirection.rtl,
+            build: (context) => pw.SizedBox(
+              width: usableW,
+              height: usableH,
+              child: pw.Stack(
+                children: [
+                  for (var i = 0; i < slice.length; i++)
+                    pw.Positioned(
+                      top: (i ~/ perRow) * (cardH + gap),
+                      // مخ له ښي پیلېږي (RTL)؛ شا له کیڼ — هنداره.
+                      right: isBack ? null : (i % perRow) * (cardW + gap),
+                      left: isBack ? (i % perRow) * (cardW + gap) : null,
+                      child: _card(slice[i], side, locale, cardW, cardH),
+                    ),
+                ],
+              ),
+            ),
           ),
-        ),
-      );
+        );
+      }
     }
 
     return doc.save();
@@ -136,8 +155,21 @@ class CardPdf {
               ),
             if (layout.bandHeight > 0 && layout.bandSide != BandSide.none)
               _band(layout, w, h),
+            // **بڼې د SVG په توګه** — ویکټور، نو څپې په هره کچه نرمې
+            // چاپېږي. هماغه شمېرې چې پرده يې په CustomPainter رسموي.
+            if (layout.shapes.isNotEmpty)
+              pw.Positioned(
+                top: 0,
+                left: 0,
+                child: pw.SvgImage(
+                  svg: shapesToSvg(layout.shapes, w, h),
+                  width: w,
+                  height: h,
+                  fit: pw.BoxFit.fill,
+                ),
+              ),
             for (final f in layout.fields)
-              if (f.visible) _field(f, v, locale, w, h),
+              if (f.visible) ..._field(f, v, locale, w, h),
           ],
         ),
       ),
@@ -168,7 +200,20 @@ class CardPdf {
     };
   }
 
-  static pw.Widget _field(
+  static pw.TextStyle _style(CardField f, double h) => pw.TextStyle(
+    fontSize: f.fontScale * h,
+    fontWeight: f.bold ? pw.FontWeight.bold : pw.FontWeight.normal,
+    color: PdfColor.fromInt(f.color),
+    lineSpacing: f.fontScale * h * 0.25,
+  );
+
+  static double _radius(CardField f, double bw, double bh, double fallback) {
+    if (f.radius < 0) return fallback;
+    final side = bw < bh ? bw : bh;
+    return f.radius.clamp(0.0, 0.5) * side;
+  }
+
+  static List<pw.Widget> _field(
     CardField f,
     CardValues v,
     AppLocale locale,
@@ -178,10 +223,60 @@ class CardPdf {
     final boxW = fieldWidth(f, w);
     final boxH = f.kind.isBox ? fieldHeight(f, h) : null;
 
+    // **«نښه: ارزښت»** — دوه جلا ځایونه، لکه په پرده کې.
+    if ((f.label ?? '').isNotEmpty && !f.kind.isBox) {
+      final value = v.textFor(
+        f.kind,
+        locale,
+        staticText: f.text,
+        labelled: true,
+      );
+      final lw = (f.labelW * w).clamp(0.0, boxW);
+      final style = _style(f, h);
+      return [
+        pw.Positioned(
+          right: f.x * w,
+          top: f.y * h,
+          child: pw.SizedBox(
+            width: lw,
+            child: pw.Text(
+              f.label!,
+              maxLines: 1,
+              overflow: pw.TextOverflow.clip,
+              textAlign: pw.TextAlign.right,
+              style: style.copyWith(
+                color: PdfColor.fromInt(f.labelColor),
+                fontWeight: pw.FontWeight.normal,
+              ),
+            ),
+          ),
+        ),
+        pw.Positioned(
+          right: f.x * w + lw,
+          top: f.y * h,
+          child: pw.SizedBox(
+            width: (boxW - lw).clamp(1.0, w),
+            child: pw.Text(
+              value.isEmpty ? '—' : value,
+              maxLines: f.maxLines,
+              overflow: pw.TextOverflow.clip,
+              textAlign: pw.TextAlign.right,
+              style: style,
+            ),
+          ),
+        ),
+      ];
+    }
+
     pw.Widget child;
     switch (f.kind) {
       case CardFieldKind.box:
-        child = pw.Container(color: PdfColor.fromInt(f.color));
+        child = pw.Container(
+          decoration: pw.BoxDecoration(
+            color: PdfColor.fromInt(f.color),
+            borderRadius: pw.BorderRadius.circular(_radius(f, boxW, boxH!, 0)),
+          ),
+        );
 
       case CardFieldKind.qr:
         // **مربع** — د پردې په څېر. که نه، سپین شالید به تر QR بهر
@@ -191,8 +286,13 @@ class CardPdf {
           child: pw.Container(
             width: side,
             height: side,
-            padding: pw.EdgeInsets.all(side * 0.05),
-            color: PdfColors.white,
+            padding: pw.EdgeInsets.all(0.02 * h),
+            decoration: pw.BoxDecoration(
+              color: PdfColors.white,
+              borderRadius: pw.BorderRadius.circular(
+                _radius(f, side, side, 0.015 * h),
+              ),
+            ),
             child: v.qrPayload.isEmpty
                 ? pw.SizedBox.shrink()
                 : pw.BarcodeWidget(
@@ -206,42 +306,102 @@ class CardPdf {
 
       case CardFieldKind.photo:
       case CardFieldKind.logo:
-        final path = f.kind == CardFieldKind.photo ? v.photoPath : v.logoPath;
+        final isPhoto = f.kind == CardFieldKind.photo;
+        final path = isPhoto ? v.photoPath : v.logoPath;
         final bytes = _read(path);
-        child = bytes == null
-            ? pw.Container(color: PdfColors.grey200)
+        final r = _radius(f, boxW, boxH!, isPhoto ? 0.05 * h : 0);
+        final bw = f.borderColor != null ? f.borderWidth * h : 0.0;
+        final inner = bytes == null
+            ? (isPhoto
+                  ? pw.Container(color: const PdfColor.fromInt(0xFFE9ECF2))
+                  : pw.SizedBox.shrink())
             : pw.Image(
                 pw.MemoryImage(bytes),
-                fit: f.kind == CardFieldKind.logo
-                    ? pw.BoxFit.contain
-                    : pw.BoxFit.cover,
+                fit: isPhoto ? pw.BoxFit.cover : pw.BoxFit.contain,
               );
+        child = pw.Container(
+          decoration: pw.BoxDecoration(
+            borderRadius: pw.BorderRadius.circular(r),
+            border: bw > 0
+                ? pw.Border.all(
+                    color: PdfColor.fromInt(f.borderColor!),
+                    width: bw,
+                  )
+                : null,
+          ),
+          child: pw.ClipRRect(
+            horizontalRadius: (r - bw).clamp(0.0, double.infinity),
+            verticalRadius: (r - bw).clamp(0.0, double.infinity),
+            child: pw.SizedBox(
+              width: boxW - bw * 2,
+              height: boxH - bw * 2,
+              child: inner,
+            ),
+          ),
+        );
+
+      case CardFieldKind.signature:
+        child = pw.Column(
+          crossAxisAlignment: pw.CrossAxisAlignment.stretch,
+          mainAxisSize: pw.MainAxisSize.min,
+          children: [
+            pw.SizedBox(height: 0.035 * h),
+            pw.Container(height: 0.0035 * h, color: PdfColor.fromInt(f.color)),
+            pw.SizedBox(height: 0.006 * h),
+            pw.Text(
+              f.text ?? 'لاسلیک',
+              textAlign: pw.TextAlign.center,
+              maxLines: 1,
+              style: _style(f, h),
+            ),
+          ],
+        );
 
       default:
         final text = v.textFor(f.kind, locale, staticText: f.text);
-        if (text.isEmpty) return pw.SizedBox.shrink();
-        child = pw.Text(
-          text,
-          maxLines: 1,
-          overflow: pw.TextOverflow.clip,
-          textAlign: switch (f.align) {
-            'center' => pw.TextAlign.center,
-            'end' => pw.TextAlign.left,
-            _ => pw.TextAlign.right,
-          },
-          style: pw.TextStyle(
-            fontSize: f.fontScale * h,
-            fontWeight: f.bold ? pw.FontWeight.bold : pw.FontWeight.normal,
-            color: PdfColor.fromInt(f.color),
-          ),
-        );
+        if (text.isEmpty) return const [];
+        final align = switch (f.align) {
+          'center' => pw.TextAlign.center,
+          'end' => pw.TextAlign.left,
+          _ => pw.TextAlign.right,
+        };
+        if (f.fill == null) {
+          child = pw.Text(
+            text,
+            maxLines: f.maxLines,
+            overflow: pw.TextOverflow.clip,
+            textAlign: align,
+            style: _style(f, h),
+          );
+        } else {
+          child = pw.Align(
+            alignment: switch (f.align) {
+              'center' => pw.Alignment.center,
+              'end' => pw.Alignment.centerLeft,
+              _ => pw.Alignment.centerRight,
+            },
+            child: pw.Container(
+              padding: pw.EdgeInsets.symmetric(
+                horizontal: f.fontScale * h * 0.9,
+                vertical: f.fontScale * h * 0.28,
+              ),
+              decoration: pw.BoxDecoration(
+                color: PdfColor.fromInt(f.fill!),
+                borderRadius: pw.BorderRadius.circular(f.fontScale * h),
+              ),
+              child: pw.Text(text, maxLines: 1, style: _style(f, h)),
+            ),
+          );
+        }
     }
 
-    return pw.Positioned(
-      right: f.x * w,
-      top: f.y * h,
-      child: pw.SizedBox(width: boxW, height: boxH, child: child),
-    );
+    return [
+      pw.Positioned(
+        right: f.x * w,
+        top: f.y * h,
+        child: pw.SizedBox(width: boxW, height: boxH, child: child),
+      ),
+    ];
   }
 
   /// **یو ورک انځور چاپ نه ودروي.**

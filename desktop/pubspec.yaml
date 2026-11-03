@@ -66,6 +66,8 @@ dev_dependencies:
   # ریښتینی ډیټابیس فایل، ریښتیني کلیکونه.
   integration_test:
     sdk: flutter
+  # د PDF د پښتو شکل‌ورکولو ازموینه (test/pdf_pashto_test.dart) يې مستقیم کاروي.
+  bidi: ^2.0.13
   flutter_lints: ^4.0.0
   drift_dev: ^2.20.0
   build_runner: ^2.4.12
@@ -86,3 +88,18 @@ flutter:
           weight: 600
         - asset: assets/fonts/Vazirmatn-Bold.ttf
           weight: 700
+    # یوازې د PDF لپاره — د پښتو ګډېدونکې بڼې لري (tool/make_pdf_fonts.py).
+    - family: VazirmatnPdf
+      fonts:
+        - asset: assets/fonts/Vazirmatn-Pdf-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/Vazirmatn-Pdf-Bold.ttf
+          weight: 700
+
+# **د pdf یوه وصله شوې نسخه** — د پښتو تورو (ټ ځ څ ښ ګ ڼ ډ ړ ږ ۍ) د
+# شکل‌ورکولو لپاره. وګورئ: third_party/pdf/README.md
+dependency_overrides:
+  pdf:
+    path: third_party/pdf
+  bidi:
+    path: third_party/bidi

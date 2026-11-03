@@ -1,6 +1,8 @@
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:school_manager/core/utils/qr_token.dart';
 import 'package:school_manager/data/db/database.dart';
+import 'package:school_manager/data/repositories/card_repository.dart';
 import 'package:school_manager/data/repositories/academic_repository.dart';
 import 'package:school_manager/data/repositories/attendance_repository.dart';
 import 'package:school_manager/data/repositories/attendance_session_repository.dart';
@@ -81,6 +83,86 @@ void main() {
     byUserId: 1,
     byUserName: 'admin',
   );
+
+  // ═══════════════════════════════════════════════════════
+  group('د استاد/کارمند QR کارت', () {
+    test('نوی استاد او کارمند پخپله QR کلید اخلي', () async {
+      final t = await addTeacher('استاد احمد');
+      final f = await addStaff('عبدالغفار');
+      final tr = await (db.select(db.teachers)..where((x) => x.id.equals(t)))
+          .getSingle();
+      final fr = await (db.select(
+        db.staffMembers,
+      )..where((x) => x.id.equals(f))).getSingle();
+      expect(tr.qrSecret, isNotNull);
+      expect(tr.qrSecret, isNotEmpty);
+      expect(fr.qrSecret, isNotEmpty);
+      expect(tr.qrSecret, isNot(fr.qrSecret), reason: 'هر کس خپل کلید');
+    });
+
+    test('لاسلیک شوی QR سم کس پیدا کوي؛ خام نمبر هم کار کوي', () async {
+      await addTeacher('استاد احمد');
+      final p = (await staff.findByInput('T-0001'))!;
+      final token = QrToken.encode(
+        admissionNo: p.employeeNo,
+        cardVersion: p.cardVersion,
+        schoolKey: p.qrSecret!,
+      );
+      final byQr = await staff.findByInput(token);
+      expect(byQr?.id, p.id);
+      expect(byQr?.kind, 'teacher');
+      // ختیځې شمېرې هم.
+      expect((await staff.findByInput('T-۰۰۰۱'))?.id, p.id);
+    });
+
+    test('جعلي لاسلیک، بل کلید یا باطله نسخه رد کېږي', () async {
+      await addTeacher('استاد احمد');
+      final p = (await staff.findByInput('T-0001'))!;
+      final forged = QrToken.encode(
+        admissionNo: p.employeeNo,
+        cardVersion: p.cardVersion,
+        schoolKey: 'بل-کلید',
+      );
+      expect(await staff.findByInput(forged), isNull);
+      final oldVersion = QrToken.encode(
+        admissionNo: p.employeeNo,
+        cardVersion: p.cardVersion + 1,
+        schoolKey: p.qrSecret!,
+      );
+      expect(await staff.findByInput(oldVersion), isNull);
+      expect(await staff.findByInput('SM1.T-0001.1'), isNull, reason: 'نیمګړی');
+      expect(await staff.findByInput('SM1.T-9999.1.abcdefghij'), isNull);
+    });
+
+    test('بې‌کلي زاړه ریکارډونه د پیل پر مهال کلید اخلي (یو ځل)', () async {
+      await db.into(db.teachers).insert(
+        TeachersCompanion.insert(
+          employeeNo: 'T-0050',
+          fullName: 'زوړ استاد',
+          gender: 'male',
+        ),
+      );
+      await db.into(db.staffMembers).insert(
+        StaffMembersCompanion.insert(
+          employeeNo: 'S-0050',
+          fullName: 'زوړ کارمند',
+          gender: 'male',
+          jobTitle: 'ساتونکی',
+        ),
+      );
+      final cards = CardRepository(db);
+      expect(await cards.backfillQrSecrets(), greaterThanOrEqualTo(2));
+      expect(await cards.backfillQrSecrets(), 0, reason: 'دویم ځل هېڅ نه بدلوي');
+      final p = (await staff.findByInput('S-0050'))!;
+      expect(p.qrSecret, isNotEmpty);
+      final token = QrToken.encode(
+        admissionNo: 'S-0050',
+        cardVersion: p.cardVersion,
+        schoolKey: p.qrSecret!,
+      );
+      expect((await staff.findByInput(token))?.kind, 'staff');
+    });
+  });
 
   // ═══════════════════════════════════════════════════════
   group('د کارکوونکو لیست', () {

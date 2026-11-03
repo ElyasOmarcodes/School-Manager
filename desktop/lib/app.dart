@@ -11,6 +11,7 @@ import 'data/db/database.dart';
 import 'data/repositories/academic_repository.dart';
 import 'data/repositories/attendance_repository.dart';
 import 'data/repositories/attendance_session_repository.dart';
+import 'data/repositories/card_repository.dart';
 import 'data/repositories/device_repository.dart';
 import 'data/repositories/exam_repository.dart';
 import 'data/repositories/fee_repository.dart';
@@ -130,6 +131,10 @@ class _SchoolManagerAppState extends State<SchoolManagerApp> {
     await AttendanceSessionRepository(db).seedDefault();
     // د افغانستان عام رخصتۍ — یو وړاندیز، چې کلیز تش نه وي.
     await HolidayRepository(db).seedDefaults();
+    // د کارتونو مسلکي تلوالې کینډۍ — زړې ساده کینډۍ لرې کوي.
+    await CardRepository(db).ensureDefaultTemplates();
+    // هر کس ته QR کلید — پرته له هغه کارت يې د سکینر وړ نه دی.
+    await CardRepository(db).backfillQrSecrets();
     _server = LocalServer(
       ApiDeps.of(db, schoolName: () => _schoolName),
     );

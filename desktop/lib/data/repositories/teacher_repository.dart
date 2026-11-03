@@ -1,6 +1,7 @@
 import 'package:drift/drift.dart';
 
 import '../../core/utils/numerals.dart';
+import '../../core/utils/qr_token.dart';
 import '../db/database.dart';
 import 'student_repository.dart' show Paged;
 
@@ -467,8 +468,13 @@ ORDER BY sub.name, g.level, sec.name
     required int byUserId,
     required String byUserName,
   }) {
+    // **هر کس خپل QR کلید اخلي** — پرته له هغه، کارت يې QR نه لري او
+    // د سکینر حاضري ورته ناممکنه ده. (پخوا یوازې شاګردانو کلید اخیست.)
+    final withKey = teacher.qrSecret.present
+        ? teacher
+        : teacher.copyWith(qrSecret: Value(QrToken.newSchoolKey()));
     return db.transaction(() async {
-      final id = await db.into(db.teachers).insert(teacher);
+      final id = await db.into(db.teachers).insert(withKey);
       await db
           .into(db.auditLogs)
           .insert(

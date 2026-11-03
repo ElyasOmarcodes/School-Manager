@@ -425,7 +425,9 @@ class _PeopleReportPageState extends State<PeopleReportPage> {
               : t == null || t.isEmpty
               ? EmptyState(
                   icon: Icons.summarize_rounded,
-                  text: t?.subtitle ?? 'هېڅ معلومات نشته.',
+                  text: t == null
+                      ? 'هېڅ معلومات نشته.'
+                      : S.of(context).locale.num(t.subtitle),
                 )
               : ReportTableView(table: t, accent: _accent),
         ),

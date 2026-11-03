@@ -1,9 +1,11 @@
 import 'dart:io';
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
 import '../../core/l10n/strings.dart';
+import '../../core/utils/calendars.dart';
 import '../../core/utils/numerals.dart';
 import 'card_layout.dart';
 
@@ -26,6 +28,15 @@ class CardValues {
   final DateTime? expiresOn;
   final String qrPayload;
 
+  // ── د شا مخ او د معلوماتو جدول ─────────────────────────
+  final String schoolAddress;
+  final String? schoolPhone;
+
+  /// د صادرېدو نېټه — د چاپ ورځ. (کارت د چاپ پر مهال زېږېږي.)
+  final DateTime? issuedOn;
+  final DateTime? birthDate;
+  final String? bloodGroup;
+
   const CardValues({
     required this.schoolName,
     required this.fullName,
@@ -39,34 +50,55 @@ class CardValues {
     this.logoPath,
     this.expiresOn,
     this.qrPayload = '',
+    this.schoolAddress = '',
+    this.schoolPhone,
+    this.issuedOn,
+    this.birthDate,
+    this.bloodGroup,
   });
 
   /// **کارت باطل شوی؟** د دروازې ساتونکي لپاره یوه ساده پوښتنه.
-  bool expiredAt(DateTime now) =>
-      expiresOn != null && now.isAfter(expiresOn!);
+  bool expiredAt(DateTime now) => expiresOn != null && now.isAfter(expiresOn!);
 
-  String textFor(CardFieldKind kind, AppLocale locale, {String? staticText}) =>
-      switch (kind) {
-        CardFieldKind.schoolName => schoolName,
-        CardFieldKind.fullName => fullName,
-        CardFieldKind.fatherName => fatherName.isEmpty
-            ? ''
-            : 'ولد $fatherName',
-        CardFieldKind.idNo => locale.num(idNo),
-        CardFieldKind.className => className,
-        CardFieldKind.jobTitle => jobTitle,
-        CardFieldKind.year => locale.num(yearLabel),
-        CardFieldKind.phone => phone == null ? '' : locale.num(phone!),
-        CardFieldKind.expiry => expiresOn == null
-            ? ''
-            : 'تر ${locale.num(_iso(expiresOn!))} پورې',
-        CardFieldKind.text => staticText ?? '',
-        _ => '',
-      };
-
-  static String _iso(DateTime t) =>
-      '${t.year}-${t.month.toString().padLeft(2, '0')}'
-      '-${t.day.toString().padLeft(2, '0')}';
+  /// د یوې ساحې متن.
+  ///
+  /// [labelled]: که ساحه خپله نښه ولري («تلیفون: …»)، ارزښت پرته له
+  /// مختاړي راځي — «ولد احمد» به د «د پلار نوم:» تر څنګ دوه ځله ووايي.
+  String textFor(
+    CardFieldKind kind,
+    AppLocale locale, {
+    String? staticText,
+    bool labelled = false,
+  }) => switch (kind) {
+    CardFieldKind.schoolName => schoolName,
+    CardFieldKind.fullName => fullName,
+    CardFieldKind.fatherName =>
+      fatherName.isEmpty ? '' : (labelled ? fatherName : 'ولد $fatherName'),
+    CardFieldKind.idNo => locale.num(idNo),
+    CardFieldKind.className => className,
+    CardFieldKind.jobTitle => jobTitle,
+    CardFieldKind.year => locale.num(yearLabel),
+    CardFieldKind.phone => phone == null ? '' : locale.num(phone!),
+    CardFieldKind.expiry =>
+      expiresOn == null
+          ? ''
+          : (labelled
+                ? locale.num(calendarDate(expiresOn!))
+                : 'تر ${locale.num(calendarDate(expiresOn!))} پورې'),
+    CardFieldKind.address => schoolAddress,
+    CardFieldKind.schoolPhone =>
+      schoolPhone == null ? '' : locale.num(schoolPhone!),
+    CardFieldKind.issued =>
+      issuedOn == null ? '' : locale.num(calendarDate(issuedOn!)),
+    CardFieldKind.birthDate =>
+      birthDate == null ? '' : locale.num(calendarDate(birthDate!)),
+    // **«O+» نه «+O».** په RTL کرښه کې د پای «+» کیڼ خوا ته اوړي؛
+    // یوه نالیدونکې LTR نښه (U+200E) يې په خپل ځای ساتي.
+    CardFieldKind.bloodGroup =>
+      (bloodGroup == null || bloodGroup!.isEmpty) ? '' : '${bloodGroup!}\u200E',
+    CardFieldKind.text || CardFieldKind.signature => staticText ?? '',
+    _ => '',
+  };
 }
 
 /// **یو کارت رسموي — له ډیزاینه، نه له ټینګ کوډه.**
@@ -104,29 +136,38 @@ class CardCanvas extends StatelessWidget {
   Widget build(BuildContext context) {
     final height = width / aspect;
 
-    return Container(
-      width: width,
-      height: height,
-      clipBehavior: Clip.antiAlias,
-      decoration: BoxDecoration(
-        color: Color(layout.background),
-        borderRadius: BorderRadius.circular(layout.cornerRadius * height),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.13),
-            blurRadius: 0.09 * height,
-            offset: Offset(0, 0.03 * height),
-          ),
-        ],
-      ),
-      child: Stack(
-        children: [
-          ..._background(width, height),
-          ..._band(width, height),
-          for (var i = 0; i < layout.fields.length; i++)
-            if (layout.fields[i].visible)
-              _positioned(context, layout.fields[i], i, width, height),
-        ],
+    // **کارت تل RTL دی** — حتی که پروګرام په انګلیسي وي. د کارت
+    // متن پښتو دی او ساحې له ښي خوا ایښودل شوې.
+    return Directionality(
+      textDirection: TextDirection.rtl,
+      child: Container(
+        width: width,
+        height: height,
+        clipBehavior: Clip.antiAlias,
+        decoration: BoxDecoration(
+          color: Color(layout.background),
+          borderRadius: BorderRadius.circular(layout.cornerRadius * height),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.13),
+              blurRadius: 0.09 * height,
+              offset: Offset(0, 0.03 * height),
+            ),
+          ],
+        ),
+        child: Stack(
+          children: [
+            ..._background(width, height),
+            ..._band(width, height),
+            if (layout.shapes.isNotEmpty)
+              Positioned.fill(
+                child: CustomPaint(painter: CardShapesPainter(layout.shapes)),
+              ),
+            for (var i = 0; i < layout.fields.length; i++)
+              if (layout.fields[i].visible)
+                ..._positioned(context, layout.fields[i], i, width, height),
+          ],
+        ),
       ),
     );
   }
@@ -173,9 +214,9 @@ class CardCanvas extends StatelessWidget {
     final gradient = LinearGradient(
       colors: [
         Color(layout.bandColor),
-        Color(layout.bandColor2 ?? layout.bandColor).withValues(
-          alpha: layout.bandColor2 == null ? 0.82 : 1.0,
-        ),
+        Color(
+          layout.bandColor2 ?? layout.bandColor,
+        ).withValues(alpha: layout.bandColor2 == null ? 0.82 : 1.0),
       ],
       begin: Alignment.centerRight,
       end: Alignment.centerLeft,
@@ -210,7 +251,21 @@ class CardCanvas extends StatelessWidget {
     ];
   }
 
-  Widget _positioned(
+  Widget _guide(Widget child, bool selected) => showGuides
+      ? Container(
+          decoration: BoxDecoration(
+            border: Border.all(
+              color: selected
+                  ? const Color(0xFF4C5FD5)
+                  : const Color(0x334C5FD5),
+              width: selected ? 1.6 : 0.8,
+            ),
+          ),
+          child: child,
+        )
+      : child;
+
+  List<Widget> _positioned(
     BuildContext context,
     CardField f,
     int index,
@@ -218,34 +273,93 @@ class CardCanvas extends StatelessWidget {
     double h,
   ) {
     final selected = selectedIndex == index;
-    final child = _content(f, w, h);
+    final boxW = fieldWidth(f, w);
 
-    // **ځای د ښي خوا څخه** — کارت RTL دی، نو `x = 0` ښي څنډه ده.
-    return Positioned(
-      right: f.x * w,
-      top: f.y * h,
-      width: fieldWidth(f, w),
-      height: f.kind.isBox ? fieldHeight(f, h) : null,
-      child: showGuides
-          ? Container(
-              decoration: BoxDecoration(
-                border: Border.all(
-                  color: selected
-                      ? const Color(0xFF4C5FD5)
-                      : const Color(0x334C5FD5),
-                  width: selected ? 1.6 : 0.8,
+    // **«نښه: ارزښت» کرښه دوه ځایه ایښودل کېږي** — نښه ښي خوا، ارزښت
+    // ورپسې. هماغه حساب په چاپ کې هم دی، نو ستنې سره برابرې پاتې کېږي.
+    if ((f.label ?? '').isNotEmpty && !f.kind.isBox) {
+      final value = values.textFor(
+        f.kind,
+        locale,
+        staticText: f.text,
+        labelled: true,
+      );
+      final lw = (f.labelW * w).clamp(0.0, boxW);
+      final style = _style(f, h);
+      return [
+        Positioned(
+          right: f.x * w,
+          top: f.y * h,
+          width: boxW,
+          child: _guide(
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SizedBox(
+                  width: lw,
+                  child: Text(
+                    f.label!,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: style.copyWith(
+                      color: Color(f.labelColor),
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
                 ),
-              ),
-              child: child,
-            )
-          : child,
-    );
+                Expanded(
+                  child: Text(
+                    value.isEmpty ? '—' : value,
+                    maxLines: f.maxLines,
+                    overflow: TextOverflow.ellipsis,
+                    style: style,
+                  ),
+                ),
+              ],
+            ),
+            selected,
+          ),
+        ),
+      ];
+    }
+
+    // ── ځای د ښي خوا څخه — کارت RTL دی، نو `x = 0` ښي څنډه ده.
+    return [
+      Positioned(
+        right: f.x * w,
+        top: f.y * h,
+        width: boxW,
+        height: f.kind.isBox ? fieldHeight(f, h) : null,
+        child: _guide(_content(f, w, h), selected),
+      ),
+    ];
+  }
+
+  TextStyle _style(CardField f, double h) => TextStyle(
+    fontSize: f.fontScale * h,
+    fontWeight: f.bold ? FontWeight.w800 : FontWeight.w500,
+    color: Color(f.color),
+    height: 1.25,
+  );
+
+  /// د بکس ګردوالی — د لنډې غاړې په نسبت.
+  static double boxRadius(CardField f, double bw, double bh, double fallback) {
+    if (f.radius < 0) return fallback;
+    final side = bw < bh ? bw : bh;
+    return f.radius.clamp(0.0, 0.5) * side;
   }
 
   Widget _content(CardField f, double w, double h) {
+    final bw = fieldWidth(f, w);
+    final bh = f.kind.isBox ? fieldHeight(f, h) : 0.0;
     switch (f.kind) {
       case CardFieldKind.box:
-        return DecoratedBox(decoration: BoxDecoration(color: Color(f.color)));
+        return DecoratedBox(
+          decoration: BoxDecoration(
+            color: Color(f.color),
+            borderRadius: BorderRadius.circular(boxRadius(f, bw, bh, 0)),
+          ),
+        );
 
       case CardFieldKind.qr:
         // تش payload یعنې کلید نشته — یو خالي چوکاټ ښیو، نه یو
@@ -253,6 +367,8 @@ class CardCanvas extends StatelessWidget {
         if (values.qrPayload.isEmpty) {
           return DecoratedBox(
             decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(0.015 * h),
               border: Border.all(color: const Color(0x33000000)),
             ),
             child: const Center(
@@ -270,7 +386,9 @@ class CardCanvas extends StatelessWidget {
               padding: EdgeInsets.all(0.02 * h),
               decoration: BoxDecoration(
                 color: Colors.white,
-                borderRadius: BorderRadius.circular(0.015 * h),
+                borderRadius: BorderRadius.circular(
+                  boxRadius(f, bw, bh, 0.015 * h),
+                ),
               ),
               child: QrImageView(
                 data: values.qrPayload,
@@ -294,38 +412,140 @@ class CardCanvas extends StatelessWidget {
         return _Image(
           path: values.photoPath,
           fallback: Icons.person_rounded,
-          radius: 0.05 * h,
+          radius: boxRadius(f, bw, bh, 0.05 * h),
+          borderColor: f.borderColor,
+          borderWidth: f.borderWidth * h,
         );
 
       case CardFieldKind.logo:
         return _Image(
           path: values.logoPath,
           fallback: Icons.account_balance_rounded,
-          radius: 0,
+          radius: boxRadius(f, bw, bh, 0),
           fit: BoxFit.contain,
+          tint: f.color,
+          transparent: true,
+          // **څه چې ښکاري، هغه چاپېږي.** که لوګو نه وي، چاپ تش ځای
+          // پرېږدي — نو پرده هم. نښه یوازې په ډیزاینر کې ښکاري.
+          placeholder: showGuides,
+          borderColor: f.borderColor,
+          borderWidth: f.borderWidth * h,
+        );
+
+      case CardFieldKind.signature:
+        // **د لاسلیک ځای** — یوه کرښه او لاندې يې نوم. چاپ شوی کارت
+        // په قلم لاسلیک کېږي؛ ډیزاین یوازې ځای ورته پرېږدي.
+        final style = _style(f, h);
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            SizedBox(height: 0.035 * h),
+            Container(height: 0.0035 * h, color: Color(f.color)),
+            SizedBox(height: 0.006 * h),
+            Text(
+              f.text ?? 'لاسلیک',
+              textAlign: TextAlign.center,
+              maxLines: 1,
+              style: style,
+            ),
+          ],
         );
 
       default:
         final text = values.textFor(f.kind, locale, staticText: f.text);
         if (text.isEmpty) return const SizedBox.shrink();
-        return Text(
+        final align = switch (f.align) {
+          'center' => TextAlign.center,
+          'end' => TextAlign.end,
+          _ => TextAlign.start,
+        };
+        final label = Text(
           text,
-          maxLines: 1,
+          maxLines: f.maxLines,
           overflow: TextOverflow.ellipsis,
-          textAlign: switch (f.align) {
-            'center' => TextAlign.center,
-            'end' => TextAlign.end,
-            _ => TextAlign.start,
+          textAlign: align,
+          style: _style(f, h),
+        );
+        if (f.fill == null) return label;
+        // **ګولۍ (pill)** — متن پر یوه ګرده رنګه شالید.
+        return Align(
+          alignment: switch (f.align) {
+            'center' => Alignment.center,
+            'end' => AlignmentDirectional.centerEnd,
+            _ => AlignmentDirectional.centerStart,
           },
-          style: TextStyle(
-            fontSize: f.fontScale * h,
-            fontWeight: f.bold ? FontWeight.w800 : FontWeight.w500,
-            color: Color(f.color),
-            height: 1.15,
+          child: Container(
+            padding: EdgeInsets.symmetric(
+              horizontal: f.fontScale * h * 0.9,
+              vertical: f.fontScale * h * 0.28,
+            ),
+            decoration: BoxDecoration(
+              color: Color(f.fill!),
+              borderRadius: BorderRadius.circular(f.fontScale * h),
+            ),
+            child: Text(
+              text,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: _style(f, h),
+            ),
           ),
         );
     }
   }
+}
+
+/// **د بڼو رسمول** — څپې، منحني سرلیکونه، دایرې.
+class CardShapesPainter extends CustomPainter {
+  final List<CardShape> shapes;
+  const CardShapesPainter(this.shapes);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width;
+    final h = size.height;
+    for (final s in shapes) {
+      final paint = Paint()..isAntiAlias = true;
+      if (s.color2 != null) {
+        paint.shader = ui.Gradient.linear(
+          Offset(s.gx1 * w, s.gy1 * h),
+          Offset(s.gx2 * w, s.gy2 * h),
+          [
+            Color(s.color).withValues(alpha: Color(s.color).a * s.opacity),
+            Color(s.color2!).withValues(alpha: Color(s.color2!).a * s.opacity),
+          ],
+        );
+      } else {
+        paint.color = Color(
+          s.color,
+        ).withValues(alpha: Color(s.color).a * s.opacity);
+      }
+      if (s.stroke > 0) {
+        paint
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = s.stroke * h;
+      }
+
+      if (s.kind == 'ellipse') {
+        canvas.drawOval(
+          Rect.fromLTWH(s.x * w, s.y * h, s.w * w, s.h * h),
+          paint,
+        );
+        continue;
+      }
+      if (s.points.length < 4) continue;
+      final path = Path()..moveTo(s.points[0] * w, s.points[1] * h);
+      for (var k = 2; k + 1 < s.points.length; k += 2) {
+        path.lineTo(s.points[k] * w, s.points[k + 1] * h);
+      }
+      if (s.stroke <= 0) path.close();
+      canvas.drawPath(path, paint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(CardShapesPainter old) => old.shapes != shapes;
 }
 
 class _Image extends StatelessWidget {
@@ -333,12 +553,22 @@ class _Image extends StatelessWidget {
   final IconData fallback;
   final double radius;
   final BoxFit fit;
+  final int? tint;
+  final bool transparent;
+  final int? borderColor;
+  final double borderWidth;
+  final bool placeholder;
 
   const _Image({
     required this.path,
     required this.fallback,
     required this.radius,
     this.fit = BoxFit.cover,
+    this.tint,
+    this.transparent = false,
+    this.borderColor,
+    this.borderWidth = 0,
+    this.placeholder = true,
   });
 
   @override
@@ -348,27 +578,43 @@ class _Image extends StatelessWidget {
     // شاګرد انځور ښايي یوه USB کې و چې اوس نه شته.
     final file = p == null || p.isEmpty ? null : File(p);
     final ok = file != null && file.existsSync();
+    if (!ok && !placeholder) return const SizedBox.shrink();
+    final iconColor = tint == null
+        ? const Color(0x55000000)
+        : Color(tint!).withValues(alpha: 0.85);
 
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(radius),
-      child: Container(
-        color: const Color(0x11000000),
-        child: ok
-            ? Image.file(
-                file,
-                fit: fit,
-                errorBuilder: (_, _, _) =>
-                    Center(child: Icon(fallback, color: const Color(0x44000000))),
-              )
-            : LayoutBuilder(
-                builder: (context, c) => Center(
-                  child: Icon(
-                    fallback,
-                    size: c.maxHeight * 0.45,
-                    color: const Color(0x33000000),
+    return Container(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(radius),
+        border: borderColor != null && borderWidth > 0
+            ? Border.all(color: Color(borderColor!), width: borderWidth)
+            : null,
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(
+          (radius - borderWidth).clamp(0.0, double.infinity),
+        ),
+        child: Container(
+          color: transparent ? null : const Color(0xFFE9ECF2),
+          child: ok
+              ? Image.file(
+                  file,
+                  fit: fit,
+                  width: double.infinity,
+                  height: double.infinity,
+                  errorBuilder: (_, _, _) =>
+                      Center(child: Icon(fallback, color: iconColor)),
+                )
+              : LayoutBuilder(
+                  builder: (context, c) => Center(
+                    child: Icon(
+                      fallback,
+                      size: c.maxHeight * (transparent ? 0.8 : 0.55),
+                      color: transparent ? iconColor : const Color(0xFFB5BCC9),
+                    ),
                   ),
                 ),
-              ),
+        ),
       ),
     );
   }

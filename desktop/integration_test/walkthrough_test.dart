@@ -22,6 +22,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:school_manager/app.dart';
 import 'package:school_manager/core/config/app_config.dart';
+import 'package:school_manager/data/db/database.dart';
 import 'package:school_manager/features/shell/sidebar.dart';
 import 'package:window_manager/window_manager.dart';
 
@@ -49,6 +50,7 @@ void main() {
       // ── یوه پاکه کاپي، چې اصلي ډیمو خراب نه شي ──────────────
       final dbCopy = File('${out.path}/school.db');
       File(_db).copySync(dbCopy.path);
+      await _prepareImages(dbCopy.path);
 
       await windowManager.ensureInitialized();
       await windowManager.setSize(const Size(1440, 900));
@@ -291,5 +293,39 @@ class Walker {
       r.ok = false;
       r.notes.add('✗ $what');
     }
+  }
+}
+
+/// **ریښتیني انځورونه او لوګو** — چې کارتونه په اصلي پروګرام کې له
+/// انځور سره وکتل شي (د ډیمو ډیټابیس انځورونه نه لري).
+Future<void> _prepareImages(String path) async {
+  final photo = File('test/fixtures/sample_photo.png').absolute.path;
+  final logo = File('test/fixtures/sample_logo.png').absolute.path;
+  final db = AppDatabase.atPath(path);
+  try {
+    await db.customStatement(
+      'UPDATE schools SET logo_path = ?, '
+      "address = COALESCE(address, 'کابل، د خیرخانې مېنه، دریمه برخه'), "
+      "phone = COALESCE(phone, '0788123456')",
+      [logo],
+    );
+    await db.customStatement(
+      'UPDATE students SET photo_path = ?, blood_group = '
+      "CASE id % 4 WHEN 0 THEN 'O+' WHEN 1 THEN 'A+' WHEN 2 THEN 'B-' "
+      "ELSE 'AB+' END WHERE id IN (SELECT id FROM students ORDER BY id LIMIT 12)",
+      [photo],
+    );
+    await db.customStatement(
+      'UPDATE teachers SET photo_path = ? '
+      'WHERE id IN (SELECT id FROM teachers ORDER BY id LIMIT 6)',
+      [photo],
+    );
+    await db.customStatement(
+      'UPDATE staff_members SET photo_path = ? '
+      'WHERE id IN (SELECT id FROM staff_members ORDER BY id LIMIT 4)',
+      [photo],
+    );
+  } finally {
+    await db.close();
   }
 }

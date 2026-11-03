@@ -47,7 +47,7 @@ class ReportTableView extends StatelessWidget {
             const SizedBox(height: 14),
           ],
           Text(
-            table.subtitle,
+            locale.num(table.subtitle),
             style: TextStyle(fontSize: 12, color: p.muted),
           ),
           const SizedBox(height: 10),

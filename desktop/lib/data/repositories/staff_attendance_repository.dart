@@ -1,6 +1,7 @@
 import 'package:drift/drift.dart';
 
 import '../../core/utils/numerals.dart';
+import '../../core/utils/qr_token.dart';
 import '../db/database.dart';
 import 'attendance_repository.dart' show AttendanceRules, dateOnly;
 
@@ -145,6 +146,22 @@ ORDER BY full_name
   Future<Personnel?> findByInput(String input) async {
     final text = Numerals.toLatin(input.trim());
     if (text.isEmpty) return null;
+
+    // **لاسلیک شوی کارت (QR).** پخوا دلته یوازې خام کارمند نمبر منل
+    // کېده — نو د استاد د کارت QR («SM1.T-0001.1.…») هېڅکله نه پېژندل
+    // کېده. اوس لاسلیک او د کارت نسخه دواړه تاییدېږي؛ جعلي یا باطل
+    // شوی کارت هېڅ کس نه راګرځوي.
+    if (QrToken.looksLikeToken(text)) {
+      final parts = text.split('.');
+      if (parts.length != 4) return null;
+      final person = await findByInput(parts[1]);
+      if (person == null || person.employeeNo != parts[1]) return null;
+      final secret = person.qrSecret;
+      if (secret == null || secret.isEmpty) return null;
+      final scan = QrToken.decode(text, secret);
+      if (scan == null || scan.cardVersion != person.cardVersion) return null;
+      return person;
+    }
 
     for (final kind in const ['teacher', 'staff']) {
       final table = kind == 'teacher' ? 'teachers' : 'staff_members';

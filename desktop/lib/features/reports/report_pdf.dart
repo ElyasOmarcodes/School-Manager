@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import 'package:printing/printing.dart';
 
+import '../../core/utils/numerals.dart';
 import '../../core/utils/pdf_kit.dart';
 import '../../data/repositories/report_repository.dart';
 
@@ -25,16 +26,24 @@ Future<Uint8List> buildReportPdf({
   // **د ګډ PDF بنسټ له لارې** — نو هر صادرات یو شان ښکاري او هېڅ
   // ستنه له پاڼې بهر نه پاتې کېږي: پلنوالی د پاڼې برخې دي، نه
   // ثابت پکسلونه، او هره خانه راټولېږي.
+  //
+  // **شمېرې ختیځې — لکه په پرده کې.** ډیټا لاتیني ده (د لټون او CSV
+  // لپاره)، خو چاپ ښودنه ده: «۱۴۰۵/۰۲/۳۱»، نه «1405/02/31».
+  String e(String v) => Numerals.toEastern(v);
   return buildPdfDocument(
     schoolName: schoolName,
     title: table.title,
-    subtitle: table.subtitle,
+    subtitle: e(table.subtitle),
     format: pageFor(table.columns.length),
     body: (c) => [
       pdfTable(
         columns: table.columns,
-        rows: table.rows,
-        totals: table.totals,
+        rows: [
+          for (final r in table.rows) [for (final v in r) e(v)],
+        ],
+        totals: table.totals.isEmpty
+            ? null
+            : [for (final v in table.totals) e(v)],
         // لومړۍ ستنه معمولاً نوم دی — ورته لږ ډېر ځای.
         weights: const {0: 1.6},
         numericColumns: [

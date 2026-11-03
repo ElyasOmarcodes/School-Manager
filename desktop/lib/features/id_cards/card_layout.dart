@@ -2,6 +2,8 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 
+export 'card_templates.dart';
+
 /// **د کارت یوه برخه** — یوه ساحه، یو انځور، یا یو ثابت متن.
 ///
 /// **ولې یو ثابت لیست، نه یو آزاد جوړښت؟** ځکه چې هره برخه باید د
@@ -22,7 +24,14 @@ enum CardFieldKind {
   phone,
   qr,
   text,
-  box;
+  box,
+  // ── د نوي ډیزاینونو ساحې (د JSON د زړو کینډیو لپاره وروسته زیاتې شوې) ──
+  address,
+  schoolPhone,
+  issued,
+  birthDate,
+  bloodGroup,
+  signature;
 
   String get label => switch (this) {
     CardFieldKind.schoolName => 'د ښوونځي نوم',
@@ -39,6 +48,12 @@ enum CardFieldKind {
     CardFieldKind.qr => 'QR کوډ',
     CardFieldKind.text => 'ثابت متن',
     CardFieldKind.box => 'رنګه څلورضلعی',
+    CardFieldKind.address => 'د ښوونځي پته',
+    CardFieldKind.schoolPhone => 'د ښوونځي تلیفون',
+    CardFieldKind.issued => 'د صادرېدو نېټه',
+    CardFieldKind.birthDate => 'د زېږېدو نېټه',
+    CardFieldKind.bloodGroup => 'د وینې ګروپ',
+    CardFieldKind.signature => 'لاسلیک',
   };
 
   IconData get icon => switch (this) {
@@ -56,6 +71,12 @@ enum CardFieldKind {
     CardFieldKind.qr => Icons.qr_code_2_rounded,
     CardFieldKind.text => Icons.title_rounded,
     CardFieldKind.box => Icons.rectangle_rounded,
+    CardFieldKind.address => Icons.location_on_rounded,
+    CardFieldKind.schoolPhone => Icons.call_rounded,
+    CardFieldKind.issued => Icons.event_available_rounded,
+    CardFieldKind.birthDate => Icons.cake_rounded,
+    CardFieldKind.bloodGroup => Icons.bloodtype_rounded,
+    CardFieldKind.signature => Icons.draw_rounded,
   };
 
   /// انځور، QR او څلورضلعی اندازه لري؛ متن يې له فونټه اخلي.
@@ -95,6 +116,27 @@ class CardField {
   final String? text;
   final bool visible;
 
+  /// **د کونج ګردوالی** — د بکس د لنډې غاړې په نسبت (۰..۰.۵).
+  /// `0.5` یعنې بشپړه دایره (د انځور ګرد چوکاټ). منفي = تلواله.
+  final double radius;
+
+  /// د بکس څنډه — رنګ او پنډوالی (د کارت د لوړوالي په نسبت).
+  final int? borderColor;
+  final double borderWidth;
+
+  /// **یوه «نښه: ارزښت» کرښه.** که ورکړل شي، ښي خوا ته نښه (لکه
+  /// «تلیفون») او ورپسې ارزښت راځي — لکه د مسلکي کارتونو د معلوماتو
+  /// جدول. [labelW] د نښې برخه ده، د کارت د پلنوالي په نسبت.
+  final String? label;
+  final double labelW;
+  final int labelColor;
+
+  /// د متن شاته رنګه «ګولۍ» (pill) — لکه د ټولګي یا دندې نښه.
+  final int? fill;
+
+  /// څو کرښې — د پتې او شرطونو لپاره.
+  final int maxLines;
+
   const CardField({
     required this.kind,
     required this.x,
@@ -107,6 +149,14 @@ class CardField {
     this.align = 'start',
     this.text,
     this.visible = true,
+    this.radius = -1,
+    this.borderColor,
+    this.borderWidth = 0,
+    this.label,
+    this.labelW = 0.3,
+    this.labelColor = 0xFF667085,
+    this.fill,
+    this.maxLines = 1,
   });
 
   CardField copyWith({
@@ -120,8 +170,24 @@ class CardField {
     String? align,
     String? text,
     bool? visible,
+    double? radius,
+    int? borderColor,
+    double? borderWidth,
+    String? label,
+    double? labelW,
+    int? labelColor,
+    int? fill,
+    int? maxLines,
   }) => CardField(
     kind: kind,
+    radius: radius ?? this.radius,
+    borderColor: borderColor ?? this.borderColor,
+    borderWidth: borderWidth ?? this.borderWidth,
+    label: label ?? this.label,
+    labelW: labelW ?? this.labelW,
+    labelColor: labelColor ?? this.labelColor,
+    fill: fill ?? this.fill,
+    maxLines: maxLines ?? this.maxLines,
     x: x ?? this.x,
     y: y ?? this.y,
     w: w ?? this.w,
@@ -146,6 +212,14 @@ class CardField {
     'a': align,
     if (text != null) 't': text,
     'v': visible,
+    if (radius >= 0) 'r': radius,
+    if (borderColor != null) 'bc': borderColor,
+    if (borderWidth > 0) 'bw': borderWidth,
+    if (label != null) 'l': label,
+    if (label != null) 'lw': labelW,
+    if (label != null) 'lc': labelColor,
+    if (fill != null) 'fill': fill,
+    if (maxLines != 1) 'ml': maxLines,
   };
 
   static CardField fromJson(Map<String, Object?> j) => CardField(
@@ -163,7 +237,185 @@ class CardField {
     align: j['a'] as String? ?? 'start',
     text: j['t'] as String?,
     visible: j['v'] as bool? ?? true,
+    radius: (j['r'] as num?)?.toDouble() ?? -1,
+    borderColor: (j['bc'] as num?)?.toInt(),
+    borderWidth: (j['bw'] as num?)?.toDouble() ?? 0,
+    label: j['l'] as String?,
+    labelW: (j['lw'] as num?)?.toDouble() ?? 0.3,
+    labelColor: (j['lc'] as num?)?.toInt() ?? 0xFF667085,
+    fill: (j['fill'] as num?)?.toInt(),
+    maxLines: (j['ml'] as num?)?.toInt() ?? 1,
   );
+}
+
+/// **یوه ښکلا‌یي بڼه — څپه، منحني سرلیک، دایره، کونج‌پټه.**
+///
+/// **ولې یو جلا ډول، نه یوه ساحه؟** ځکه چې بڼې هېڅ ارزښت نه لري —
+/// نه نوم، نه نمبر. دوی د کارت «جوړښت» دي: هغه منحني سرلیک چې یو
+/// کارت له ساده څلورضلعي څخه مسلکي کوي. ساحې د دوی پر سر راځي.
+///
+/// **همغږي:** پرده يې په `CustomPainter` او چاپ يې په SVG رسموي —
+/// دواړه له همدې یوې شمېرو، نو مخکتنه او چاپ یو شان دي.
+///
+/// همغږۍ (coordinates) له **کیڼې پورتنۍ** څنډې دي (۰..۱) — بڼې
+/// متن نه لري، نو د RTL اړونې ته اړتیا نه لري.
+class CardShape {
+  /// `poly` | `ellipse`
+  final String kind;
+
+  /// د `poly` ټکي — x1, y1, x2, y2, … (د کارت په نسبت).
+  final List<double> points;
+
+  /// د `ellipse` چوکاټ.
+  final double x;
+  final double y;
+  final double w;
+  final double h;
+
+  final int color;
+
+  /// که ورکړل شي، ګرادیانت له [color] څخه تر [color2] — له
+  /// (gx1, gy1) څخه تر (gx2, gy2)، د کارت په نسبت.
+  final int? color2;
+  final double gx1;
+  final double gy1;
+  final double gx2;
+  final double gy2;
+
+  final double opacity;
+
+  /// `0` = ډک؛ تر صفر زیات = یوازې څنډه (د کارت د لوړوالي په نسبت).
+  final double stroke;
+
+  const CardShape.poly(
+    this.points, {
+    required this.color,
+    this.color2,
+    this.gx1 = 0.5,
+    this.gy1 = 0,
+    this.gx2 = 0.5,
+    this.gy2 = 1,
+    this.opacity = 1,
+    this.stroke = 0,
+  }) : kind = 'poly',
+       x = 0,
+       y = 0,
+       w = 0,
+       h = 0;
+
+  const CardShape.ellipse({
+    required this.x,
+    required this.y,
+    required this.w,
+    required this.h,
+    required this.color,
+    this.color2,
+    this.gx1 = 0.5,
+    this.gy1 = 0,
+    this.gx2 = 0.5,
+    this.gy2 = 1,
+    this.opacity = 1,
+    this.stroke = 0,
+  }) : kind = 'ellipse',
+       points = const [];
+
+  Map<String, Object?> toJson() => {
+    'k': kind,
+    if (kind == 'poly') 'p': points,
+    if (kind == 'ellipse') ...{'x': x, 'y': y, 'w': w, 'h': h},
+    'c': color,
+    if (color2 != null) ...{
+      'c2': color2,
+      'g': [gx1, gy1, gx2, gy2],
+    },
+    if (opacity != 1) 'o': opacity,
+    if (stroke > 0) 's': stroke,
+  };
+
+  static CardShape fromJson(Map<String, Object?> j) {
+    final g = (j['g'] as List?)?.map((e) => (e as num).toDouble()).toList();
+    final color = (j['c'] as num?)?.toInt() ?? 0xFF000000;
+    final color2 = (j['c2'] as num?)?.toInt();
+    final opacity = (j['o'] as num?)?.toDouble() ?? 1;
+    final stroke = (j['s'] as num?)?.toDouble() ?? 0;
+    if (j['k'] == 'ellipse') {
+      return CardShape.ellipse(
+        x: (j['x'] as num?)?.toDouble() ?? 0,
+        y: (j['y'] as num?)?.toDouble() ?? 0,
+        w: (j['w'] as num?)?.toDouble() ?? 0,
+        h: (j['h'] as num?)?.toDouble() ?? 0,
+        color: color,
+        color2: color2,
+        gx1: g?[0] ?? 0.5,
+        gy1: g?[1] ?? 0,
+        gx2: g?[2] ?? 0.5,
+        gy2: g?[3] ?? 1,
+        opacity: opacity,
+        stroke: stroke,
+      );
+    }
+    return CardShape.poly(
+      [for (final v in (j['p'] as List? ?? const [])) (v as num).toDouble()],
+      color: color,
+      color2: color2,
+      gx1: g?[0] ?? 0.5,
+      gy1: g?[1] ?? 0,
+      gx2: g?[2] ?? 0.5,
+      gy2: g?[3] ?? 1,
+      opacity: opacity,
+      stroke: stroke,
+    );
+  }
+}
+
+/// **د بڼو SVG** — د PDF لپاره. په ټکو (pt) کې، د کارت اندازه.
+String shapesToSvg(List<CardShape> shapes, double w, double h) {
+  String hex(int c) => '#${(c & 0xFFFFFF).toRadixString(16).padLeft(6, '0')}';
+  double alpha(int c) => ((c >> 24) & 0xFF) / 255.0;
+  String n(double v) => v.toStringAsFixed(3);
+
+  final defs = StringBuffer();
+  final body = StringBuffer();
+  for (var i = 0; i < shapes.length; i++) {
+    final s = shapes[i];
+    var paint = hex(s.color);
+    var paintOpacity = alpha(s.color) * s.opacity;
+    if (s.color2 != null) {
+      defs.write(
+        '<linearGradient id="g$i" gradientUnits="userSpaceOnUse" '
+        'x1="${n(s.gx1 * w)}" y1="${n(s.gy1 * h)}" '
+        'x2="${n(s.gx2 * w)}" y2="${n(s.gy2 * h)}">'
+        '<stop offset="0" stop-color="${hex(s.color)}" '
+        'stop-opacity="${n(alpha(s.color))}"/>'
+        '<stop offset="1" stop-color="${hex(s.color2!)}" '
+        'stop-opacity="${n(alpha(s.color2!))}"/>'
+        '</linearGradient>',
+      );
+      paint = 'url(#g$i)';
+      paintOpacity = s.opacity;
+    }
+    final style = s.stroke > 0
+        ? 'fill="none" stroke="$paint" stroke-width="${n(s.stroke * h)}" '
+              'stroke-opacity="${n(paintOpacity)}"'
+        : 'fill="$paint" fill-opacity="${n(paintOpacity)}"';
+    if (s.kind == 'ellipse') {
+      body.write(
+        '<ellipse cx="${n((s.x + s.w / 2) * w)}" cy="${n((s.y + s.h / 2) * h)}" '
+        'rx="${n(s.w / 2 * w)}" ry="${n(s.h / 2 * h)}" $style/>',
+      );
+    } else if (s.points.length >= 4) {
+      final d = StringBuffer();
+      for (var k = 0; k + 1 < s.points.length; k += 2) {
+        d.write(k == 0 ? 'M' : 'L');
+        d.write('${n(s.points[k] * w)} ${n(s.points[k + 1] * h)} ');
+      }
+      if (s.stroke <= 0) d.write('Z');
+      body.write('<path d="$d" $style/>');
+    }
+  }
+  return '<svg xmlns="http://www.w3.org/2000/svg" '
+      'viewBox="0 0 ${n(w)} ${n(h)}" width="${n(w)}" height="${n(h)}">'
+      '<defs>$defs</defs>$body</svg>';
 }
 
 /// **د یوې ساحې پلنوالی** — د متن او بکس دواړو لپاره، یو ځای.
@@ -186,8 +438,7 @@ double fieldHeight(CardField f, double cardHeight) =>
 /// د اندازې د بدلولو لپاره پکار دی: یوه ساحه چې `w == 0` وي، خپل
 /// پلنوالی له ځایه اخلي — نو د کش کولو پیل باید هماغه شمېره وي، نه
 /// یو صفر چې ساحه به يې سمدستي وړه کړې وه.
-double fieldRatioW(CardField f) =>
-    f.w > 0 ? f.w : (f.kind.isBox ? 0.2 : 0.2);
+double fieldRatioW(CardField f) => f.w > 0 ? f.w : (f.kind.isBox ? 0.2 : 0.2);
 
 double fieldRatioH(CardField f) => f.h > 0 ? f.h : 0.2;
 
@@ -247,6 +498,12 @@ class CardLayout {
 
   final List<CardField> fields;
 
+  /// ښکلا‌یي بڼې — د شالید او ساحو تر منځ رسمېږي.
+  final List<CardShape> shapes;
+
+  /// **د کارت شا مخ.** که `null` وي، کارت یو مخیز دی.
+  final CardLayout? back;
+
   const CardLayout({
     this.background = 0xFFFFFFFF,
     this.bandColor = 0xFF4C5FD5,
@@ -260,7 +517,11 @@ class CardLayout {
     this.overlayColor = 0xFF000000,
     this.overlayOpacity = 0.0,
     this.fields = const [],
+    this.shapes = const [],
+    this.back,
   });
+
+  bool get hasBack => back != null;
 
   CardLayout copyWith({
     int? background,
@@ -275,9 +536,14 @@ class CardLayout {
     int? overlayColor,
     double? overlayOpacity,
     List<CardField>? fields,
+    List<CardShape>? shapes,
+    CardLayout? back,
     bool clearBackgroundImage = false,
     bool clearBandColor2 = false,
+    bool clearBack = false,
   }) => CardLayout(
+    shapes: shapes ?? this.shapes,
+    back: clearBack ? null : (back ?? this.back),
     background: background ?? this.background,
     bandColor: bandColor ?? this.bandColor,
     bandColor2: clearBandColor2 ? null : (bandColor2 ?? this.bandColor2),
@@ -294,7 +560,9 @@ class CardLayout {
     fields: fields ?? this.fields,
   );
 
-  String encode() => jsonEncode({
+  String encode() => jsonEncode(toJson());
+
+  Map<String, Object?> toJson() => {
     'bg': background,
     'band': bandColor,
     if (bandColor2 != null) 'band2': bandColor2,
@@ -307,7 +575,9 @@ class CardLayout {
     'overlay': overlayColor,
     'overlayOpacity': overlayOpacity,
     'fields': [for (final f in fields) f.toJson()],
-  });
+    if (shapes.isNotEmpty) 'shapes': [for (final x in shapes) x.toJson()],
+    if (back != null) 'back': back!.toJson(),
+  };
 
   /// **خراب JSON یو تش کارت جوړوي، نه یوه ماته پاڼه.**
   ///
@@ -317,8 +587,22 @@ class CardLayout {
   static CardLayout decode(String? source) {
     if (source == null || source.trim().isEmpty) return const CardLayout();
     try {
-      final j = jsonDecode(source) as Map<String, Object?>;
+      return fromJson(jsonDecode(source) as Map<String, Object?>);
+    } on Object {
+      return const CardLayout();
+    }
+  }
+
+  static CardLayout fromJson(Map<String, Object?> j) {
+    {
       return CardLayout(
+        shapes: [
+          for (final x in (j['shapes'] as List? ?? const []))
+            CardShape.fromJson(x as Map<String, Object?>),
+        ],
+        back: j['back'] is Map<String, Object?>
+            ? fromJson(j['back'] as Map<String, Object?>)
+            : null,
         background: (j['bg'] as num?)?.toInt() ?? 0xFFFFFFFF,
         bandColor: (j['band'] as num?)?.toInt() ?? 0xFF4C5FD5,
         bandColor2: (j['band2'] as num?)?.toInt(),
@@ -338,561 +622,9 @@ class CardLayout {
             CardField.fromJson(f as Map<String, Object?>),
         ],
       );
-    } on Object {
-      return const CardLayout();
     }
   }
 }
-
-// ═══════════════════════════════════════════════════════════
-//  تلوالې کینډۍ
-// ═══════════════════════════════════════════════════════════
-
-/// د یوې کینډۍ پېژندنه — نوم، اوریدونکي او ډیزاین.
-class BuiltInTemplate {
-  final String key;
-  final String name;
-
-  /// د بڼې لنډه تشریح — چې کارن پوه شي څه توپیر لري، نه یوازې نوم.
-  final String hint;
-
-  /// `student` | `teacher` | `staff`
-  final String audience;
-  final CardLayout layout;
-
-  /// **هره کینډۍ خپله اندازه لري.** یو عمودي ډیزاین په افقي کارت
-  /// کې معنا نه لري — نو اندازه د ډیزاین برخه ده، نه یوه جلا ټاکنه
-  /// چې کارن يې وروسته پخپله برابروي.
-  final double widthMm;
-  final double heightMm;
-
-  const BuiltInTemplate({
-    required this.key,
-    required this.name,
-    required this.audience,
-    required this.layout,
-    this.hint = '',
-    this.widthMm = cr80WidthMm,
-    this.heightMm = cr80HeightMm,
-  });
-
-  bool get isPortrait => heightMm > widthMm;
-}
-
-/// **درې ډلې، او هره یوه څو ریښتیني بېلې بڼې.**
-///
-/// **ولې «ریښتیني بېلې»؟** ځکه چې د یوه رنګ بدلول ډیزاین نه دی.
-/// دلته د هرې کینډۍ **جوړښت** بېل دی: چېرې انځور دی، چېرې کرښه ده،
-/// افقي ده که عمودي، QR لوی دی که کوچنی، متن ښي خوا دی که منځ.
-/// یو مدیر چې دوه يې څنګ په څنګ وویني، باید له یوه متره توپیر
-/// وپېژني — نه دا چې دوه رنګه ولولي.
-const int _ink = 0xFF1B1F2A;
-const int _white = 0xFFFFFFFF;
-const int _muted = 0xFF667085;
-
-/// ── جوړښت ۱: پورتنۍ کرښه، انځور ښي، متن منځ، QR کیڼ ──────────
-CardLayout _bandTop({
-  required int band,
-  required String caption,
-  required bool student,
-  int background = 0xFFFFFFFF,
-}) => CardLayout(
-  background: background,
-  bandColor: band,
-  bandHeight: 0.26,
-  fields: [
-    const CardField(
-      kind: CardFieldKind.schoolName,
-      x: 0.05,
-      y: 0.055,
-      w: 0.9,
-      fontScale: 0.1,
-      bold: true,
-      color: _white,
-    ),
-    CardField(
-      kind: CardFieldKind.text,
-      text: caption,
-      x: 0.05,
-      y: 0.165,
-      w: 0.9,
-      fontScale: 0.068,
-      color: 0xCCFFFFFF,
-    ),
-    const CardField(
-      kind: CardFieldKind.photo,
-      x: 0.05,
-      y: 0.33,
-      w: 0.2,
-      h: 0.46,
-    ),
-    const CardField(
-      kind: CardFieldKind.fullName,
-      x: 0.29,
-      y: 0.34,
-      w: 0.44,
-      fontScale: 0.11,
-      bold: true,
-      color: _ink,
-    ),
-    CardField(
-      kind: student ? CardFieldKind.className : CardFieldKind.jobTitle,
-      x: 0.29,
-      y: 0.47,
-      w: 0.44,
-      fontScale: 0.075,
-      color: band,
-    ),
-    const CardField(
-      kind: CardFieldKind.idNo,
-      x: 0.29,
-      y: 0.59,
-      w: 0.44,
-      fontScale: 0.075,
-      color: _muted,
-    ),
-    const CardField(
-      kind: CardFieldKind.expiry,
-      x: 0.29,
-      y: 0.71,
-      w: 0.44,
-      fontScale: 0.062,
-      color: 0xFF98A2B3,
-    ),
-    const CardField(
-      kind: CardFieldKind.qr,
-      x: 0.76,
-      y: 0.42,
-      w: 0.19,
-      h: 0.42,
-    ),
-  ],
-);
-
-/// ── جوړښت ۲: د ښي څنډې پټه، پرته له پورتنۍ کرښې ─────────────
-CardLayout _sideStripe({
-  required int band,
-  required bool student,
-}) => CardLayout(
-  background: 0xFFF8FAFC,
-  bandColor: band,
-  bandHeight: 0.075,
-  bandSide: BandSide.side,
-  cornerRadius: 0.05,
-  fields: [
-    CardField(
-      kind: CardFieldKind.schoolName,
-      x: 0.12,
-      y: 0.09,
-      w: 0.6,
-      fontScale: 0.088,
-      bold: true,
-      color: band,
-    ),
-    const CardField(
-      kind: CardFieldKind.photo,
-      x: 0.12,
-      y: 0.29,
-      w: 0.19,
-      h: 0.45,
-    ),
-    const CardField(
-      kind: CardFieldKind.fullName,
-      x: 0.34,
-      y: 0.31,
-      w: 0.42,
-      fontScale: 0.1,
-      bold: true,
-      color: _ink,
-    ),
-    CardField(
-      kind: student ? CardFieldKind.className : CardFieldKind.jobTitle,
-      x: 0.35,
-      y: 0.45,
-      w: 0.38,
-      fontScale: 0.068,
-      color: band,
-    ),
-    const CardField(
-      kind: CardFieldKind.idNo,
-      x: 0.35,
-      y: 0.57,
-      w: 0.38,
-      fontScale: 0.068,
-      color: 0xFF475569,
-    ),
-    const CardField(
-      kind: CardFieldKind.expiry,
-      x: 0.35,
-      y: 0.69,
-      w: 0.38,
-      fontScale: 0.058,
-      color: 0xFF94A3B8,
-    ),
-    const CardField(
-      kind: CardFieldKind.qr,
-      x: 0.78,
-      y: 0.3,
-      w: 0.17,
-      h: 0.38,
-    ),
-  ],
-);
-
-/// ── جوړښت ۳: عمودي — انځور پاس منځ، هرڅه منځ‌ته ──────────────
-///
-/// **دا هغه بڼه ده چې لاسبند ته ځي.** د غاړې کارت عمودي دی، نو
-/// افقي ډیزاین پکې ۹۰ درجې کوږ ښکاري.
-CardLayout _portrait({
-  required int band,
-  required String caption,
-  required bool student,
-}) => CardLayout(
-  background: 0xFFFFFFFF,
-  bandColor: band,
-  bandHeight: 0.2,
-  cornerRadius: 0.045,
-  fields: [
-    const CardField(
-      kind: CardFieldKind.schoolName,
-      x: 0.08,
-      y: 0.045,
-      w: 0.84,
-      fontScale: 0.045,
-      bold: true,
-      color: _white,
-      align: 'center',
-    ),
-    CardField(
-      kind: CardFieldKind.text,
-      text: caption,
-      x: 0.08,
-      y: 0.105,
-      w: 0.84,
-      fontScale: 0.033,
-      color: 0xCCFFFFFF,
-      align: 'center',
-    ),
-    const CardField(
-      kind: CardFieldKind.photo,
-      x: 0.3,
-      y: 0.235,
-      w: 0.4,
-      h: 0.26,
-    ),
-    const CardField(
-      kind: CardFieldKind.fullName,
-      x: 0.06,
-      y: 0.53,
-      w: 0.88,
-      fontScale: 0.055,
-      bold: true,
-      color: _ink,
-      align: 'center',
-    ),
-    CardField(
-      kind: student ? CardFieldKind.className : CardFieldKind.jobTitle,
-      x: 0.06,
-      y: 0.595,
-      w: 0.88,
-      fontScale: 0.036,
-      color: band,
-      align: 'center',
-    ),
-    const CardField(
-      kind: CardFieldKind.idNo,
-      x: 0.06,
-      y: 0.65,
-      w: 0.88,
-      fontScale: 0.036,
-      color: _muted,
-      align: 'center',
-    ),
-    const CardField(
-      kind: CardFieldKind.qr,
-      x: 0.33,
-      y: 0.71,
-      w: 0.34,
-      h: 0.21,
-    ),
-    const CardField(
-      kind: CardFieldKind.expiry,
-      x: 0.06,
-      y: 0.94,
-      w: 0.88,
-      fontScale: 0.03,
-      color: 0xFF98A2B3,
-      align: 'center',
-    ),
-  ],
-);
-
-/// ── جوړښت ۴: انځور نیم کارت نیسي، متن پرې ─────────────────────
-///
-/// د انځور پر سر یوه تیاره پرده — نو متن لوستل کېږي، خو مخ لا هم
-/// د کارت اصلي برخه ده.
-CardLayout _photoHero({required int band, required bool student}) =>
-    CardLayout(
-      background: 0xFF15202B,
-      bandColor: band,
-      bandHeight: 0.055,
-      bandSide: BandSide.bottom,
-      cornerRadius: 0.06,
-      fields: [
-        const CardField(
-          kind: CardFieldKind.photo,
-          x: 0.0,
-          y: 0.0,
-          w: 0.42,
-          h: 1.0,
-        ),
-        CardField(
-          kind: CardFieldKind.schoolName,
-          x: 0.46,
-          y: 0.1,
-          w: 0.48,
-          fontScale: 0.072,
-          bold: true,
-          color: band,
-        ),
-        const CardField(
-          kind: CardFieldKind.fullName,
-          x: 0.46,
-          y: 0.26,
-          w: 0.48,
-          fontScale: 0.115,
-          bold: true,
-          color: _white,
-        ),
-        CardField(
-          kind: student ? CardFieldKind.className : CardFieldKind.jobTitle,
-          x: 0.46,
-          y: 0.41,
-          w: 0.48,
-          fontScale: 0.068,
-          color: 0xFF94A3B8,
-        ),
-        const CardField(
-          kind: CardFieldKind.idNo,
-          x: 0.46,
-          y: 0.52,
-          w: 0.28,
-          fontScale: 0.075,
-          bold: true,
-          color: _white,
-        ),
-        const CardField(
-          kind: CardFieldKind.expiry,
-          x: 0.46,
-          y: 0.64,
-          w: 0.28,
-          fontScale: 0.055,
-          color: 0xFF64748B,
-        ),
-        const CardField(
-          kind: CardFieldKind.qr,
-          x: 0.76,
-          y: 0.5,
-          w: 0.18,
-          h: 0.36,
-          color: 0xFF15202B,
-        ),
-      ],
-    );
-
-/// ── جوړښت ۵: ساده — هېڅ ښکلا، یوازې لوی متن او لوی QR ────────
-CardLayout _minimal({required int band, required bool student}) => CardLayout(
-  background: 0xFFFFFFFF,
-  bandColor: band,
-  bandHeight: 0.0,
-  bandSide: BandSide.none,
-  cornerRadius: 0.06,
-  fields: [
-    const CardField(
-      kind: CardFieldKind.schoolName,
-      x: 0.06,
-      y: 0.09,
-      w: 0.6,
-      fontScale: 0.072,
-      color: _muted,
-    ),
-    const CardField(
-      kind: CardFieldKind.fullName,
-      x: 0.06,
-      y: 0.26,
-      w: 0.6,
-      fontScale: 0.14,
-      bold: true,
-      color: _ink,
-    ),
-    CardField(
-      kind: student ? CardFieldKind.className : CardFieldKind.jobTitle,
-      x: 0.06,
-      y: 0.46,
-      w: 0.6,
-      fontScale: 0.068,
-      color: band,
-    ),
-    const CardField(
-      kind: CardFieldKind.idNo,
-      x: 0.06,
-      y: 0.62,
-      w: 0.6,
-      fontScale: 0.095,
-      bold: true,
-      color: _ink,
-    ),
-    const CardField(
-      kind: CardFieldKind.expiry,
-      x: 0.06,
-      y: 0.8,
-      w: 0.6,
-      fontScale: 0.058,
-      color: 0xFF98A2B3,
-    ),
-    const CardField(
-      kind: CardFieldKind.qr,
-      x: 0.7,
-      y: 0.26,
-      w: 0.24,
-      h: 0.49,
-    ),
-  ],
-);
-
-/// ── جوړښت ۶: ګرادیانت شالید، سپین متن، QR کیڼ ښکته ───────────
-CardLayout _gradient({
-  required int from,
-  required int to,
-  required bool student,
-}) => CardLayout(
-  background: from,
-  bandColor: from,
-  bandColor2: to,
-  bandHeight: 1.0,
-  cornerRadius: 0.07,
-  fields: [
-    const CardField(
-      kind: CardFieldKind.schoolName,
-      x: 0.06,
-      y: 0.08,
-      w: 0.55,
-      fontScale: 0.085,
-      bold: true,
-      color: _white,
-    ),
-    const CardField(
-      kind: CardFieldKind.photo,
-      x: 0.72,
-      y: 0.08,
-      w: 0.22,
-      h: 0.5,
-    ),
-    const CardField(
-      kind: CardFieldKind.fullName,
-      x: 0.06,
-      y: 0.36,
-      w: 0.6,
-      fontScale: 0.12,
-      bold: true,
-      color: _white,
-    ),
-    CardField(
-      kind: student ? CardFieldKind.className : CardFieldKind.jobTitle,
-      x: 0.06,
-      y: 0.52,
-      w: 0.6,
-      fontScale: 0.068,
-      color: 0xCCFFFFFF,
-    ),
-    const CardField(
-      kind: CardFieldKind.idNo,
-      x: 0.06,
-      y: 0.64,
-      w: 0.4,
-      fontScale: 0.08,
-      bold: true,
-      color: _white,
-    ),
-    const CardField(
-      kind: CardFieldKind.expiry,
-      x: 0.06,
-      y: 0.79,
-      w: 0.4,
-      fontScale: 0.055,
-      color: 0x99FFFFFF,
-    ),
-    const CardField(
-      kind: CardFieldKind.qr,
-      x: 0.72,
-      y: 0.63,
-      w: 0.22,
-      h: 0.28,
-      color: 0xFF1B1F2A,
-    ),
-  ],
-);
-
-/// د هرې ډلې کینډۍ. **د هرې ډلې خپل رنګ او خپل بېل جوړښتونه.**
-List<BuiltInTemplate> builtInCardTemplates(String audience) {
-  final student = audience == 'student';
-  final (band, caption, second) = switch (audience) {
-    'teacher' => (0xFF0E9F6E, 'د استاد کارت', 0xFF047857),
-    'staff' => (0xFFD97706, 'د کارمند کارت', 0xFFB45309),
-    _ => (0xFF4C5FD5, 'د شاګرد کارت', 0xFF7C3AED),
-  };
-  final prefix = audience == 'teacher'
-      ? 'teacher'
-      : (audience == 'staff' ? 'staff' : 'student');
-
-  return [
-    BuiltInTemplate(
-      key: '$prefix-band',
-      name: 'پورتنۍ کرښه',
-      hint: 'انځور ښي، متن منځ، QR کیڼ',
-      audience: audience,
-      layout: _bandTop(band: band, caption: caption, student: student),
-    ),
-    BuiltInTemplate(
-      key: '$prefix-stripe',
-      name: 'څنډه',
-      hint: 'د ښي څنډې پټه، پرته له پورتنۍ کرښې',
-      audience: audience,
-      layout: _sideStripe(band: band, student: student),
-    ),
-    BuiltInTemplate(
-      key: '$prefix-photo',
-      name: 'انځور مخکې',
-      hint: 'انځور نیم کارت نیسي، تیاره شالید',
-      audience: audience,
-      layout: _photoHero(band: band, student: student),
-    ),
-    BuiltInTemplate(
-      key: '$prefix-gradient',
-      name: 'ګرادیانت',
-      hint: 'رنګین شالید، سپین متن',
-      audience: audience,
-      layout: _gradient(from: band, to: second, student: student),
-    ),
-    BuiltInTemplate(
-      key: '$prefix-minimal',
-      name: 'ساده',
-      hint: 'هېڅ ښکلا — لوی نوم، لوی QR',
-      audience: audience,
-      layout: _minimal(band: band, student: student),
-    ),
-    BuiltInTemplate(
-      key: '$prefix-portrait',
-      name: 'عمودي',
-      hint: 'د غاړې لاسبند لپاره — هرڅه منځ‌ته',
-      audience: audience,
-      layout: _portrait(band: band, caption: caption, student: student),
-      widthMm: cr80HeightMm,
-      heightMm: cr80WidthMm,
-    ),
-  ];
-}
-
 
 /// **د معیاري کارت اندازه — CR80.**
 ///
@@ -915,9 +647,16 @@ const double cr80HeightMm = 54.0;
   if (widthMm <= 0 || heightMm <= 0) {
     return (width: cr80WidthMm, height: cr80HeightMm);
   }
+  // **د کارت د لوري له مخې.** یو عمودي کارت (۵۴ × ۸۵.۶) باید له
+  // عمودي CR80 سره پرتله شي — نه له افقي سره. پخوا ۵۴ له ۸۵.۶ سره
+  // پرتله کېده، نو هر عمودي کارت ۱.۶ ځله لوی چاپېده (۸۵ × ۱۳۶ ملي‌متره)
+  // او په هېڅ کارت‌ساتونکي کې نه ځایېده.
+  final portrait = heightMm > widthMm;
+  final minW = portrait ? cr80HeightMm : cr80WidthMm;
+  final minH = portrait ? cr80WidthMm : cr80HeightMm;
   final scale = [
-    cr80WidthMm / widthMm,
-    cr80HeightMm / heightMm,
+    minW / widthMm,
+    minH / heightMm,
     1.0,
   ].reduce((a, b) => a > b ? a : b);
   return (width: widthMm * scale, height: heightMm * scale);

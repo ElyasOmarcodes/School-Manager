@@ -35,10 +35,10 @@ Future<Uint8List> buildReportCards({
   required String className,
 }) async {
   final regular = pw.Font.ttf(
-    await rootBundle.load('assets/fonts/Vazirmatn-Regular.ttf'),
+    await rootBundle.load('assets/fonts/Vazirmatn-Pdf-Regular.ttf'),
   );
   final bold = pw.Font.ttf(
-    await rootBundle.load('assets/fonts/Vazirmatn-Bold.ttf'),
+    await rootBundle.load('assets/fonts/Vazirmatn-Pdf-Bold.ttf'),
   );
 
   final doc = pw.Document(

@@ -21,7 +21,6 @@ import 'dart:math';
 import 'package:drift/drift.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:school_manager/data/db/database.dart';
-import 'package:school_manager/features/id_cards/card_layout.dart';
 import 'package:school_manager/data/repositories/academic_repository.dart';
 import 'package:school_manager/data/repositories/attendance_session_repository.dart';
 import 'package:school_manager/data/repositories/card_repository.dart';
@@ -1215,21 +1214,11 @@ Future<void> _cards(
 ) async {
   final cards = CardRepository(db);
 
-  // د هرې ډلې یوه کینډۍ ذخیره او فعالوو.
-  for (final audience in ['student', 'teacher', 'staff']) {
-    final built = builtInCardTemplates(audience);
-    for (var i = 0; i < built.length; i++) {
-      await cards.saveTemplate(
-        name: built[i].name,
-        audience: audience,
-        layoutJson: built[i].layout.encode(),
-        widthMm: built[i].widthMm,
-        heightMm: built[i].heightMm,
-        orientation: built[i].isPortrait ? 'portrait' : 'landscape',
-        activate: i == 0,
-      );
-    }
-  }
+  // د هرې ډلې مسلکي، دوه مخیزه تلواله کینډۍ — هماغه چې پروګرام
+  // پخپله ږدي.
+  await cards.ensureDefaultTemplates();
+  // استادان او کارمندان هم QR کلید اخلي — چې کارتونه يې د سکینر وړ وي.
+  await cards.backfillQrSecrets();
 
   // کارتونه صادر شوي — ځینې تر ۱۴۴۷ پورې، ځینې تېر شوي.
   await cards.issue(

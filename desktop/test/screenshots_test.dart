@@ -10,6 +10,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:school_manager/core/config/app_config.dart';
 import 'package:school_manager/core/l10n/strings.dart';
+import 'package:school_manager/core/utils/calendars.dart';
 import 'package:school_manager/core/theme/app_colors.dart';
 import 'package:school_manager/core/theme/app_theme.dart';
 import 'package:school_manager/data/db/database.dart';
@@ -86,6 +87,8 @@ void main() {
   setUpAll(() async {
     TestWidgetsFlutterBinding.ensureInitialized();
     await _loadFonts();
+    // لکه په ریښتیني پروګرام کې — د رپوټ او کارت نېټې په شمسي کلیز.
+    activeCalendarSystem = CalendarSystem.jalali;
   });
 
   testWidgets('01 — د لومړي ران ویزارډ', (tester) async {
@@ -795,15 +798,29 @@ void main() {
     );
   });
 
-  testWidgets('61 — د کارت کینډۍ (شپږ بېل جوړښتونه)', (tester) async {
-    const values = CardValues(
+  testWidgets('61 — د کارت کینډۍ (درې مسلکي، دوه مخیز)', (tester) async {
+    CardValues values(String a) => CardValues(
       schoolName: 'د نور لیسه',
-      fullName: 'احمد ولي کریمي',
+      fullName: switch (a) {
+        'teacher' => 'مولوي محمد نعیم',
+        'staff' => 'عبدالغفار احمدزی',
+        _ => 'احمد ولي کریمي',
+      },
       fatherName: 'عبدالرحمن',
-      idNo: '1405-0042',
+      idNo: switch (a) {
+        'teacher' => 'T-0007',
+        'staff' => 'S-0012',
+        _ => '1405-0042',
+      },
       className: 'لسم — الف',
-      jobTitle: 'د ریاضي استاد',
+      jobTitle: a == 'staff' ? 'محاسب' : 'د ریاضي استاد',
       yearLabel: '1405',
+      phone: '0700123456',
+      bloodGroup: 'O+',
+      schoolAddress: 'کابل، خیرخانه',
+      schoolPhone: '0788123456',
+      expiresOn: DateTime(2026, 12, 21),
+      issuedOn: DateTime(2026, 11, 3),
       qrPayload: 'SM1.1405-0042.1.sample',
     );
 
@@ -816,38 +833,41 @@ void main() {
           padding: const EdgeInsets.all(22),
           child: Center(
             child: Wrap(
-              spacing: 18,
+              spacing: 26,
               runSpacing: 18,
               alignment: WrapAlignment.center,
-              crossAxisAlignment: WrapCrossAlignment.end,
               children: [
-                for (final t in builtInCardTemplates('student'))
-                  Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      CardCanvas(
-                        layout: t.layout,
-                        values: values,
-                        locale: AppLocale.ps,
-                        // عمودي کینډۍ نرۍ ده — نو د لوړوالي له مخې
-                        // برابرېږي چې ټول یو کتار کې سره ولاړ وي.
-                        width: t.isPortrait ? 176 : 279,
-                        aspect: t.widthMm / t.heightMm,
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        t.name,
-                        style: const TextStyle(
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w700,
+                for (final a in ['student', 'teacher', 'staff'])
+                  for (final t in builtInCardTemplates(a))
+                    Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            for (final side in [t.layout, t.layout.back!]) ...[
+                              CardCanvas(
+                                layout: side,
+                                values: values(a),
+                                locale: AppLocale.ps,
+                                width: 196,
+                                aspect: t.widthMm / t.heightMm,
+                              ),
+                              const SizedBox(width: 8),
+                            ],
+                          ],
                         ),
-                      ),
-                      Text(
-                        t.hint,
-                        style: const TextStyle(fontSize: 11),
-                      ),
-                    ],
-                  ),
+                        const SizedBox(height: 8),
+                        Text(
+                          t.name,
+                          style: const TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        Text(t.hint, style: const TextStyle(fontSize: 11)),
+                      ],
+                    ),
               ],
             ),
           ),

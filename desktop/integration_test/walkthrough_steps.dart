@@ -4,7 +4,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:school_manager/core/l10n/strings.dart';
 import 'package:school_manager/data/db/database.dart';
+import 'package:school_manager/data/repositories/card_repository.dart';
 import 'package:school_manager/data/repositories/report_repository.dart';
+import 'package:school_manager/features/id_cards/card_canvas.dart';
+import 'package:school_manager/features/id_cards/card_layout.dart';
+import 'package:school_manager/features/id_cards/card_pdf.dart';
 import 'package:school_manager/data/repositories/timetable_repository.dart';
 import 'package:school_manager/features/attendance/holidays_page.dart';
 import 'package:school_manager/features/attendance/sessions_page.dart';
@@ -403,23 +407,123 @@ Future<void> runAllSteps(Walker w, String dbPath) async {
   });
 
   // ═════════════ کارتونه ═════════════
-  for (final sub in const [null, 'استادان', 'کارمندان']) {
-    await w.step('آی‌ډي کارتونه', sub ?? 'شاګردان', (r) async {
-      await w.nav('آی‌ډي کارتونه', sub);
-      await w.settle(1200);
-      w.expect(r, w.has('نوی ډیزاین') || w.has('چاپ'), 'کارتونه');
+  const designs = {
+    null: (
+      'د شاګرد کارت',
+      'د شاګرد پېژند کارت',
+      'د حاضرۍ لپاره دا کوډ سکین کړئ',
+    ),
+    'استادان': ('د استاد کارت', 'د استاد پېژند کارت', 'د حاضرۍ لپاره سکین کړئ'),
+    'کارمندان': ('د کارمند کارت', 'د کارکوونکي نمبر', 'د کارت د کارونې شرطونه'),
+  };
+  for (final e in designs.entries) {
+    final (name, frontText, backText) = e.value;
+    final label = e.key ?? 'شاګردان';
+    await w.step('آی‌ډي کارتونه', '$label — نوی مسلکي ډیزاین (مخ)', (r) async {
+      await w.nav('آی‌ډي کارتونه', e.key);
+      await w.settle(1500);
+      w.expect(r, w.hasPart(name), 'فعاله کینډۍ: $name');
+      // زړې ساده کینډۍ باید لرې شوې وي (د پروګرام د پیل مهاجرت).
+      for (final old in const ['پورتنۍ کرښه', 'ګرادیانت', 'انځور مخکې']) {
+        w.expect(r, !w.has(old), 'زړه کینډۍ «$old» نشته');
+      }
+      w.expect(r, w.hasPart(frontText), 'د مخ متن: $frontText');
+      w.expect(r, w.has('مخ') && w.has('شا'), 'د مخ/شا ټاکنه شته');
     });
+    await w.step('آی‌ډي کارتونه', '$label — شا مخ', (r) async {
+      await w.tapText('شا', wait: 1500, last: true);
+      w.expect(r, w.hasPart(backText), 'د شا متن: $backText');
+      w.expect(r, !w.hasPart(frontText) || e.key == 'کارمندان', 'مخ پټ شو');
+    });
+    await w.step('آی‌ډي کارتونه', '$label — بېرته مخ', (r) async {
+      await w.tapText('مخ', wait: 1200, last: true);
+      w.expect(r, w.hasPart(frontText), 'مخ بېرته ښکاري');
+    }, screenshot: false);
   }
   await w.step('آی‌ډي کارتونه', 'د لیست بڼه', (r) async {
-    await w.nav('آی‌ډي کارتونه');
-    if (w.has('لیست')) await w.tapText('لیست', wait: 1000, last: true);
-    if (w.has('کارتونه')) await w.tapText('کارتونه', wait: 1000, last: true);
-    w.expect(r, true, 'بڼه بدله شوه');
+    await w.nav('آی‌ډي کارتونه', 'شاګردان');
+    await w.tapText('لیست', wait: 1200, last: true);
+    w.expect(r, !w.has('شا'), 'په لیست بڼه کې د مخ/شا ټاکنه نشته');
+    await w.tapText('کارتونه', wait: 1200, last: true);
+    w.expect(r, w.has('شا'), 'بېرته کارتونه');
   });
-  await w.step('آی‌ډي کارتونه', 'نوی ډیزاین', (r) async {
-    await w.tap(w.button('نوی ډیزاین'), wait: 1800);
-    w.expect(r, true, 'ډیزاینر');
+  await w.step('آی‌ډي کارتونه', 'ډیزاینر — مخ او شا', (r) async {
+    await w.tap(w.button('نوی ډیزاین'), wait: 2000);
+    w.expect(r, w.has('شا مخ لرې کړه'), 'دوه مخیز ډیزاین');
+    await w.tapText('شا', wait: 1200, last: true);
+    w.expect(r, w.hasPart('ساحه زیاته کړه'), 'د شا ساحې د سمون وړ');
   });
+  await w.step('آی‌ډي کارتونه', 'ډیزاینر — شا لرې کول او انډو', (r) async {
+    await w.tapText('شا مخ لرې کړه', wait: 1200);
+    w.expect(r, w.has('شا مخ زیات کړه'), 'شا لرې شو');
+    await w.tapIcon(Icons.undo_rounded, wait: 1200);
+    w.expect(r, w.has('شا مخ لرې کړه'), 'انډو شا بېرته راووست');
+  });
+  await w.step(
+    'آی‌ډي کارتونه',
+    'د کارتونو PDF — دوه مخیز، له ریښتینو انځورونو',
+    (r) async {
+      final db = AppDatabase.atPath(dbPath);
+      try {
+        final repo = CardRepository(db);
+        final active = await repo.active('student');
+        w.expect(r, active != null && active.isBuiltIn, 'فعاله تلواله کینډۍ');
+        final layout = CardLayout.decode(active!.layoutJson);
+        w.expect(r, layout.hasBack, 'دوه مخیز');
+        final school = await db.select(db.schools).getSingle();
+        final holders = await repo.holders(
+          audience: 'student',
+          now: DateTime.now(),
+        );
+        final values = [
+          for (final h in holders.take(9))
+            CardValues(
+              schoolName: school.name,
+              fullName: h.fullName,
+              fatherName: h.fatherName,
+              idNo: h.idNo,
+              className: h.subtitle,
+              yearLabel: '1405',
+              phone: h.phone,
+              photoPath: h.photoPath,
+              logoPath: school.logoPath,
+              expiresOn: h.expiresOn ?? DateTime(2026, 12, 21),
+              schoolAddress: school.address ?? '',
+              schoolPhone: school.phone,
+              issuedOn: DateTime.now(),
+              bloodGroup: h.bloodGroup,
+              qrPayload: 'SM1.${h.idNo}.1.e2e',
+            ),
+        ];
+        final bytes = await CardPdf.build(
+          cards: values,
+          layout: layout,
+          locale: AppLocale.fromCode('ps'),
+          widthMm: active.widthMm,
+          heightMm: active.heightMm,
+        );
+        final f = File('${w.out.path}/cards.pdf')..writeAsBytesSync(bytes);
+        final pages = await pdfPages(f.path);
+        w.expect(r, pages == 2, 'PDF: ۹ کارتونه = مخ + شا = $pages پاڼې');
+        final info = await Process.run('pdfinfo', [f.path]);
+        w.expect(r, '${info.stdout}'.contains('A4'), 'A4 پاڼه');
+        await Process.run('pdftoppm', [
+          '-png',
+          '-r',
+          '150',
+          '-f',
+          '1',
+          '-l',
+          '2',
+          f.path,
+          '${w.out.path}/cards-pdf',
+        ]);
+      } finally {
+        await db.close();
+      }
+    },
+    screenshot: false,
+  );
 
   // ═════════════ پیغامونه، فیس، معاشات ═════════════
   await w.step('پیغامونه', 'پاڼه', (r) async {

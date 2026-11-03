@@ -48,7 +48,15 @@ class CardDesignerPage extends StatefulWidget {
 }
 
 class _CardDesignerPageState extends State<CardDesignerPage> {
-  late CardLayout _layout;
+  /// بشپړ ډیزاین — مخ، او که وي شا ([CardLayout.back]).
+  late CardLayout _full;
+
+  /// کوم مخ سمېږي — `front` یا `back`.
+  String _side = 'front';
+
+  /// هغه مخ چې اوس سمېږي.
+  CardLayout get _layout =>
+      _side == 'back' ? (_full.back ?? const CardLayout()) : _full;
   late final TextEditingController _name;
   late double _widthMm;
   late double _heightMm;
@@ -56,7 +64,7 @@ class _CardDesignerPageState extends State<CardDesignerPage> {
   bool _saving = false;
 
   /// **د انډو ډېران** — هر بدلون یو بشپړ ډیزاین ساتي.
-  final List<CardLayout> _undo = [];
+  final List<CardLayout> _undo = []; // بشپړ ډیزاینونه (مخ + شا)
   final List<CardLayout> _redo = [];
 
   @override
@@ -64,10 +72,10 @@ class _CardDesignerPageState extends State<CardDesignerPage> {
     super.initState();
     final t = widget.template;
     final fallback = builtInCardTemplates(widget.audience).first;
-    _layout = t == null ? fallback.layout : CardLayout.decode(t.layoutJson);
+    _full = t == null ? fallback.layout : CardLayout.decode(t.layoutJson);
     _name = TextEditingController(text: t?.name ?? fallback.name);
-    _widthMm = t?.widthMm ?? cr80WidthMm;
-    _heightMm = t?.heightMm ?? cr80HeightMm;
+    _widthMm = t?.widthMm ?? fallback.widthMm;
+    _heightMm = t?.heightMm ?? fallback.heightMm;
   }
 
   @override
@@ -78,12 +86,45 @@ class _CardDesignerPageState extends State<CardDesignerPage> {
 
   double get _aspect => _widthMm / _heightMm;
 
-  void _mutate(CardLayout next) {
+  /// د اوسني مخ بدلون — بل مخ لاسته نه وړل کېږي.
+  void _mutate(CardLayout next) => _mutateFull(
+    _side == 'back'
+        ? _full.copyWith(back: next)
+        : next.copyWith(back: _full.back),
+  );
+
+  void _mutateFull(CardLayout next) {
     setState(() {
-      _undo.add(_layout);
+      _undo.add(_full);
       if (_undo.length > 40) _undo.removeAt(0);
       _redo.clear();
-      _layout = next;
+      _full = next;
+    });
+  }
+
+  /// شا مخ زیاتوي — د مخ له شالیده پیل کېږي، تش.
+  void _addBack() {
+    _mutateFull(
+      _full.copyWith(
+        back: CardLayout(
+          background: _full.background,
+          bandSide: BandSide.none,
+          bandHeight: 0,
+          cornerRadius: _full.cornerRadius,
+        ),
+      ),
+    );
+    setState(() {
+      _side = 'back';
+      _selected = null;
+    });
+  }
+
+  void _removeBack() {
+    _mutateFull(_full.copyWith(clearBack: true));
+    setState(() {
+      _side = 'front';
+      _selected = null;
     });
   }
 
@@ -125,8 +166,9 @@ class _CardDesignerPageState extends State<CardDesignerPage> {
   /// ډیزاین برخه ده، نه یوه جلا ټاکنه چې کارن يې وروسته پخپله
   /// برابروي.
   void _applyTemplate(BuiltInTemplate t) {
-    _mutate(t.layout);
+    _mutateFull(t.layout);
     setState(() {
+      _side = 'front';
       _selected = null;
       _name.text = t.name;
       _widthMm = t.widthMm;
@@ -156,11 +198,17 @@ class _CardDesignerPageState extends State<CardDesignerPage> {
 
   Future<void> _save({bool activate = false}) async {
     setState(() => _saving = true);
+    // **تلواله کینډۍ نه بدلېږي — سمون یې نوې کاپي جوړوي.** تلواله د
+    // پروګرام سره راځي او هر ځل تازه کېږي؛ که پر هغې لیکل شوي وای،
+    // د کارن سمونونه به په راتلونکي پرانیستلو کې ورک شوي وای.
+    final builtIn = widget.template?.isBuiltIn ?? false;
+    var name = _name.text.trim().isEmpty ? 'بې‌نومه' : _name.text.trim();
+    if (builtIn && name == widget.template!.name) name = '$name (سمون شوی)';
     await widget.cards.saveTemplate(
-      id: widget.template?.id,
-      name: _name.text.trim().isEmpty ? 'بې‌نومه' : _name.text.trim(),
+      id: builtIn ? null : widget.template?.id,
+      name: name,
       audience: widget.audience,
-      layoutJson: _layout.encode(),
+      layoutJson: _full.encode(),
       widthMm: _widthMm,
       heightMm: _heightMm,
       orientation: _widthMm >= _heightMm ? 'landscape' : 'portrait',
@@ -176,9 +224,7 @@ class _CardDesignerPageState extends State<CardDesignerPage> {
         width: 480,
         backgroundColor: AppColors.success,
         content: Text(
-          activate
-              ? 'ډیزاین وساتل شو او اوس کارېږي.'
-              : 'ډیزاین وساتل شو.',
+          activate ? 'ډیزاین وساتل شو او اوس کارېږي.' : 'ډیزاین وساتل شو.',
         ),
       ),
     );
@@ -227,15 +273,15 @@ class _CardDesignerPageState extends State<CardDesignerPage> {
           onUndo: _undo.isEmpty
               ? null
               : () => setState(() {
-                  _redo.add(_layout);
-                  _layout = _undo.removeLast();
+                  _redo.add(_full);
+                  _full = _undo.removeLast();
                   _selected = null;
                 }),
           onRedo: _redo.isEmpty
               ? null
               : () => setState(() {
-                  _undo.add(_layout);
-                  _layout = _redo.removeLast();
+                  _undo.add(_full);
+                  _full = _redo.removeLast();
                   _selected = null;
                 }),
           onSave: () => _save(),
@@ -272,53 +318,112 @@ class _CardDesignerPageState extends State<CardDesignerPage> {
               Expanded(
                 child: Container(
                   color: p.surfaceAlt,
-                  child: Center(
-                    child: _Board(
-                      layout: _layout,
-                      values: _sample,
-                      locale: s.locale,
-                      aspect: _aspect,
-                      selected: _selected,
-                      canEdit: widget.canEdit,
-                      onSelect: (i) => setState(() => _selected = i),
-                      onMove: (i, dx, dy) {
-                        final f = _layout.fields[i];
-                        _updateField(
-                          i,
-                          f.copyWith(
-                            x: (f.x + dx).clamp(0.0, 0.98),
-                            y: (f.y + dy).clamp(0.0, 0.98),
+                  child: Column(
+                    children: [
+                      // ── مخ / شا ──────────────────────────
+                      Padding(
+                        padding: const EdgeInsets.only(top: 14),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            if (_full.hasBack)
+                              SegmentedChoice<String>(
+                                value: _side,
+                                color: AppColors.modIdCards,
+                                options: const [
+                                  (
+                                    value: 'front',
+                                    label: 'مخ',
+                                    icon: Icons.badge_rounded,
+                                  ),
+                                  (
+                                    value: 'back',
+                                    label: 'شا',
+                                    icon: Icons.qr_code_2_rounded,
+                                  ),
+                                ],
+                                onChanged: (v) => setState(() {
+                                  _side = v;
+                                  _selected = null;
+                                }),
+                              ),
+                            const SizedBox(width: 10),
+                            if (widget.canEdit)
+                              TextButton.icon(
+                                onPressed: _full.hasBack
+                                    ? _removeBack
+                                    : _addBack,
+                                icon: Icon(
+                                  _full.hasBack
+                                      ? Icons.layers_clear_rounded
+                                      : Icons.flip_rounded,
+                                  size: 16,
+                                ),
+                                label: Text(
+                                  _full.hasBack
+                                      ? 'شا مخ لرې کړه'
+                                      : 'شا مخ زیات کړه',
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                      Expanded(
+                        child: Center(
+                          child: _Board(
+                            layout: _layout,
+                            values: _sample,
+                            locale: s.locale,
+                            aspect: _aspect,
+                            selected: _selected,
+                            canEdit: widget.canEdit,
+                            onSelect: (i) => setState(() => _selected = i),
+                            onMove: (i, dx, dy) {
+                              final f = _layout.fields[i];
+                              _updateField(
+                                i,
+                                f.copyWith(
+                                  x: (f.x + dx).clamp(0.0, 0.98),
+                                  y: (f.y + dy).clamp(0.0, 0.98),
+                                ),
+                              );
+                            },
+                            onResize: (i, dx, dy) {
+                              final f = _layout.fields[i];
+                              if (f.kind.isBox) {
+                                _updateField(
+                                  i,
+                                  f.copyWith(
+                                    // **کیڼ لوري ته کش کول پلنوالی زیاتوي**
+                                    // — کارت RTL دی، نو ساحه له ښي خوا
+                                    // غځېږي.
+                                    w: (fieldRatioW(f) + dx).clamp(0.03, 1.0),
+                                    h: (fieldRatioH(f) + dy).clamp(0.03, 1.0),
+                                  ),
+                                );
+                              } else {
+                                // متن پلنوالی او د فونټ اندازه دواړه لري.
+                                _updateField(
+                                  i,
+                                  f.copyWith(
+                                    w: f.w <= 0
+                                        ? ((1 - f.x - 0.04) + dx).clamp(
+                                            0.05,
+                                            1.0,
+                                          )
+                                        : (f.w + dx).clamp(0.05, 1.0),
+                                    fontScale: (f.fontScale + dy * 0.35).clamp(
+                                      0.02,
+                                      0.3,
+                                    ),
+                                  ),
+                                );
+                              }
+                            },
                           ),
-                        );
-                      },
-                      onResize: (i, dx, dy) {
-                        final f = _layout.fields[i];
-                        if (f.kind.isBox) {
-                          _updateField(
-                            i,
-                            f.copyWith(
-                              // **کیڼ لوري ته کش کول پلنوالی زیاتوي**
-                              // — کارت RTL دی، نو ساحه له ښي خوا
-                              // غځېږي.
-                              w: (fieldRatioW(f) + dx).clamp(0.03, 1.0),
-                              h: (fieldRatioH(f) + dy).clamp(0.03, 1.0),
-                            ),
-                          );
-                        } else {
-                          // متن پلنوالی او د فونټ اندازه دواړه لري.
-                          _updateField(
-                            i,
-                            f.copyWith(
-                              w: f.w <= 0
-                                  ? ((1 - f.x - 0.04) + dx).clamp(0.05, 1.0)
-                                  : (f.w + dx).clamp(0.05, 1.0),
-                              fontScale: (f.fontScale + dy * 0.35)
-                                  .clamp(0.02, 0.3),
-                            ),
-                          );
-                        }
-                      },
-                    ),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ),
@@ -567,9 +672,7 @@ class _TemplateCard extends StatelessWidget {
     return GestureDetector(
       onTap: onTap,
       child: MouseRegion(
-        cursor: onTap == null
-            ? MouseCursor.defer
-            : SystemMouseCursors.click,
+        cursor: onTap == null ? MouseCursor.defer : SystemMouseCursors.click,
         child: Container(
           padding: const EdgeInsets.all(9),
           decoration: BoxDecoration(
@@ -579,59 +682,25 @@ class _TemplateCard extends StatelessWidget {
           ),
           child: Row(
             children: [
-              // د جوړښت وړه نقشه — رنګ، کرښه او د انځور ځای.
-              Container(
-                width: 46,
-                height: 29,
-                clipBehavior: Clip.antiAlias,
-                decoration: BoxDecoration(
-                  color: Color(l.background),
-                  borderRadius: BorderRadius.circular(4),
-                  border: Border.all(color: p.line),
+              // **ریښتینې وړه مخکتنه — مخ او شا.** نوي ډیزاینونه منحني
+              // بڼې لري چې یوه لاسي نقشه يې نه شي ښودلی؛ نو همغه رسمونکی
+              // (CardCanvas) په وړه اندازه کارول کېږي.
+              for (final side in [l, if (l.back != null) l.back!]) ...[
+                IgnorePointer(
+                  child: CardCanvas(
+                    layout: side,
+                    values: const CardValues(
+                      schoolName: '',
+                      fullName: '',
+                      idNo: '',
+                    ),
+                    locale: S.of(context).locale,
+                    width: template.isPortrait ? 30 : 46,
+                    aspect: template.widthMm / template.heightMm,
+                  ),
                 ),
-                child: Stack(
-                  children: [
-                    if (l.bandHeight > 0 && l.bandSide != BandSide.none)
-                      switch (l.bandSide) {
-                        BandSide.bottom => Positioned(
-                          left: 0,
-                          right: 0,
-                          bottom: 0,
-                          height: 29 * l.bandHeight,
-                          child: ColoredBox(color: Color(l.bandColor)),
-                        ),
-                        BandSide.side => Positioned(
-                          top: 0,
-                          bottom: 0,
-                          right: 0,
-                          width: 46 * l.bandHeight,
-                          child: ColoredBox(color: Color(l.bandColor)),
-                        ),
-                        _ => Positioned(
-                          left: 0,
-                          right: 0,
-                          top: 0,
-                          height: 29 * l.bandHeight,
-                          child: ColoredBox(color: Color(l.bandColor)),
-                        ),
-                      },
-                    for (final f in l.fields)
-                      if (f.kind == CardFieldKind.photo ||
-                          f.kind == CardFieldKind.qr)
-                        Positioned(
-                          right: f.x * 46,
-                          top: f.y * 29,
-                          width: f.w * 46,
-                          height: f.h * 29,
-                          child: ColoredBox(
-                            color: f.kind == CardFieldKind.qr
-                                ? const Color(0x55000000)
-                                : const Color(0x33000000),
-                          ),
-                        ),
-                  ],
-                ),
-              ),
+                const SizedBox(width: 4),
+              ],
               const SizedBox(width: 10),
               Expanded(
                 child: Column(
@@ -743,7 +812,11 @@ class _FieldRow extends StatelessWidget {
               child: Text(
                 field.kind == CardFieldKind.text
                     ? (field.text ?? field.kind.label)
-                    : field.kind.label,
+                    // د «نښه: ارزښت» کرښې خپله نښه ښیي — چې څلور
+                    // «ثابت متن» کرښې سره بېلې وپېژندل شي.
+                    : ((field.label ?? '').isNotEmpty
+                          ? '${field.kind.label} — ${field.label}'
+                          : field.kind.label),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
@@ -807,8 +880,20 @@ class _Board extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) {
-    const w = 520.0;
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, c) {
+      // **کارت باید ټول په تخته کې ځای شي** — هم پلنوالی، هم لوړوالی.
+      // پخوا پلنوالی ثابت ۵۲۰ و؛ عمودي کارت ۸۲۴ پکسله لوړ شو او
+      // ښکتنۍ برخه يې (پټه، نېټه) له لیدو ووته.
+      final byWidth = (c.maxWidth.isFinite ? c.maxWidth : 600) - 48;
+      final byHeight =
+          ((c.maxHeight.isFinite ? c.maxHeight : 700) - 48) * aspect;
+      final w = [520.0, byWidth, byHeight].reduce((a, b) => a < b ? a : b);
+      return _board(w.clamp(160.0, 520.0).toDouble());
+    },
+  );
+
+  Widget _board(double w) {
     final h = w / aspect;
 
     return SizedBox(
@@ -1017,9 +1102,7 @@ class _RightPanel extends StatelessWidget {
               ('لوی', 105.0, 74.0),
             ])
               OutlinedButton(
-                onPressed: canEdit
-                    ? () => onSize(preset.$2, preset.$3)
-                    : null,
+                onPressed: canEdit ? () => onSize(preset.$2, preset.$3) : null,
                 style: OutlinedButton.styleFrom(
                   minimumSize: const Size(0, 32),
                   padding: const EdgeInsets.symmetric(horizontal: 11),
@@ -1082,9 +1165,7 @@ class _RightPanel extends StatelessWidget {
                 label: Text(
                   layout.backgroundImage == null ? 'انځور وټاکه' : 'بدل کړه',
                 ),
-                style: OutlinedButton.styleFrom(
-                  minimumSize: const Size(0, 38),
-                ),
+                style: OutlinedButton.styleFrom(minimumSize: const Size(0, 38)),
               ),
             ),
             if (layout.backgroundImage != null) ...[
@@ -1156,10 +1237,7 @@ class _RightPanel extends StatelessWidget {
           enabled: canEdit,
           onChanged: (c) => onLayout(layout.copyWith(background: c)),
         ),
-        Text(
-          'د کرښې ځای',
-          style: TextStyle(fontSize: 11.5, color: p.muted),
-        ),
+        Text('د کرښې ځای', style: TextStyle(fontSize: 11.5, color: p.muted)),
         const SizedBox(height: 6),
         SegmentedChoice<BandSide>(
           value: layout.bandSide,
@@ -1222,7 +1300,7 @@ class _RightPanel extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 12),
-          if (f.kind == CardFieldKind.text)
+          if (f.kind == CardFieldKind.text || f.kind == CardFieldKind.signature)
             TextFormField(
               key: ValueKey('text-$i'),
               initialValue: f.text,
@@ -1262,7 +1340,53 @@ class _RightPanel extends StatelessWidget {
               enabled: canEdit,
               onChanged: (v) => onField(i, f.copyWith(h: v)),
             ),
+            // ۰.۵ = بشپړه دایره (ګرد انځور).
+            _Slider(
+              label: 'ګردوالی',
+              value: f.radius < 0 ? 0 : f.radius,
+              max: 0.5,
+              enabled: canEdit,
+              onChanged: (v) => onField(i, f.copyWith(radius: v)),
+            ),
           ] else ...[
+            // **«نښه: ارزښت»** — لکه «تلیفون  ۰۷۰۰…». تش = نښه نشته.
+            if (f.kind != CardFieldKind.text &&
+                f.kind != CardFieldKind.signature) ...[
+              TextFormField(
+                key: ValueKey('label-$i'),
+                initialValue: f.label ?? '',
+                enabled: canEdit,
+                decoration: const InputDecoration(
+                  labelText: 'نښه (اختیاري) — لکه «تلیفون»',
+                  isDense: true,
+                ),
+                onChanged: (v) => onField(i, f.copyWith(label: v)),
+              ),
+              if ((f.label ?? '').isNotEmpty)
+                _Slider(
+                  label: 'د نښې پلنوالی',
+                  value: f.labelW,
+                  max: 0.6,
+                  enabled: canEdit,
+                  onChanged: (v) => onField(i, f.copyWith(labelW: v)),
+                ),
+            ],
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                Text('کرښې', style: TextStyle(fontSize: 11.5, color: p.muted)),
+                const Spacer(),
+                SegmentedChoice<int>(
+                  value: f.maxLines.clamp(1, 3),
+                  options: const [
+                    (value: 1, label: '۱', icon: null),
+                    (value: 2, label: '۲', icon: null),
+                    (value: 3, label: '۳', icon: null),
+                  ],
+                  onChanged: (v) => onField(i, f.copyWith(maxLines: v)),
+                ),
+              ],
+            ),
             _Slider(
               // متن هم پلنوالی لري — که ونه ټاکل شي، تر کیڼې څنډې
               // پورې غځېږي او د QR پر سر راځي.
