@@ -602,7 +602,7 @@ class MessageRepository {
           '''
 SELECT m.*,
   s.first_name || COALESCE(' ' || s.last_name, '') AS student_name,
-  g.name || ' — ' || sec.name AS class_name
+  $sectionLabelSql AS class_name
 FROM messages m
 LEFT JOIN students s ON s.id = m.student_id
 LEFT JOIN enrollments e ON e.student_id = s.id AND e.is_active = 1
@@ -698,7 +698,7 @@ LIMIT ? OFFSET ?
           '''
 SELECT s.id AS student_id,
   s.first_name || COALESCE(' ' || s.last_name, '') AS student_name,
-  g.name || ' — ' || sec.name AS class_name,
+  $sectionLabelSql AS class_name,
   gu.id           AS guardian_id,
   gu.full_name    AS guardian_name,
   gu.phone        AS guardian_phone,

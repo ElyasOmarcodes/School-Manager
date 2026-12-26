@@ -640,7 +640,7 @@ WHERE s.deleted_at IS NULL AND s.status = 'active'
         .customSelect(
           '''
 SELECT s.*,
-  g.name || ' — ' || sec.name AS class_name,
+  $sectionLabelSql AS class_name,
   (SELECT COUNT(*) FROM attendances m
      WHERE m.student_id = s.id AND m.status = 'absent'
        AND m.date >= ? AND m.date <= ?) AS monthly_absences

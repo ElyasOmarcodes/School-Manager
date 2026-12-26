@@ -74,6 +74,13 @@ class Schools extends Table {
   TextColumn get timetableColorBy =>
       text().withDefault(const Constant('difficulty'))();
 
+  /// **هغه برخې چې دا ښوونځی يې نه کاروي** — «hostel,hifz».
+  ///
+  /// بندې برخې له سایډباره پټېږي؛ ډیټا يې پاتې کېږي. ولې «بندې» او نه
+  /// «خلاصې»؟ ځکه چې یوه نوې برخه چې په راتلونکې نسخه کې راشي، باید
+  /// پخپله ښکاره شي — نه دا چې هېڅوک يې ونه ویني.
+  TextColumn get disabledModules => text().nullable()();
+
   DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
 }
 
@@ -125,6 +132,9 @@ class AcademicYears extends Table {
   DateTimeColumn get startsOn => dateTime()();
   DateTimeColumn get endsOn => dateTime()();
   BoolColumn get isCurrent => boolean().withDefault(const Constant(false))();
+
+  /// کله وتړل شو — د کال د بدلولو وېزارډ يې لیکي.
+  DateTimeColumn get closedAt => dateTime().nullable()();
 }
 
 /// د ټولګي کچه — لومړی، دویم … دوولسم.
@@ -473,6 +483,10 @@ class Enrollments extends Table {
   DateTimeColumn get enrolledOn => dateTime().withDefault(currentDateAndTime)();
   DateTimeColumn get leftOn => dateTime().nullable()();
   BoolColumn get isActive => boolean().withDefault(const Constant(true))();
+
+  /// **د کال په پای کې څه وشول:** `promoted` | `repeated` | `graduated`
+  /// | `left`. تش = لا روان دی، یا د کال په منځ کې بل بخش ته لېږدېدلی.
+  TextColumn get outcome => text().nullable()();
 }
 
 // ═══════════════════════════════════════════════════════════

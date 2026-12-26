@@ -618,7 +618,7 @@ class _FilterPanel extends StatelessWidget {
                       for (final sec in sections)
                         DropdownMenuItem(
                           value: sec.sectionId,
-                          child: Text('${sec.gradeName} — ${sec.sectionName}'),
+                          child: Text(sec.label),
                         ),
                     ],
                     onChanged: (v) => onChanged(

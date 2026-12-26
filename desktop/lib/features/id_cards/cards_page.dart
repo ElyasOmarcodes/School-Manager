@@ -287,7 +287,7 @@ class _CardsPageState extends State<CardsPage> {
                           DropdownMenuItem(
                             value: sec.sectionId,
                             child: Text(
-                              '${sec.gradeName} — ${sec.sectionName}',
+                              sec.label,
                             ),
                           ),
                       ],

@@ -99,7 +99,7 @@ class CardRepository {
 SELECT s.id, s.admission_no AS id_no, s.first_name, s.last_name,
        s.father_name, s.photo_path, s.qr_secret, s.card_version,
        s.card_expires_on, s.status, s.phone, s.blood_group, s.birth_date,
-       COALESCE(g.name || ' — ' || sec.name, '') AS subtitle,
+       COALESCE($sectionLabelSql, '') AS subtitle,
        COALESCE(sec.id, 0) AS group_id
 FROM students s
 LEFT JOIN enrollments e ON e.student_id = s.id AND e.is_active = 1

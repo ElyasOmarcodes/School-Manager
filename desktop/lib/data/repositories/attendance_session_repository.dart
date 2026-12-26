@@ -420,7 +420,7 @@ class AttendanceSessionRepository {
         .customSelect(
           '''
 SELECT s.*,
-  g.name || ' — ' || sec.name AS class_name,
+  $sectionLabelSql AS class_name,
   sec.grade_id                AS grade_id,
   a.status                    AS att_status,
   a.check_in_at               AS att_in,

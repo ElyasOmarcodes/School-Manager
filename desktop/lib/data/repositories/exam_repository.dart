@@ -1037,7 +1037,7 @@ ORDER BY g.sort_order, g.level, sec.name, s.id, es.sort_order
         .customSelect(
           '''
 SELECT s.*, en.roll_no AS roll_no,
-       g.name || ' — ' || sec.name AS class_name,
+       $sectionLabelSql AS class_name,
        m.obtained AS obtained, m.is_absent AS is_absent, m.remarks AS remarks
 FROM enrollments en
 JOIN students s ON s.id = en.student_id

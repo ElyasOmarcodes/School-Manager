@@ -398,7 +398,7 @@ Handler buildApi(ApiDeps d) {
           '''
 SELECT s.id AS id, s.admission_no, s.first_name, s.last_name,
        s.father_name, s.status,
-       g.name || ' — ' || sec.name AS class_name
+       $sectionLabelSql AS class_name
 FROM student_guardians sg
 JOIN students s ON s.id = sg.student_id AND s.deleted_at IS NULL
 LEFT JOIN enrollments e ON e.student_id = s.id AND e.is_active = 1

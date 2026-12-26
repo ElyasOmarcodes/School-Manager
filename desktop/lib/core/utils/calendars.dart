@@ -257,6 +257,72 @@ String calendarDate(DateTime t) {
   return AppCalendar(system: sys, locale: AppLocale.fromCode('en')).short(t);
 }
 
+// ═══════════════════════════════════════════════════════════
+//  **دوره (میاشت)** — «1405-08»
+//
+//  فیس او معاش د میاشتې پر بنسټ دي، او میاشت د ادارې د کلیز ده. یوه
+//  دوره د `کال-میاشت` په بڼه ساتل کېږي (لاتیني شمېرې، چې سمه ترتیب
+//  شي) او د کال له اندازې پخپله ویل کېږي چې د کوم کلیز ده:
+//
+//     ۱۹۰۰+ ← میلادي  ·  ۱۴۳۰+ ← قمري  ·  تر ۱۴۳۰ کم ← شمسي
+//
+//  (دا وېش تر ۲۰۵۱ میلادي پورې بې‌شکه سم دی.)
+// ═══════════════════════════════════════════════════════════
+
+/// د یوې نېټې دوره په ټاکل شوي کلیز کې.
+String periodOf(DateTime d, [CalendarSystem? system]) {
+  final p = AppCalendar(
+    system: system ?? activeCalendarSystem ?? CalendarSystem.jalali,
+    locale: AppLocale.ps,
+  ).parts(d);
+  return '${p.year}-${p.month.toString().padLeft(2, '0')}';
+}
+
+CalendarSystem periodSystem(int year) => year >= 1900
+    ? CalendarSystem.gregorian
+    : year >= 1430
+    ? CalendarSystem.hijri
+    : CalendarSystem.jalali;
+
+({int year, int month})? _parsePeriod(String period) {
+  final m = RegExp(r'^(\d{4})-(\d{1,2})$').firstMatch(period.trim());
+  if (m == null) return null;
+  final month = int.parse(m[2]!);
+  if (month < 1 || month > 12) return null;
+  return (year: int.parse(m[1]!), month: month);
+}
+
+/// «عقرب ۱۴۰۵». که دوره میاشت نه وي (لکه «1405-t1»)، هماغه متن.
+String periodLabel(String period, AppLocale locale) {
+  final x = _parsePeriod(period);
+  if (x == null) return locale.num(period);
+  final names = switch (periodSystem(x.year)) {
+    CalendarSystem.jalali => jalaliMonths,
+    CalendarSystem.hijri => hijriMonths,
+    CalendarSystem.gregorian => gregorianMonths,
+  };
+  return '${names[x.month - 1]} ${locale.num(x.year)}';
+}
+
+/// د دورې لومړۍ او وروستۍ ورځ (میلادي نېټې).
+({DateTime from, DateTime to})? periodRange(String period) {
+  final x = _parsePeriod(period);
+  if (x == null) return null;
+  final cal = AppCalendar(system: periodSystem(x.year), locale: AppLocale.ps);
+  return (
+    from: cal.toGregorian(x.year, x.month, 1),
+    to: cal.toGregorian(x.year, x.month, cal.daysInMonth(x.year, x.month)),
+  );
+}
+
+/// څو میاشتې مخکې/وروسته دوره.
+String shiftPeriod(String period, int by) {
+  final x = _parsePeriod(period);
+  if (x == null) return period;
+  final idx = x.year * 12 + (x.month - 1) + by;
+  return '${idx ~/ 12}-${(idx % 12 + 1).toString().padLeft(2, '0')}';
+}
+
 class CalendarScope extends InheritedWidget {
   final CalendarSystem system;
 

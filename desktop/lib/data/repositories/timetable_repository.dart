@@ -1347,7 +1347,7 @@ GROUP BY sub.id
         .customSelect(
           '''
 SELECT tea.full_name AS teacher_name,
-       g.name || ' — ' || sec.name AS section_label
+       $sectionLabelSql AS section_label
 FROM timetable_entries t
 JOIN teachers tea ON tea.id = t.teacher_id
 JOIN sections sec ON sec.id = t.section_id
@@ -1385,7 +1385,7 @@ LIMIT 1
     final row = await db
         .customSelect(
           '''
-SELECT g.name || ' — ' || sec.name AS section_label
+SELECT $sectionLabelSql AS section_label
 FROM timetable_entries t
 JOIN sections sec ON sec.id = t.section_id
 JOIN grades g ON g.id = sec.grade_id
@@ -1414,7 +1414,7 @@ LIMIT 1
           '''
 SELECT t.day_of_week AS day, t.slot_id AS slot_id,
        sub.name AS subject,
-       g.name || ' — ' || sec.name AS section
+       $sectionLabelSql AS section
 FROM timetable_entries t
 JOIN subjects sub ON sub.id = t.subject_id
 JOIN sections sec ON sec.id = t.section_id
@@ -1459,7 +1459,7 @@ SELECT t.teacher_id AS teacher_id, t.day_of_week AS day,
        t.slot_id AS slot_id,
        tea.full_name AS teacher_name,
        sl.name AS slot_name,
-       GROUP_CONCAT(g.name || ' — ' || sec.name, ' / ') AS sections,
+       GROUP_CONCAT($sectionLabelSql, ' / ') AS sections,
        COUNT(*) AS c
 FROM timetable_entries t
 JOIN teachers tea ON tea.id = t.teacher_id

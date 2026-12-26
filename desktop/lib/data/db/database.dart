@@ -8,8 +8,19 @@ import 'tables/academic_tables.dart';
 import 'tables/comm_tables.dart';
 import 'tables/core_tables.dart';
 import 'tables/finance_tables.dart';
+import 'tables/life_tables.dart';
 
 part 'database.g.dart';
+
+/// **د یوه بخش نوم په SQL کې** — «لسم — الف»، یا که درجه اجزا نه
+/// لري یوازې «درجه اولی».
+///
+/// پخوا هرې پوښتنې `g.name || ' — ' || sec.name` لیکل، نو د مدرسې هره
+/// بې‌اجزا درجه د یوې بې‌ځایه کرښې سره ښکارېده: «درجه اولی — ».
+/// (په پوښتنه کې باید د درجې لنډ نوم `g` او د بخش `sec` وي.)
+const sectionLabelSql =
+    "(g.name || CASE WHEN TRIM(sec.name) = '' THEN '' "
+    "ELSE ' — ' || sec.name END)";
 
 @DriftDatabase(
   tables: [
@@ -50,6 +61,22 @@ part 'database.g.dart';
     FeePayments,
     PayrollRuns,
     PayrollItems,
+    // ── نسخه ۱۲: د ادارې پاتې ژوند ────────────────────────
+    HifzProfiles,
+    HifzRecords,
+    StudentLogs,
+    CashCategories,
+    CashEntries,
+    LibraryBooks,
+    LibraryLoans,
+    HostelRooms,
+    HostelStays,
+    Certificates,
+    QuestionPapers,
+    Substitutions,
+    InventoryItems,
+    InventoryMoves,
+    CalendarEvents,
   ],
 )
 class AppDatabase extends _$AppDatabase {
@@ -86,7 +113,7 @@ class AppDatabase extends _$AppDatabase {
   );
 
   @override
-  int get schemaVersion => 11;
+  int get schemaVersion => 12;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -217,6 +244,34 @@ class AppDatabase extends _$AppDatabase {
       // ── ۱۰ → ۱۱: د مهالویش د رنګ تنظیم ───────────────────
       if (from < 11) {
         await m.addColumn(schools, schools.timetableColorBy);
+      }
+
+      // ── ۱۱ → ۱۲: د ادارې پاتې ژوند ───────────────────────
+      // یوازې نوي جدولونه او درې `nullable` ستنې — هېڅ زوړ ریکارډ نه
+      // لمسېږي.
+      if (from < 12) {
+        for (final t in <TableInfo<Table, dynamic>>[
+          hifzProfiles,
+          hifzRecords,
+          studentLogs,
+          cashCategories,
+          cashEntries,
+          libraryBooks,
+          libraryLoans,
+          hostelRooms,
+          hostelStays,
+          certificates,
+          questionPapers,
+          substitutions,
+          inventoryItems,
+          inventoryMoves,
+          calendarEvents,
+        ]) {
+          await m.createTable(t);
+        }
+        await m.addColumn(schools, schools.disabledModules);
+        await m.addColumn(academicYears, academicYears.closedAt);
+        await m.addColumn(enrollments, enrollments.outcome);
       }
       await _createIndexes();
     },
@@ -353,6 +408,43 @@ class AppDatabase extends _$AppDatabase {
           'ON students (residency) WHERE deleted_at IS NULL',
       'CREATE INDEX IF NOT EXISTS ix_att_session '
           'ON attendances (session_id, date)',
+
+      // ── نسخه ۱۲ ───────────────────────────────────────────
+      // د شاګرد پروفایل له هر جدول څخه «د دې شاګرد» پوښتنه کوي.
+      'CREATE INDEX IF NOT EXISTS ix_hifz_student '
+          'ON hifz_records (student_id, date DESC)',
+      'CREATE INDEX IF NOT EXISTS ix_hifz_date ON hifz_records (date, kind)',
+      'CREATE INDEX IF NOT EXISTS ix_slog_student '
+          'ON student_logs (student_id, date DESC) WHERE deleted_at IS NULL',
+      'CREATE INDEX IF NOT EXISTS ix_slog_date '
+          'ON student_logs (date DESC) WHERE deleted_at IS NULL',
+      'CREATE INDEX IF NOT EXISTS ix_cash_date '
+          'ON cash_entries (date DESC) WHERE deleted_at IS NULL',
+      'CREATE INDEX IF NOT EXISTS ix_payroll_paid '
+          'ON payroll_items (paid_at) WHERE paid_at IS NOT NULL',
+      'CREATE INDEX IF NOT EXISTS ix_loan_open '
+          'ON library_loans (due_on) WHERE returned_on IS NULL',
+      'CREATE INDEX IF NOT EXISTS ix_loan_borrower '
+          'ON library_loans (borrower_kind, borrower_id)',
+      'CREATE INDEX IF NOT EXISTS ix_loan_book ON library_loans (book_id)',
+      'CREATE INDEX IF NOT EXISTS ix_stay_room '
+          'ON hostel_stays (room_id) WHERE to_date IS NULL',
+      'CREATE INDEX IF NOT EXISTS ix_stay_student '
+          'ON hostel_stays (student_id)',
+      'CREATE INDEX IF NOT EXISTS ix_cert_student '
+          'ON certificates (student_id)',
+      'CREATE INDEX IF NOT EXISTS ix_paper_exam '
+          'ON question_papers (exam_id, grade_id)',
+      'CREATE INDEX IF NOT EXISTS ix_sub_date ON substitutions (date)',
+      'CREATE INDEX IF NOT EXISTS ix_moves_item '
+          'ON inventory_moves (item_id, date DESC)',
+      'CREATE INDEX IF NOT EXISTS ix_events_date '
+          'ON calendar_events (date) WHERE deleted_at IS NULL',
+
+      // **د همغږۍ ساتونکی:** یو شاګرد په یوه وخت کې یوازې یوه فعاله
+      // نوم‌لیکنه لري، او یوازې یوه خلاصه د لیلیې موده.
+      'CREATE UNIQUE INDEX IF NOT EXISTS ux_stay_open '
+          'ON hostel_stays (student_id) WHERE to_date IS NULL',
     ];
     for (final s in stmts) {
       await customStatement(s);

@@ -49,7 +49,7 @@ class LeaveRepository {
 SELECT l.*, s.id AS s_id, s.admission_no, s.first_name, s.last_name,
        s.father_name, s.gender, s.status AS s_status, s.card_version,
        s.admitted_on, s.created_at, s.updated_at,
-       g.name || ' — ' || sec.name AS class_name
+       $sectionLabelSql AS class_name
 FROM leave_requests l
 JOIN students s ON s.id = l.student_id
 LEFT JOIN enrollments e ON e.student_id = s.id AND e.is_active = 1

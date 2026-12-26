@@ -29,7 +29,8 @@ class HomeroomSection {
     required this.students,
   });
 
-  String get label => '$gradeName — $sectionName';
+  String get label =>
+      sectionName.trim().isEmpty ? gradeName : '$gradeName — $sectionName';
 }
 
 /// یو مضمون چې دا استاد يې ورکوي، په یوه ټولګي کې.
@@ -254,7 +255,7 @@ class TeacherRepository {
           '''
 SELECT t.*,
   COALESCE((
-    SELECT GROUP_CONCAT(g.name || ' — ' || sec.name, '، ')
+    SELECT GROUP_CONCAT($sectionLabelSql, '، ')
     FROM sections sec
     JOIN grades g ON g.id = sec.grade_id
     WHERE sec.head_teacher_id = t.id

@@ -270,7 +270,7 @@ SELECT i.*, s.id AS s_id, s.admission_no, s.first_name, s.last_name,
        s.father_name, s.gender, s.status AS s_status, s.card_version,
        s.admitted_on, s.created_at AS s_created, s.updated_at AS s_updated,
        ft.name AS fee_name,
-       g.name || ' — ' || sec.name AS class_name,
+       $sectionLabelSql AS class_name,
        COALESCE((SELECT SUM(p.amount) FROM fee_payments p
                    WHERE p.invoice_id = i.id), 0) AS paid
 $joins
@@ -493,7 +493,7 @@ ${period == null ? '' : 'WHERE i.period = ?'}
 SELECT s.id AS s_id, s.admission_no, s.first_name, s.last_name,
        s.father_name, s.gender, s.status AS s_status, s.card_version,
        s.admitted_on, s.created_at AS s_created, s.updated_at AS s_updated,
-       g.name || ' — ' || sec.name AS class_name,
+       $sectionLabelSql AS class_name,
        SUM(i.amount - i.discount
            - COALESCE((SELECT SUM(p.amount) FROM fee_payments p
                         WHERE p.invoice_id = i.id), 0)) AS balance,

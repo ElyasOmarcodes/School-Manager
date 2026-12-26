@@ -283,7 +283,7 @@ class ReportRepository {
           '''
 SELECT s.first_name || COALESCE(' ' || s.last_name, '') AS name,
        s.admission_no AS adm,
-       g.name || ' — ' || sec.name AS class_name,
+       $sectionLabelSql AS class_name,
        SUM(CASE WHEN a.status = 'present' THEN 1 ELSE 0 END) AS present,
        SUM(CASE WHEN a.status = 'late'    THEN 1 ELSE 0 END) AS late,
        SUM(CASE WHEN a.status = 'absent'  THEN 1 ELSE 0 END) AS absent,
@@ -393,7 +393,7 @@ ORDER BY g.level, sec.name, s.first_name
     final rows = await db
         .customSelect(
           '''
-SELECT g.name || ' — ' || sec.name AS class_name,
+SELECT $sectionLabelSql AS class_name,
        COUNT(DISTINCT i.student_id) AS students,
        COALESCE(SUM(i.amount), 0) AS invoiced,
        COALESCE(SUM(i.discount), 0) AS discount,
@@ -508,7 +508,7 @@ ORDER BY g.level, sec.name
         .customSelect(
           '''
 SELECT sec.id AS sec_id,
-       g.name || ' — ' || sec.name AS class_name,
+       $sectionLabelSql AS class_name,
        g.level AS level,
        en.student_id AS student_id,
        SUM(es.full_mark) AS full_total,
@@ -633,7 +633,7 @@ GROUP BY en.student_id
     final rows = await db
         .customSelect(
           '''
-SELECT g.name || ' — ' || sec.name AS class_name,
+SELECT $sectionLabelSql AS class_name,
        g.level AS level,
        sec.capacity AS capacity,
        SUM(CASE WHEN s.gender = 'male'   THEN 1 ELSE 0 END) AS boys,
@@ -840,7 +840,7 @@ GROUP BY department
             '''
 SELECT s.id, s.admission_no AS id_no,
        s.first_name || COALESCE(' ' || s.last_name, '') AS name,
-       g.name || ' — ' || sec.name AS grp
+       $sectionLabelSql AS grp
 FROM students s
 JOIN enrollments e ON e.student_id = s.id
 JOIN sections sec ON sec.id = e.section_id
