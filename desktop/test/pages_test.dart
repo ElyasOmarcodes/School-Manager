@@ -8,6 +8,7 @@ import 'package:school_manager/core/widgets/panel.dart';
 import 'package:school_manager/widgets/data_table_view.dart';
 
 import 'support/demo.dart';
+import 'support/printer.dart';
 
 /// **هره نوې پاڼه، په اصلي چوکاټ کې، د ډیمو له ډیټا سره.**
 ///
@@ -211,6 +212,61 @@ void main() {
   act('p75-paper-new', '/exams/papers', (t) async {
     await press(t, 'نوې پاڼه');
     await t.rest(6);
+  });
+  Future<void> typed(WidgetTester t, String type) async {
+    await press(t, 'نوې پاڼه');
+    await t.rest(4);
+    await press(t, type);
+  }
+
+  act('p75b-paper-essay', '/exams/papers', (t) async {
+    await typed(t, 'تشریحي');
+    await t.enterText(
+      find.byType(TextField).last,
+      'د معرب او مبني توپیر په تفصیل سره بیان کړئ.',
+    );
+    await t.hit(find.text('۱۰ کرښې'));
+  });
+  act('p75c-paper-choice', '/exams/papers', (t) async {
+    await typed(t, 'څلور ځوابه');
+    final f = find.byType(TextField);
+    final n = t.widgetList(f).length;
+    for (final (i, x) in const [
+      'په لاندې کلمو کې کومه یوه فعل ده؟',
+      'زیدٌ',
+      'ضَرَبَ',
+      'في',
+      'المسجدُ',
+    ].indexed) {
+      await t.enterText(f.at(n - 5 + i), x);
+    }
+    await t.hit(find.text('ب'));
+  });
+  act('p75d-paper-blank', '/exams/papers', (t) async {
+    await typed(t, 'خانه خالي');
+    await t.enterText(find.byType(TextField).last, 'الحمد لله رب العالمین');
+    await t.rest(1);
+    await t.hit(find.text('لله'));
+  });
+  act('p75e-paper-truefalse', '/exams/papers', (t) async {
+    await typed(t, 'صحیح / غلط');
+    await t.enterText(find.byType(TextField).last, 'فاعل تل مرفوع وي.');
+    await t.hit(find.byIcon(Icons.check_rounded).last);
+  });
+  act('p75f-paper', '/exams/papers', (t) async {
+    await t.hit(find.textContaining('د نحوې'));
+    await t.rest(4);
+  });
+  act('p75g-paper-print', '/exams/papers', (t) async {
+    FakePrinter.install();
+    await t.hit(find.text('چاپ').first);
+    for (var i = 0; i < 100 && find.byType(RawImage).evaluate().isEmpty; i++) {
+      await t.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 40)),
+      );
+      await t.pump(const Duration(milliseconds: 20));
+    }
+    await t.rest(2);
   });
   act('p76-payroll-new', '/payroll', (t) => press(t, 'د میاشتې لیست جوړ کړه'));
   act('p77-fee-history', '/fees', (t) => menu(t, 'تادیې او رسیدونه'));

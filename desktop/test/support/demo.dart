@@ -59,7 +59,14 @@ Future<void> prepareDemo() async {
   final now = demoToday.millisecondsSinceEpoch ~/ 1000;
   for (final t in db.allTables) {
     for (final c in t.$columns) {
-      if (!const {'created_at', 'updated_at', 'recorded_at'}.contains(c.name)) {
+      if (!const {
+        'at',
+        'created_at',
+        'updated_at',
+        'recorded_at',
+        'entered_at',
+        'paired_at',
+      }.contains(c.name)) {
         continue;
       }
       await db.customStatement(

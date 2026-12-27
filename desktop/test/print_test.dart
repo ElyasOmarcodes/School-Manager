@@ -5,15 +5,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pdf/pdf.dart';
-import 'package:printing/printing.dart';
-// د چاپګر پر ځای یو نیوونکی — د اصلي تڼۍ اصلي PDF.
-// ignore: implementation_imports
-import 'package:printing/src/interface.dart';
 import 'package:school_manager/core/widgets/form_kit.dart';
 import 'package:school_manager/core/widgets/panel.dart';
 import 'package:school_manager/features/exams/exam_filters.dart';
 
 import 'support/demo.dart';
+import 'support/printer.dart';
 
 /// **هره د چاپ تڼۍ، په رښتیا کېکاږل شوې.**
 ///
@@ -21,30 +18,6 @@ import 'support/demo.dart';
 /// ګوري چې تڼۍ سند جوړوي، پاڼې يې سمې اندازې دي، او فونټ پکې دی.
 /// د سترګو کتنې لپاره: `--dart-define=PDF_OUT=/path` — بیا `pdftoppm`.
 const _out = String.fromEnvironment('PDF_OUT');
-
-class _Catcher extends PrintingPlatform {
-  Uint8List? last;
-  bool accept = true;
-
-  @override
-  Future<bool> layoutPdf(
-    Printer? printer,
-    LayoutCallback onLayout,
-    String name,
-    PdfPageFormat format,
-    bool dynamicLayout,
-    bool usePrinterSettings,
-    OutputType outputType,
-    bool forceCustomPrintPaper,
-    bool windowsModernDialog,
-  ) async {
-    last = await onLayout(format);
-    return accept;
-  }
-
-  @override
-  dynamic noSuchMethod(Invocation i) => super.noSuchMethod(i);
-}
 
 /// د هرې پاڼې اندازه، په ملي‌متر.
 List<(int, int)> _pages(Uint8List pdf) => [
@@ -61,10 +34,10 @@ const _a4 = (210, 297);
 const _a4Wide = (297, 210);
 
 void main() {
-  late _Catcher printer;
+  late FakePrinter printer;
   setUpAll(prepareDemo);
   tearDownAll(disposeDemo);
-  setUp(() => PrintingPlatform.instance = printer = _Catcher());
+  setUp(() => printer = FakePrinter.install());
 
   Future<Uint8List> caught(WidgetTester t) async {
     for (var i = 0; i < 100 && printer.last == null; i++) {
@@ -126,7 +99,40 @@ void main() {
     size: _a4,
     pages: 1,
   );
-  doc('paper', '/exams/papers', (t) => press(t, 'چاپ'), size: _a4);
+  // سوالیه پاڼه: کړکۍ پرانیزه، څه غواړې وټاکه، چاپ يې کړه.
+  for (final (n, taps, pages) in const [
+    ('paper', <String>['ځوابیه ورقه'], null),
+    ('paper-sheet', ['سوالیه پاڼه'], 1),
+    ('paper-key', ['سوالیه پاڼه', 'ځوابیه ورقه', 'د ځوابونو کیلي'], 1),
+  ]) {
+    doc(
+      n,
+      '/exams/papers',
+      (t) async {
+        await t.hit(find.text('چاپ').at(1)); // «د نحوې لومړۍ ازموینه»
+        for (final x in taps) {
+          await t.hit(find.text(x));
+        }
+        final go = find.descendant(
+          of: find.byType(AppDialog),
+          matching: find.byType(FilledButton),
+        );
+        for (var i = 0; i < 200; i++) {
+          if (find.text('چاپ يې کړه').evaluate().isNotEmpty &&
+              t.widget<FilledButton>(go).onPressed != null) {
+            break;
+          }
+          await t.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 20)),
+          );
+          await t.pump(const Duration(milliseconds: 20));
+        }
+        await t.hit(go);
+      },
+      size: _a4,
+      pages: pages,
+    );
+  }
   for (final (n, label) in const [
     ('payroll-sheet', 'د لاسلیک لیست چاپول'),
     ('payslips', 'د معاش پرچې چاپول'),
@@ -162,10 +168,16 @@ void main() {
     await into(t, [mid, cls, results]);
     await export(t, list);
   }, size: _a4Wide);
-  doc('report-cards', '/exams', (t) async {
-    await into(t, [mid, cls, results]);
-    await export(t, cards);
-  }, size: _a4, pages: 18);
+  doc(
+    'report-cards',
+    '/exams',
+    (t) async {
+      await into(t, [mid, cls, results]);
+      await export(t, cards);
+    },
+    size: _a4,
+    pages: 18,
+  );
   doc('marks', '/exams', (t) async {
     await into(t, [mid, cls, 'وګوره']);
     await export(t, list);
@@ -181,10 +193,16 @@ void main() {
     await yearClass(t);
     await export(t, list);
   }, size: (420, 297));
-  doc('year-cards', '/exams/results', (t) async {
-    await yearClass(t);
-    await export(t, cards);
-  }, size: _a4, pages: 18);
+  doc(
+    'year-cards',
+    '/exams/results',
+    (t) async {
+      await yearClass(t);
+      await export(t, cards);
+    },
+    size: _a4,
+    pages: 18,
+  );
   doc('leaders', '/exams/results', (t) async {
     await t.rest(6);
     await t.hit(find.text('لومړي نمرې'));
