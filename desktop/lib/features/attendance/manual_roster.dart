@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../core/l10n/strings.dart';
@@ -6,6 +8,7 @@ import '../../core/theme/app_motion.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/numerals.dart';
 import '../../core/utils/tone.dart';
+import '../../core/widgets/form_kit.dart';
 import '../../core/widgets/panel.dart';
 import '../../data/db/database.dart';
 import '../../data/repositories/academic_repository.dart';
@@ -131,7 +134,8 @@ class _ManualRosterState extends State<ManualRoster> {
       now: widget.clock(),
     );
 
-    await Tone.play(Tone.accept);
+    // د غږ پای ته نه پاتې کېږو — لیست باید سمدلاسه تازه شي.
+    unawaited(Tone.play(Tone.accept));
     if (!mounted) return;
     setState(_selected.clear);
     await _load();
@@ -171,6 +175,16 @@ class _ManualRosterState extends State<ManualRoster> {
           open: _open,
           onToggle: () => setState(() => _open = !_open),
           countLabel: '${locale.num(_rows.length)} کسان',
+          actions: [
+            AllPresentButton(
+              unmarked: [
+                for (final r in _rows)
+                  // چې منل شوې اجازه لري، «حاضر» نه دی.
+                  if (r.status == null && !r.hasApprovedLeave) r.student.id,
+              ],
+              onMark: (ids) => _mark({for (final id in ids) id: 'present'}),
+            ),
+          ],
         ),
         FilterSheet(
           open: _open,
@@ -283,6 +297,46 @@ class _ManualRosterState extends State<ManualRoster> {
 }
 
 // ═══════════════════════════════════════════════════════════
+
+/// **«ټول حاضر»** — د ورځې تر ټولو چټکه لار: ټولګی وټاکئ، دا ووهئ، بیا
+/// یوازې غیرحاضر بدل کړئ. یوازې **نه ثبت شوي** نښه کوي؛ غیرحاضر، ناوخته
+/// او رخصت لاس نه خوري. د شاګردانو او کارمندانو لیست دواړه يې کاروي.
+class AllPresentButton<T> extends StatelessWidget {
+  final List<T> unmarked;
+  final ValueChanged<List<T>> onMark;
+
+  const AllPresentButton({
+    super.key,
+    required this.unmarked,
+    required this.onMark,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final n = S.of(context).locale.num(unmarked.length);
+    return OutlinedButton.icon(
+      onPressed: unmarked.isEmpty
+          ? null
+          : () async {
+              final ok = await confirmDialog(
+                context,
+                icon: Icons.done_all_rounded,
+                title: 'ټول حاضر ثبت شي؟',
+                detail:
+                    '$n کسان چې په دې لیست کې لا نه دي ثبت شوي، «حاضر» '
+                    'ثبتېږي. غیرحاضر، ناوخته او رخصت نه بدلېږي.\n\nورپسې '
+                    'یوازې هغه کسان بدل کړئ چې نه دي راغلي.',
+                yes: 'هو، حاضر دي',
+                danger: false,
+              );
+              if (ok) onMark(unmarked);
+            },
+      icon: const Icon(Icons.done_all_rounded, size: 18),
+      label: const Text('ټول حاضر'),
+      style: OutlinedButton.styleFrom(foregroundColor: AppColors.success),
+    );
+  }
+}
 
 /// د حالت منو — د شاګردانو او کارمندانو لیست دواړه يې کاروي.
 class StatusFilter extends StatelessWidget {

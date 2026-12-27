@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:file_selector/file_selector.dart';
@@ -5,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../core/utils/photo_store.dart';
+import '../../core/utils/numerals.dart';
 import '../../core/utils/clock.dart';
 import '../../core/config/app_config.dart';
 import '../../core/l10n/strings.dart';
@@ -114,6 +116,10 @@ class AppShell extends StatefulWidget {
   /// کله چې د ښوونځي نوم په تنظیماتو کې بدل شي.
   final VoidCallback? onSchoolChanged;
 
+  /// له بیک‌اپه بېرته راوستل / بل ډیټابیس پرانیستل — پروګرام يې کوي.
+  final ValueChanged<String>? onRestore;
+  final ValueChanged<String>? onOpenDatabase;
+
   // ── پنځم/شپږم/اووم پړاو ───────────────────────────────
   final TimetableRepository? timetableRepo;
   final ExamRepository? examRepo;
@@ -158,6 +164,8 @@ class AppShell extends StatefulWidget {
     this.onConfigChanged,
     this.lanLookup,
     this.onSchoolChanged,
+    this.onRestore,
+    this.onOpenDatabase,
     this.timetableRepo,
     this.examRepo,
     this.staffRepo,
@@ -410,7 +418,7 @@ class _AppShellState extends State<AppShell> with LiveReload<AppShell> {
     if (location == null) return;
     await File(location.path).writeAsString(csv);
     if (!mounted) return;
-    _toast('فایل وساتل شو: ${location.path}', AppColors.success);
+    _toast('فایل وساتل شو: ${ltrText(location.path)}', AppColors.success);
   }
 
   void _toast(String text, Color color) {
@@ -524,12 +532,12 @@ class _AppShellState extends State<AppShell> with LiveReload<AppShell> {
 
     switch (outcome) {
       case null:
-        await Tone.play(Tone.error);
+        unawaited(Tone.play(Tone.error));
         if (!mounted) return;
         _toast('اوس هېڅ حاضري نه ده روانه.', AppColors.warning);
 
       case NoMatchingSession(name: final n):
-        await Tone.play(Tone.error);
+        unawaited(Tone.play(Tone.error));
         if (!mounted) return;
         _toast(
           n == null ? 'ونه پېژندل شو.' : '$n — د روانې حاضرۍ هدف نه دی.',
@@ -539,7 +547,7 @@ class _AppShellState extends State<AppShell> with LiveReload<AppShell> {
       // **استاد او شاګرد بېل پیغامونه لري.** که یو شان وو، د
       // دروازې کارکوونکی به نه پوهېده چې کوم لیست بدل شو.
       case PersonnelScan(person: final person, status: final st):
-        await Tone.play(st == 'absent' ? Tone.warn : Tone.accept);
+        unawaited(Tone.play(st == 'absent' ? Tone.warn : Tone.accept));
         if (!mounted) return;
         _toast(
           '${person.fullName} (${person.isTeacher ? 'استاد' : 'کارمند'}) '
@@ -548,11 +556,13 @@ class _AppShellState extends State<AppShell> with LiveReload<AppShell> {
         );
 
       case StudentScan(result: final result):
-        await Tone.play(switch (result) {
-          CheckInOk() || CheckInCheckedOut() => Tone.accept,
-          CheckInOnLeave() || CheckInAlreadyDone() => Tone.warn,
-          _ => Tone.error,
-        });
+        unawaited(
+          Tone.play(switch (result) {
+            CheckInOk() || CheckInCheckedOut() => Tone.accept,
+            CheckInOnLeave() || CheckInAlreadyDone() => Tone.warn,
+            _ => Tone.error,
+          }),
+        );
         if (!mounted) return;
         _toast(
           switch (result) {
@@ -1013,6 +1023,8 @@ class _AppShellState extends State<AppShell> with LiveReload<AppShell> {
         themeMode: widget.themeMode,
         onThemeChanged: widget.onThemeChanged,
         onSchoolChanged: widget.onSchoolChanged,
+        onRestore: widget.onRestore,
+        onOpenDatabase: widget.onOpenDatabase,
         section: switch (_route) {
           '/settings/school' => 'school',
           '/settings/database' => 'database',

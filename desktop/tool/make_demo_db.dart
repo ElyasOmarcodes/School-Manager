@@ -20,6 +20,7 @@ import 'dart:math';
 
 import 'package:drift/drift.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:school_manager/core/l10n/strings.dart';
 import 'package:school_manager/core/utils/numerals.dart';
 import 'package:school_manager/core/utils/calendars.dart';
 import 'package:school_manager/data/db/database.dart';
@@ -69,9 +70,10 @@ void main() {
     // WAL بېرته په اصلي فایل کې ننباسو — که نه، `school.db` به نیمه
     // تشه وه او `-wal` فایل به ورسره وړل کېده.
     await db.customStatement('PRAGMA wal_checkpoint(TRUNCATE)');
+    final readme = await _readme(db);
     await db.close();
 
-    _report(path);
+    _report(path, readme);
   }, timeout: const Timeout(Duration(minutes: 15)));
 }
 
@@ -81,6 +83,8 @@ Future<void> buildDemo(AppDatabase db, DateTime today) async {
   _today = DateTime(today.year, today.month, today.day);
   _year = solarYear(_today);
   _rand = Random(7);
+  // د سندونو ګڼې (C-1405-…) د ښوونځي د کلیز له کاله جوړېږي.
+  activeCalendarSystem = CalendarSystem.jalali;
 
   await _school(db);
   await _users(db);
@@ -245,7 +249,13 @@ Future<void> _assignBooks(AppDatabase db, List<int> teachers) async {
 // ═══════════════════════════════════════════════════════════
 
 const _teacherRows = <(String, String, String, String, int)>[
-  ('مولوي عبدالباري حقاني', 'حاجي عبدالغني', 'دورهٔ حدیث', 'حدیث او فقه', 18000),
+  (
+    'مولوي عبدالباري حقاني',
+    'حاجي عبدالغني',
+    'دورهٔ حدیث',
+    'حدیث او فقه',
+    18000,
+  ),
   ('مفتي شمس الرحمن', 'محمدنبي', 'تخصص فی الافتاء', 'فقه او فتوا', 20000),
   ('قاري حبیب الله', 'عبدالحق', 'قرات عشره', 'تجوید او قرات', 15000),
   ('مولوي سیف الرحمن', 'گل محمد', 'دورهٔ حدیث', 'تفسیر', 16000),
@@ -368,27 +378,97 @@ Future<List<int>> _staff(AppDatabase db) async {
 // ═══════════════════════════════════════════════════════════
 
 const _boyNames = [
-  'احمد', 'محمود', 'عبدالله', 'اسامه', 'بلال', 'حمزه', 'زبیر', 'طلحه',
-  'عمار', 'انس', 'معاذ', 'سلمان', 'صهیب', 'خالد', 'سعد', 'ابوبکر',
-  'عثمان', 'علي', 'حسن', 'حسین', 'ادریس', 'یوسف', 'ابراهیم', 'اسحاق',
-  'یعقوب', 'الیاس', 'شعیب', 'صالح', 'هارون', 'زکریا', 'ایوب', 'داوود',
+  'احمد',
+  'محمود',
+  'عبدالله',
+  'اسامه',
+  'بلال',
+  'حمزه',
+  'زبیر',
+  'طلحه',
+  'عمار',
+  'انس',
+  'معاذ',
+  'سلمان',
+  'صهیب',
+  'خالد',
+  'سعد',
+  'ابوبکر',
+  'عثمان',
+  'علي',
+  'حسن',
+  'حسین',
+  'ادریس',
+  'یوسف',
+  'ابراهیم',
+  'اسحاق',
+  'یعقوب',
+  'الیاس',
+  'شعیب',
+  'صالح',
+  'هارون',
+  'زکریا',
+  'ایوب',
+  'داوود',
 ];
 
 const _girlNames = [
-  'عایشه', 'فاطمه', 'خدیجه', 'مریم', 'زینب', 'حفصه', 'صفیه', 'رقیه',
-  'ام کلثوم', 'اسماء', 'سمیه', 'رملة', 'جویریه', 'میمونه',
+  'عایشه',
+  'فاطمه',
+  'خدیجه',
+  'مریم',
+  'زینب',
+  'حفصه',
+  'صفیه',
+  'رقیه',
+  'ام کلثوم',
+  'اسماء',
+  'سمیه',
+  'رملة',
+  'جویریه',
+  'میمونه',
 ];
 
 const _familyNames = [
-  'احمدزی', 'نوري', 'حقاني', 'صافي', 'پوپل', 'کاکړ', 'ستانکزی', 'اڅکزی',
-  'مومند', 'شینواری', 'بارکزی', 'الکوزی', 'وردګ', 'لوګري', 'پنجشیري',
-  'بلخي', 'هراتي', 'کندهاري', 'ننګرهاري', 'غزنوي',
+  'احمدزی',
+  'نوري',
+  'حقاني',
+  'صافي',
+  'پوپل',
+  'کاکړ',
+  'ستانکزی',
+  'اڅکزی',
+  'مومند',
+  'شینواری',
+  'بارکزی',
+  'الکوزی',
+  'وردګ',
+  'لوګري',
+  'پنجشیري',
+  'بلخي',
+  'هراتي',
+  'کندهاري',
+  'ننګرهاري',
+  'غزنوي',
 ];
 
 const _fatherNames = [
-  'محمدګل', 'عبدالغفور', 'نورمحمد', 'گل احمد', 'سیدمحمد', 'شیرمحمد',
-  'عبدالرزاق', 'محمدنعیم', 'دلاورخان', 'جمعه خان', 'پاینده محمد',
-  'حاجي زلمی', 'عبدالوکیل', 'میرویس', 'اکبرخان', 'سردارمحمد',
+  'محمدګل',
+  'عبدالغفور',
+  'نورمحمد',
+  'گل احمد',
+  'سیدمحمد',
+  'شیرمحمد',
+  'عبدالرزاق',
+  'محمدنعیم',
+  'دلاورخان',
+  'جمعه خان',
+  'پاینده محمد',
+  'حاجي زلمی',
+  'عبدالوکیل',
+  'میرویس',
+  'اکبرخان',
+  'سردارمحمد',
 ];
 
 const _bloods = ['A+', 'A-', 'B+', 'B-', 'O+', 'O-', 'AB+', 'AB-'];
@@ -501,8 +581,14 @@ Future<List<({int id, int sectionId, int gradeId})>> _students(
                     : null,
               ),
               occupation: Value(
-                ['کروندګر', 'دوکاندار', 'ښوونکی', 'ډرایور', 'کارګر',
-                  'مامور'][_rand.nextInt(6)],
+                [
+                  'کروندګر',
+                  'دوکاندار',
+                  'ښوونکی',
+                  'ډرایور',
+                  'کارګر',
+                  'مامور',
+                ][_rand.nextInt(6)],
               ),
               nationalId: Value('14${2000000 + n * 3121}'),
               address: Value('${place.$3}، ${place.$2}، ${place.$1}'),
@@ -533,10 +619,7 @@ Future<List<({int id, int sectionId, int gradeId})>> _students(
         await db
             .into(db.studentGuardians)
             .insert(
-              StudentGuardiansCompanion.insert(
-                studentId: id,
-                guardianId: gid2,
-              ),
+              StudentGuardiansCompanion.insert(studentId: id, guardianId: gid2),
             );
       }
 
@@ -620,13 +703,14 @@ Future<void> _timetable(AppDatabase db, List<int> teachers) async {
     }
     if (pick == null) continue;
     busy.add('${r.dayOfWeek}-${r.slotId}-$pick');
-    await (db.update(db.timetableEntries)..where((t) => t.id.equals(r.id)))
-        .write(
-          TimetableEntriesCompanion(
-            teacherId: Value(pick),
-            room: Value('کوټه ${1 + (r.sectionId % 12)}'),
-          ),
-        );
+    await (db.update(
+      db.timetableEntries,
+    )..where((t) => t.id.equals(r.id))).write(
+      TimetableEntriesCompanion(
+        teacherId: Value(pick),
+        room: Value('کوټه ${1 + (r.sectionId % 12)}'),
+      ),
+    );
   }
 }
 
@@ -790,7 +874,13 @@ Future<void> _staffAttendance(
         method: Value(_rand.nextInt(3) == 0 ? 'qr' : 'roster'),
         checkInAt: Value(
           status == 'present' || status == 'late'
-              ? DateTime(day.year, day.month, day.day, 6, 10 + _rand.nextInt(30))
+              ? DateTime(
+                  day.year,
+                  day.month,
+                  day.day,
+                  6,
+                  10 + _rand.nextInt(30),
+                )
               : null,
         ),
         recordedByUserId: const Value(1),
@@ -1136,10 +1226,7 @@ Future<void> _payroll(
 
     if (state == 'paid') {
       await pay.approve(runId, byUserId: 1);
-      await pay.markPaid(
-        runId,
-        at: _notAfterToday(periodRange(period)!.to),
-      );
+      await pay.markPaid(runId, at: _notAfterToday(periodRange(period)!.to));
     }
   }
 }
@@ -1193,8 +1280,7 @@ Future<void> _comms(
     rows.add(
       MessagesCompanion.insert(
         batchId: Value('b${at.millisecondsSinceEpoch ~/ 86400000}'),
-        kind: ['absence', 'fee', 'announcement', 'leave',
-          'custom'][i % 5],
+        kind: ['absence', 'fee', 'announcement', 'leave', 'custom'][i % 5],
         studentId: Value(s.id),
         guardianId: Value(g.id),
         toName: Value(g.fullName),
@@ -1208,7 +1294,9 @@ Future<void> _comms(
         createdByUserId: const Value(1),
         createdAt: Value(at),
         sentAt: Value(status == 'queued' ? null : at),
-        readAt: Value(status == 'read' ? at.add(const Duration(hours: 3)) : null),
+        readAt: Value(
+          status == 'read' ? at.add(const Duration(hours: 3)) : null,
+        ),
       ),
     );
   }
@@ -1369,87 +1457,89 @@ Future<void> _holidays(AppDatabase db) async {
 //  ۱۸ — لنډیز
 // ═══════════════════════════════════════════════════════════
 
-void _report(String path) {
+void _report(String path, String readme) {
   final f = File(path);
   final mb = (f.lengthSync() / (1024 * 1024)).toStringAsFixed(2);
 
-  File('$_outDir/لومړی-دا-ولولئ.txt').writeAsStringSync(_readme);
+  File('$_outDir/لومړی-دا-ولولئ.txt').writeAsStringSync(readme);
 
   // ignore: avoid_print
   print('\n✔ ډیټابیس جوړ شو: ${f.absolute.path}  ($mb MB)\n');
 }
 
-const _readme = '''
-د ټسټ ډیټابیس — د دارالعلوم نور مدرسه
+/// شمېرې له ډیټابیسه راځي — یو لاسي لیکل شوی لارښود ژر زړېږي.
+Future<String> _readme(AppDatabase db) async {
+  const l = AppLocale.ps;
+  Future<String> n(String table, [String where = '1 = 1']) async {
+    final r = await db
+        .customSelect('SELECT COUNT(*) AS c FROM $table WHERE $where')
+        .getSingle();
+    return l.grouped(r.read<int>('c'));
+  }
+
+  final exams = [
+    for (final e in await db.select(db.exams).get())
+      '     – ${e.name}${e.isPublished ? ' (خپره شوې)' : ''}',
+  ].join('\n');
+
+  return '''
+د ازموینې ډیټابیس — د دارالعلوم نور مدرسه
 ════════════════════════════════════════════════════════════
 
-دا فایل «school.db» یو بشپړ نمونه ډیټابیس دی. نوعه يې **مدرسه**
-ده او د پروګرام هره برخه پکې ډیټا لري.
+«school.db» یو بشپړ نمونه ډیټابیس دی (نوعه: مدرسه) — د پروګرام
+هره برخه پکې ډیټا لري.
 
 
 ۱. څنګه يې وکاروم؟
 ────────────────────────────────────────────────────────────
-۱) زیپ پرانیزئ او «school.db» یوې پوښې ته وباسئ.
-   (مثلاً:  D:\\مدرسه\\school.db)
+۱) زیپ پرانیزئ او «school.db» یوې پوښې ته وباسئ
+   (مثلاً:  D:\\مدرسه\\school.db).
 
-۲) پروګرام پرانیزئ. که مخکې يې تنظیم کړی وي، له
-   «تنظیمات ← ډیټابیس» څخه نوی مسیر وټاکئ.
-   که د لومړي ځل لپاره وي، ویزارډ به راشي:
-       • د مدرسې نوم:   د دارالعلوم نور مدرسه
-       • **نوعه: مدرسه** — دا مهم دی. که «مکتب» وټاکئ،
-         پروګرام به د ۱–۱۲ صنفونه هم ورزیات کړي.
-       • د ډیټابیس ځای: هماغه پوښه چې «school.db» پکې دی.
+۲) که پروګرام مو مخکې تنظیم کړی وي:
+       تنظیمات ← ډیټابیس ← «بل ډیټابیس پرانیزه»
+   ستاسو اوسنی ډیټابیس په خپل ځای روغ پاتې کېږي.
 
-۳) ننوتل — لاندې نومونه او پټ‌نومونه کار کوي.
+   که د لومړي ځل لپاره وي:
+       په لومړۍ پاڼه کې «موجود ډیټابیس پرانیزه» وټاکئ —
+       نوم، نوعه او نور معلومات پخپله ډکېږي.
+
+۳) په لاندې نومونو ننوځئ.
 
 
 ۲. کاروونکي (هر رول یو)
 ────────────────────────────────────────────────────────────
-   نوم         پټ‌نوم        رول
-   ─────────────────────────────────────────────
    admin       admin123     مدیر (ټول واک)
-   deputy      deputy123    مرستیال (+ د فیس لیدل)
+   deputy      deputy123    مرستیال
    ustad       ustad123     استاد (حاضري او نمرې)
    hisab       hisab123     محاسب (فیس او معاشونه)
    daftar      daftar123    ریسیپشن
-   zaher       zaher123     ← **نافعال** — د ازموینې لپاره
+   zaher       zaher123     ← نافعال — نه شي ننوتلی
 
 
 ۳. څه پکې شته؟
 ────────────────────────────────────────────────────────────
-   • ۱۳ درجې (ابتدائیه → دورة الحدیث)، ۱۶ بخشونه، ۸۲ فنون
-     له کتابونو سره.
-   • ۲۰۵ شاګردان — هلکان او انجونې، ورځني او لیلیه‌وال،
-     له ۱۲ ولایتونو، له سرپرستانو سره. ځینې فارغ، لېږدېدلي،
-     پرېښي یا ځنډول شوي — چې د حالت فلټر وازمویئ.
-   • ۲۱ استادان (یو ړنګ شوی، یو رخصت) او ۹ کارمندان.
-   • مهالویش: ۶ ساعته، **هر یو خپله اندازه**
-     (۶۰/۴۵/۴۵/۴۰/۴۰/۳۰ دقیقې) + یوه تفریح.
-   • حاضري: ۳ میاشتې، ۱۴٫۲۰۰ کرښې. ځینې شاګردان
-     په قصد ډېر غیرحاضر دي — چې رپوټ کې څرګند شي.
-   • د استادانو/کارمندانو حاضري: ۱٫۰۰۰ کرښې.
-   • ۵۰ اجازت‌نامې — ځینې د تصویب په تمه، ځینې منل شوې،
-     ځینې ردې شوې، او یوه ډله‌ییزه.
-   • ۴ ازموینې: دوه خپرې شوې، یوه لا نمرې نه لري،
-     یوه میاشتنۍ (۲۰ نمرې). ټولې ۳٫۱۷۵ نمرې.
-   • فیس: ۵ ډولونه، ۱٫۴۵۶ بلونه — بشپړ ورکړل شوي، نیمګړي،
-     نه‌ورکړل شوي، تخفیف لرونکي او معاف شوي.
-   • معاشونه: ۳ دورې — دوه ورکړل شوې، یوه لا مسوده.
-   • ۱۴۰ پیغامونه (لېږل شوي، ناکام، په کتار کې، لوستل شوي)،
-     ۷ کینډۍ، ۴ خبرتیاوې، ۲ وسیلې.
-   • ۱۸ د کارت کینډۍ (هرې ډلې ته ۶) او صادر شوي کارتونه —
-     ځینې يې نېټه تېره ده.
-   • **۵ رسمي رخصتۍ** په کلیز کې — درې کلنۍ (اخترونه، استقلال)
-     او دوه یو ځلي (واوره، د ازموینو چمتووالی).
-     وګورئ: حاضري ← رخصتۍ (کلیز)
+   • ${await n('grades')} درجې او ${await n('subjects')} کتابونه
+   • ${await n('students')} شاګردان — ${await n('students', "status = 'active'")} فعال؛ پاتې فارغ، لېږدېدلي،
+     پرېښي یا ځنډول شوي (د حالت د فلټر د ازموینې لپاره)
+   • ${await n('teachers')} استادان او ${await n('staff_members')} کارمندان
+   • مهالویش: ${await n('time_slots', 'is_break = 0')} ساعته (هر یو خپله اندازه) او یوه تفریح
+   • د شاګردانو حاضري: ${await n('attendances')} کرښې؛ د استادانو او
+     کارمندانو: ${await n('staff_attendances')}
+   • ${await n('leave_requests')} اجازت‌نامې — ${await n('leave_requests', "status = 'pending'")} د پرېکړې په تمه
+   • ${await n('exams')} ازموینې، ${await n('marks')} نمرې:
+$exams
+   • ${await n('question_papers')} سوالیه پاڼې
+   • ${await n('fee_invoices')} د فیس بلونه، ${await n('fee_payments')} تادیې، ${await n('payroll_runs')} د معاش میاشتې
+   • صندوق، کتابتون (${await n('library_books')} کتابونه)، لیلیه (${await n('hostel_rooms')} خونې)،
+     حفظ (${await n('hifz_profiles')} شاګردان)، ګدام، سندونه، پیغامونه
+   • ${await n('card_templates')} د کارت ډیزاینونه — د هرې ډلې درې
 
 
 ۴. یادونه
 ────────────────────────────────────────────────────────────
-دا ډیټا جوړه شوې (ساختګي) ده. نومونه، شمېرې او پته
-ریښتیني نه دي — یوازې د ازموینې لپاره.
+ټول نومونه، شمېرې او پتې جوړې شوې (ساختګي) دي.
 
-د ډیټابیس «نن» ۱۴ ثور ۱۴۰۵ (۲۰۲۶/۵/۱۴) دی. که ستاسو کمپیوټر
-بله نېټه ولري، «نننۍ حاضري» به تشه ښکاري — دا سمه ده.
-د رپوټونو په برخه کې نېټه بدله کړئ او ډیټا به راښکاره شي.
+د دې ډیټابیس «نن» ${l.num(calendarDate(_today))} دی. په بله ورځ به د «نن»
+حاضري تشه ښکاري — دا سمه ده؛ د تېرو ورځو ډیټا پر ځای ده.
 ''';
+}

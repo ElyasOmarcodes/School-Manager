@@ -87,6 +87,10 @@ extension NumeralsX on AppLocale {
   String serial(Object value) => '\u200E${num(value)}\u200E';
 }
 
+/// **د فایل مسیر د پښتو جملې په منځ کې** — پرته له دې «/home/school.db»
+/// د «home/school.db/» په بڼه ښکاري. یوازې د ښودنې لپاره.
+String ltrText(String value) => '\u2066$value\u2069';
+
 /// «د دارالعلوم نور مدرسه» ← همداسې؛ «نور لېسه» ← «د نور لېسه».
 ///
 /// د ادارو نومونه اکثره پخپله «د …» دي — نو «د + نوم» به «د د

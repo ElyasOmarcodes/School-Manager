@@ -43,6 +43,7 @@ const Map<String, String> auditActions = {
   'logout': 'ووت',
   'rollover': 'کال وتاړه',
   'repair': 'سم کړ',
+  'restore': 'له بیک‌اپه بېرته راوړ',
 };
 
 class AuditRow {
@@ -50,7 +51,10 @@ class AuditRow {
 
   /// د هغه کس نوم چې بدلون پرې شوی — که وپېژندل شي.
   final String? target;
-  const AuditRow({required this.log, this.target});
+
+  /// چا کړی — بشپړ نوم، نه «admin»؛ که حساب نشته، هماغه لیکلی نوم.
+  final String? who;
+  const AuditRow({required this.log, this.target, this.who});
 
   String get entityLabel => auditEntities[log.entity] ?? log.entity;
   String get actionLabel => auditActions[log.action] ?? log.action;
@@ -74,6 +78,11 @@ class AuditRow {
     'full_name': 'نوم',
   };
   static const _values = {
+    'manager': 'مدیر',
+    'deputy': 'مرستیال',
+    'reception': 'ریسیپشن',
+    'parent': 'والدین',
+    'guardian': 'والدین',
     'waived': 'معاف',
     'approved': 'منل شوې',
     'rejected': 'رد شوې',
@@ -150,7 +159,7 @@ class AuditRepository {
         .customSelect(
           '''
 SELECT * FROM (
-SELECT a.*, CASE a.entity
+SELECT a.*, COALESCE(u.full_name, a.user_name) AS who, CASE a.entity
   WHEN 'students' THEN (SELECT first_name || COALESCE(' ' || last_name,'') FROM students WHERE id = a.entity_id)
   WHEN 'hostel_stays' THEN (SELECT first_name || COALESCE(' ' || last_name,'') FROM students WHERE id = a.entity_id)
   WHEN 'hifz_profiles' THEN (SELECT first_name || COALESCE(' ' || last_name,'') FROM students WHERE id = a.entity_id)
@@ -167,14 +176,14 @@ SELECT a.*, CASE a.entity
   WHEN 'academic_years' THEN (SELECT label FROM academic_years WHERE id = a.entity_id)
   WHEN 'marks' THEN NULL
   ELSE NULL END AS target
-FROM audit_logs a) x WHERE 1 = 1
+FROM audit_logs a LEFT JOIN app_users u ON u.id = a.user_id) x WHERE 1 = 1
   ${userId == null ? '' : 'AND x.user_id = ?'}
   ${entity == null ? '' : 'AND x.entity = ?'}
   ${action == null ? '' : 'AND x.action = ?'}
   ${from == null ? '' : 'AND x.at >= ?'}
   ${to == null ? '' : 'AND x.at < ?'}
   ${hideSessions ? "AND x.action NOT IN ('login','logout')" : ''}
-  ${query.trim().isEmpty ? '' : "AND hit(COALESCE(x.target,'') || ' ' || COALESCE(x.user_name,''), ?)"}
+  ${query.trim().isEmpty ? '' : "AND hit(COALESCE(x.target,'') || ' ' || COALESCE(x.who,''), ?)"}
 ORDER BY x.at DESC, x.id DESC LIMIT $limit OFFSET $offset
 ''',
           variables: [
@@ -193,6 +202,7 @@ ORDER BY x.at DESC, x.id DESC LIMIT $limit OFFSET $offset
       for (final r in rows)
         AuditRow(
           log: db.auditLogs.map(r.data),
+          who: r.data['who'] as String?,
           target: r.data['target'] as String?,
         ),
     ];
@@ -208,7 +218,8 @@ ORDER BY x.at DESC, x.id DESC LIMIT $limit OFFSET $offset
         )
         .get();
     return [
-      for (final r in rows) (id: r.read<int>('id'), name: r.read<String>('name')),
+      for (final r in rows)
+        (id: r.read<int>('id'), name: r.read<String>('name')),
     ];
   }
 

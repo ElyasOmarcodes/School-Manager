@@ -371,7 +371,7 @@ List<NavGroup> buildNav() => [
       icon: Icons.person_rounded,
       color: AppColors.modTeachers,
       label: (s) => s.teachers,
-      hint: 'د استادانو لیست، پروفایل، بار او اسناد',
+      hint: 'د استادانو لیست، پروفایل، د تدریس بار او حاضري',
       roles: _staffRoles,
     ),
     NavItem(
@@ -485,19 +485,19 @@ List<NavGroup> buildNav() => [
           route: '/reports',
           icon: Icons.school_rounded,
           label: _lblReportStudents,
-          hint: 'د شاګردانو حاضري او نمرې په یوه جدول کې',
+          hint: 'د هر شاګرد حاضري — ورځ، اونۍ، میاشت یا ټاکلې موده',
         ),
         NavSubItem(
           route: '/reports/teachers',
           icon: Icons.person_rounded,
           label: _lblReportTeachers,
-          hint: 'د استادانو حاضري او بار',
+          hint: 'د استادانو حاضري — ډله‌ییز یا انفرادي',
         ),
         NavSubItem(
           route: '/reports/staff',
           icon: Icons.badge_rounded,
           label: _lblReportStaff,
-          hint: 'د کارمندانو حاضري',
+          hint: 'د کارمندانو حاضري — ډله‌ییز یا انفرادي',
         ),
         NavSubItem(
           route: '/reports/summary',
@@ -540,7 +540,7 @@ List<NavGroup> buildNav() => [
           route: '/settings',
           icon: Icons.tune_rounded,
           label: _lblSettingsGeneral,
-          hint: 'ژبه، کلیز، رنګ او د حاضرۍ حدونه',
+          hint: 'ژبه، بڼه (روښانه/تیاره) او کلیز',
         ),
         NavSubItem(
           route: '/settings/school',

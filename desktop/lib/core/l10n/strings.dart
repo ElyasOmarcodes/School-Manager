@@ -241,7 +241,7 @@ class S {
   String get clearFilters => _pick('پاک کړه', 'پاک کن', 'Clear');
   String get all => _pick('ټول', 'همه', 'All');
   String get individual => _pick('فردي', 'فردی', 'Individual');
-  String get bulk => _pick('ډله ایز', 'گروهی', 'Bulk');
+  String get bulk => _pick('ډله‌ییز', 'گروهی', 'Bulk');
   String get profile => _pick('پروفایل', 'پروفایل', 'Profile');
   String get grade => _pick('درجه/ټولګی', 'درجه/صنف', 'Grade');
   String get section => _pick('بخش', 'بخش', 'Section');

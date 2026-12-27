@@ -18,7 +18,7 @@ import '../../data/repositories/user_repository.dart';
 import '../../widgets/filter_bar.dart';
 import '../auth/auth_service.dart';
 
-/// «د اجازت نامې جوړول» — فردي یا ډله ایز.
+/// «د اجازت نامې جوړول» — فردي یا ډله‌ییز.
 ///
 /// **ولې دلته هم هماغه فلټرونه دي؟** ځکه چې د اجازې غوښتونکي یوه
 /// ډله وي چې یو ګډ خاصیت لري: «د پکتیا شاګردان»، «د درجه ثالثه
@@ -340,7 +340,7 @@ class _LeaveCreatePageState extends State<LeaveCreatePage> {
                 _selected.length <= 1
                     ? 'یو کس ټاکل شوی — فردي اجازه.'
                     : '${locale.num(_selected.length)} کسان ټاکل شوي — '
-                          'ډله ایزه اجازه.',
+                          'ډله‌ییزه اجازه.',
                 style: TextStyle(fontSize: 12, color: p.muted),
               ),
               const SizedBox(height: 18),

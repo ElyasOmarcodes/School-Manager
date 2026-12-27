@@ -182,7 +182,7 @@ class EmptyState extends StatelessWidget {
   }
 }
 
-/// د دوو یا درېیو حالتونو ترمنځ ټاکنه — «کتار / ګریډ»، «فردي / ډله ایز».
+/// د دوو یا درېیو حالتونو ترمنځ ټاکنه — «کتار / ګریډ»، «فردي / ډله‌ییز».
 class SegmentedChoice<T> extends StatelessWidget {
   final List<({T value, String label, IconData? icon})> options;
   final T value;

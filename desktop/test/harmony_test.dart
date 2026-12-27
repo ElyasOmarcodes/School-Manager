@@ -4,10 +4,12 @@ import 'package:drift/drift.dart' show Value, Variable;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:school_manager/core/utils/clock.dart';
 import 'package:school_manager/core/utils/photo_store.dart';
+import 'package:school_manager/core/utils/calendars.dart';
 import 'package:school_manager/data/db/database.dart';
 import 'package:school_manager/data/repositories/academic_repository.dart';
 import 'package:school_manager/data/repositories/actor.dart';
 import 'package:school_manager/data/repositories/attendance_repository.dart';
+import 'package:school_manager/data/repositories/audit_repository.dart';
 import 'package:school_manager/data/repositories/dashboard_repository.dart';
 import 'package:school_manager/data/repositories/exam_repository.dart';
 import 'package:school_manager/data/repositories/fee_repository.dart';
@@ -47,6 +49,53 @@ void main() {
     );
     return fin;
   }
+
+  test('بې‌اجزا درجه هېڅ ځای بې‌ځایه «—» نه لري', () async {
+    final db = openDemo();
+    final whole = await count(
+      db,
+      "SELECT COUNT(*) FROM enrollments e JOIN sections s ON s.id = e.section_id "
+      "WHERE e.is_active = 1 AND TRIM(s.name) = ''",
+    );
+    expect(whole, greaterThan(0), reason: 'ډیمو باید دا حالت ولري');
+    final labels = <String>[
+      for (final r in (await StudentRepository(
+        db,
+      ).list(filter: const StudentFilter(), limit: 500)).items)
+        r.className,
+    ];
+    final teachers = TeacherRepository(db);
+    for (final t in await db.select(db.teachers).get()) {
+      final p = await teachers.profile(t.id);
+      labels.addAll(p!.load.map((l) => l.classLabel));
+      labels.addAll(p.homeroom.map((h) => h.label));
+    }
+    expect(labels, contains('درجه تاسعه'));
+    expect(labels.where((l) => l.trim().endsWith('—')), isEmpty);
+  });
+
+  test('د فعالیت تاریخچه: بشپړ نوم، نه «admin»', () async {
+    final db = openDemo();
+    final admin = (await db.select(db.appUsers).get()).firstWhere(
+      (u) => u.username == 'admin',
+    );
+    await db
+        .into(db.auditLogs)
+        .insert(
+          AuditLogsCompanion.insert(
+            userId: Value(admin.id),
+            userName: const Value('admin'),
+            action: 'create',
+            entity: 'teachers',
+            at: Value(DateTime(2099)),
+          ),
+        );
+    final rows = await AuditRepository(db).list(limit: 1);
+    expect(rows.single.who, admin.fullName);
+    // لټون هم د بشپړ نوم له مخې کار کوي.
+    final found = await AuditRepository(db).list(query: admin.fullName);
+    expect(found, isNotEmpty);
+  });
 
   group('د ازموینې څلور حالتونه', () {
     test('بې نمرو ازموینه: هېڅوک «ناکام» نه دی او درجه نه لري', () async {
@@ -278,7 +327,10 @@ void main() {
     );
     // د ښوونځي نوم پخپله له «د» پیلېږي — یو ځل بس دی.
     const own = {'school': 'د دارالعلوم نور مدرسه'};
-    expect(renderTemplate('د {school} مدیریت', own), 'د دارالعلوم نور مدرسه مدیریت');
+    expect(
+      renderTemplate('د {school} مدیریت', own),
+      'د دارالعلوم نور مدرسه مدیریت',
+    );
     expect(renderTemplate('په {school} کې', own), 'په دارالعلوم نور مدرسه کې');
     expect(
       renderTemplate('په {school} کې', {'school': 'نور لیسه'}),
@@ -341,6 +393,38 @@ void main() {
     );
     expect(roster, isNotEmpty);
     expect(roster.any((r) => r.student.id == row.read<int>('id')), isFalse);
+  });
+
+  test('تعلیق شوی شاګرد بې حاضرۍ د میاشتې راپور ته نه راځي', () async {
+    final db = openDemo();
+    final m = calendarMonth(demoToday);
+    final table = await ReportRepository(db).attendance(month: demoToday);
+    Future<Set<String>> adms(String where) async => {
+      for (final r in await db.customSelect('''
+SELECT s.admission_no AS adm FROM students s
+JOIN enrollments e ON e.student_id = s.id AND e.is_active = 1
+WHERE s.deleted_at IS NULL AND $where''').get())
+        r.read<String>('adm'),
+    };
+    final marked = {
+      for (final r
+          in await db
+              .customSelect(
+                'SELECT DISTINCT s.admission_no AS adm FROM students s '
+                'JOIN attendances a ON a.student_id = s.id AND a.$officialDay '
+                'WHERE a.date >= ? AND a.date <= ?',
+                variables: [Variable(m.from), Variable(m.to)],
+              )
+              .get())
+        r.read<String>('adm'),
+    };
+    final shown = {for (final r in table.rows) r[1]};
+    final active = await adms("s.status = 'active'");
+    final suspended = await adms("s.status = 'suspended'");
+    expect(suspended, isNotEmpty);
+    // هر فعال شاګرد شته؛ تعلیق شوی یوازې که په دې میاشت کې حاضري ولري.
+    expect(shown, {...active, ...suspended.intersection(marked)});
+    expect(suspended.difference(marked), isNotEmpty);
   });
 
   // ═════════════════════════════════════════════════════════

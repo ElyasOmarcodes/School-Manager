@@ -20,7 +20,7 @@ const List<AppModule> optionalModules = [
   AppModule('substitutes', 'عوضي استاد', 'د غیرحاضر استاد پر ځای بل ټاکل'),
   AppModule('papers', 'سوالیه پاڼې', 'د ازموینې د پاڼو جوړول او چاپ'),
   AppModule('id_cards', 'آی‌ډي کارتونه', 'د شاګردانو او استادانو کارتونه'),
-  AppModule('messages', 'پیغامونه', 'والدینو ته واټساپ او SMS'),
+  AppModule('messages', 'پیغامونه', 'د غیرحاضرانو کورنیو ته خبر، د موبایل اپ له لارې'),
   AppModule('fees', 'فیس', 'د شاګردانو بلونه او تادیې'),
   AppModule('payroll', 'معاشات', 'د استادانو او کارمندانو معاش'),
   AppModule('cash', 'صندوق', 'عواید، لګښتونه او مرستې'),

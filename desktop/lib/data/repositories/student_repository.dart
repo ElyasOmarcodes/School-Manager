@@ -27,7 +27,7 @@ class StudentRow {
 
   String get className => gradeName == null
       ? '—'
-      : '$gradeName${sectionName == null ? '' : ' — $sectionName'}';
+      : sectionLabel(gradeName, sectionName);
 }
 
 /// د پاڼې پایله — د جدول د «۱۲۰ له ۸۴۲ څخه» ښودنې لپاره.
@@ -915,7 +915,7 @@ class StudentProfile {
 
   String get className => gradeName == null
       ? '—'
-      : '$gradeName${sectionName == null ? '' : ' — $sectionName'}';
+      : sectionLabel(gradeName, sectionName);
 
   Guardian? get primaryGuardian => guardians.isEmpty
       ? null

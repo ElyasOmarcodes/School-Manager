@@ -24,6 +24,7 @@ import 'package:school_manager/features/shell/sidebar.dart';
 import 'package:school_manager/features/timetable/timetable_pdf.dart';
 import 'package:school_manager/widgets/filter_bar.dart';
 
+import 'package:sqlite3/sqlite3.dart' show sqlite3;
 import 'walkthrough_test.dart';
 
 // ── کوچنۍ مرستې ─────────────────────────────────────────────
@@ -94,7 +95,7 @@ Future<void> runSteps(Walker w, String part) async {
     'a': [_dashboard, _students, _studentRecords, _reports],
     'b': [_attendance, _classes, _timetable],
     'c': [_exams, _papers, _finance],
-    'd': [_people, _cards, _settings],
+    'd': [_people, _cards, _settings, _backup],
   };
   for (final e in parts.entries) {
     if (part != 'all' && part != e.key) continue;
@@ -391,6 +392,38 @@ Future<void> _attendance(Walker w) async {
     await w.tap(find.text('غیرحاضر').first, wait: 1000);
     w.expect(r, !w.has('${_east(n)} کسان'), 'بیا کېکاږل فلټر پاکوي');
   });
+  await w.step('حاضري', '«ټول حاضر» — یوازې نه ثبت شوي د ټاکلې درجې', (
+    r,
+  ) async {
+    const today =
+        'session_id = 0 AND date = (SELECT MAX(date) FROM attendances)';
+    const inGrade =
+        'student_id IN (SELECT e.student_id FROM enrollments e '
+        'JOIN sections c ON c.id = e.section_id JOIN grades g '
+        "ON g.id = c.grade_id WHERE e.is_active = 1 AND g.name = 'ابتدائیه')";
+    int count(String where) =>
+        w.count('SELECT COUNT(*) FROM attendances WHERE $today AND $where');
+    final all = count(inGrade);
+    final outside = count('NOT ($inGrade)');
+    final absent = count("$inGrade AND status = 'absent'");
+    write(
+      w.dbPath,
+      "DELETE FROM attendances WHERE $today AND $inGrade AND status = 'present'",
+    );
+    final left = count(inGrade);
+    await pickFilter(w, 'ټولې درجې', 'ابتدائیه');
+    await w.tapText('ټول حاضر', wait: 1000);
+    w.expect(r, w.hasPart(_east(all - left)), 'شمېر يې مخکې وايي');
+    await w.tapText('هو، حاضر دي', wait: 2000);
+    w.expect(r, count(inGrade) == all, 'ټول $all ثبت شول (وو $left)');
+    w.expect(
+      r,
+      count("$inGrade AND status = 'absent'") == absent,
+      'غیرحاضر ($absent) لاس نه خوري',
+    );
+    w.expect(r, count('NOT ($inGrade)') == outside, 'نورې درجې نه بدلېږي');
+    await resetFilter(w, 'ټولې درجې');
+  });
   await w.step('حاضري', 'سکینر او کیمره ټبونه', (r) async {
     if (w.has('سکینر')) await w.tapText('سکینر', wait: 1000);
     if (w.has('کیمره')) await w.tapText('کیمره', wait: 1200);
@@ -461,7 +494,7 @@ Future<void> _attendance(Walker w) async {
 
   await w.step('اجازت نامې', 'لیست او د حالت فلټر', (r) async {
     await w.nav('اجازت نامې', 'اجازت نامې');
-    w.expect(r, w.hasPart('ورځې'), 'لیست');
+    w.expect(r, w.hasPart('(۱ ورځ)') || w.hasPart('ورځې)'), 'لیست');
   });
   await w.step('اجازت نامې', 'نوې اجازت نامه — فورم', (r) async {
     await w.nav('اجازت نامې', 'د اجازت نامې جوړول');
@@ -475,7 +508,11 @@ Future<void> _attendance(Walker w) async {
       'SELECT COUNT(*) FROM attendances WHERE session_id = 0 '
       "AND status = 'absent' AND date = (SELECT MAX(date) FROM attendances)",
     );
-    w.expect(r, w.hasPart('${_east(n)} کورونه ټاکل شوي'), 'کورونه = $n غیرحاضر');
+    w.expect(
+      r,
+      w.hasPart('${_east(n)} کورونه ټاکل شوي'),
+      'کورونه = $n غیرحاضر',
+    );
   });
 }
 
@@ -893,11 +930,7 @@ Future<void> _cards(Walker w) async {
       'د استاد پېژندپاڼه',
       'د حاضرۍ لپاره دا کوډ سکین کړئ',
     ),
-    'کارمندان': (
-      'پاسپورټ',
-      'د کارکوونکي پېژندپاڼه',
-      'د کارت د کارونې شرطونه',
-    ),
+    'کارمندان': ('پاسپورټ', 'د کارکوونکي پېژندپاڼه', 'د کارت د کارونې شرطونه'),
   };
   for (final e in designs.entries) {
     final (name, frontText, backText) = e.value;
@@ -1260,6 +1293,147 @@ Future<void> _settings(Walker w) async {
       await db.close();
     }
   }, screenshot: false);
+}
+
+// ═══════════════════════════════════════════════════════════
+//  بیک‌اپ — اخیستل، بېرته راوستل، بل ډیټابیس
+// ═══════════════════════════════════════════════════════════
+/// د پروګرام تر شا نېغ لیکل — د یوې ازموینې حالت جوړوي.
+void write(String db, String sql) {
+  final d = sqlite3.open(db);
+  try {
+    d.execute(sql);
+  } finally {
+    d.dispose();
+  }
+}
+
+Future<void> _backup(Walker w) async {
+  final usb = Directory('${w.out.path}/usb')..createSync();
+  // یو شاګرد له ریښتیني انځوره سره — چې بیک‌اپ يې هم وړي.
+  final photo = File('${w.out.path}/photos/students/e2e.png')
+    ..createSync(recursive: true)
+    ..writeAsBytesSync(
+      File('test/fixtures/sample_photo.png').readAsBytesSync(),
+    );
+  const name = 'SELECT first_name FROM students ORDER BY id LIMIT 1';
+  final original = '${w.sql(name)}';
+  List<String> files(String dir, String prefix) => [
+    for (final f in Directory(dir).listSync())
+      if (f.path.split('/').last.startsWith(prefix) && f.path.endsWith('.db'))
+        f.path,
+  ];
+
+  await w.step('بیک‌اپ', 'ځای ټاکل او اخیستل — له انځورونو سره', (r) async {
+    await w.nav('تنظیمات', 'ډیټابیس');
+    w.picker.next = usb.path;
+    await w.tapText('ځای وټاکه', wait: 1200);
+    await w.tapText('اوس واخله', wait: 3000);
+    w.expect(r, w.has('بېرته راوړه'), 'بیک‌اپ په لیست کې');
+    w.expect(r, w.hasPart('۱۴۰۵/'), 'نېټه په ټاکل شوي کلیز');
+    w.expect(r, files(usb.path, 'school-backup-').length == 1, 'فایل شته');
+    w.expect(
+      r,
+      File('${usb.path}/photos/students/e2e.png').existsSync(),
+      'انځور هم کاپي شو',
+    );
+  });
+
+  await w.step('بیک‌اپ', 'د بېرته راوستلو پوښتنه — او «نه، پرېږده»', (r) async {
+    write(
+      w.dbPath,
+      "UPDATE students SET first_name = 'بدل شوی' "
+      'WHERE id = (SELECT MIN(id) FROM students)',
+    );
+    photo.deleteSync();
+    await w.tapText('بېرته راوړه', wait: 1200);
+    w.expect(r, w.has('دا بیک‌اپ بېرته راوړو؟'), 'پوښتنه');
+    w.expect(r, w.hasPart('(اوس '), 'د شاګردانو شمېر پرتله کوي');
+  });
+  await w.step('بیک‌اپ', 'لغوه هېڅ نه بدلوي', (r) async {
+    await w.tapText('بېرته راوړه', wait: 1200);
+    await w.tapText('نه، پرېږده', wait: 900);
+    w.expect(r, !w.dialogOpen, 'پوښتنه وتړل شوه');
+    w.expect(r, w.sql(name) == 'بدل شوی', 'ډیټا هماغه ده');
+  });
+
+  await w.step('بیک‌اپ', 'بېرته راوستل ← د ننوتلو پاڼه، زړه ډیټا', (r) async {
+    await w.tapText('بېرته راوړه', wait: 1200);
+    await w.tapText('هو، بېرته يې راوړه', wait: 4000);
+    w.expect(r, w.has('کارن نوم'), 'بیا ننوتل غواړي');
+    w.expect(r, w.hasPart('بېرته راوستل شو'), 'پیغام');
+    w.expect(r, w.sql(name) == original, 'زوړ نوم راغی: $original');
+    w.expect(r, photo.existsSync(), 'ورک انځور راغی');
+    final safety = files(w.out.path, 'school-before-restore-');
+    w.expect(r, safety.length == 1, 'د مخکنۍ ډیټا خوندي کاپي');
+    final d = sqlite3.open(safety.first);
+    w.expect(
+      r,
+      d.select(name).first.values.first == 'بدل شوی',
+      'خوندي کاپي وروستی بدلون لري',
+    );
+    d.dispose();
+    final ping = await Process.run('curl', [
+      '-sS',
+      '--noproxy',
+      '*',
+      'http://127.0.0.1:8787/api/ping',
+    ]);
+    w.expect(r, ping.exitCode == 0, 'سرور بېرته چالان دی');
+  });
+  await _login(w);
+  await w.step('بیک‌اپ', 'په تاریخچه کې ثبت دی', (r) async {
+    await w.nav('کاروونکي', 'د فعالیت تاریخچه');
+    w.expect(r, w.hasPart('له بیک‌اپه بېرته راوړ'), 'چا او کله');
+  });
+
+  await w.step('بیک‌اپ', 'غلط فایل نه منل کېږي', (r) async {
+    final bad = File('${w.out.path}/bad.db')..writeAsStringSync('سلام' * 400);
+    await w.nav('تنظیمات', 'ډیټابیس');
+    w.picker.next = bad.path;
+    await w.tapText('بل ډیټابیس پرانیزه', wait: 1200);
+    w.expect(r, w.hasPart('روغ ډیټابیس نه دی'), 'ښکاره پیغام');
+    w.expect(r, !w.dialogOpen, 'پوښتنه نه کوي');
+  });
+  await w.step('بیک‌اپ', 'روغ ښکاري خو نه پرانیستل کېږي ← زوړ پاتې', (r) async {
+    // د سکیما نسخه دروغ وایي — migration به پر موجودو جدولونو مات شي.
+    final bad = '${w.out.path}/broken.db';
+    File(files(usb.path, 'school-backup-').first).copySync(bad);
+    write(bad, "UPDATE students SET first_name = 'خراب'");
+    write(bad, 'PRAGMA user_version = 11');
+    w.picker.next = bad;
+    await w.settle(4000);
+    await w.tapText('له بل فایله بېرته راوړه', wait: 1200);
+    await w.tapText('هو، بېرته يې راوړه', wait: 5000);
+    w.expect(r, w.has('کارن نوم'), 'پروګرام روان دی');
+    w.expect(r, w.hasPart('پرانیستل نه شو'), 'علت وايي');
+    w.expect(r, w.sql(name) == original, 'مخکنۍ ډیټا پر ځای ده');
+  });
+  await _login(w);
+  await w.step('بیک‌اپ', 'بېرته ډیټابیس پاڼه', (r) async {
+    await w.nav('تنظیمات', 'ډیټابیس');
+    w.expect(r, w.has('بل ډیټابیس پرانیزه'), 'پاڼه');
+  });
+  await w.step('بیک‌اپ', 'بل ډیټابیس پرانیستل', (r) async {
+    final other = Directory('${w.out.path}/other')..createSync();
+    final path = '${other.path}/school.db';
+    File(files(usb.path, 'school-backup-').first).copySync(path);
+    write(path, "UPDATE schools SET name = 'دویمه مدرسه'");
+    w.picker.next = path;
+    await w.settle(4000);
+    await w.tapText('بل ډیټابیس پرانیزه', wait: 1200);
+    w.expect(r, w.hasPart('دویمه مدرسه'), 'مخکې ښیي چې د چا دی');
+    await w.tapText('هو، پرانیزه', wait: 4000);
+    w.expect(r, w.has('کارن نوم'), 'د ننوتلو پاڼه');
+    w.expect(r, w.has('دویمه مدرسه'), 'نوی ښوونځی');
+    w.expect(
+      r,
+      (await w.store.load()).databasePath == path,
+      'بل ځل هم همدا پرانیزي',
+    );
+    w.dbPath = path;
+  });
+  await _login(w);
 }
 
 Future<void> _logout(Walker w) async {

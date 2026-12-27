@@ -21,6 +21,7 @@ import '../../widgets/filter_bar.dart';
   'logout' => (AppColors.modSettings, Icons.logout_rounded),
   'rollover' => (AppColors.modClasses, Icons.upgrade_rounded),
   'repair' => (AppColors.warning, Icons.build_rounded),
+  'restore' => (AppColors.warning, Icons.settings_backup_restore_rounded),
   _ => (AppColors.primary, Icons.edit_rounded),
 };
 
@@ -144,7 +145,7 @@ class _AuditPageState extends State<AuditPage> with LiveReload<AuditPage> {
                               [
                                 cal.short(r.log.at),
                                 clock(r.log.at),
-                                r.log.userName ?? '—',
+                                r.who ?? '—',
                                 '${r.entityLabel} ${r.actionLabel}',
                                 r.target ?? '—',
                                 r.detail,
@@ -245,7 +246,7 @@ class _AuditPageState extends State<AuditPage> with LiveReload<AuditPage> {
                 TableColumn(
                   title: 'چا',
                   flex: 2,
-                  cell: (_, r) => PersonCell(name: r.log.userName ?? 'سیسټم'),
+                  cell: (_, r) => PersonCell(name: r.who ?? 'سیسټم'),
                 ),
                 TableColumn(
                   title: 'څه',

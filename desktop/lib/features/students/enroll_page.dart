@@ -16,7 +16,7 @@ import 'bulk_enroll_page.dart';
 /// **ولې دوه؟** ځکه چې دوه بېل حالتونه دي، نه دوه ذوقونه. کله چې یو
 /// شاګرد د کال په منځ کې راځي، وخت شته چې ټول معلومات ولیکل شي —
 /// **فردي**. کله چې د کال په پیل کې دوه سوه کسان په دروازه ولاړ وي،
-/// وخت نشته — **ډله ایز**، درې خانې، پاتې يې وروسته.
+/// وخت نشته — **ډله‌ییز**، درې خانې، پاتې يې وروسته.
 class EnrollPage extends StatefulWidget {
   final StudentRepository students;
   final AcademicRepository academic;

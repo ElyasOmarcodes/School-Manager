@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -243,12 +244,14 @@ class _AttendancePageState extends State<AttendancePage> {
     final ScanVisual visual;
     if (_personnel) {
       visual = await _submitPersonnel(raw);
-      await Tone.play(
-        visual.color == AppColors.success
-            ? Tone.accept
-            : visual.color == AppColors.warning
-            ? Tone.warn
-            : Tone.error,
+      unawaited(
+        Tone.play(
+          visual.color == AppColors.success
+              ? Tone.accept
+              : visual.color == AppColors.warning
+              ? Tone.warn
+              : Tone.error,
+        ),
       );
     } else {
       final result = await widget.attendance.checkIn(
@@ -262,12 +265,14 @@ class _AttendancePageState extends State<AttendancePage> {
       // **غږ — ځکه چې شاګرد سکرین ته نه ګوري.**
       // هغه کارت وهي او ژر تېرېږي. که یوازې رنګ بدل شي، د غلط کارت
       // خاوند به سبا «غیرحاضر» ولیدل او نه به پوهېده ولې.
-      await Tone.play(switch (result) {
-        CheckInOk() => Tone.accept,
-        CheckInCheckedOut() => Tone.accept,
-        CheckInOnLeave() || CheckInAlreadyDone() => Tone.warn,
-        _ => Tone.error,
-      });
+      unawaited(
+        Tone.play(switch (result) {
+          CheckInOk() => Tone.accept,
+          CheckInCheckedOut() => Tone.accept,
+          CheckInOnLeave() || CheckInAlreadyDone() => Tone.warn,
+          _ => Tone.error,
+        }),
+      );
       visual = ScanVisual.of(result);
     }
 

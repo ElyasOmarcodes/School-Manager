@@ -59,6 +59,11 @@ class SettingsPage extends StatefulWidget {
   /// نه پای ته رسېږي.
   final Future<List<LanEndpoint>> Function(int port)? lanLookup;
 
+  /// له بیک‌اپه بېرته راوستل او بل ډیټابیس پرانیستل. پروګرام خپله
+  /// ډیټابیس تړي او بیا يې پرانیزي؛ دلته یوازې پوښتنه کېږي.
+  final ValueChanged<String>? onRestore;
+  final ValueChanged<String>? onOpenDatabase;
+
   const SettingsPage({
     super.key,
     required this.db,
@@ -74,6 +79,8 @@ class SettingsPage extends StatefulWidget {
     this.onThemeChanged,
     this.onSchoolChanged,
     this.lanLookup,
+    this.onRestore,
+    this.onOpenDatabase,
   });
 
   @override
@@ -293,12 +300,75 @@ class _SettingsPageState extends State<SettingsPage> {
     switch (result) {
       case BackupOk(file: final f):
         _say(
-          'بیک‌اپ واخیستل شو — ${f.name} (${f.sizeLabel})',
+          'بیک‌اپ واخیستل شو — ${S.of(context).locale.num(_stamp(f.takenAt))}',
           AppColors.success,
         );
       case BackupFailed(reason: final r):
         _say('بیک‌اپ ونه شو: $r', AppColors.danger);
     }
+  }
+
+  /// ټول ډیټابیس (کاروونکي هم) بدلوي — یوازې مدیر.
+  bool get _canSwap =>
+      widget.session.isAdmin &&
+      widget.onRestore != null &&
+      widget.onOpenDatabase != null;
+
+  static const _dbFiles = XTypeGroup(
+    label: 'SQLite',
+    extensions: ['db', 'sqlite', 'sqlite3'],
+  );
+
+  Future<void> _restoreFromFile() async {
+    final f = await openFile(acceptedTypeGroups: const [_dbFiles]);
+    if (f != null && mounted) await _confirmSwap(f.path, restore: true);
+  }
+
+  Future<void> _openOther() async {
+    final f = await openFile(acceptedTypeGroups: const [_dbFiles]);
+    if (f != null && mounted) await _confirmSwap(f.path, restore: false);
+  }
+
+  /// مخکې له بدلون ښیي چې په فایل کې **څه** دي — نوم، شاګردان، وخت.
+  Future<void> _confirmSwap(
+    String path, {
+    required bool restore,
+    BackupFile? backup,
+  }) async {
+    final problem = DatabaseBackup.problemOf(path);
+    if (problem != null) {
+      _say(problem, AppColors.danger);
+      return;
+    }
+    final peek = DatabaseFile.peek(path)!;
+    final now = await widget.db
+        .customSelect(
+          'SELECT COUNT(*) AS c FROM students WHERE deleted_at IS NULL',
+        )
+        .getSingle();
+    if (!mounted) return;
+    final l = S.of(context).locale;
+    final about = [
+      peek.schoolName!,
+      '${l.num(peek.studentCount)} شاګردان'
+          '${restore ? ' (اوس ${l.num(now.read<int>('c'))})' : ''}',
+      if (backup != null) l.num(_stamp(backup.takenAt)),
+    ].join(' · ');
+    final ok = await confirmDialog(
+      context,
+      icon: restore ? Icons.settings_backup_restore_rounded : Icons.storage,
+      title: restore ? 'دا بیک‌اپ بېرته راوړو؟' : 'دا ډیټابیس پرانیزو؟',
+      detail: restore
+          ? '$about\n\nله دې بیک‌اپ وروسته چې هر څه ثبت شوي، له '
+                'پروګرامه به ووځي. ډاډه اوسئ: د اوسني ډیټابیس یوه کاپي '
+                'همدا اوس ساتل کېږي.\n\nورپسې به بیا ننوځئ.'
+          : '$about\n\nاوسنی ډیټابیس په خپل ځای روغ پاتې کېږي — هر وخت '
+                'ورته بېرته راتلی شئ.\n\nورپسې به د هغه ښوونځي په حساب ننوځئ.',
+      yes: restore ? 'هو، بېرته يې راوړه' : 'هو، پرانیزه',
+      danger: restore,
+    );
+    if (!ok) return;
+    (restore ? widget.onRestore! : widget.onOpenDatabase!)(path);
   }
 
   void _say(String text, Color color) {
@@ -1265,11 +1335,29 @@ class _SettingsPageState extends State<SettingsPage> {
           hint:
               'دا هغه فایل دی چې ټول معلومات پکې دي. له دې فایل څخه '
               'منظم بیک‌اپ واخلئ — که ورک شي، هېڅ نه پاتې کېږي.',
-          child: SelectableText(
-            widget.config.databasePath ?? '—',
-            style: AppTheme.tabular(
-              TextStyle(fontSize: 12.5, color: p.inkSoft),
-            ),
+          child: Row(
+            children: [
+              Expanded(
+                child: SelectableText(
+                  widget.config.databasePath ?? '—',
+                  // مسیر تل له کیڼ څخه لوستل کېږي؛ نښه پکې نه ږدو، ځکه کارن
+                  // يې کاپي کوي.
+                  textDirection: TextDirection.ltr,
+                  textAlign: TextAlign.right,
+                  style: AppTheme.tabular(
+                    TextStyle(fontSize: 12.5, color: p.inkSoft),
+                  ),
+                ),
+              ),
+              if (_canSwap) ...[
+                const SizedBox(width: 12),
+                OutlinedButton.icon(
+                  onPressed: _busy ? null : _openOther,
+                  icon: const Icon(Icons.storage_rounded, size: 17),
+                  label: const Text('بل ډیټابیس پرانیزه'),
+                ),
+              ],
+            ],
           ),
         ),
         const SizedBox(height: 14),
@@ -1277,9 +1365,9 @@ class _SettingsPageState extends State<SettingsPage> {
           title: 'بیک‌اپ',
           hint:
               'دا هغه یوازینی شی دی چې ستاسو ښوونځی له بشپړ زیان څخه '
-              'ژغوري. USB یا د شبکې پوښۍ وټاکئ او هره ورځ يې واخلئ. '
-              'وروستي ${_keepLabel()} بیک‌اپونه ساتل کېږي، پاتې پخپله '
-              'پاکېږي.',
+              'ژغوري. یو ځل د USB یا شبکې پوښۍ وټاکئ — پروګرام به هره ورځ '
+              'پخپله یو بیک‌اپ اخلي، له انځورونو سره. وروستي '
+              '${_keepLabel()} ساتل کېږي.',
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -1296,7 +1384,9 @@ class _SettingsPageState extends State<SettingsPage> {
                         border: Border.all(color: p.line),
                       ),
                       child: Text(
-                        widget.config.backupPath ?? 'ځای نه دی ټاکل شوی',
+                        widget.config.backupPath == null
+                            ? 'ځای نه دی ټاکل شوی'
+                            : ltrText(widget.config.backupPath!),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: AppTheme.tabular(
@@ -1395,21 +1485,50 @@ class _SettingsPageState extends State<SettingsPage> {
                         const SizedBox(width: 10),
                         Expanded(
                           child: Text(
-                            b.name,
+                            S.of(context).locale.num(_stamp(b.takenAt)),
                             style: AppTheme.tabular(
                               TextStyle(fontSize: 12, color: p.inkSoft),
                             ),
                           ),
                         ),
                         Text(
-                          b.sizeLabel,
+                          S.of(context).locale.num(b.sizeLabel),
+                          textDirection: TextDirection.ltr,
                           style: AppTheme.tabular(
                             TextStyle(fontSize: 11.5, color: p.faint),
                           ),
                         ),
+                        if (_canSwap) ...[
+                          const SizedBox(width: 12),
+                          TextButton.icon(
+                            onPressed: _busy
+                                ? null
+                                : () => _confirmSwap(
+                                    b.path,
+                                    restore: true,
+                                    backup: b,
+                                  ),
+                            icon: const Icon(
+                              Icons.settings_backup_restore_rounded,
+                              size: 16,
+                            ),
+                            label: const Text('بېرته راوړه'),
+                          ),
+                        ],
                       ],
                     ),
                   ),
+              ],
+              if (_canSwap) ...[
+                const SizedBox(height: 8),
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: TextButton.icon(
+                    onPressed: _busy ? null : _restoreFromFile,
+                    icon: const Icon(Icons.file_open_rounded, size: 17),
+                    label: const Text('له بل فایله بېرته راوړه'),
+                  ),
+                ),
               ],
             ],
           ),

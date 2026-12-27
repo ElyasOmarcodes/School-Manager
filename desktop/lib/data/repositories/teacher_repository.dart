@@ -31,7 +31,7 @@ class HomeroomSection {
   });
 
   String get label =>
-      sectionName.trim().isEmpty ? gradeName : '$gradeName — $sectionName';
+      sectionLabel(gradeName, sectionName);
 }
 
 /// یو مضمون چې دا استاد يې ورکوي، په یوه ټولګي کې.
@@ -50,10 +50,7 @@ class TeachingLoad {
     this.sectionName,
   });
 
-  String get classLabel => [
-    if (gradeName != null) gradeName!,
-    if (sectionName != null) sectionName!,
-  ].join(' — ');
+  String get classLabel => sectionLabel(gradeName, sectionName);
 }
 
 /// د یوه استاد بشپړ پروفایل.

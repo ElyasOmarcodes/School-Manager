@@ -1,6 +1,8 @@
 @Tags(['screenshots'])
 library;
 
+import 'dart:io';
+
 import 'package:drift/drift.dart' show Value, Variable;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -555,6 +557,62 @@ void main() {
           lanLookup: (_) async => const [],
         ),
       ),
+    );
+  });
+
+  testWidgets('76 — تنظیمات: ډیټابیس او بیک‌اپونه', (tester) async {
+    final db = AppDatabase.memory();
+    addTearDown(db.close);
+    await _seedSchool(db);
+    // ثابت نوم: مسیر په عکس کې ښکاري.
+    final dir = Directory('/tmp/usb-school-backups')
+      ..createSync(recursive: true);
+    addTearDown(() => dir.deleteSync(recursive: true));
+    for (final (stamp, kb) in const [
+      ('20260510-073012', 2916),
+      ('20260509-073104', 2874),
+      ('20260506-072958', 2790),
+    ]) {
+      File(
+        '${dir.path}/school-backup-$stamp.db',
+      ).writeAsBytesSync(List.filled(kb * 1024, 0));
+    }
+
+    await shoot(
+      tester,
+      name: '76-settings-database',
+      settle: const Duration(milliseconds: 600),
+      child: Scaffold(
+        body: SettingsPage(
+          db: db,
+          devices: DeviceRepository(db),
+          server: LocalServer(ApiDeps.of(db, schoolName: () => 'د نور لیسه')),
+          session: _session,
+          config: AppConfig(
+            databasePath: '/home/school/school.db',
+            backupPath: dir.path,
+            setupComplete: true,
+          ),
+          onConfigChanged: (_) {},
+          onRestore: (_) {},
+          onOpenDatabase: (_) {},
+          schoolName: 'د نور لیسه',
+          section: 'database',
+          academic: AcademicRepository(db),
+          lanLookup: (_) async => const [],
+        ),
+      ),
+      after: (tester) async {
+        // د پوښۍ لوستل ریښتینی I/O دی.
+        for (var i = 0; i < 6; i++) {
+          await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 60)),
+          );
+          await tester.pumpAndSettle();
+        }
+        expect(find.text('بېرته راوړه'), findsNWidgets(3));
+        expect(find.text('بل ډیټابیس پرانیزه'), findsOneWidget);
+      },
     );
   });
 
@@ -1412,7 +1470,7 @@ void main() {
     );
   });
 
-  testWidgets('37 — ډله ایزه نوم لیکنه', (tester) async {
+  testWidgets('37 — ډله‌ییزه نوم لیکنه', (tester) async {
     final db = AppDatabase.memory();
     addTearDown(db.close);
     await db
@@ -1433,7 +1491,7 @@ void main() {
         ),
       ),
       after: (tester) async {
-        await tester.tap(find.text('ډله ایز'));
+        await tester.tap(find.text('ډله‌ییز'));
         await tester.pumpAndSettle();
         final rows = find.byType(TextField);
         await tester.enterText(rows.at(0), 'احمد');
@@ -1560,6 +1618,86 @@ void main() {
           ),
         ),
       ),
+    );
+  });
+
+  testWidgets('77 — «ټول حاضر» یوازې نه ثبت شوي نښه کوي', (tester) async {
+    final db = AppDatabase.memory();
+    addTearDown(db.close);
+    await db
+        .into(db.schools)
+        .insert(SchoolsCompanion.insert(name: 'د نور لیسه'));
+    await _seedSchool(db);
+    final sessions = AttendanceSessionRepository(db);
+    await sessions.seedDefault();
+    final day = DateTime(2026, 5, 12);
+    final at = DateTime(2026, 5, 12, 7, 40);
+    final att = AttendanceRepository(db);
+    Future<Map<int, String?>> now() async => {
+      for (final r in await sessions.roster(session: null, date: day))
+        r.student.id: r.status,
+    };
+    final ids = (await now()).keys.toList();
+    await att.markRoster(
+      date: day,
+      statusByStudentId: {ids[0]: 'absent', ids[1]: 'late'},
+      byUserId: 1,
+      now: at,
+    );
+    // دا شاګرد منل شوې اجازه لري — باید «حاضر» ونه لیکل شي.
+    await LeaveRepository(db).requestBulk(
+      studentIds: [ids[2]],
+      reasonType: 'sick',
+      fromDate: day,
+      toDate: day,
+      autoApprove: true,
+      now: at,
+    );
+    final before = await now();
+
+    await shoot(
+      tester,
+      name: '77-attendance-all-present',
+      settle: const Duration(milliseconds: 600),
+      child: Scaffold(
+        body: Padding(
+          padding: const EdgeInsets.all(20),
+          child: ManualRoster(
+            sessions: sessions,
+            attendance: att,
+            academic: AcademicRepository(db),
+            session: null,
+            user: _session,
+            clock: () => at,
+            onStatus: (_) {},
+          ),
+        ),
+      ),
+      after: (tester) async {
+        await tester.tap(find.text('ټول حاضر'));
+        await tester.pumpAndSettle();
+      },
+    );
+    await tester.tap(find.text('هو، حاضر دي'));
+    await tester.pumpAndSettle();
+    final after = await now();
+    expect(after[ids[0]], 'absent');
+    expect(after[ids[1]], 'late');
+    expect(after[ids[2]], before[ids[2]]);
+    for (final id in ids.skip(3)) {
+      expect(after[id], 'present');
+    }
+    // نور هېڅوک پاتې نه دي — تڼۍ غیر فعاله ده.
+    expect(
+      tester
+          .widget<OutlinedButton>(
+            find.ancestor(
+              of: find.text('ټول حاضر'),
+              matching: find.byWidgetPredicate((w) => w is OutlinedButton),
+            ),
+          )
+          .onPressed,
+      isNull,
     );
   });
 

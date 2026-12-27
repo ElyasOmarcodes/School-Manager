@@ -305,6 +305,8 @@ LEFT JOIN attendances a ON a.student_id = s.id AND a.$officialDay
      AND a.date >= ? AND a.date <= ?
 WHERE e.is_active = 1 ${sectionId == null ? '' : 'AND e.section_id = ?'}
 GROUP BY s.id
+-- ځنډول شوی شاګرد چې په دې موده کې هېڅ حاضري نه لري، راپور ته نه راځي.
+HAVING s.status = 'active' OR COUNT(a.id) > 0
 ORDER BY g.level, sec.name, s.first_name
 ''',
           variables: [

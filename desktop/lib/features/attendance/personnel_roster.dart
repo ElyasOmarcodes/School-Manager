@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../core/l10n/strings.dart';
@@ -12,7 +14,8 @@ import '../../data/repositories/attendance_session_repository.dart';
 import '../../data/repositories/staff_attendance_repository.dart';
 import '../../widgets/filter_bar.dart';
 import '../auth/auth_service.dart';
-import 'manual_roster.dart' show StatusFilter, attendanceColor, statusText;
+import 'manual_roster.dart'
+    show AllPresentButton, StatusFilter, attendanceColor, statusText;
 
 /// **د استادانو او کارمندانو لاسي حاضري.**
 ///
@@ -111,7 +114,8 @@ class _PersonnelRosterState extends State<PersonnelRoster> {
         now: now,
       );
     }
-    await Tone.play(Tone.accept);
+    // د غږ پای ته نه پاتې کېږو — لیست باید سمدلاسه تازه شي.
+    unawaited(Tone.play(Tone.accept));
     if (!mounted) return;
     setState(_selected.clear);
     await _load();
@@ -157,6 +161,15 @@ class _PersonnelRosterState extends State<PersonnelRoster> {
           open: _open,
           onToggle: () => setState(() => _open = !_open),
           countLabel: '${locale.num(_rows.length)} کسان',
+          actions: [
+            AllPresentButton(
+              unmarked: [
+                for (final r in _rows)
+                  if (r.status == null) r.person,
+              ],
+              onMark: (people) => _mark(people, 'present'),
+            ),
+          ],
         ),
         FilterSheet(
           open: _open,

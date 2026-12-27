@@ -23,6 +23,12 @@ const sectionLabelSql =
     "(g.name || CASE WHEN TRIM(sec.name) = '' THEN '' "
     "ELSE ' — ' || sec.name END)";
 
+/// هماغه لیبل په Dart کې: «لسم — الف»، بې‌اجزا درجه یوازې «درجه تاسعه».
+String sectionLabel(String? grade, String? section) => [
+  grade,
+  section,
+].whereType<String>().where((x) => x.trim().isNotEmpty).join(' — ');
+
 /// **د شاګرد د ورځې رسمي حاضري** = `session_id = 0`.
 ///
 /// ښوونځی په یوه ورځ کې څو ناستې لرلای شي (سهار، ماسپښین تکرار، حفظ)،
@@ -172,7 +178,10 @@ class AppDatabase extends _$AppDatabase {
   );
 
   @override
-  int get schemaVersion => 14;
+  int get schemaVersion => version;
+
+  /// د سکیما نسخه — د بیک‌اپ د کتنې لپاره هم، پرته له پرانیستلو.
+  static const version = 14;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -563,7 +572,11 @@ class DatabasePeek {
   final String? adminUsername;
   final int studentCount;
 
+  /// د سکیما نسخه — که له دې پروګرامه نوې وي، پرانیستل يې خوندي نه دي.
+  final int version;
+
   const DatabasePeek({
+    this.version = 0,
     this.schoolName,
     this.schoolKind,
     this.address,
@@ -638,6 +651,7 @@ class DatabaseFile {
         } catch (_) {}
 
         return DatabasePeek(
+          version: db.userVersion,
           schoolName: school['name'] as String?,
           schoolKind: school['kind'] as String?,
           address: school['address'] as String?,

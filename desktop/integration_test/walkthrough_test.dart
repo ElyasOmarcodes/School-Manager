@@ -18,6 +18,8 @@
 import 'dart:convert';
 import 'dart:io';
 
+// ignore: depend_on_referenced_packages
+import 'package:file_selector_platform_interface/file_selector_platform_interface.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -83,6 +85,34 @@ class CatchPrinter extends PrintingPlatform {
   dynamic noSuchMethod(Invocation i) => super.noSuchMethod(i);
 }
 
+/// د عامل سیسټم د «فایل وټاکئ» کړکۍ په Xvfb کې کېکاږل کېدی نه شي — نو
+/// ځواب يې ګام ټاکي؛ پاتې هر څه (فایلونه، ډیټابیس) ریښتیني دي.
+class PickFiles extends FileSelectorPlatform {
+  String? next;
+
+  String? _take() {
+    final v = next;
+    next = null;
+    return v;
+  }
+
+  @override
+  Future<XFile?> openFile({
+    List<XTypeGroup>? acceptedTypeGroups,
+    String? initialDirectory,
+    String? confirmButtonText,
+  }) async {
+    final v = _take();
+    return v == null ? null : XFile(v);
+  }
+
+  @override
+  Future<String?> getDirectoryPath({
+    String? initialDirectory,
+    String? confirmButtonText,
+  }) async => _take();
+}
+
 void main() {
   final binding = IntegrationTestWidgetsFlutterBinding.ensureInitialized();
   binding.framePolicy = LiveTestWidgetsFlutterBindingFramePolicy.fullyLive;
@@ -128,6 +158,7 @@ void main() {
         ..store = store
         ..printer = CatchPrinter(PrintingPlatform.instance);
       PrintingPlatform.instance = w.printer;
+      FileSelectorPlatform.instance = w.picker;
       await runSteps(w, _part);
     } catch (e, st) {
       w.fail('FATAL', '$e\n$st');
@@ -167,8 +198,9 @@ class Walker {
   final Directory out;
   final List<String> flutterErrors = [];
   final List<StepResult> results = [];
-  late final String dbPath;
+  late String dbPath;
   late final CatchPrinter printer;
+  final picker = PickFiles();
   late final ConfigStore store;
   int _shotNo = 0;
 

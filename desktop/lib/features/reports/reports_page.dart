@@ -179,7 +179,7 @@ class _ReportsPageState extends State<ReportsPage> {
         behavior: SnackBarBehavior.floating,
         width: 560,
         backgroundColor: AppColors.success,
-        content: Text('فایل وساتل شو: ${location.path}'),
+        content: Text('فایل وساتل شو: ${ltrText(location.path)}'),
       ),
     );
   }

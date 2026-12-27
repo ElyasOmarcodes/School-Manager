@@ -40,7 +40,7 @@ class SectionOption {
   /// کېږي. نو یو تش نوم دلته «هېڅ جز نشته» معنا لري، نه یوه ورکه
   /// ډیټا.
   String get label =>
-      sectionName.trim().isEmpty ? gradeName : '$gradeName — $sectionName';
+      sectionLabel(gradeName, sectionName);
 
   /// یو لنډ نوم چې د نښې دننه ځای ونیسي — بې‌نومه جز «ټول» شي.
   String get partLabel =>
