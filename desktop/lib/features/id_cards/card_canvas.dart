@@ -217,9 +217,11 @@ class CardCanvas extends StatelessWidget {
               Positioned.fill(
                 child: RepaintBoundary(
                   child: CustomPaint(
+                    isComplex: true,
                     painter: CardArtPainter(
                       layout,
                       emblem: !cardFileExists(values.logoPath),
+                      micro: values.schoolName,
                     ),
                   ),
                 ),

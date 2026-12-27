@@ -337,16 +337,6 @@ class _CardsPageState extends State<CardsPage> with LiveReload<CardsPage> {
                   'ډیزاین: ',
                   style: TextStyle(fontSize: 12.5, color: p.muted),
                 ),
-                Text(
-                  _active?.name ??
-                      builtInCardTemplates(widget.audience).first.name,
-                  style: TextStyle(
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w700,
-                    color: p.ink,
-                  ),
-                ),
-                const SizedBox(width: 10),
                 for (final t in _templates.take(4))
                   Padding(
                     padding: const EdgeInsetsDirectional.only(end: 6),
@@ -735,13 +725,21 @@ class _TemplateChip extends StatelessWidget {
                 width: 13,
                 height: 13,
                 decoration: BoxDecoration(
-                  color: Color(layout.bandColor),
+                  gradient: LinearGradient(
+                    colors: layout.art == null
+                        ? [Color(layout.bandColor), Color(layout.bandColor)]
+                        : [
+                            Color(paletteOf(layout.art!).main),
+                            Color(paletteOf(layout.art!).accent),
+                          ],
+                  ),
                   borderRadius: BorderRadius.circular(3),
                 ),
               ),
               const SizedBox(width: 7),
               Text(
-                template.name,
+                // «سند — د شاګرد کارت» → «سند»؛ ډله پخپله معلومه ده.
+                template.name.split(' — ').first,
                 style: TextStyle(
                   fontSize: 11.5,
                   fontWeight: active ? FontWeight.w700 : FontWeight.w500,

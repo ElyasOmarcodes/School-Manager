@@ -56,8 +56,7 @@ class CardHolder {
   bool get hasKey => qrSecret != null && qrSecret!.isNotEmpty;
   bool get hasCard => expiresOn != null;
 
-  bool expiredAt(DateTime now) =>
-      expiresOn != null && now.isAfter(expiresOn!);
+  bool expiredAt(DateTime now) => expiresOn != null && now.isAfter(expiresOn!);
 
   /// د کارت حال — د فلټر او نښې لپاره.
   ///
@@ -119,12 +118,7 @@ ORDER BY g.level, sec.name, s.first_name
                 Variable<String>(like),
               ],
             ],
-            readsFrom: {
-              db.students,
-              db.enrollments,
-              db.sections,
-              db.grades,
-            },
+            readsFrom: {db.students, db.enrollments, db.sections, db.grades},
           )
           .get();
       for (final x in r) {
@@ -254,26 +248,25 @@ ORDER BY full_name
 
   // ── کینډۍ ───────────────────────────────────────────────
 
-  Future<List<CardTemplate>> templates(String audience) => (db.select(
-    db.cardTemplates,
-  )
-        ..where((t) => t.audience.equals(audience) & t.deletedAt.isNull())
-        ..orderBy([
-          (t) => OrderingTerm.desc(t.isActive),
-          (t) => OrderingTerm.asc(t.name),
-        ]))
-      .get();
+  Future<List<CardTemplate>> templates(String audience) =>
+      (db.select(db.cardTemplates)
+            ..where((t) => t.audience.equals(audience) & t.deletedAt.isNull())
+            // ترتیب ټینګ دی — د یوې په ټاکلو تڼۍ له ګوتې لاندې نه ښوري.
+            ..orderBy([
+              (t) => OrderingTerm.desc(t.isBuiltIn),
+              (t) => OrderingTerm.asc(t.id),
+            ]))
+          .get();
 
   /// هغه کینډۍ چې اوس کارېږي — که هېڅ نه وي، `null`.
-  Future<CardTemplate?> active(String audience) => (db.select(
-    db.cardTemplates,
-  )..where(
-        (t) =>
-            t.audience.equals(audience) &
-            t.isActive.equals(true) &
-            t.deletedAt.isNull(),
-      ))
-      .getSingleOrNull();
+  Future<CardTemplate?> active(String audience) =>
+      (db.select(db.cardTemplates)..where(
+            (t) =>
+                t.audience.equals(audience) &
+                t.isActive.equals(true) &
+                t.deletedAt.isNull(),
+          ))
+          .getSingleOrNull();
 
   Future<int> saveTemplate({
     int? id,
@@ -299,18 +292,18 @@ ORDER BY full_name
                     orientation: Value(orientation),
                   ),
                 )
-          : await (db.update(db.cardTemplates)
-                      ..where((t) => t.id.equals(id)))
-                    .write(
-                      CardTemplatesCompanion(
-                        name: Value(name),
-                        layoutJson: Value(layoutJson),
-                        widthMm: Value(widthMm),
-                        heightMm: Value(heightMm),
-                        orientation: Value(orientation),
-                        updatedAt: Value(appNow()),
-                      ),
-                    ).then((_) => id);
+          : await (db.update(db.cardTemplates)..where((t) => t.id.equals(id)))
+                .write(
+                  CardTemplatesCompanion(
+                    name: Value(name),
+                    layoutJson: Value(layoutJson),
+                    widthMm: Value(widthMm),
+                    heightMm: Value(heightMm),
+                    orientation: Value(orientation),
+                    updatedAt: Value(appNow()),
+                  ),
+                )
+                .then((_) => id);
 
       if (activate) await _activate(newId, audience);
       return newId;
@@ -388,7 +381,7 @@ ORDER BY full_name
   ///  ۱. پخوانۍ شپږ ساده کینډۍ (پورتنۍ کرښه، څنډه، …) پټېږي — هغه
   ///     لومړني ډیزاینونه وو او نوو مسلکي ډیزاینونو یې ځای نیولی.
   ///     د کارن خپلې کینډۍ (بل نوم) لاسته نه وړل کېږي.
-  ///  ۲. د هرې ډلې نوې دوه مخیزه کینډۍ شته کېږي — او **تل تازه**
+  ///  ۲. د هرې ډلې تیارې دوه مخیزې کینډۍ شته کېږي — او **تل تازه**
   ///     ساتل کېږي (د پروګرام سره راځي؛ د کارن سمونونه جلا کاپي کېږي).
   ///  ۳. که د یوې ډلې هېڅ فعاله کینډۍ نه وي، نوې تلواله فعالېږي.
   Future<void> ensureDefaultTemplates() async {
@@ -407,54 +400,65 @@ ORDER BY full_name
           );
 
       for (final audience in const ['student', 'teacher', 'staff']) {
-        final def = builtInCardTemplates(audience).first;
-        final json = def.layout.encode();
-        final existing = await (db.select(db.cardTemplates)..where(
-              (t) =>
-                  t.audience.equals(audience) &
-                  t.isBuiltIn.equals(true) &
-                  t.deletedAt.isNull(),
-            ))
-            .get();
-
-        int id;
-        if (existing.isEmpty) {
-          id = await db.into(db.cardTemplates).insert(
-            CardTemplatesCompanion.insert(
-              name: def.name,
-              audience: audience,
-              layoutJson: json,
-              widthMm: Value(def.widthMm),
-              heightMm: Value(def.heightMm),
-              orientation: Value(def.isPortrait ? 'portrait' : 'landscape'),
-              isBuiltIn: const Value(true),
-            ),
-          );
-        } else {
-          final row = existing.first;
-          id = row.id;
-          if (row.layoutJson != json ||
-              row.widthMm != def.widthMm ||
-              row.heightMm != def.heightMm) {
-            await (db.update(db.cardTemplates)
-                  ..where((t) => t.id.equals(row.id)))
-                .write(
-                  CardTemplatesCompanion(
-                    name: Value(def.name),
-                    layoutJson: Value(json),
+        final rows =
+            await (db.select(db.cardTemplates)..where(
+                  (t) =>
+                      t.audience.equals(audience) &
+                      t.isBuiltIn.equals(true) &
+                      t.deletedAt.isNull(),
+                ))
+                .get();
+        // هره کینډۍ له خپل نوم سره پېژندل کېږي — یوه پر بله نه لیکل کېږي.
+        final byName = {for (final r in rows) r.name: r};
+        var fresh = false;
+        int? first;
+        for (final def in builtInCardTemplates(audience)) {
+          final json = def.layout.encode();
+          final row = byName[def.name];
+          if (row == null) {
+            final id = await db
+                .into(db.cardTemplates)
+                .insert(
+                  CardTemplatesCompanion.insert(
+                    name: def.name,
+                    audience: audience,
+                    layoutJson: json,
                     widthMm: Value(def.widthMm),
                     heightMm: Value(def.heightMm),
                     orientation: Value(
                       def.isPortrait ? 'portrait' : 'landscape',
                     ),
-                    updatedAt: Value(appNow()),
+                    isBuiltIn: const Value(true),
                   ),
                 );
+            fresh = fresh || first == null;
+            first ??= id;
+            continue;
+          }
+          first ??= row.id;
+          if (row.layoutJson != json ||
+              row.widthMm != def.widthMm ||
+              row.heightMm != def.heightMm) {
+            await (db.update(
+              db.cardTemplates,
+            )..where((t) => t.id.equals(row.id))).write(
+              CardTemplatesCompanion(
+                layoutJson: Value(json),
+                widthMm: Value(def.widthMm),
+                heightMm: Value(def.heightMm),
+                orientation: Value(def.isPortrait ? 'portrait' : 'landscape'),
+                updatedAt: Value(appNow()),
+              ),
+            );
           }
         }
 
+        // نوې تلواله یو ځل پخپله فعالېږي — خو یوازې د بلې تیارې کینډۍ پر
+        // ځای. د کارن خپل ډیزاین، او د هغه وروستۍ ټاکنه، نه لمسېږي.
         final active = await this.active(audience);
-        if (active == null) await _activate(id, audience);
+        if (active == null || (fresh && active.isBuiltIn)) {
+          await _activate(first!, audience);
+        }
       }
     });
   }

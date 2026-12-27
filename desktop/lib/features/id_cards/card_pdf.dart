@@ -33,9 +33,17 @@ class CardPdf {
       pw.Font.ttf(await rootBundle.load('assets/fonts/$name.ttf'));
 
   /// د یوه مخ شالید — د ټولې ډلې لپاره **یو** انځور (فایل وړوکی پاتې کېږي).
-  static Future<pw.ImageProvider?> _art(CardLayout side, bool emblem) async {
+  static Future<pw.ImageProvider?> _art(
+    CardLayout side,
+    bool emblem,
+    String micro,
+  ) async {
     if (side.art == null) return null;
-    final r = await CardArtPainter.rasterize(side, emblem: emblem);
+    final r = await CardArtPainter.rasterize(
+      side,
+      emblem: emblem,
+      micro: micro,
+    );
     final jpg = img.encodeJpg(
       img.Image.fromBytes(
         width: r.width,
@@ -87,7 +95,12 @@ class CardPdf {
     // لوګو د ښوونځي ده، نو ټول کارتونه یو شان شالید لري.
     final emblem = !cards.any((c) => cardFileExists(c.logoPath));
     final art = {
-      for (final side in [layout, ?layout.back]) side: await _art(side, emblem),
+      for (final side in [layout, ?layout.back])
+        side: await _art(
+          side,
+          emblem,
+          cards.isEmpty ? '' : cards.first.schoolName,
+        ),
     };
     final images = <String, pw.ImageProvider>{};
     pw.ImageProvider? image(String? path) {

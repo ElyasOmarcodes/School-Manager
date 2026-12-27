@@ -1,8 +1,6 @@
 @Tags(['screenshots'])
 library;
 
-
-
 import 'package:drift/drift.dart' show Value, Variable;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -836,43 +834,53 @@ void main() {
         body: Padding(
           padding: const EdgeInsets.all(22),
           child: Center(
-            child: Wrap(
-              spacing: 26,
-              runSpacing: 18,
-              alignment: WrapAlignment.center,
-              children: [
-                for (final a in ['student', 'teacher', 'staff'])
-                  for (final t in builtInCardTemplates(a))
-                    Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            for (final side in [t.layout, t.layout.back!]) ...[
-                              CardCanvas(
-                                layout: side,
-                                values: values(a),
-                                locale: AppLocale.ps,
-                                width: 196,
-                                aspect: t.widthMm / t.heightMm,
-                              ),
-                              const SizedBox(width: 8),
+            child: SizedBox(
+              width: 1080,
+              child: Wrap(
+                spacing: 60,
+                runSpacing: 14,
+                alignment: WrapAlignment.center,
+                children: [
+                  // هره کرښه یو ډول: نرم نقش، ساده، ډک رنګ.
+                  for (var k = 0; k < 3; k++)
+                    for (final (a, t) in [
+                      for (final a in ['student', 'teacher', 'staff'])
+                        (a, builtInCardTemplates(a)[k]),
+                    ])
+                      Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              for (final side in [
+                                t.layout,
+                                t.layout.back!,
+                              ]) ...[
+                                CardCanvas(
+                                  layout: side,
+                                  values: values(a),
+                                  locale: AppLocale.ps,
+                                  width: 132,
+                                  aspect: t.widthMm / t.heightMm,
+                                ),
+                                const SizedBox(width: 8),
+                              ],
                             ],
-                          ],
-                        ),
-                        const SizedBox(height: 8),
-                        Text(
-                          t.name,
-                          style: const TextStyle(
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.w700,
                           ),
-                        ),
-                        Text(t.hint, style: const TextStyle(fontSize: 11)),
-                      ],
-                    ),
-              ],
+                          const SizedBox(height: 8),
+                          Text(
+                            t.name,
+                            style: const TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          Text(t.hint, style: const TextStyle(fontSize: 11)),
+                        ],
+                      ),
+                ],
+              ),
             ),
           ),
         ),
@@ -893,8 +901,7 @@ void main() {
     final cards = CardRepository(db);
     final teachers = await db.select(db.teachers).get();
     for (var i = 0; i < teachers.length; i++) {
-      await (db.update(db.teachers)
-            ..where((t) => t.id.equals(teachers[i].id)))
+      await (db.update(db.teachers)..where((t) => t.id.equals(teachers[i].id)))
           .write(TeachersCompanion(qrSecret: Value('key-$i')));
     }
     await cards.issue(
@@ -1420,7 +1427,9 @@ void main() {
   testWidgets('35 — د شاګردانو فلټرونه', (tester) async {
     final db = AppDatabase.memory();
     addTearDown(db.close);
-    await db.into(db.schools).insert(SchoolsCompanion.insert(name: 'د نور لیسه'));
+    await db
+        .into(db.schools)
+        .insert(SchoolsCompanion.insert(name: 'د نور لیسه'));
     await _seedSchool(db);
 
     await shoot(
@@ -1445,7 +1454,9 @@ void main() {
   testWidgets('36 — د شاګرد پروفایل', (tester) async {
     final db = AppDatabase.memory();
     addTearDown(db.close);
-    await db.into(db.schools).insert(SchoolsCompanion.insert(name: 'د نور لیسه'));
+    await db
+        .into(db.schools)
+        .insert(SchoolsCompanion.insert(name: 'د نور لیسه'));
     await _seedSchool(db);
 
     // د یوې میاشتې حاضري — چې جدول ژوندی وښکاري.
@@ -1486,7 +1497,9 @@ void main() {
   testWidgets('47 — د پروفایل کلنۍ حاضري', (tester) async {
     final db = AppDatabase.memory();
     addTearDown(db.close);
-    await db.into(db.schools).insert(SchoolsCompanion.insert(name: 'د نور لیسه'));
+    await db
+        .into(db.schools)
+        .insert(SchoolsCompanion.insert(name: 'د نور لیسه'));
     await _seedSchool(db);
 
     final student = (await db.select(db.students).get()).first;
@@ -1537,7 +1550,9 @@ void main() {
   testWidgets('37 — ډله ایزه نوم لیکنه', (tester) async {
     final db = AppDatabase.memory();
     addTearDown(db.close);
-    await db.into(db.schools).insert(SchoolsCompanion.insert(name: 'د نور لیسه'));
+    await db
+        .into(db.schools)
+        .insert(SchoolsCompanion.insert(name: 'د نور لیسه'));
     await _seedSchool(db);
 
     await shoot(
@@ -1590,7 +1605,9 @@ void main() {
   testWidgets('39 — د حاضرۍ ناستې', (tester) async {
     final db = AppDatabase.memory();
     addTearDown(db.close);
-    await db.into(db.schools).insert(SchoolsCompanion.insert(name: 'د نور لیسه'));
+    await db
+        .into(db.schools)
+        .insert(SchoolsCompanion.insert(name: 'د نور لیسه'));
     await _seedSchool(db);
 
     final sessions = AttendanceSessionRepository(db);
@@ -1612,9 +1629,7 @@ void main() {
     final att = AttendanceRepository(db);
     await att.markRoster(
       date: DateTime(2026, 5, 12),
-      statusByStudentId: {
-        for (final s in students.take(9)) s.id: 'present',
-      },
+      statusByStudentId: {for (final s in students.take(9)) s.id: 'present'},
       byUserId: 1,
       now: DateTime(2026, 5, 12, 7, 40),
     );
@@ -1637,7 +1652,9 @@ void main() {
   testWidgets('40 — لاسي حاضري له فلټرونو سره', (tester) async {
     final db = AppDatabase.memory();
     addTearDown(db.close);
-    await db.into(db.schools).insert(SchoolsCompanion.insert(name: 'د نور لیسه'));
+    await db
+        .into(db.schools)
+        .insert(SchoolsCompanion.insert(name: 'د نور لیسه'));
     await _seedSchool(db);
 
     final sessions = AttendanceSessionRepository(db);
@@ -1683,7 +1700,9 @@ void main() {
   testWidgets('41 — د اجازت نامې جوړول', (tester) async {
     final db = AppDatabase.memory();
     addTearDown(db.close);
-    await db.into(db.schools).insert(SchoolsCompanion.insert(name: 'د نور لیسه'));
+    await db
+        .into(db.schools)
+        .insert(SchoolsCompanion.insert(name: 'د نور لیسه'));
     await _seedSchool(db);
 
     await shoot(
@@ -1785,7 +1804,9 @@ void main() {
   testWidgets('46 — د ژوندۍ حاضرۍ نښه پر ډاشبورډ', (tester) async {
     final db = AppDatabase.memory();
     addTearDown(db.close);
-    await db.into(db.schools).insert(SchoolsCompanion.insert(name: 'د نور لیسه'));
+    await db
+        .into(db.schools)
+        .insert(SchoolsCompanion.insert(name: 'د نور لیسه'));
     await _seedSchool(db);
 
     final sessions = AttendanceSessionRepository(db);
@@ -2212,9 +2233,7 @@ final _demoToday = DateTime(2026, 5, 10, 9, 30);
 Future<AppDatabase> _shellDb() async {
   final db = AppDatabase.memory();
   addTearDown(db.close);
-  await db
-      .into(db.schools)
-      .insert(SchoolsCompanion.insert(name: 'د نور لیسه'));
+  await db.into(db.schools).insert(SchoolsCompanion.insert(name: 'د نور لیسه'));
   await _seedSchool(db);
   final ids = [for (final s in await db.select(db.students).get()) s.id];
   final att = AttendanceRepository(db);
@@ -2330,7 +2349,8 @@ Future<void> _seedSchool(AppDatabase db) async {
 
   // **سکونت او استوګنه — د id له مخې، نه تصادفي.** د گولډن عکس باید
   // هر ځل یو شان وي؛ یو تصادفي ولایت به يې هره ورځ بدل کړ.
-  await db.customUpdate('''
+  await db.customUpdate(
+    '''
 UPDATE students SET
   province  = CASE id % 3 WHEN 0 THEN 'پکتیا' WHEN 1 THEN 'قندهار'
                           ELSE 'ننگرهار' END,
@@ -2338,7 +2358,9 @@ UPDATE students SET
                           ELSE 'بهسود' END,
   village   = CASE id % 2 WHEN 0 THEN 'ده نو' ELSE 'کلي بابا' END,
   residency = CASE id % 4 WHEN 0 THEN 'boarding' ELSE 'day' END
-''', updates: {db.students});
+''',
+    updates: {db.students},
+  );
 }
 
 /// د مدرسې بشپړ جوړښت — درجې، کتابونه، شاګردان.
@@ -2692,9 +2714,9 @@ Future<Exam> _seedExam(
           byStudent: {
             for (var i = 0; i < ids.length; i++)
               ids[i]: (
-                obtained: pattern[(ids[i] + i + s * 3 + seedShift) %
-                        pattern.length]
-                    .toDouble(),
+                obtained:
+                    pattern[(ids[i] + i + s * 3 + seedShift) % pattern.length]
+                        .toDouble(),
                 isAbsent: ids[i] == 3 && s == 1,
               ),
           },
@@ -2744,8 +2766,9 @@ Future<void> _seedFees(AppDatabase db) async {
   await fees.seedDefaultTypes();
 
   final year = (await academic.currentYear())!;
-  final monthly = (await fees.types())
-      .firstWhere((t) => t.name == 'میاشتنی فیس');
+  final monthly = (await fees.types()).firstWhere(
+    (t) => t.name == 'میاشتنی فیس',
+  );
 
   // **د ورکړې نېټې په قصد یوه تېره او یوه راتلونکې ده.**
   // `isOverdue` د ریښتیني ساعت سره پرتله کوي — که دواړه یوه نېټه
@@ -2801,10 +2824,7 @@ Future<void> _seedPayroll(AppDatabase db) async {
   final items = await payroll.items(runId);
   for (final (i, item) in items.indexed) {
     if (i % 3 == 0) {
-      await payroll.updateItem(
-        itemId: item.id,
-        allowances: 2000,
-      );
+      await payroll.updateItem(itemId: item.id, allowances: 2000);
     } else if (i % 3 == 1) {
       await payroll.updateItem(
         itemId: item.id,

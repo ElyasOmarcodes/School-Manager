@@ -812,7 +812,7 @@ class _TemplateCard extends StatelessWidget {
                       children: [
                         Flexible(
                           child: Text(
-                            template.name,
+                            template.name.split(' — ').first,
                             maxLines: 2,
                             style: TextStyle(
                               fontSize: 12.5,

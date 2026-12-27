@@ -241,14 +241,14 @@ void main() {
       final t = builtInCardTemplates('teacher');
       final f = builtInCardTemplates('staff');
 
-      expect(s.single.audience, 'student');
-      expect(t.single.audience, 'teacher');
-      expect(f.single.audience, 'staff');
+      expect(s.first.audience, 'student');
+      expect(t.first.audience, 'teacher');
+      expect(f.first.audience, 'staff');
 
       // **د رنګ توپیر** — دروازې ته د یوه متره پېژندنه. د هرې کینډۍ
       // اصلي رنګ د هغې د هنري پوړ له ترکیبه راځي.
       int main(BuiltInTemplate x) => paletteOf(x.layout.art!).main;
-      expect({main(s.single), main(t.single), main(f.single)}, hasLength(3));
+      expect({main(s.first), main(t.first), main(f.first)}, hasLength(3));
 
       // ټولې کینډۍ د پای نېټه لري — مخ یا شا کې.
       for (final tpl in [...s, ...t, ...f]) {
@@ -261,10 +261,10 @@ void main() {
       }
     });
 
-    test('**درې کینډۍ په جوړښت سره بېلې دي، نه یوازې په رنګ**', () {
+    test('**ټولې کینډۍ په جوړښت سره بېلې دي، نه یوازې په رنګ**', () {
       final all = [
         for (final a in ['student', 'teacher', 'staff'])
-          builtInCardTemplates(a).single,
+          ...builtInCardTemplates(a),
       ];
 
       // نښان: د انځور بڼه (ګرد/څلورضلعي) + ځای + د QR مخ + د شا جوړښت.
@@ -307,17 +307,18 @@ void main() {
     // ── تلوالې کینډۍ: زړې لرې، نوې ځای پر ځای ───────────────
     Future<List<CardTemplate>> live(String audience) => cards.templates(audience);
 
-    test('تش ډیټابیس: د هرې ډلې یوه فعاله، دوه مخیزه تلواله', () async {
+    test('تش ډیټابیس: د هرې ډلې درې تیارې، او لومړۍ یې فعاله', () async {
       await cards.ensureDefaultTemplates();
       for (final a in ['student', 'teacher', 'staff']) {
         final list = await live(a);
-        expect(list, hasLength(1), reason: a);
-        final t = list.single;
+        expect(list, hasLength(3), reason: a);
+        expect(list.where((t) => t.isActive), hasLength(1));
+        final t = list.first;
         expect(t.isBuiltIn, isTrue);
         expect(t.isActive, isTrue);
         expect(t.orientation, 'portrait');
         expect(t.widthMm, cr80HeightMm);
-        expect(t.layoutJson, builtInCardTemplates(a).single.layout.encode());
+        expect(t.layoutJson, builtInCardTemplates(a).first.layout.encode());
         expect(CardLayout.decode(t.layoutJson).hasBack, isTrue);
       }
     });
@@ -354,7 +355,7 @@ void main() {
       final teachers = await live('teacher');
       expect(teachers.any((t) => t.id == mine), isTrue);
       expect((await cards.active('teacher'))!.id, mine);
-      expect(teachers.where((t) => t.isBuiltIn), hasLength(1));
+      expect(teachers.where((t) => t.isBuiltIn), hasLength(3));
     });
 
     test('څو ځله چلول یو شان پایله لري (idempotent)', () async {
@@ -362,24 +363,50 @@ void main() {
       await cards.ensureDefaultTemplates();
       await cards.ensureDefaultTemplates();
       for (final a in ['student', 'teacher', 'staff']) {
-        expect((await live(a)).where((t) => t.isBuiltIn), hasLength(1));
+        expect((await live(a)).where((t) => t.isBuiltIn), hasLength(3));
       }
     });
 
     test('تلواله کینډۍ تل تازه کېږي — که بدله شوې وي', () async {
       await cards.ensureDefaultTemplates();
-      final t = (await live('staff')).single;
+      final t = (await live('staff')).first;
       await (db.update(db.cardTemplates)..where((x) => x.id.equals(t.id)))
           .write(CardTemplatesCompanion(layoutJson: Value(const CardLayout().encode())));
       await cards.ensureDefaultTemplates();
-      final again = (await live('staff')).single;
+      final again = (await live('staff')).first;
       expect(again.id, t.id, reason: 'همغه کرښه، نوې نه');
-      expect(again.layoutJson, builtInCardTemplates('staff').single.layout.encode());
+      expect(again.layoutJson, builtInCardTemplates('staff').first.layout.encode());
+    });
+
+    test('زوړ نصب: پخوانۍ تیاره پاتې، نوې روښانه یو ځل پخپله فعاله', () async {
+      // لکه پخوانۍ نسخه: یوازې «محراب»، فعاله.
+      final old = builtInCardTemplates('student').last;
+      await db
+          .into(db.cardTemplates)
+          .insert(
+            CardTemplatesCompanion.insert(
+              name: old.name,
+              audience: 'student',
+              layoutJson: old.layout.encode(),
+              isBuiltIn: const Value(true),
+              isActive: const Value(true),
+            ),
+          );
+      await cards.ensureDefaultTemplates();
+      final now = (await cards.active('student'))!;
+      expect(now.name, builtInCardTemplates('student').first.name);
+      expect((await live('student')).map((t) => t.name), contains(old.name));
+
+      // کارن بېرته پخوانۍ ټاکي — بل ځل پرانیستل يې نه بدلوي.
+      final back = (await live('student')).firstWhere((t) => t.name == old.name);
+      await cards.activate(back.id, 'student');
+      await cards.ensureDefaultTemplates();
+      expect((await cards.active('student'))!.id, back.id);
     });
 
     test('تلواله کینډۍ نه ړنګېږي', () async {
       await cards.ensureDefaultTemplates();
-      final t = (await live('student')).single;
+      final t = (await live('student')).first;
       // فعاله ده — بیا هم یوه بله فعاله کړو چې یوازې د «تلواله» قاعده وازمویو.
       final other = await cards.saveTemplate(
         name: 'بله',

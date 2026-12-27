@@ -522,7 +522,8 @@ enum BandSide {
 /// `card_art.dart` کې دی.
 @immutable
 class CardArt {
-  /// `mihrab` | `heritage` | `modern`
+  /// `plainTop` | `plainSide` | `plainBase` | `diploma` | `banknote` |
+  /// `passport` | `mihrab` | `heritage` | `modern`
   final String style;
   final String palette;
   final bool back;

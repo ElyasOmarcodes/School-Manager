@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -31,13 +32,33 @@ void main() {
 
   const audiences = ['student', 'teacher', 'staff'];
 
+  /// هره تیاره کینډۍ — روښانه (تلواله) او تیاره دواړه.
+  final all = [for (final a in audiences) ...builtInCardTemplates(a)];
+
   group('تلوالې کینډۍ', () {
-    test('هره ډله یوه دوه مخیزه، عمودي کینډۍ لري', () {
-      for (final a in audiences) {
-        final list = builtInCardTemplates(a);
-        expect(list, hasLength(1), reason: a);
-        final t = list.single;
-        expect(t.audience, a);
+    test('هره ډله درې بېلې بڼې لري: نرم نقش، ساده، ډک رنګ', () {
+      expect(
+        [
+          for (final a in audiences)
+            builtInCardTemplates(a).first.layout.art!.style,
+        ],
+        ['diploma', 'banknote', 'passport'],
+      );
+      expect({for (final t in all) t.key}, hasLength(9));
+      expect({for (final t in all) t.name}, hasLength(9));
+      expect(
+        [
+          for (final a in audiences)
+            builtInCardTemplates(a)[1].layout.art!.style,
+        ],
+        ['plainTop', 'plainSide', 'plainBase'],
+      );
+      for (final t in all) {
+        final a = t.key;
+        expect(
+          builtInCardTemplates(t.audience),
+          contains(predicate((BuiltInTemplate x) => x.key == t.key)),
+        );
         expect(t.isPortrait, isTrue, reason: '$a عمودي دی');
         expect(t.widthMm, cr80HeightMm);
         expect(t.heightMm, cr80WidthMm);
@@ -50,16 +71,15 @@ void main() {
     });
 
     test('پخواني نومونه نور نشته', () {
-      for (final a in audiences) {
-        for (final t in builtInCardTemplates(a)) {
-          expect(legacyCardTemplateNames, isNot(contains(t.name)));
-        }
+      for (final t in all) {
+        expect(legacyCardTemplateNames, isNot(contains(t.name)));
       }
     });
 
     test('هره کینډۍ اړینې ساحې لري (نوم، انځور، نمبر، QR)', () {
-      for (final a in audiences) {
-        final l = builtInCardTemplates(a).single.layout;
+      for (final t in all) {
+        final a = t.key;
+        final l = t.layout;
         final kinds = {
           ...l.fields.map((f) => f.kind),
           ...l.back!.fields.map((f) => f.kind),
@@ -78,8 +98,9 @@ void main() {
     });
 
     test('هره ساحه د کارت دننه ده — له څنډې نه وځي', () {
-      for (final a in audiences) {
-        final l = builtInCardTemplates(a).single.layout;
+      for (final t in all) {
+        final a = t.key;
+        final l = t.layout;
         for (final side in [l, l.back!]) {
           for (final f in side.fields) {
             final w = f.w > 0 ? f.w : (1 - f.x - 0.04);
@@ -111,8 +132,9 @@ void main() {
     });
 
     test('QR د سکین لپاره کافي لوی دی (لږ تر لږه ۱۵ ملي‌متره)', () {
-      for (final a in audiences) {
-        final l = builtInCardTemplates(a).single.layout;
+      for (final t in all) {
+        final a = t.key;
+        final l = t.layout;
         final qrs = [
           ...l.fields,
           ...l.back!.fields,
@@ -128,8 +150,9 @@ void main() {
 
   group('JSON', () {
     test('بڼې، شا مخ او نوې ځانګړتیاوې له لېږده روغې راوځي', () {
-      for (final a in audiences) {
-        final l = builtInCardTemplates(a).single.layout;
+      for (final t in all) {
+        final a = t.key;
+        final l = t.layout;
         final back = CardLayout.decode(l.encode());
         expect(back.encode(), l.encode(), reason: a);
         expect(back.art!.style, l.art!.style);
@@ -234,8 +257,9 @@ void main() {
     );
 
     test('هر اوږد متن په خپله خانه کې بشپړ ځایېږي', () {
-      for (final a in audiences) {
-        final l = builtInCardTemplates(a).single.layout;
+      for (final t in all) {
+        final a = t.key;
+        final l = t.layout;
         for (final f in [...l.fields, ...l.back!.fields]) {
           if (!f.fits) continue;
           final text = long.textFor(
@@ -284,8 +308,9 @@ void main() {
     });
 
     test('د یوه مخ هېڅ دوه ساحې یوه پر بله نه دي', () {
-      for (final a in audiences) {
-        final l = builtInCardTemplates(a).single.layout;
+      for (final t in all) {
+        final a = t.key;
+        final l = t.layout;
         for (final side in [l, l.back!]) {
           Rect rect(CardField f) => Rect.fromLTWH(
             f.x,
@@ -312,11 +337,11 @@ void main() {
 
   group('رنګونه', () {
     test('هر ترکیب مخ او شا دواړه بدلوي، او بېرته هماغسې راګرځي', () {
-      for (final a in audiences) {
-        final l = builtInCardTemplates(a).single.layout;
-        final all = cardPalettes(l.art!.style);
-        expect(all, hasLength(4));
-        for (final p in all.skip(1)) {
+      for (final t in all) {
+        final l = t.layout;
+        final colours = cardPalettes(l.art!.style);
+        expect(colours, hasLength(4));
+        for (final p in colours.skip(1)) {
           final next = repaletteCard(l, p);
           expect(paletteOf(next.art!).key, p.key);
           expect(paletteOf(next.back!.art!).key, p.key);
@@ -327,22 +352,120 @@ void main() {
             [for (final f in next.fields) (f.x, f.y, f.w, f.h)],
             [for (final f in l.fields) (f.x, f.y, f.w, f.h)],
           );
-          expect(repaletteCard(next, all.first).encode(), l.encode());
+          expect(repaletteCard(next, colours.first).encode(), l.encode());
         }
       }
     });
 
     test('د کارن خپل رنګ نه بدلېږي', () {
-      final l = builtInCardTemplates('student').single.layout;
+      final l = builtInCardTemplates('student').first.layout;
       final mine = l.copyWith(
         fields: [l.fields.first.copyWith(color: 0xFFABCDEF)],
       );
-      final next = repaletteCard(mine, cardPalettes('mihrab').last);
+      final next = repaletteCard(mine, cardPalettes('diploma').last);
       expect(next.fields.single.color, 0xFFABCDEF);
     });
 
+    test('روښانه کینډۍ په رښتیا روښانه دي — او متن يې لوستونکی', () async {
+      double lum(int r, int g, int b) => (0.2126 * r + 0.7152 * g + 0.0722 * b);
+      for (final t in [
+        for (final a in audiences) ...builtInCardTemplates(a).take(2),
+      ]) {
+        final a = t.key;
+        final l = t.layout;
+        for (final side in [l, l.back!]) {
+          final r = await CardArtPainter.rasterize(
+            side,
+            emblem: false,
+            micro: 'دارالعلوم',
+            width: 540,
+          );
+          var sum = 0.0;
+          for (var i = 0; i < r.rgba.length; i += 4) {
+            sum += lum(r.rgba[i], r.rgba[i + 1], r.rgba[i + 2]);
+          }
+          final mean = sum / (r.rgba.length / 4);
+          // ساده کینډۍ یوه ډکه رنګه برخه لري؛ د نقش والا ټوله روښانه ده.
+          final floor = l.art!.style.startsWith('plain') ? 165 : 215;
+          expect(mean, greaterThan(floor), reason: '$a منځنۍ روښنايي $mean');
+
+          // د هر متن خانه: د شالید او توري تر منځ لږ تر لږه ۴ ځله توپیر
+          // (WCAG)، د خپلې خانې په ۹۰٪ ټکو کې.
+          for (final f in side.fields) {
+            if (f.kind.isBox || !f.fits || f.fill != null) continue;
+            final ink = lum(
+              f.color >> 16 & 255,
+              f.color >> 8 & 255,
+              f.color & 255,
+            );
+            double rel(double v) =>
+                v <= 10 ? v / 3294 : _pow((v / 255 + .055) / 1.055);
+            var ok = 0;
+            var n = 0;
+            final x1 = ((1 - f.x) * r.width).round();
+            final x0 = ((1 - f.x - f.w) * r.width).round();
+            for (
+              var y = (f.y * r.height).round();
+              y < (f.y + f.h) * r.height;
+              y += 2
+            ) {
+              for (var x = x0; x < x1; x += 2) {
+                final i = (y * r.width + x) * 4;
+                final bg = rel(lum(r.rgba[i], r.rgba[i + 1], r.rgba[i + 2]));
+                final fg = rel(ink);
+                final hi = bg > fg ? bg : fg;
+                final lo = bg > fg ? fg : bg;
+                if ((hi + 0.05) / (lo + 0.05) >= 3) ok++;
+                n++;
+              }
+            }
+            expect(ok / n, greaterThan(0.9), reason: '$a ${f.kind.label}');
+          }
+        }
+      }
+    });
+
+    test('ساده کینډۍ نقش نه لري: رنګه برخې نرمې دي، سپینې پاکې', () async {
+      // د نقش نښه: نږدې ټکي چې روښنايي يې ناڅاپي بدلېږي. په سپینه پاڼه
+      // کې يې یوازې د برخو څنډې لري.
+      Future<double> busy(CardLayout l) async {
+        final r = await CardArtPainter.rasterize(l, emblem: false, width: 1080);
+        var n = 0;
+        for (var y = 0; y < r.height; y += 3) {
+          for (var x = 1; x < r.width; x++) {
+            final i = (y * r.width + x) * 4;
+            if ((r.rgba[i] - r.rgba[i - 4]).abs() > 3) n++;
+          }
+        }
+        return n / (r.width * r.height / 3);
+      }
+
+      for (final a in audiences) {
+        final [soft, plain, ...] = builtInCardTemplates(a);
+        final p = await busy(plain.layout.back!);
+        final s = await busy(soft.layout.back!);
+        expect(p, lessThan(0.012), reason: '${plain.key} $p');
+        // او نقش هم ارام دی: د پاڼې له ۳۰٪ لږ.
+        expect(s, inInclusiveRange(p * 1.5, 0.30), reason: '${soft.key} $s');
+      }
+    });
+
+    test('مایکرو لیک د ښوونځي نوم دی — بل نوم بل رسم جوړوي', () async {
+      final l = builtInCardTemplates('student').first.layout;
+      Future<List<int>> art(String micro) async =>
+          (await CardArtPainter.rasterize(
+            l,
+            emblem: false,
+            micro: micro,
+            width: 800,
+          )).rgba;
+      final one = await art('دارالعلوم نور');
+      expect(await art('دارالعلوم نور'), one);
+      expect(await art('لیسه احمد شاه بابا'), isNot(one));
+    });
+
     test('د چاپ شالید ۶۰۰ DPI دی او تش نه دی', () async {
-      final l = builtInCardTemplates('teacher').single.layout;
+      final l = builtInCardTemplates('teacher').first.layout;
       final r = await CardArtPainter.rasterize(l, emblem: true);
       expect(r.width / (54 / 25.4), greaterThan(599));
       expect(r.rgba.length, r.width * r.height * 4);
@@ -365,7 +488,7 @@ void main() {
     });
 
     test('دوه مخیز: هره مخکنۍ پاڼه او ورپسې د شا پاڼه', () async {
-      final l = builtInCardTemplates('student').single.layout;
+      final l = builtInCardTemplates('student').first.layout;
       final bytes = await CardPdf.build(
         cards: List.generate(14, (_) => _sample('student')),
         layout: l,
@@ -387,7 +510,7 @@ void main() {
     test('یو مخیز ډیزاین (زوړ) یوازې مخکنۍ پاڼې جوړوي', () async {
       final l = builtInCardTemplates(
         'student',
-      ).single.layout.copyWith(clearBack: true);
+      ).first.layout.copyWith(clearBack: true);
       final bytes = await CardPdf.build(
         cards: [_sample('student')],
         layout: l,
@@ -402,10 +525,9 @@ void main() {
   });
 
   group('عکسونه', () {
-    for (final a in audiences) {
-      testWidgets('$a — مخ او شا', (tester) async {
-        final t = builtInCardTemplates(a).single;
-        final values = _sample(a, withImages: false);
+    for (final t in all) {
+      testWidgets('${t.key} — مخ او شا', (tester) async {
+        final values = _sample(t.audience, withImages: false);
         await tester.binding.setSurfaceSize(const Size(820, 640));
         addTearDown(() => tester.binding.setSurfaceSize(null));
 
@@ -445,13 +567,15 @@ void main() {
         await tester.pump();
         await expectLater(
           find.byType(Scaffold),
-          matchesGoldenFile('screenshots/card-$a.png'),
+          matchesGoldenFile('screenshots/card-${t.key}.png'),
         );
         debugDisableShadows = true;
       });
     }
   });
 }
+
+double _pow(double v) => math.pow(v, 2.4).toDouble();
 
 bool _hasPdfInfo() {
   try {

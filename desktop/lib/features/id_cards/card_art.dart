@@ -7,6 +7,8 @@ import 'package:flutter/material.dart';
 import 'card_glyphs.dart';
 import 'card_layout.dart';
 
+part 'card_security.dart';
+
 /// ═══════════════════════════════════════════════════════════
 ///  **د کارت هنري پوړ** — سیوري، زرین فویل، اسلامي هندسي نقشونه.
 ///
@@ -36,6 +38,10 @@ class CardPalette {
   /// د سپین شالید پر سر نرم رنګ (د نښو ټکي، ګولۍ).
   final int soft;
 
+  /// د امنیتي نقشونو دویم او دریم رنګ — کرښې له یوه بل ته اوړي.
+  final int accent;
+  final int accent2;
+
   /// `gold` | `silver` | `copper`
   final String metal;
 
@@ -46,8 +52,11 @@ class CardPalette {
     required this.main,
     required this.bright,
     required this.soft,
+    int? accent,
+    int? accent2,
     this.metal = 'gold',
-  });
+  }) : accent = accent ?? bright,
+       accent2 = accent2 ?? main;
 
   /// د فلز یو ساده رنګ — د متن لپاره.
   int get metalFlat => switch (metal) {
@@ -78,8 +87,187 @@ class CardPalette {
   ];
 }
 
+const _plainPalettes = [
+  CardPalette(
+    'navy',
+    'سرمه‌یي',
+    deep: 0xFF0F2547,
+    main: 0xFF1D4E89,
+    bright: 0xFF5B93CF,
+    soft: 0xFFEAF1F9,
+    accent: 0xFF2A8C9E,
+    accent2: 0xFFC98A2B,
+  ),
+  CardPalette(
+    'forest',
+    'زرغون',
+    deep: 0xFF0E3B2E,
+    main: 0xFF1B6B50,
+    bright: 0xFF5FB394,
+    soft: 0xFFE8F4EF,
+    accent: 0xFF3B7EA8,
+    accent2: 0xFFB8862B,
+  ),
+  CardPalette(
+    'plum',
+    'ارغواني',
+    deep: 0xFF3B1230,
+    main: 0xFF7D2A62,
+    bright: 0xFFC27BA8,
+    soft: 0xFFF7EAF3,
+    accent: 0xFF4A5FA8,
+    accent2: 0xFFC77A3A,
+  ),
+  CardPalette(
+    'charcoal',
+    'خړ',
+    deep: 0xFF1C2127,
+    main: 0xFF3A444F,
+    bright: 0xFF8795A3,
+    soft: 0xFFEEF1F4,
+    accent: 0xFF4B7A94,
+    accent2: 0xFF8A7A52,
+    metal: 'silver',
+  ),
+];
+
+/// ساده کینډۍ همغه څلور رنګونه لري، خو د هرې ډلې لومړی رنګ بېل دی.
+List<CardPalette> _plainFrom(int first) => [
+  for (var i = 0; i < 4; i++) _plainPalettes[(first + i) % 4],
+];
+
 /// رنګونه چې هر ډیزاین ورسره ښکلی دی — لومړی يې تلواله دی.
 List<CardPalette> cardPalettes(String style) => switch (style) {
+  'plainTop' => _plainFrom(0),
+  'plainSide' => _plainFrom(1),
+  'plainBase' => _plainFrom(2),
+  'diploma' => const [
+    CardPalette(
+      'azure',
+      'آسماني',
+      deep: 0xFF0B2A5B,
+      main: 0xFF1F5FBF,
+      bright: 0xFF5AA2F0,
+      soft: 0xFFE8F1FD,
+      accent: 0xFF12A09A,
+      accent2: 0xFFE0A03A,
+    ),
+    CardPalette(
+      'mint',
+      'زرغون',
+      deep: 0xFF0B3B33,
+      main: 0xFF12806A,
+      bright: 0xFF4CC3A5,
+      soft: 0xFFE4F6F0,
+      accent: 0xFF3B82C4,
+      accent2: 0xFFC9A227,
+    ),
+    CardPalette(
+      'rose',
+      'ګلابي',
+      deep: 0xFF5A1533,
+      main: 0xFFB83265,
+      bright: 0xFFF08FB0,
+      soft: 0xFFFDECF2,
+      accent: 0xFF7C5CC4,
+      accent2: 0xFFE79A3C,
+    ),
+    CardPalette(
+      'lilac',
+      'بنفش',
+      deep: 0xFF2E1A5E,
+      main: 0xFF6741C4,
+      bright: 0xFFA78BFA,
+      soft: 0xFFF0EBFE,
+      accent: 0xFF2F8FCB,
+      accent2: 0xFFE07AA8,
+    ),
+  ],
+  'banknote' => const [
+    CardPalette(
+      'olive',
+      'زرغون نوټ',
+      deep: 0xFF1C3A26,
+      main: 0xFF2F7A4C,
+      bright: 0xFF8CBF8A,
+      soft: 0xFFE8F4EA,
+      accent: 0xFFB7791F,
+      accent2: 0xFF2B7F95,
+    ),
+    CardPalette(
+      'sepia',
+      'نسواري',
+      deep: 0xFF43260F,
+      main: 0xFF9A5B22,
+      bright: 0xFFD9A05B,
+      soft: 0xFFFBF1E3,
+      accent: 0xFF2E7D6B,
+      accent2: 0xFFB0413E,
+    ),
+    CardPalette(
+      'marine',
+      'سمندري',
+      deep: 0xFF0C2F4A,
+      main: 0xFF1E6A9E,
+      bright: 0xFF6DB3DC,
+      soft: 0xFFE6F2FA,
+      accent: 0xFF7A4FB0,
+      accent2: 0xFF2FA58A,
+    ),
+    CardPalette(
+      'wine',
+      'عنابي',
+      deep: 0xFF4A1024,
+      main: 0xFF9C2F4F,
+      bright: 0xFFD98098,
+      soft: 0xFFFBEBEF,
+      accent: 0xFFB7791F,
+      accent2: 0xFF4C5FB8,
+    ),
+  ],
+  'passport' => const [
+    CardPalette(
+      'aurora',
+      'شفق',
+      deep: 0xFF14204A,
+      main: 0xFF3B4CC0,
+      bright: 0xFF7F9CF5,
+      soft: 0xFFECEFFD,
+      accent: 0xFF12A5B8,
+      accent2: 0xFFC25BC0,
+    ),
+    CardPalette(
+      'lagoon',
+      'فیروزه‌یي',
+      deep: 0xFF06343B,
+      main: 0xFF0E7C86,
+      bright: 0xFF5CC8CF,
+      soft: 0xFFE3F6F7,
+      accent: 0xFF4C6FD8,
+      accent2: 0xFF35B27A,
+    ),
+    CardPalette(
+      'coral',
+      'مرجاني',
+      deep: 0xFF5B1E12,
+      main: 0xFFC94F35,
+      bright: 0xFFF5A48D,
+      soft: 0xFFFDEEEA,
+      accent: 0xFFC0398A,
+      accent2: 0xFFE6A52E,
+    ),
+    CardPalette(
+      'steel',
+      'خړ',
+      deep: 0xFF1B2733,
+      main: 0xFF4A6178,
+      bright: 0xFF93A8BC,
+      soft: 0xFFEDF2F6,
+      accent: 0xFF3B82A8,
+      accent2: 0xFF7B6FB0,
+      metal: 'silver',
+    ),
+  ],
   'heritage' => const [
     CardPalette(
       'emerald',
@@ -192,6 +380,19 @@ CardPalette paletteOf(CardArt art) {
   return all.firstWhere((p) => p.key == art.palette, orElse: () => all.first);
 }
 
+/// روښانه ډیزاینونه (`card_security.dart`) — ساده او نرم نقش لرونکي.
+const _lightStyles = {
+  'plainTop',
+  'plainSide',
+  'plainBase',
+  'diploma',
+  'banknote',
+  'passport',
+};
+
+/// هغه چې لوګو يې پر رنګه برخه ناسته ده — خپل قرص ته اړتیا نه لري.
+const _logoOnColour = {'plainTop', 'passport'};
+
 /// د کارت اندازه چې هنري پوړ پرې حساب شوی.
 const double _w = 54;
 const double _h = 85.6;
@@ -204,7 +405,10 @@ class CardArtPainter extends CustomPainter {
 
   /// ټول رسمونه د کارت پر نسبت دي؛ انځور او QR له ساحو څخه اخلي، نو که
   /// کارن انځور وښوروي، چوکاټ ورسره ځي.
-  const CardArtPainter(this.layout, {this.emblem = false});
+  const CardArtPainter(this.layout, {this.emblem = false, this.micro = ''});
+
+  /// د ښوونځي نوم — په مایکرو لیک کې تکرارېږي.
+  final String micro;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -232,7 +436,26 @@ class CardArtPainter extends CustomPainter {
     final photo = rect(CardFieldKind.photo);
     final qr = rect(CardFieldKind.qr);
     final logo = rect(CardFieldKind.logo);
+    // د انځور د کونجونو ګردوالی په ملي‌متر — چوکاټ باید ورسره سم وي.
+    var round = 0.0;
+    for (final f in layout.fields) {
+      if (f.kind == CardFieldKind.photo && photo != null) {
+        round = math.max(0, f.radius) * photo.shortestSide;
+      }
+    }
     switch ((art.style, art.back)) {
+      case ('plainTop', final back):
+        _plainTop(brush, photo, round, qr, back);
+      case ('plainSide', final back):
+        _plainSide(brush, photo, round, qr, back);
+      case ('plainBase', final back):
+        _plainBase(brush, photo, round, qr, back);
+      case ('diploma', _):
+        _diploma(brush, photo, round, qr);
+      case ('banknote', final back):
+        _banknote(brush, photo, round, qr, back: back);
+      case ('passport', final back):
+        _passport(brush, photo, round, qr, back: back);
       case ('heritage', false):
         _heritageFront(brush, photo, qr);
       case ('heritage', true):
@@ -246,13 +469,13 @@ class CardArtPainter extends CustomPainter {
       case (_, true):
         _mihrabBack(brush, qr);
     }
-    if (logo != null) _logoSeat(brush, logo, dark: art.style != 'modern');
+    if (logo != null) _logoSeat(brush, logo);
     canvas.restore();
   }
 
   @override
   bool shouldRepaint(CardArtPainter old) =>
-      old.layout != layout || old.emblem != emblem;
+      old.layout != layout || old.emblem != emblem || old.micro != micro;
 
   // ═══════════════════════════════════════════════════════
   //  ۱. محراب — د شاګرد کارت
@@ -741,7 +964,7 @@ class CardArtPainter extends CustomPainter {
   // ═══════════════════════════════════════════════════════
 
   /// د QR سپین تخته — سیوری او زرین کونجونه.
-  void _qrPlate(_Brush b, Rect qr) {
+  void _qrPlate(_Brush b, Rect qr, {bool corners = true}) {
     final side = qr.shortestSide;
     final box = Rect.fromCenter(center: qr.center, width: side, height: side);
     final r = side * 0.075;
@@ -749,7 +972,7 @@ class CardArtPainter extends CustomPainter {
         RRect.fromRectAndRadius(box.inflate(g), Radius.circular(r + g));
     b.shadow(Path()..addRRect(rr(0.8)), blur: 2.2, dy: 1.0, alpha: 0.36);
     b.canvas.drawRRect(rr(0.8), Paint()..color = Colors.white);
-    if (side < 18) return;
+    if (!corners || side < 18) return;
     // کونجونه: څلور زرین قوسونه
     const g = 1.9;
     final o = box.inflate(g);
@@ -778,7 +1001,7 @@ class CardArtPainter extends CustomPainter {
   }
 
   /// د لوګو ځای: سپین قرص له زرینې کړۍ سره؛ که لوګو نه وي، نښان.
-  void _logoSeat(_Brush b, Rect r, {required bool dark}) {
+  void _logoSeat(_Brush b, Rect r) {
     final c = r.center;
     final rad = r.shortestSide / 2;
     if (!emblem) {
@@ -797,6 +1020,19 @@ class CardArtPainter extends CustomPainter {
       return;
     }
     final foil = b.foilShader(r.inflate(0.5));
+    // پر روښانه کارت زرین نښان خپل رنګه قرص غواړي، که نه ورک دی.
+    if (_lightStyles.contains(layout.art?.style) &&
+        !_logoOnColour.contains(layout.art?.style)) {
+      b.canvas.drawCircle(
+        c,
+        rad * 1.06,
+        Paint()
+          ..shader = ui.Gradient.linear(r.topRight, r.bottomLeft, [
+            Color(b.p.main),
+            Color(b.p.deep),
+          ]),
+      );
+    }
     b.canvas.drawCircle(
       c,
       rad,
@@ -844,11 +1080,29 @@ class CardArtPainter extends CustomPainter {
         ..color = Color(b.p.deep).withValues(alpha: 0.75),
     );
     b.canvas.restore();
-    b.octagram(
-      Offset(c.dx, c.dy - rad * 0.4),
-      rad * 0.2,
-      Paint()..shader = foil,
-    );
+    // پر روښانه کارتونو د کتاب پر سر ساده لمر؛ پر نورو ستوری.
+    if (_lightStyles.contains(layout.art?.style)) {
+      final sun = Offset(c.dx, c.dy - rad * 0.36);
+      b.canvas.drawCircle(sun, rad * 0.13, Paint()..shader = foil);
+      for (var i = 0; i < 7; i++) {
+        final a = math.pi + i * math.pi / 6;
+        final d = Offset(math.cos(a), math.sin(a));
+        b.canvas.drawLine(
+          sun + d * (rad * 0.2),
+          sun + d * (rad * (i.isEven ? 0.34 : 0.29)),
+          Paint()
+            ..strokeWidth = rad * 0.045
+            ..strokeCap = StrokeCap.round
+            ..shader = foil,
+        );
+      }
+    } else {
+      b.octagram(
+        Offset(c.dx, c.dy - rad * 0.4),
+        rad * 0.2,
+        Paint()..shader = foil,
+      );
+    }
   }
 
   /// **د چاپ انځور** — هماغه رسم، د کارت په ۶۰۰ DPI (۱۲۷۶ × ۲۰۲۲).
@@ -858,6 +1112,7 @@ class CardArtPainter extends CustomPainter {
   static Future<({Uint8List rgba, int width, int height})> rasterize(
     CardLayout layout, {
     required bool emblem,
+    String micro = '',
     int width = 1276,
   }) async {
     final height = (width * _h / _w).round();
@@ -865,6 +1120,7 @@ class CardArtPainter extends CustomPainter {
     CardArtPainter(
       layout,
       emblem: emblem,
+      micro: micro,
     ).paint(Canvas(recorder), Size(width.toDouble(), height.toDouble()));
     final picture = recorder.endRecording();
     final image = await picture.toImage(width, height);

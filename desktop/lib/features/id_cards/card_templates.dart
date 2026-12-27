@@ -1,17 +1,18 @@
 import 'card_layout.dart';
 
 /// ═══════════════════════════════════════════════════════════
-///  **تلوالې کینډۍ — د هرې ډلې یو مسلکي، دوه مخیز ډیزاین.**
+///  **تیارې کینډۍ — د هرې ډلې درې دوه مخیز ډیزاینونه.**
 ///
-///  شالید (سیوري، زرین فویل، اسلامي نقشونه، چوکاټونه) په `card_art.dart`
-///  کې رسمېږي؛ دلته یوازې د متن، انځور او QR ځایونه دي:
+///  شالید په `card_art.dart` او `card_security.dart` کې رسمېږي؛ دلته یوازې
+///  د متن، انځور او QR ځایونه دي. هره اداره بل ډول خوښوي، نو د هرې ډلې
+///  درې ډوله دي:
 ///
-///   • **محراب** (شاګرد) — نیلي سرلیک، محرابي انځور، زرینې څنډې.
-///   • **میراث** (استاد) — تیاره زمردي کارت، زرین ګیلوش او چوکاټ.
-///   • **عصري** (کارمند) — پوړ پر پوړ پرې شوي کاغذونه، مربع انځور.
+///   ۱. **نرم امنیتي نقش** (تلواله) — سند، بانکنوټ، پاسپورټ.
+///   ۲. **ساده** — سپینه پاڼه، یو رنګ، هېڅ نقش نه.
+///   ۳. **ډک رنګ** — محراب، میراث، عصري.
 ///
-///  هر ډیزاین څلور رنګه لري ([cardPalettes])، او درې واړه په جوړښت
-///  سره بېل دي — د دروازې ساتونکی له لرې پېژني څوک دی.
+///  هر ډیزاین څلور رنګه لري ([cardPalettes])، او د هرې ډلې بڼه بېله ده —
+///  د دروازې ساتونکی له لرې پېژني څوک دی.
 ///
 ///  **هېڅ متن پر بل نه ورځي:** هره ساحه خپله خانه (h) لري، او اوږد نوم
 ///  په خپله خانه کې کوچنی کېږي.
@@ -59,31 +60,79 @@ const List<String> legacyCardTemplateNames = [
   'عمودي',
 ];
 
-List<BuiltInTemplate> builtInCardTemplates(String audience) => [
-  switch (audience) {
-    'teacher' => BuiltInTemplate(
-      key: 'teacher-heritage',
-      name: 'میراث — د استاد کارت',
-      hint: 'تیاره زمردي، زرین ګیلوش او چوکاټ، د شا لوی QR',
-      audience: 'teacher',
-      layout: _heritage(cardPalettes('heritage').first),
-    ),
-    'staff' => BuiltInTemplate(
-      key: 'staff-modern',
-      name: 'عصري — د کارمند کارت',
-      hint: 'پرې شوي کاغذونه، مربع انځور، QR پر مخ، شرطونه پر شا',
-      audience: 'staff',
-      layout: _modern(cardPalettes('modern').first),
-    ),
-    _ => BuiltInTemplate(
-      key: 'student-mihrab',
-      name: 'محراب — د شاګرد کارت',
-      hint: 'محرابي انځور، زرینې څنډې، د حاضرۍ لوی QR پر شا',
-      audience: 'student',
-      layout: _mihrab(cardPalettes('mihrab').first),
-    ),
-  },
-];
+/// د یوې ډلې تیارې کینډۍ — **لومړۍ يې تلواله ده.**
+List<BuiltInTemplate> builtInCardTemplates(String audience) =>
+    switch (audience) {
+      'teacher' => [
+        BuiltInTemplate(
+          key: 'teacher-banknote',
+          name: 'بانکنوټ — د استاد کارت',
+          hint: 'روښانه؛ نرم امنیتي نقش، بیضوي انځور، ځلنده تار، سریال',
+          audience: 'teacher',
+          layout: _banknote(cardPalettes('banknote').first),
+        ),
+        BuiltInTemplate(
+          key: 'teacher-plain',
+          name: 'ساده — د استاد کارت',
+          hint: 'سپین، بې نقشه؛ د څنډې یوه رنګه پټه، لوی انځور',
+          audience: 'teacher',
+          layout: _plainSide(cardPalettes('plainSide').first),
+        ),
+        BuiltInTemplate(
+          key: 'teacher-heritage',
+          name: 'میراث — د استاد کارت',
+          hint: 'تیاره زمردي، زرین ګیلوش او چوکاټ، د شا لوی QR',
+          audience: 'teacher',
+          layout: _heritage(cardPalettes('heritage').first),
+        ),
+      ],
+      'staff' => [
+        BuiltInTemplate(
+          key: 'staff-passport',
+          name: 'پاسپورټ — د کارمند کارت',
+          hint: 'روښانه؛ نرم نقش، هولوګرام، QR پر مخ، شرطونه پر شا',
+          audience: 'staff',
+          layout: _passport(cardPalettes('passport').first),
+        ),
+        BuiltInTemplate(
+          key: 'staff-plain',
+          name: 'ساده — د کارمند کارت',
+          hint: 'سپین، بې نقشه؛ ګرد انځور، معلومات پر رنګه برخه',
+          audience: 'staff',
+          layout: _plainBase(cardPalettes('plainBase').first),
+        ),
+        BuiltInTemplate(
+          key: 'staff-modern',
+          name: 'عصري — د کارمند کارت',
+          hint: 'پرې شوي کاغذونه، مربع انځور، QR پر مخ، شرطونه پر شا',
+          audience: 'staff',
+          layout: _modern(cardPalettes('modern').first),
+        ),
+      ],
+      _ => [
+        BuiltInTemplate(
+          key: 'student-diploma',
+          name: 'سند — د شاګرد کارت',
+          hint: 'روښانه؛ نرم امنیتي نقش، مایکرو لیک، لوی QR پر شا',
+          audience: 'student',
+          layout: _diploma(cardPalettes('diploma').first),
+        ),
+        BuiltInTemplate(
+          key: 'student-plain',
+          name: 'ساده — د شاګرد کارت',
+          hint: 'سپین، بې نقشه؛ پورته یو رنګ، لوی QR پر شا',
+          audience: 'student',
+          layout: _plainTop(cardPalettes('plainTop').first),
+        ),
+        BuiltInTemplate(
+          key: 'student-mihrab',
+          name: 'محراب — د شاګرد کارت',
+          hint: 'محرابي انځور، زرینې څنډې، د حاضرۍ لوی QR پر شا',
+          audience: 'student',
+          layout: _mihrab(cardPalettes('mihrab').first),
+        ),
+      ],
+    };
 
 /// **بل رنګ** — یوازې هغه رنګونه بدلېږي چې د زاړه ترکیب وو؛ د کارن خپل
 /// ټاکلي رنګونه، ځایونه او متنونه لاسته نه وړل کېږي.
@@ -92,6 +141,8 @@ CardLayout repaletteCard(CardLayout layout, CardPalette to) {
   if (art == null) return layout;
   final from = paletteOf(art);
   final map = {
+    from.accent: to.accent,
+    from.accent2: to.accent2,
     from.deep: to.deep,
     from.main: to.main,
     from.bright: to.bright,
@@ -200,7 +251,873 @@ CardField _cell(
   maxLines: lines,
 );
 
+const _scan = 'د حاضرۍ لپاره دا کوډ سکین کړئ';
+const _sign = 'د مدیر لاسلیک او مهر';
 const _found = 'که دا کارت مو پیدا کړ،\nمهرباني وکړئ لاندې پتې ته يې ورسوئ.';
+
+// ═══════════════════════════════════════════════════════════
+//  ساده — بې نقشه، یو رنګ
+// ═══════════════════════════════════════════════════════════
+
+/// شاګرد: پورته رنګه برخه، انځور پرې ناست.
+CardLayout _plainTop(CardPalette p) {
+  CardField cell(
+    CardFieldKind k,
+    String icon,
+    String label,
+    double x,
+    double y,
+    double w,
+  ) => _cell(k, icon, label, x, y, w, iconColor: p.main, iconFill: p.soft);
+
+  return CardLayout(
+    background: _white,
+    bandSide: BandSide.none,
+    bandHeight: 0,
+    cornerRadius: 0.037,
+    art: CardArt('plainTop', p.key),
+    fields: [
+      _f(CardFieldKind.logo, 4.4, 3.2, 8, 8),
+      _f(
+        CardFieldKind.schoolName,
+        14.4,
+        2.6,
+        35.6,
+        5.4,
+        size: 3.6,
+        bold: true,
+        color: _white,
+        font: 'naskh',
+      ),
+      _f(
+        CardFieldKind.text,
+        14.4,
+        8.1,
+        35.6,
+        3,
+        size: 2.05,
+        color: _white80,
+        text: 'د زده‌کوونکي پېژندپاڼه',
+      ),
+      _f(CardFieldKind.photo, 16, 15.4, 22, 27, radius: 0.1),
+      _f(
+        CardFieldKind.fullName,
+        4,
+        46,
+        46,
+        6.4,
+        size: 4.5,
+        bold: true,
+        color: p.deep,
+        align: 'center',
+      ),
+      _f(
+        CardFieldKind.className,
+        11,
+        53,
+        32,
+        4.4,
+        size: 2.4,
+        bold: true,
+        color: p.main,
+        align: 'center',
+        fill: p.soft,
+      ),
+      cell(CardFieldKind.fatherName, 'person', 'د پلار نوم', 4, 61, 23),
+      cell(CardFieldKind.idNo, 'tag', 'د داخلې نمبر', 28.4, 61, 21.6),
+      cell(CardFieldKind.phone, 'phone', 'تلیفون', 4, 68, 23),
+      cell(CardFieldKind.bloodGroup, 'drop', 'د وینې ګروپ', 28.4, 68, 21.6),
+      cell(CardFieldKind.year, 'school', 'درسي کال', 4, 75, 23),
+      cell(CardFieldKind.expiry, 'calendar', 'د اعتبار پای', 28.4, 75, 21.6),
+    ],
+    back: CardLayout(
+      background: _white,
+      bandSide: BandSide.none,
+      bandHeight: 0,
+      cornerRadius: 0.037,
+      art: CardArt('plainTop', p.key, back: true),
+      fields: [
+        _f(
+          CardFieldKind.schoolName,
+          4,
+          3,
+          46,
+          5.4,
+          size: 3.6,
+          bold: true,
+          color: _white,
+          align: 'center',
+          font: 'naskh',
+        ),
+        _f(CardFieldKind.qr, 14, 15.6, 26, 26, color: p.deep, radius: 0.075),
+        _f(
+          CardFieldKind.text,
+          5,
+          45.4,
+          44,
+          3.4,
+          size: 2.15,
+          bold: true,
+          color: p.main,
+          align: 'center',
+          text: _scan,
+        ),
+        _f(
+          CardFieldKind.text,
+          5,
+          49.6,
+          44,
+          6.6,
+          size: 2.05,
+          color: _muted,
+          align: 'center',
+          lines: 2,
+          text: _found,
+        ),
+        cell(CardFieldKind.address, 'place', 'پته', 4, 58.4, 46),
+        cell(CardFieldKind.schoolPhone, 'phone', 'تلیفون', 4, 65, 23),
+        cell(CardFieldKind.issued, 'calendar', 'صادر شو', 28.4, 65, 21.6),
+        _f(
+          CardFieldKind.signature,
+          15,
+          73.6,
+          24,
+          0,
+          size: 1.95,
+          color: _muted,
+          align: 'center',
+          text: _sign,
+        ),
+      ],
+    ),
+  );
+}
+
+/// استاد: د څنډې رنګه پټه.
+CardLayout _plainSide(CardPalette p) {
+  CardField cell(
+    CardFieldKind k,
+    String icon,
+    String label,
+    double x,
+    double y,
+    double w,
+  ) => _cell(k, icon, label, x, y, w, iconColor: p.main, iconFill: p.soft);
+
+  return CardLayout(
+    background: _white,
+    bandSide: BandSide.none,
+    bandHeight: 0,
+    cornerRadius: 0.037,
+    art: CardArt('plainSide', p.key),
+    fields: [
+      _f(CardFieldKind.logo, 7, 5, 8.6, 8.6),
+      _f(
+        CardFieldKind.schoolName,
+        17.4,
+        4.6,
+        32.6,
+        5.4,
+        size: 3.6,
+        bold: true,
+        color: p.deep,
+        font: 'naskh',
+      ),
+      _f(
+        CardFieldKind.text,
+        17.4,
+        10.2,
+        32.6,
+        3,
+        size: 2.05,
+        bold: true,
+        color: p.main,
+        text: 'د استاد پېژندپاڼه',
+      ),
+      _f(CardFieldKind.photo, 8, 19.4, 22, 28, radius: 0.09),
+      cell(CardFieldKind.idNo, 'tag', 'د استاد نمبر', 32.4, 20.6, 18),
+      cell(CardFieldKind.bloodGroup, 'drop', 'د وینې ګروپ', 32.4, 30.6, 18),
+      cell(CardFieldKind.expiry, 'calendar', 'د اعتبار پای', 32.4, 40.6, 18),
+      _f(
+        CardFieldKind.fullName,
+        7,
+        52,
+        43,
+        6.4,
+        size: 4.5,
+        bold: true,
+        color: p.deep,
+      ),
+      _f(
+        CardFieldKind.jobTitle,
+        7,
+        58.9,
+        43,
+        4.2,
+        size: 2.7,
+        bold: true,
+        color: p.main,
+      ),
+      _f(CardFieldKind.box, 7, 66, 43, 0.25, color: p.bright),
+      cell(CardFieldKind.phone, 'phone', 'تلیفون', 7, 69.4, 22),
+      cell(CardFieldKind.year, 'school', 'درسي کال', 30, 69.4, 20),
+    ],
+    back: CardLayout(
+      background: _white,
+      bandSide: BandSide.none,
+      bandHeight: 0,
+      cornerRadius: 0.037,
+      art: CardArt('plainSide', p.key, back: true),
+      fields: [
+        _f(
+          CardFieldKind.schoolName,
+          4,
+          5.4,
+          43,
+          5.2,
+          size: 3.5,
+          bold: true,
+          color: p.deep,
+          align: 'center',
+          font: 'naskh',
+        ),
+        _f(CardFieldKind.qr, 13, 14.4, 25, 25, color: p.deep, radius: 0.075),
+        _f(
+          CardFieldKind.text,
+          4,
+          43,
+          43,
+          3.4,
+          size: 2.15,
+          bold: true,
+          color: p.main,
+          align: 'center',
+          text: _scan,
+        ),
+        _f(
+          CardFieldKind.text,
+          4,
+          47.2,
+          43,
+          6.6,
+          size: 2.05,
+          color: _muted,
+          align: 'center',
+          lines: 2,
+          text: _found,
+        ),
+        cell(CardFieldKind.address, 'place', 'پته', 4, 56.4, 43),
+        cell(CardFieldKind.schoolPhone, 'phone', 'تلیفون', 4, 63, 22),
+        cell(CardFieldKind.issued, 'calendar', 'صادر شو', 27, 63, 20),
+        _f(
+          CardFieldKind.signature,
+          13.5,
+          71.6,
+          24,
+          0,
+          size: 1.95,
+          color: _muted,
+          align: 'center',
+          text: _sign,
+        ),
+      ],
+    ),
+  );
+}
+
+/// کارمند: ګرد انځور، معلومات پر ښکتنۍ رنګه برخه.
+CardLayout _plainBase(CardPalette p) {
+  CardField cell(
+    CardFieldKind k,
+    String icon,
+    String label,
+    double x,
+    double y,
+    double w,
+  ) => _cell(
+    k,
+    icon,
+    label,
+    x,
+    y,
+    w,
+    color: _white,
+    labelColor: _white80,
+    iconColor: _white,
+    iconFill: _white14,
+  );
+
+  return CardLayout(
+    background: _white,
+    bandSide: BandSide.none,
+    bandHeight: 0,
+    cornerRadius: 0.037,
+    art: CardArt('plainBase', p.key),
+    fields: [
+      _f(CardFieldKind.logo, 4.4, 4.4, 8.4, 8.4),
+      _f(
+        CardFieldKind.schoolName,
+        14.8,
+        4,
+        35.4,
+        5.4,
+        size: 3.6,
+        bold: true,
+        color: p.deep,
+        font: 'naskh',
+      ),
+      _f(
+        CardFieldKind.text,
+        14.8,
+        9.5,
+        35.4,
+        3,
+        size: 2.05,
+        bold: true,
+        color: p.main,
+        text: 'د کارکوونکي پېژندپاڼه',
+      ),
+      _f(CardFieldKind.photo, 15, 17.4, 24, 24, radius: 0.5),
+      _f(
+        CardFieldKind.fullName,
+        4,
+        45.6,
+        46,
+        6.4,
+        size: 4.5,
+        bold: true,
+        color: p.deep,
+        align: 'center',
+      ),
+      _f(
+        CardFieldKind.jobTitle,
+        11,
+        52.6,
+        32,
+        4.2,
+        size: 2.6,
+        bold: true,
+        color: p.main,
+        align: 'center',
+      ),
+      cell(CardFieldKind.idNo, 'tag', 'د کارکوونکي نمبر', 4, 65, 23),
+      cell(CardFieldKind.phone, 'phone', 'تلیفون', 28.4, 65, 21.6),
+      cell(CardFieldKind.bloodGroup, 'drop', 'د وینې ګروپ', 4, 74, 23),
+      cell(CardFieldKind.expiry, 'calendar', 'د اعتبار پای', 28.4, 74, 21.6),
+    ],
+    back: CardLayout(
+      background: _white,
+      bandSide: BandSide.none,
+      bandHeight: 0,
+      cornerRadius: 0.037,
+      art: CardArt('plainBase', p.key, back: true),
+      fields: [
+        _f(
+          CardFieldKind.schoolName,
+          4,
+          4.2,
+          46,
+          5.2,
+          size: 3.5,
+          bold: true,
+          color: p.deep,
+          align: 'center',
+          font: 'naskh',
+        ),
+        _f(CardFieldKind.qr, 14.5, 12, 25, 25, color: p.deep, radius: 0.075),
+        _f(
+          CardFieldKind.text,
+          5,
+          40,
+          44,
+          3.4,
+          size: 2.15,
+          bold: true,
+          color: p.main,
+          align: 'center',
+          text: _scan,
+        ),
+        _f(
+          CardFieldKind.text,
+          5,
+          44,
+          44,
+          6.6,
+          size: 2.05,
+          color: _muted,
+          align: 'center',
+          lines: 2,
+          text: _found,
+        ),
+        cell(CardFieldKind.address, 'place', 'پته', 4, 69, 46),
+        cell(CardFieldKind.schoolPhone, 'phone', 'تلیفون', 4, 76, 23),
+        cell(CardFieldKind.issued, 'calendar', 'صادر شو', 28.4, 76, 21.6),
+        _f(
+          CardFieldKind.signature,
+          15,
+          55.4,
+          24,
+          0,
+          size: 1.95,
+          color: _muted,
+          align: 'center',
+          text: _sign,
+        ),
+      ],
+    ),
+  );
+}
+
+// ═══════════════════════════════════════════════════════════
+//  سند — شاګرد (روښانه)
+// ═══════════════════════════════════════════════════════════
+
+CardLayout _diploma(CardPalette p) {
+  CardField cell(
+    CardFieldKind k,
+    String icon,
+    String label,
+    double x,
+    double y,
+    double w,
+  ) => _cell(k, icon, label, x, y, w, iconColor: p.main, iconFill: p.soft);
+
+  return CardLayout(
+    background: _white,
+    bandSide: BandSide.none,
+    bandHeight: 0,
+    cornerRadius: 0.037,
+    art: CardArt('diploma', p.key),
+    fields: [
+      _f(CardFieldKind.logo, 4.4, 5, 8.4, 8.4),
+      _f(
+        CardFieldKind.schoolName,
+        14.8,
+        4.6,
+        35.4,
+        5.4,
+        size: 3.6,
+        bold: true,
+        color: p.deep,
+        font: 'naskh',
+      ),
+      _f(
+        CardFieldKind.text,
+        14.8,
+        10.1,
+        35.4,
+        3,
+        size: 2.05,
+        bold: true,
+        color: p.main,
+        text: 'د زده‌کوونکي پېژندپاڼه',
+      ),
+      _f(CardFieldKind.photo, 16, 17.4, 22, 27, radius: 0.1),
+      _f(
+        CardFieldKind.fullName,
+        4,
+        47.4,
+        46,
+        6.2,
+        size: 4.5,
+        bold: true,
+        color: p.deep,
+        align: 'center',
+      ),
+      _f(
+        CardFieldKind.className,
+        10,
+        54.2,
+        34,
+        4.2,
+        size: 2.4,
+        bold: true,
+        color: _white,
+        align: 'center',
+        fill: p.main,
+      ),
+      cell(CardFieldKind.fatherName, 'person', 'د پلار نوم', 4, 61.6, 23),
+      cell(CardFieldKind.idNo, 'tag', 'د داخلې نمبر', 28.4, 61.6, 21.6),
+      cell(CardFieldKind.phone, 'phone', 'تلیفون', 4, 68.2, 23),
+      cell(CardFieldKind.bloodGroup, 'drop', 'د وینې ګروپ', 28.4, 68.2, 21.6),
+      cell(CardFieldKind.year, 'school', 'درسي کال', 4, 74.8, 23),
+      cell(CardFieldKind.expiry, 'calendar', 'د اعتبار پای', 28.4, 74.8, 21.6),
+    ],
+    back: CardLayout(
+      background: _white,
+      bandSide: BandSide.none,
+      bandHeight: 0,
+      cornerRadius: 0.037,
+      art: CardArt('diploma', p.key, back: true),
+      fields: [
+        _f(
+          CardFieldKind.schoolName,
+          4,
+          5.2,
+          46,
+          5,
+          size: 3.4,
+          bold: true,
+          color: p.deep,
+          align: 'center',
+          font: 'naskh',
+        ),
+        _f(CardFieldKind.qr, 14, 14, 26, 26, color: p.deep, radius: 0.075),
+        _f(
+          CardFieldKind.text,
+          5,
+          44.4,
+          44,
+          3.4,
+          size: 2.15,
+          bold: true,
+          color: p.main,
+          align: 'center',
+          text: _scan,
+        ),
+        _f(
+          CardFieldKind.text,
+          5,
+          48.4,
+          44,
+          6.6,
+          size: 2.05,
+          color: _muted,
+          align: 'center',
+          lines: 2,
+          text: _found,
+        ),
+        cell(CardFieldKind.address, 'place', 'پته', 4, 57, 46),
+        cell(CardFieldKind.schoolPhone, 'phone', 'تلیفون', 4, 63.4, 23),
+        cell(CardFieldKind.issued, 'calendar', 'صادر شو', 28.4, 63.4, 21.6),
+        _f(
+          CardFieldKind.signature,
+          15,
+          71.6,
+          24,
+          0,
+          size: 1.95,
+          color: _muted,
+          align: 'center',
+          text: _sign,
+        ),
+      ],
+    ),
+  );
+}
+
+// ═══════════════════════════════════════════════════════════
+//  بانکنوټ — استاد (روښانه)
+// ═══════════════════════════════════════════════════════════
+
+CardLayout _banknote(CardPalette p) {
+  CardField cell(
+    CardFieldKind k,
+    String icon,
+    String label,
+    double x,
+    double y,
+    double w,
+  ) => _cell(k, icon, label, x, y, w, iconColor: p.main, iconFill: p.soft);
+
+  return CardLayout(
+    background: _white,
+    bandSide: BandSide.none,
+    bandHeight: 0,
+    cornerRadius: 0.037,
+    art: CardArt('banknote', p.key),
+    fields: [
+      _f(
+        CardFieldKind.schoolName,
+        3.6,
+        4,
+        43.4,
+        5.4,
+        size: 3.7,
+        bold: true,
+        color: p.deep,
+        font: 'naskh',
+      ),
+      _f(
+        CardFieldKind.text,
+        3.6,
+        9.5,
+        26,
+        3.1,
+        size: 2.1,
+        bold: true,
+        color: p.main,
+        text: 'د استاد پېژندپاڼه',
+      ),
+      _f(CardFieldKind.photo, 5.6, 16, 20.6, 26, radius: 0.5),
+      _f(CardFieldKind.logo, 34, 16.4, 9.6, 9.6),
+      _f(
+        CardFieldKind.text,
+        31.4,
+        30.4,
+        15,
+        2.7,
+        size: 1.85,
+        color: _muted,
+        align: 'center',
+        text: 'د استاد نمبر',
+      ),
+      // سریال — لکه پر نوټ: لوی او رنګه.
+      _f(
+        CardFieldKind.idNo,
+        31.4,
+        33.2,
+        15,
+        5,
+        size: 3.7,
+        bold: true,
+        color: p.accent,
+        align: 'center',
+      ),
+      _f(
+        CardFieldKind.fullName,
+        3.6,
+        47,
+        43.4,
+        6.2,
+        size: 4.4,
+        bold: true,
+        color: p.deep,
+        align: 'center',
+      ),
+      _f(
+        CardFieldKind.jobTitle,
+        8.6,
+        53.8,
+        33.4,
+        4.1,
+        size: 2.4,
+        bold: true,
+        color: _white,
+        align: 'center',
+        fill: p.main,
+      ),
+      cell(CardFieldKind.phone, 'phone', 'تلیفون', 4, 62.6, 21.2),
+      cell(CardFieldKind.bloodGroup, 'drop', 'د وینې ګروپ', 26.2, 62.6, 20.6),
+      cell(CardFieldKind.year, 'school', 'درسي کال', 4, 69.6, 21.2),
+      cell(CardFieldKind.expiry, 'calendar', 'د اعتبار پای', 26.2, 69.6, 20.6),
+    ],
+    back: CardLayout(
+      background: _white,
+      bandSide: BandSide.none,
+      bandHeight: 0,
+      cornerRadius: 0.037,
+      art: CardArt('banknote', p.key, back: true),
+      fields: [
+        _f(
+          CardFieldKind.schoolName,
+          7,
+          4,
+          43.4,
+          5,
+          size: 3.4,
+          bold: true,
+          color: p.deep,
+          align: 'center',
+          font: 'naskh',
+        ),
+        _f(CardFieldKind.qr, 16.7, 12, 24, 24, color: p.deep, radius: 0.075),
+        _f(
+          CardFieldKind.text,
+          7.4,
+          41.2,
+          42.6,
+          3.4,
+          size: 2.1,
+          bold: true,
+          color: p.main,
+          align: 'center',
+          text: _scan,
+        ),
+        _f(
+          CardFieldKind.text,
+          7.4,
+          45,
+          42.6,
+          6.6,
+          size: 2,
+          color: _muted,
+          align: 'center',
+          lines: 2,
+          text: _found,
+        ),
+        cell(CardFieldKind.address, 'place', 'پته', 7.4, 54, 42.6),
+        cell(CardFieldKind.schoolPhone, 'phone', 'تلیفون', 7.4, 60.6, 21.4),
+        cell(CardFieldKind.issued, 'calendar', 'صادر شو', 29.6, 60.6, 20.4),
+        _f(
+          CardFieldKind.signature,
+          17,
+          69.6,
+          23.4,
+          0,
+          size: 1.9,
+          color: _muted,
+          align: 'center',
+          text: _sign,
+        ),
+      ],
+    ),
+  );
+}
+
+// ═══════════════════════════════════════════════════════════
+//  پاسپورټ — کارمند (روښانه)
+// ═══════════════════════════════════════════════════════════
+
+CardLayout _passport(CardPalette p) {
+  CardField cell(
+    CardFieldKind k,
+    String icon,
+    String label,
+    double x,
+    double y,
+    double w,
+  ) => _cell(k, icon, label, x, y, w, iconColor: p.main, iconFill: p.soft);
+
+  List<CardField> rule(double y, String text) => [
+    _f(CardFieldKind.box, 4.6, y + 1.1, 1.1, 1.1, color: p.accent, radius: 0.5),
+    _f(CardFieldKind.text, 7.2, y, 42.4, 3.4, size: 2.15, text: text),
+  ];
+
+  return CardLayout(
+    background: _white,
+    bandSide: BandSide.none,
+    bandHeight: 0,
+    cornerRadius: 0.037,
+    art: CardArt('passport', p.key),
+    fields: [
+      _f(CardFieldKind.logo, 4, 2.6, 7.4, 7.4),
+      _f(
+        CardFieldKind.schoolName,
+        13.2,
+        2,
+        36.8,
+        5,
+        size: 3.4,
+        bold: true,
+        color: _white,
+        font: 'naskh',
+      ),
+      _f(
+        CardFieldKind.text,
+        13.2,
+        7.2,
+        30,
+        3,
+        size: 2,
+        color: _white,
+        text: 'د کارکوونکي پېژندپاڼه',
+      ),
+      _f(CardFieldKind.photo, 4.4, 17.6, 20.4, 25, radius: 0.09),
+      cell(CardFieldKind.idNo, 'tag', 'د کارکوونکي نمبر', 28.2, 17.6, 22),
+      cell(CardFieldKind.phone, 'phone', 'تلیفون', 28.2, 24.2, 22),
+      cell(CardFieldKind.bloodGroup, 'drop', 'د وینې ګروپ', 28.2, 30.8, 22),
+      cell(CardFieldKind.expiry, 'calendar', 'د اعتبار پای', 28.2, 37.4, 22),
+      _f(
+        CardFieldKind.fullName,
+        4,
+        46.2,
+        46,
+        6.2,
+        size: 4.5,
+        bold: true,
+        color: p.deep,
+      ),
+      _f(
+        CardFieldKind.jobTitle,
+        4,
+        52.8,
+        26,
+        4.1,
+        size: 2.3,
+        bold: true,
+        color: _white,
+        align: 'center',
+        fill: p.main,
+      ),
+      _f(CardFieldKind.qr, 5.6, 60, 17, 17, color: p.deep, radius: 0.075),
+      _f(
+        CardFieldKind.text,
+        4,
+        78.2,
+        20.2,
+        2.9,
+        size: 1.85,
+        bold: true,
+        color: p.main,
+        align: 'center',
+        text: 'د حاضرۍ کوډ',
+      ),
+    ],
+    back: CardLayout(
+      background: _white,
+      bandSide: BandSide.none,
+      bandHeight: 0,
+      cornerRadius: 0.037,
+      art: CardArt('passport', p.key, back: true),
+      fields: [
+        _f(
+          CardFieldKind.text,
+          4.4,
+          2.5,
+          45,
+          5.4,
+          size: 3.6,
+          bold: true,
+          color: _white,
+          text: 'د کارت د کارونې شرطونه',
+        ),
+        ...rule(15, 'دا کارت شخصي دی او بل چا ته نه ورکول کېږي.'),
+        ...rule(20.4, 'د کار پر مهال یې تل له ځان سره ولرئ.'),
+        ...rule(25.8, 'که ورک شو، سمدستي ادارې ته خبر ورکړئ.'),
+        ...rule(31.2, 'له دندې د وتلو پر مهال یې بېرته وسپارئ.'),
+        _f(
+          CardFieldKind.text,
+          5,
+          41.4,
+          44,
+          6.6,
+          size: 2.05,
+          color: _muted,
+          align: 'center',
+          lines: 2,
+          text: _found,
+        ),
+        cell(CardFieldKind.address, 'place', 'پته', 4.2, 50, 45.6),
+        cell(CardFieldKind.schoolPhone, 'phone', 'تلیفون', 4.2, 56.6, 22),
+        cell(CardFieldKind.issued, 'calendar', 'صادر شو', 28, 56.6, 21.8),
+        _f(
+          CardFieldKind.signature,
+          15,
+          65.4,
+          24,
+          0,
+          size: 1.95,
+          color: _muted,
+          align: 'center',
+          text: _sign,
+        ),
+        _f(
+          CardFieldKind.schoolName,
+          4,
+          75.4,
+          46,
+          4.4,
+          size: 2.7,
+          bold: true,
+          color: p.main,
+          align: 'center',
+          font: 'naskh',
+        ),
+      ],
+    ),
+  );
+}
 
 // ═══════════════════════════════════════════════════════════
 //  محراب — شاګرد
@@ -338,7 +1255,7 @@ CardLayout _mihrab(CardPalette p) {
           bold: true,
           color: p.main,
           align: 'center',
-          text: 'د حاضرۍ لپاره دا کوډ سکین کړئ',
+          text: _scan,
         ),
         _f(
           CardFieldKind.text,
@@ -365,7 +1282,7 @@ CardLayout _mihrab(CardPalette p) {
           size: 1.95,
           color: _muted,
           align: 'center',
-          text: 'د مدیر لاسلیک او مهر',
+          text: _sign,
         ),
         _f(
           CardFieldKind.fullName,
@@ -507,7 +1424,7 @@ CardLayout _heritage(CardPalette p) {
           bold: true,
           color: _white,
           align: 'center',
-          text: 'د حاضرۍ لپاره دا کوډ سکین کړئ',
+          text: _scan,
         ),
         _f(
           CardFieldKind.text,
@@ -534,7 +1451,7 @@ CardLayout _heritage(CardPalette p) {
           size: 1.9,
           color: p.metalFlat,
           align: 'center',
-          text: 'د مدیر لاسلیک او مهر',
+          text: _sign,
         ),
       ],
     ),
@@ -699,7 +1616,7 @@ CardLayout _modern(CardPalette p) {
           size: 1.95,
           color: _muted,
           align: 'center',
-          text: 'د مدیر لاسلیک او مهر',
+          text: _sign,
         ),
         _f(
           CardFieldKind.schoolName,
