@@ -139,13 +139,16 @@ void main() {
       await windowManager.setPosition(Offset.zero);
 
       final store = ConfigStore();
-      final cfg = AppConfig(
-        databasePath: dbCopy.absolute.path,
-        setupComplete: true,
-        calendar: 'jalali',
-        locale: 'ps',
-        themeMode: 'light',
-      );
+      // برخه `e` نوی کمپیوټر دی: هېڅ تنظیم، هېڅ ډیټابیس.
+      final cfg = _part == 'e'
+          ? const AppConfig()
+          : AppConfig(
+              databasePath: dbCopy.absolute.path,
+              setupComplete: true,
+              calendar: 'jalali',
+              locale: 'ps',
+              themeMode: 'light',
+            );
       await store.save(cfg);
 
       await tester.pumpWidget(

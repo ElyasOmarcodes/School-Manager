@@ -1,0 +1,15 @@
+name = "school-post-box"
+main = "worker.js"
+compatibility_date = "2026-06-01"
+workers_dev = true
+
+[[d1_databases]]
+binding = "DB"
+database_name = "school-post-box"
+database_id = "دلته د `wrangler d1 create` ورکړې شمېره ولیکئ"
+
+# [vars]
+# APK_URL = "https://…/SchoolManager.apk"
+#
+# پټ شیان (REGISTER_KEY، FCM_ACCOUNT، FCM_APP) دلته مه لیکئ:
+#   npx wrangler secret put FCM_ACCOUNT

@@ -344,7 +344,13 @@ class _BackdropPainter extends CustomPainter {
       ..color = const Color(0x14FFFFFF);
     final c = Offset(size.width * 0.5, size.height * 0.40);
     for (var i = 1; i <= 4; i++) {
-      canvas.drawCircle(c, size.shortestSide * 0.22 * i, ring);
+      // `Path`، نه `drawCircle`: د لینکس Impeller لویه نرۍ کړۍ ډکه رسموي.
+      canvas.drawPath(
+        Path()..addOval(
+          Rect.fromCircle(center: c, radius: size.shortestSide * 0.22 * i),
+        ),
+        ring,
+      );
     }
   }
 

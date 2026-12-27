@@ -103,11 +103,34 @@ jobs:
         working-directory: ${{ env.DESKTOP_DIR }}
         run: flutter analyze --no-fatal-infos lib test tool integration_test
 
+      # د چاپ د کړکیو ازموینې PDF په رښتیا انځوروي (`pdftoppm`).
+      - name: PDF tools for the print tests
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq poppler-utils
+
       # د عکسونو ازموینه پرېښودل کېږي — د گولډن عکس پرتله د ماشین د
       # فونټ رینډر پورې اړه لري، نو په بل ماشین کې بې‌ځایه سره کېږي.
       - name: Test
         working-directory: ${{ env.DESKTOP_DIR }}
         run: flutter test --exclude-tags screenshots
+
+  # ---------------------------------------------------------------------------
+  # د موبایل اړیکه: ګډ کتابتون او د انټرنټ پوست‌بکس
+  # ---------------------------------------------------------------------------
+  link:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: dart pub get && dart analyze && dart test
+        working-directory: packages/school_link
+      - run: node --test
+        working-directory: relay
 
   # ---------------------------------------------------------------------------
   # ویندوز — .exe، لاسلیک شوی، zip شوی

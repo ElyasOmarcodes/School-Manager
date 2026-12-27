@@ -12,6 +12,8 @@ import 'package:school_manager/core/utils/numerals.dart';
 import 'package:school_manager/core/widgets/form_kit.dart';
 import 'package:school_manager/data/repositories/paper_repository.dart';
 import 'package:school_manager/data/repositories/report_repository.dart';
+import 'package:school_manager/features/auth/recovery_code.dart';
+import 'package:school_manager/features/auth/recovery_dialog.dart';
 import 'package:school_manager/features/exams/exam_marks_view.dart';
 import 'package:school_manager/features/exams/paper_editor.dart';
 import 'package:school_manager/features/id_cards/card_canvas.dart';
@@ -87,9 +89,11 @@ String _month(int by) => periodLabel(
   AppLocale.fromCode('ps'),
 );
 
-/// ټولې برخې، یا یوازې یوه (`a`…`d`) — هره برخه خپله کاپي او خپل
-/// ننوتل لري، نو په جلا پروسو کې یوځای ځغلېدلی شي.
+/// ټولې برخې، یا یوازې یوه (`a`…`e`) — هره برخه خپله کاپي او خپل
+/// ننوتل لري، نو په جلا پروسو کې یوځای ځغلېدلی شي. `e` = لومړی پیل په
+/// تش کمپیوټر کې، او څلور ژبې.
 Future<void> runSteps(Walker w, String part) async {
+  if (part == 'e') return _firstRun(w);
   if (part == 'all' || part == 'a') await _wrongPassword(w);
   await _login(w);
   final parts = {
@@ -105,6 +109,131 @@ Future<void> runSteps(Walker w, String part) async {
     }
   }
   await _logout(w);
+}
+
+// ═══════════════════════════════════════════════════════════
+//  لومړی پیل: تش کمپیوټر ← معرفي ← ډاشبورډ
+// ═══════════════════════════════════════════════════════════
+Future<void> _firstRun(Walker w) async {
+  final home = Platform.environment['HOME']!;
+  final folder = '$home/School Manager';
+  late String code;
+
+  await w.step('پیل', 'معرفي پخپله خوځېږي', (r) async {
+    w.expect(r, w.has('ښه راغلاست'), 'د معرفي پاڼه');
+    w.expect(r, w.has('حاضري په یوه سکین'), 'لومړۍ صحنه');
+    await w.waitFor(find.text('مهالویش بې ټکره'), ms: 9000);
+    await w.settle(4600);
+    w.expect(r, w.has('هېڅ ټکر نشته'), 'دویمه صحنه روانه ده');
+  });
+
+  await w.step('پیل', 'ژبه سمدلاسه بدلېږي — پیل په انګلیسي', (r) async {
+    await w.tapText('English', wait: 900);
+    w.expect(r, w.has("Let's get started"), 'انګلیسي');
+    w.expect(
+      r,
+      Directionality.of(w.t.element(find.byType(FilledButton).first)) ==
+          TextDirection.ltr,
+      'له کیڼ لوري',
+    );
+    await w.shot('intro-en');
+    await w.tapText('پښتو', wait: 900);
+    w.expect(r, w.has('راځئ پیل يې کړو'), 'بېرته پښتو');
+  });
+
+  await w.step('پیل', 'ځای پخپله وړاندې شوی', (r) async {
+    await w.tapText('راځئ پیل يې کړو', wait: 900);
+    w.expect(r, w.hasPart(folder), 'ډیټابیس: $folder');
+    w.expect(r, w.hasPart('$folder/Backup'), 'بیک‌اپ د هغې تر څنګ');
+    w.expect(r, !Directory(folder).existsSync(), 'لا هېڅ نه دي جوړ شوي');
+  });
+
+  await w.step('پیل', 'د ښوونځي پېژندنه', (r) async {
+    await w.tap(w.button('بل'), wait: 900);
+    await w.enter(w.field('د ښوونځي یا مدرسې نوم'), 'د رڼا مدرسه');
+    await w.tapText('مدرسه', wait: 500);
+  });
+
+  await w.step('پیل', 'د مدیر حساب، بیا ډیټابیس جوړېږي', (r) async {
+    await w.tap(w.button('بل'), wait: 900);
+    await w.enter(w.field('بشپړ نوم'), 'احمد شاه');
+    await w.enter(w.field('پاسورډ'), 'maktab-1405');
+    await w.enter(w.field('پاسورډ بیا ولیکئ'), 'maktab-1405');
+    await w.tap(w.button('پای'), wait: 1500);
+    await w.waitFor(find.byType(RecoveryCodeBox), ms: 20000);
+    code = w.t
+        .widgetList<SelectableText>(find.byType(SelectableText))
+        .map((x) => x.data ?? '')
+        .firstWhere(RecoveryCode.complete);
+    w.dbPath = '$folder/school.db';
+    w.expect(r, File(w.dbPath).existsSync(), 'فایل شته');
+    w.expect(r, w.count('SELECT COUNT(*) FROM app_users') == 1, 'یو مدیر');
+    w.expect(r, w.count('SELECT COUNT(*) FROM grades') > 5, 'درجې چمتو');
+    w.expect(
+      r,
+      w.count(
+            'SELECT COUNT(*) FROM schools WHERE recovery_hash IS NOT NULL '
+            "AND kind = 'madrasa'",
+          ) ==
+          1,
+      'مدرسه؛ د کوډ یوازې hash',
+    );
+  });
+
+  await w.step('پیل', 'د کوډ چاپ', (r) async {
+    await w.tapText('چاپ', wait: 600);
+    w.expect(r, await w.printed('recovery') == 1, 'یوه پاڼه');
+  });
+
+  await w.step('ننوتل', 'هېر شوی پاسورډ: له کوډ سره نوی', (r) async {
+    await w.tapText('کوډ مې وساته — ننوتلو ته', wait: 1200);
+    w.expect(r, w.has('admin'), 'کارن‌نوم دمخه ډک دی');
+    w.expect(r, w.has('د رڼا مدرسه'), 'د مدرسې نوم');
+    await w.tapText('پاسورډ مو هېر شوی؟', wait: 900);
+    final boxes = find.descendant(
+      of: find.byType(AppDialog),
+      matching: find.byType(TextField),
+    );
+    await w.enter(boxes.at(0), code.toLowerCase());
+    await w.enter(boxes.at(1), 'nawai-9876');
+    await w.enter(boxes.at(2), 'nawai-9876');
+    await w.save(wait: 1500);
+    w.expect(r, w.hasPart('پاسورډ بدل شو'), 'پاسورډ بدل شو');
+    await w.enter(w.field('پاسورډ'), 'nawai-9876');
+    await w.tap(w.button('ننوتل'), wait: 3000);
+    w.expect(r, w.has('ډاشبورډ'), 'ډاشبورډ ته ننوت');
+  });
+
+  // ── د همدې پروګرام څلور ژبې، له سایډباره تر ډیټابیسه ─────────
+  final firstGrade = w.sql('SELECT name FROM grades ORDER BY id LIMIT 1');
+  for (final (l, pages) in const [
+    ('English', ['Students', 'Classes', 'Timetable', 'Exams', 'Settings']),
+    ('العربية', ['الطلاب', 'الصفوف', 'الجدول الدراسي', 'الامتحانات']),
+    ('دری', ['شاگردان', 'صنف‌ها', 'تقسیم اوقات', 'امتحانات']),
+  ]) {
+    await w.step('ژبه', '$l — پنځه پاڼې بې تېروتنې', (r) async {
+      await w.tapIcon(Icons.language_rounded, wait: 700);
+      await w.tapText(l, wait: 1500, last: true);
+      for (final page in pages) {
+        await w.nav(page);
+        await w.shot('$l-$page');
+      }
+      w.expect(
+        r,
+        w.sql('SELECT name FROM grades ORDER BY id LIMIT 1') != firstGrade,
+        'د درجو نومونه هم وژباړل شول',
+      );
+    });
+  }
+  await w.step('ژبه', 'بېرته پښتو — نومونه لکه د مخه', (r) async {
+    await w.tapIcon(Icons.language_rounded, wait: 700);
+    await w.tapText('پښتو', wait: 1500, last: true);
+    w.expect(
+      r,
+      w.sql('SELECT name FROM grades ORDER BY id LIMIT 1') == firstGrade,
+      'اصلي نومونه',
+    );
+  });
 }
 
 Future<void> _wrongPassword(Walker w) async {
@@ -1173,7 +1302,7 @@ Future<void> _settings(Walker w) async {
   });
   await w.step('تنظیمات', 'دري ژبه', (r) async {
     await w.nav('Settings');
-    await w.tapText('دري', wait: 1800);
+    await w.tapText('دری', wait: 1800);
     await w.sidebarTop();
     w.expect(r, w.has('داشبورد'), 'سایډبار دري شو');
   });
