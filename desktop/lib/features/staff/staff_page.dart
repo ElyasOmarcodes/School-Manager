@@ -353,7 +353,7 @@ class _StaffPageState extends State<StaffPage> with LiveReload<StaffPage> {
           title: 'تلیفون',
           width: 130,
           cell: (context, r) => Text(
-            r.staff.phone == null ? '—' : locale.num(r.staff.phone!),
+            r.staff.phone == null ? '—' : locale.serial(r.staff.phone!),
             style: AppTheme.tabular(TextStyle(fontSize: 12, color: p.inkSoft)),
           ),
         ),

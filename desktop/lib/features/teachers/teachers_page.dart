@@ -518,7 +518,7 @@ class _TeachersPageState extends State<TeachersPage>
                   cell: (context, r) => Text(
                     r.teacher.phone == null
                         ? '—'
-                        : locale.num(r.teacher.phone!),
+                        : locale.serial(r.teacher.phone!),
                     style: AppTheme.tabular(
                       TextStyle(fontSize: 12.5, color: context.palette.inkSoft),
                     ),

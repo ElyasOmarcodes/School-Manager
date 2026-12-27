@@ -5,7 +5,10 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:school_manager/core/l10n/strings.dart';
 import 'package:school_manager/core/utils/calendars.dart';
+import 'package:school_manager/features/id_cards/card_art.dart'
+    show CardArtPainter;
 import 'package:school_manager/features/id_cards/card_canvas.dart';
+import 'package:school_manager/features/id_cards/card_glyphs.dart';
 import 'package:school_manager/features/id_cards/card_layout.dart';
 import 'package:school_manager/features/id_cards/card_pdf.dart';
 
@@ -39,8 +42,10 @@ void main() {
         expect(t.widthMm, cr80HeightMm);
         expect(t.heightMm, cr80WidthMm);
         expect(t.layout.hasBack, isTrue, reason: '$a شا مخ لري');
-        expect(t.layout.shapes, isNotEmpty, reason: '$a بڼې لري');
-        expect(t.layout.back!.shapes, isNotEmpty);
+        expect(t.layout.art, isNotNull, reason: '$a هنري شالید لري');
+        expect(t.layout.art!.back, isFalse);
+        expect(t.layout.back!.art!.back, isTrue);
+        expect(t.layout.back!.art!.style, t.layout.art!.style);
       }
     });
 
@@ -80,15 +85,25 @@ void main() {
             final w = f.w > 0 ? f.w : (1 - f.x - 0.04);
             expect(f.x, inInclusiveRange(0, 1), reason: '$a ${f.kind} x');
             expect(f.y, inInclusiveRange(0, 1), reason: '$a ${f.kind} y');
-            expect(f.x + w, lessThanOrEqualTo(1.0001), reason: '$a ${f.kind} w');
+            expect(
+              f.x + w,
+              lessThanOrEqualTo(1.0001),
+              reason: '$a ${f.kind} w',
+            );
             if (f.kind.isBox) {
-              expect(f.y + f.h, lessThanOrEqualTo(1.0001),
-                  reason: '$a ${f.kind} h');
+              expect(
+                f.y + f.h,
+                lessThanOrEqualTo(1.0001),
+                reason: '$a ${f.kind} h',
+              );
             } else {
               // متن: لوړوالی ≈ اندازه × کرښې × ۱.۳
               final textH = f.fontScale * f.maxLines * 1.3;
-              expect(f.y + textH, lessThanOrEqualTo(1.0),
-                  reason: '$a ${f.kind} له ښکته وتلی');
+              expect(
+                f.y + textH,
+                lessThanOrEqualTo(1.0),
+                reason: '$a ${f.kind} له ښکته وتلی',
+              );
             }
           }
         }
@@ -98,8 +113,10 @@ void main() {
     test('QR د سکین لپاره کافي لوی دی (لږ تر لږه ۱۵ ملي‌متره)', () {
       for (final a in audiences) {
         final l = builtInCardTemplates(a).single.layout;
-        final qrs = [...l.fields, ...l.back!.fields]
-            .where((f) => f.kind == CardFieldKind.qr);
+        final qrs = [
+          ...l.fields,
+          ...l.back!.fields,
+        ].where((f) => f.kind == CardFieldKind.qr);
         expect(qrs, isNotEmpty);
         final biggest = qrs
             .map((f) => f.w * cr80HeightMm)
@@ -115,17 +132,25 @@ void main() {
         final l = builtInCardTemplates(a).single.layout;
         final back = CardLayout.decode(l.encode());
         expect(back.encode(), l.encode(), reason: a);
-        expect(back.shapes.length, l.shapes.length);
+        expect(back.art!.style, l.art!.style);
+        expect(back.back!.art!.back, isTrue);
         expect(back.back!.fields.length, l.back!.fields.length);
-        final photo = back.fields.firstWhere((f) => f.kind == CardFieldKind.photo);
+        final photo = back.fields.firstWhere(
+          (f) => f.kind == CardFieldKind.photo,
+        );
         final orig = l.fields.firstWhere((f) => f.kind == CardFieldKind.photo);
         expect(photo.radius, orig.radius);
+        expect(photo.shape, orig.shape);
+        final cell = back.fields.firstWhere((f) => f.icon != null);
+        expect(cell.fits, isTrue);
+        expect(cardIcons, contains(cell.icon));
         expect(photo.borderColor, orig.borderColor);
       }
     });
 
     test('زوړ JSON (پرته له نویو کلیو) لا هم لوستل کېږي', () {
-      const old = '{"bg":4294967295,"band":4283195349,"bandH":0.26,'
+      const old =
+          '{"bg":4294967295,"band":4283195349,"bandH":0.26,'
           '"bandSide":"top","radius":0.07,"fields":[{"kind":"fullName",'
           '"x":0.29,"y":0.34,"w":0.44,"h":0,"fs":0.11,"b":true,'
           '"c":4279968554,"a":"start","v":true}]}';
@@ -144,10 +169,18 @@ void main() {
     });
 
     test('SVG د هرې بڼې لپاره یو عنصر لري', () {
-      final l = builtInCardTemplates('student').single.layout;
-      final svg = shapesToSvg(l.shapes, 153, 242);
+      // د کارن زاړه ډیزاینونه لا هم په بڼو (shapes) رسمېږي.
+      const shapes = [
+        CardShape.poly(
+          [0, 0, 1, 0, 1, 0.4, 0, 0.3],
+          color: 0xFF1E3A8A,
+          color2: 0xFF2563EB,
+        ),
+        CardShape.ellipse(x: 0.1, y: 0.1, w: 0.4, h: 0.3, color: 0x22FFFFFF),
+      ];
+      final svg = shapesToSvg(shapes, 153, 242);
       final count = RegExp('<(path|ellipse) ').allMatches(svg).length;
-      expect(count, l.shapes.length);
+      expect(count, shapes.length);
       expect(svg, contains('linearGradient'));
     });
   });
@@ -173,8 +206,151 @@ void main() {
 
     test('د ښوونځي پته، تلیفون او د وینې ګروپ', () {
       expect(v.textFor(CardFieldKind.address, ps), contains('کابل'));
-      expect(v.textFor(CardFieldKind.schoolPhone, ps), '۰۷۸۸۱۲۳۴۵۶');
+      expect(
+        v.textFor(CardFieldKind.schoolPhone, ps),
+        '\u200E۰۷۸۸۱۲۳۴۵۶\u200E',
+      );
       expect(v.textFor(CardFieldKind.bloodGroup, ps), 'O+\u200E');
+    });
+  });
+
+  // ═══════════════════════════════════════════════════════
+  group('هېڅ متن پر بل نه ورځي', () {
+    final long = CardValues(
+      schoolName: 'د حضرت عمر فاروق رضی الله عنه عالي لیسه او دارالحفاظ',
+      fullName: 'عبدالرحمن سلیمان‌خېل ابن مولوي عبدالواحد',
+      fatherName: 'مولوي عبدالواحد سلیمان‌خېل',
+      idNo: '1447-000042',
+      className: 'درجه سادسه (عالیه دوم) — ب',
+      jobTitle: 'د حدیثو او تفسیر لوی استاد',
+      yearLabel: '1405-1406',
+      phone: '+93 700 123 456',
+      schoolAddress:
+          'د ننګرهار ولایت، د بهسودو ولسوالۍ، د سره کلي عمومي سړک، دویم پوړ',
+      schoolPhone: '+93 788 123 456',
+      bloodGroup: 'AB-',
+      expiresOn: DateTime(2026, 12, 21),
+      issuedOn: DateTime(2026, 11, 3),
+    );
+
+    test('هر اوږد متن په خپله خانه کې بشپړ ځایېږي', () {
+      for (final a in audiences) {
+        final l = builtInCardTemplates(a).single.layout;
+        for (final f in [...l.fields, ...l.back!.fields]) {
+          if (!f.fits) continue;
+          final text = long.textFor(
+            f.kind,
+            AppLocale.ps,
+            staticText: f.text,
+            labelled: f.icon != null,
+          );
+          expect(text, isNotEmpty, reason: f.kind.label);
+          // د کارت پلنوالی ۵۴۰ پکسله ګڼو.
+          var w = f.w * 540;
+          var h = f.h * 856;
+          if (f.icon != null) {
+            w = cellGeometry(f, w, h, 856).textW;
+            h *= 0.54;
+          }
+          final fs = fitCardText(
+            f,
+            text,
+            size: f.fontScale * 856,
+            width: w,
+            height: h,
+          );
+          final tp = TextPainter(
+            text: TextSpan(
+              text: text,
+              style: TextStyle(
+                fontFamily: cardFontFamily(f),
+                fontFamilyFallback: const ['Vazirmatn', 'NotoNaskhArabic'],
+                fontWeight: f.bold ? FontWeight.w700 : FontWeight.w500,
+                fontSize: fs,
+              ),
+            ),
+            textDirection: TextDirection.rtl,
+          )..layout(maxWidth: f.maxLines == 1 ? double.infinity : w);
+          expect(tp.width, lessThanOrEqualTo(w + 0.5), reason: '$a $text');
+          expect(
+            tp.computeLineMetrics().length,
+            lessThanOrEqualTo(f.maxLines),
+            reason: '$a $text',
+          );
+          // په چاپ کې لږ تر لږه ۱.۲ ملي‌متره توری — لا هم لوستل کېږي.
+          expect(fs, greaterThan(12), reason: '$a نالوستونکی وړوکی: $text');
+        }
+      }
+    });
+
+    test('د یوه مخ هېڅ دوه ساحې یوه پر بله نه دي', () {
+      for (final a in audiences) {
+        final l = builtInCardTemplates(a).single.layout;
+        for (final side in [l, l.back!]) {
+          Rect rect(CardField f) => Rect.fromLTWH(
+            f.x,
+            f.y,
+            f.w,
+            // لاسلیک: د کرښې ځای + یوه کرښه متن.
+            f.h > 0 ? f.h : 0.045 + f.fontScale * 1.3,
+          ).deflate(0.0005);
+          for (var i = 0; i < side.fields.length; i++) {
+            for (var j = i + 1; j < side.fields.length; j++) {
+              final x = side.fields[i];
+              final y = side.fields[j];
+              expect(
+                rect(x).overlaps(rect(y)),
+                isFalse,
+                reason: '$a: ${x.kind.label} او ${y.kind.label}',
+              );
+            }
+          }
+        }
+      }
+    });
+  });
+
+  group('رنګونه', () {
+    test('هر ترکیب مخ او شا دواړه بدلوي، او بېرته هماغسې راګرځي', () {
+      for (final a in audiences) {
+        final l = builtInCardTemplates(a).single.layout;
+        final all = cardPalettes(l.art!.style);
+        expect(all, hasLength(4));
+        for (final p in all.skip(1)) {
+          final next = repaletteCard(l, p);
+          expect(paletteOf(next.art!).key, p.key);
+          expect(paletteOf(next.back!.art!).key, p.key);
+          expect(next.back!.art!.back, isTrue);
+          expect(next.encode(), isNot(l.encode()));
+          // ځایونه نه بدلېږي.
+          expect(
+            [for (final f in next.fields) (f.x, f.y, f.w, f.h)],
+            [for (final f in l.fields) (f.x, f.y, f.w, f.h)],
+          );
+          expect(repaletteCard(next, all.first).encode(), l.encode());
+        }
+      }
+    });
+
+    test('د کارن خپل رنګ نه بدلېږي', () {
+      final l = builtInCardTemplates('student').single.layout;
+      final mine = l.copyWith(
+        fields: [l.fields.first.copyWith(color: 0xFFABCDEF)],
+      );
+      final next = repaletteCard(mine, cardPalettes('mihrab').last);
+      expect(next.fields.single.color, 0xFFABCDEF);
+    });
+
+    test('د چاپ شالید ۶۰۰ DPI دی او تش نه دی', () async {
+      final l = builtInCardTemplates('teacher').single.layout;
+      final r = await CardArtPainter.rasterize(l, emblem: true);
+      expect(r.width / (54 / 25.4), greaterThan(599));
+      expect(r.rgba.length, r.width * r.height * 4);
+      final colors = <int>{};
+      for (var i = 0; i < r.rgba.length; i += 4 * 9973) {
+        colors.add(r.rgba[i] << 16 | r.rgba[i + 1] << 8 | r.rgba[i + 2]);
+      }
+      expect(colors.length, greaterThan(40));
     });
   });
 
@@ -209,9 +385,9 @@ void main() {
     }, skip: !_hasPdfInfo());
 
     test('یو مخیز ډیزاین (زوړ) یوازې مخکنۍ پاڼې جوړوي', () async {
-      final l = builtInCardTemplates('student').single.layout.copyWith(
-        clearBack: true,
-      );
+      final l = builtInCardTemplates(
+        'student',
+      ).single.layout.copyWith(clearBack: true);
       final bytes = await CardPdf.build(
         cards: [_sample('student')],
         layout: l,
@@ -236,7 +412,10 @@ void main() {
         await tester.pumpWidget(
           MaterialApp(
             debugShowCheckedModeBanner: false,
-            theme: ThemeData(fontFamily: 'Vazirmatn'),
+            theme: ThemeData(
+              fontFamily: 'Vazirmatn',
+              fontFamilyFallback: const ['NotoNaskhArabic'],
+            ),
             home: Scaffold(
               backgroundColor: const Color(0xFFE9EDF3),
               body: Center(
@@ -261,11 +440,14 @@ void main() {
         );
         // انځورونه دلته نه لوستل کېږي (د ازموینې چاپېریال کې FileImage
         // نه ختمېږي) — هغه په ریښتیني وینډو ازموینه کې کتل کېږي.
+        debugDisableShadows = false; // ریښتینی نرم سیوری، نه یوه خړه پټه
+        addTearDown(() => debugDisableShadows = true);
         await tester.pump();
         await expectLater(
           find.byType(Scaffold),
           matchesGoldenFile('screenshots/card-$a.png'),
         );
+        debugDisableShadows = true;
       });
     }
   });
@@ -319,6 +501,14 @@ Future<void> _loadFonts() async {
     loader.addFont(Future.value(ByteData.view(bytes.buffer)));
   }
   await loader.load();
+  final naskh = FontLoader('NotoNaskhArabic');
+  for (final w in ['Regular', 'Bold']) {
+    final bytes = await File(
+      'assets/fonts/NotoNaskhArabic-$w.ttf',
+    ).readAsBytes();
+    naskh.addFont(Future.value(ByteData.view(bytes.buffer)));
+  }
+  await naskh.load();
 
   // د Material نښې (د انځور د ځای نښه) د Flutter SDK له کیش څخه.
   const tail = 'artifacts/material_fonts/MaterialIcons-Regular.otf';

@@ -632,7 +632,7 @@ class _MessagesPageState extends State<MessagesPage>
               ),
               if (r.message.toPhone != null)
                 Text(
-                  locale.num(r.message.toPhone!),
+                  locale.serial(r.message.toPhone!),
                   style: AppTheme.tabular(
                     TextStyle(fontSize: 11, color: p.faint),
                   ),

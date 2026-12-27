@@ -7,6 +7,8 @@ import 'package:qr_flutter/qr_flutter.dart';
 import '../../core/l10n/strings.dart';
 import '../../core/utils/calendars.dart';
 import '../../core/utils/numerals.dart';
+import 'card_art.dart';
+import 'card_glyphs.dart';
 import 'card_layout.dart';
 
 /// هغه ارزښتونه چې پر یوه کارت لیکل کېږي.
@@ -74,11 +76,13 @@ class CardValues {
     CardFieldKind.fullName => fullName,
     CardFieldKind.fatherName =>
       fatherName.isEmpty ? '' : (labelled ? fatherName : 'ولد $fatherName'),
-    CardFieldKind.idNo => locale.num(idNo),
+    // `serial`: «+۹۳ ۷۰۰ ۱۲۳» او «۱۴۰۵-۰۰۱۲» په RTL کرښه کې نه اوړي.
+    CardFieldKind.idNo => locale.serial(idNo),
     CardFieldKind.className => className,
     CardFieldKind.jobTitle => jobTitle,
     CardFieldKind.year => locale.num(yearLabel),
-    CardFieldKind.phone => phone == null ? '' : locale.num(phone!),
+    CardFieldKind.phone =>
+      phone == null || phone!.isEmpty ? '' : locale.serial(phone!),
     CardFieldKind.expiry =>
       expiresOn == null
           ? ''
@@ -87,7 +91,9 @@ class CardValues {
                 : 'تر ${locale.num(calendarDate(expiresOn!))} پورې'),
     CardFieldKind.address => schoolAddress,
     CardFieldKind.schoolPhone =>
-      schoolPhone == null ? '' : locale.num(schoolPhone!),
+      schoolPhone == null || schoolPhone!.isEmpty
+          ? ''
+          : locale.serial(schoolPhone!),
     CardFieldKind.issued =>
       issuedOn == null ? '' : locale.num(calendarDate(issuedOn!)),
     CardFieldKind.birthDate =>
@@ -99,6 +105,54 @@ class CardValues {
     CardFieldKind.text || CardFieldKind.signature => staticText ?? '',
     _ => '',
   };
+}
+
+bool cardFileExists(String? path) =>
+    path != null && path.isNotEmpty && File(path).existsSync();
+
+/// د کارت د لیک کورنۍ.
+String cardFontFamily(CardField f) =>
+    f.font == 'naskh' ? 'NotoNaskhArabic' : 'Vazirmatn';
+
+/// **د متن هغه اندازه چې په خپله خانه کې بشپړه ځایېږي.**
+///
+/// که متن لنډ وي، د ډیزاین اندازه؛ که اوږد وي، ورو کوچنۍ کېږي — نو
+/// هېڅ نوم په «…» نه پرې کېږي او پر بل شي نه ورځي. پرده او چاپ دواړه
+/// همدا یوه شمېره کاروي.
+double fitCardText(
+  CardField f,
+  String text, {
+  required double size,
+  required double width,
+  required double height,
+  int? maxLines,
+}) {
+  final lines = maxLines ?? f.maxLines;
+  var fs = size;
+  for (var i = 0; i < 24; i++) {
+    final tp = TextPainter(
+      text: TextSpan(
+        text: text,
+        style: TextStyle(
+          fontFamily: cardFontFamily(f),
+          fontFamilyFallback: const ['Vazirmatn', 'NotoNaskhArabic'],
+          fontWeight: f.bold ? FontWeight.w700 : FontWeight.w500,
+          fontSize: fs,
+          letterSpacing: 0,
+        ),
+      ),
+      textDirection: TextDirection.rtl,
+      maxLines: lines,
+    )..layout(maxWidth: lines == 1 ? double.infinity : width);
+    final over = lines == 1
+        ? tp.width > width
+        : tp.didExceedMaxLines || tp.height > height * 1.02;
+    final ratio = lines == 1 ? width / tp.width : 0.96;
+    tp.dispose();
+    if (!over) break;
+    fs *= ratio.clamp(0.3, 0.995);
+  }
+  return fs;
 }
 
 /// **یو کارت رسموي — له ډیزاینه، نه له ټینګ کوډه.**
@@ -159,6 +213,17 @@ class CardCanvas extends StatelessWidget {
           children: [
             ..._background(width, height),
             ..._band(width, height),
+            if (layout.art != null)
+              Positioned.fill(
+                child: RepaintBoundary(
+                  child: CustomPaint(
+                    painter: CardArtPainter(
+                      layout,
+                      emblem: !cardFileExists(values.logoPath),
+                    ),
+                  ),
+                ),
+              ),
             if (layout.shapes.isNotEmpty)
               Positioned.fill(
                 child: CustomPaint(painter: CardShapesPainter(layout.shapes)),
@@ -275,6 +340,19 @@ class CardCanvas extends StatelessWidget {
     final selected = selectedIndex == index;
     final boxW = fieldWidth(f, w);
 
+    // **د معلوماتو خانه** — انځوریزه نښه، وړه لیکنه، او لاندې يې ارزښت.
+    if (f.icon != null && f.h > 0) {
+      return [
+        Positioned(
+          right: f.x * w,
+          top: f.y * h,
+          width: boxW,
+          height: f.h * h,
+          child: _guide(_cell(f, boxW, f.h * h, h), selected),
+        ),
+      ];
+    }
+
     // **«نښه: ارزښت» کرښه دوه ځایه ایښودل کېږي** — نښه ښي خوا، ارزښت
     // ورپسې. هماغه حساب په چاپ کې هم دی، نو ستنې سره برابرې پاتې کېږي.
     if ((f.label ?? '').isNotEmpty && !f.kind.isBox) {
@@ -329,10 +407,193 @@ class CardCanvas extends StatelessWidget {
         right: f.x * w,
         top: f.y * h,
         width: boxW,
-        height: f.kind.isBox ? fieldHeight(f, h) : null,
+        height: f.kind.isBox ? fieldHeight(f, h) : (f.fits ? f.h * h : null),
         child: _guide(_content(f, w, h), selected),
       ),
     ];
+  }
+
+  /// یوه متن کرښه په ټاکلې خانه کې — عمودي منځ، او که اوږده وي کوچنۍ.
+  Widget _fitted(
+    CardField f,
+    String text, {
+    required double size,
+    required double width,
+    required double height,
+    int? color,
+    int? maxLines,
+    bool? bold,
+    String? align,
+  }) {
+    final g = bold == null ? f : f.copyWith(bold: bold);
+    final fs = fitCardText(
+      g,
+      text,
+      size: size,
+      width: width,
+      height: height,
+      maxLines: maxLines,
+    );
+    final lines = maxLines ?? f.maxLines;
+    return SizedBox(
+      width: width,
+      height: height,
+      child: OverflowBox(
+        maxHeight: double.infinity,
+        minWidth: width,
+        // د اندازې لنډون (rounding) باید وروستی توری بلې کرښې ته ونه لېږدوي.
+        maxWidth: width + (lines == 1 ? 2 : 0),
+        child: Text(
+          text,
+          maxLines: lines,
+          softWrap: lines > 1,
+          overflow: TextOverflow.visible,
+          textScaler: TextScaler.noScaling,
+          textAlign: switch (align ?? f.align) {
+            'center' => TextAlign.center,
+            'end' => TextAlign.end,
+            _ => TextAlign.start,
+          },
+          style: TextStyle(
+            fontFamily: cardFontFamily(f),
+            fontFamilyFallback: const ['Vazirmatn', 'NotoNaskhArabic'],
+            fontWeight: g.bold ? FontWeight.w700 : FontWeight.w500,
+            fontSize: fs,
+            letterSpacing: 0,
+            color: Color(color ?? f.color),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// خانه‌لرونکی متن؛ که [CardField.fill] وي، پر یوه ګولۍ چې د متن سره
+  /// سمه پلنېږي.
+  Widget _fitBox(CardField f, String text, double bw, double bh, double h) {
+    final size = f.fontScale * h;
+    if (f.fill == null) {
+      return _fitted(f, text, size: size, width: bw, height: bh);
+    }
+    final pad = bh * 0.55;
+    final fs = fitCardText(
+      f,
+      text,
+      size: size,
+      width: bw - pad * 2,
+      height: bh,
+      maxLines: 1,
+    );
+    return Align(
+      alignment: switch (f.align) {
+        'center' => Alignment.center,
+        'end' => AlignmentDirectional.centerEnd,
+        _ => AlignmentDirectional.centerStart,
+      },
+      child: Container(
+        height: bh,
+        padding: EdgeInsets.symmetric(horizontal: pad),
+        decoration: BoxDecoration(
+          color: f.fill2 == null ? Color(f.fill!) : null,
+          gradient: f.fill2 == null
+              ? null
+              : LinearGradient(
+                  begin: Alignment.centerRight,
+                  end: Alignment.centerLeft,
+                  colors: [Color(f.fill!), Color(f.fill2!)],
+                ),
+          borderRadius: BorderRadius.circular(
+            f.radius < 0 ? bh / 2 : f.radius * bh,
+          ),
+          border: f.borderColor == null
+              ? null
+              : Border.all(
+                  color: Color(f.borderColor!),
+                  width: f.borderWidth * h,
+                ),
+        ),
+        // پلنوالی له متنه، خو لوړوالی د ګولۍ — متن پکې کټ مټ منځ ته راځي.
+        child: FittedBox(
+          fit: BoxFit.none,
+          child: Text(
+            text,
+            maxLines: 1,
+            softWrap: false,
+            overflow: TextOverflow.visible,
+            textScaler: TextScaler.noScaling,
+            style: TextStyle(
+              fontFamily: cardFontFamily(f),
+              fontFamilyFallback: const ['Vazirmatn', 'NotoNaskhArabic'],
+              fontWeight: f.bold ? FontWeight.w700 : FontWeight.w500,
+              fontSize: fs,
+              letterSpacing: 0,
+              color: Color(f.color),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _cell(CardField f, double bw, double bh, double h) {
+    final c = cellGeometry(f, bw, bh, h);
+    final value = values.textFor(
+      f.kind,
+      locale,
+      staticText: f.text,
+      labelled: true,
+    );
+    return Stack(
+      children: [
+        Positioned(
+          right: 0,
+          top: 0,
+          width: c.icon,
+          height: c.icon,
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: Color(f.iconFill),
+              borderRadius: BorderRadius.circular(c.icon * 0.28),
+            ),
+            child: Padding(
+              padding: EdgeInsets.all(c.icon * 0.2),
+              child: CustomPaint(
+                painter: _GlyphPainter(
+                  cardIcons[f.icon]?.path ?? cardIcons['tag']!.path,
+                  Color(f.iconColor),
+                ),
+              ),
+            ),
+          ),
+        ),
+        Positioned(
+          right: c.textX,
+          top: 0,
+          child: _fitted(
+            f,
+            f.label ?? '',
+            size: c.labelSize,
+            width: c.textW,
+            height: c.labelH,
+            color: f.labelColor,
+            bold: false,
+            maxLines: 1,
+            align: 'start',
+          ),
+        ),
+        Positioned(
+          right: c.textX,
+          top: c.labelH,
+          child: _fitted(
+            f,
+            value.isEmpty ? '—' : value,
+            size: f.fontScale * h,
+            width: c.textW,
+            height: bh * 0.54,
+            align: 'start',
+          ),
+        ),
+      ],
+    );
   }
 
   TextStyle _style(CardField f, double h) => TextStyle(
@@ -415,6 +676,7 @@ class CardCanvas extends StatelessWidget {
           radius: boxRadius(f, bw, bh, 0.05 * h),
           borderColor: f.borderColor,
           borderWidth: f.borderWidth * h,
+          arch: f.shape == 'arch',
         );
 
       case CardFieldKind.logo:
@@ -427,7 +689,7 @@ class CardCanvas extends StatelessWidget {
           transparent: true,
           // **څه چې ښکاري، هغه چاپېږي.** که لوګو نه وي، چاپ تش ځای
           // پرېږدي — نو پرده هم. نښه یوازې په ډیزاینر کې ښکاري.
-          placeholder: showGuides,
+          placeholder: showGuides && layout.art == null,
           borderColor: f.borderColor,
           borderWidth: f.borderWidth * h,
         );
@@ -460,6 +722,7 @@ class CardCanvas extends StatelessWidget {
           'end' => TextAlign.end,
           _ => TextAlign.start,
         };
+        if (f.fits) return _fitBox(f, text, bw, f.h * h, h);
         final label = Text(
           text,
           maxLines: f.maxLines,
@@ -494,6 +757,23 @@ class CardCanvas extends StatelessWidget {
         );
     }
   }
+}
+
+/// د SVG یوه نښه (۲۴×۲۴) په خپله خانه کې.
+class _GlyphPainter extends CustomPainter {
+  final String path;
+  final Color color;
+  const _GlyphPainter(this.path, this.color);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.scale(size.width / 24, size.height / 24);
+    canvas.drawPath(svgPath(path), Paint()..color = color);
+  }
+
+  @override
+  bool shouldRepaint(_GlyphPainter old) =>
+      old.path != path || old.color != color;
 }
 
 /// **د بڼو رسمول** — څپې، منحني سرلیکونه، دایرې.
@@ -569,7 +849,11 @@ class _Image extends StatelessWidget {
     this.borderColor,
     this.borderWidth = 0,
     this.placeholder = true,
+    this.arch = false,
   });
+
+  /// محرابي بڼه.
+  final bool arch;
 
   @override
   Widget build(BuildContext context) {
@@ -579,6 +863,39 @@ class _Image extends StatelessWidget {
     final file = p == null || p.isEmpty ? null : File(p);
     final ok = file != null && file.existsSync();
     if (!ok && !placeholder) return const SizedBox.shrink();
+    if (!transparent) {
+      // **انځور** — محرابي یا ګرد؛ که نه وي، یو نرم سېلویټ.
+      final child = ok
+          ? Image.file(
+              file,
+              fit: fit,
+              width: double.infinity,
+              height: double.infinity,
+              errorBuilder: (_, _, _) =>
+                  const CustomPaint(painter: _SilhouettePainter()),
+            )
+          : const CustomPaint(painter: _SilhouettePainter());
+      if (arch) {
+        return ClipPath(
+          clipper: const _ArchClipper(),
+          child: SizedBox.expand(child: child),
+        );
+      }
+      return Container(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(radius),
+          border: borderColor != null && borderWidth > 0
+              ? Border.all(color: Color(borderColor!), width: borderWidth)
+              : null,
+        ),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(
+            (radius - borderWidth).clamp(0.0, double.infinity),
+          ),
+          child: SizedBox.expand(child: child),
+        ),
+      );
+    }
     final iconColor = tint == null
         ? const Color(0x55000000)
         : Color(tint!).withValues(alpha: 0.85);
@@ -619,3 +936,35 @@ class _Image extends StatelessWidget {
     );
   }
 }
+
+class _ArchClipper extends CustomClipper<Path> {
+  const _ArchClipper();
+
+  @override
+  Path getClip(Size size) => archPath(Offset.zero & size);
+
+  @override
+  bool shouldReclip(_ArchClipper old) => false;
+}
+
+/// د انځور ځای — هماغه بڼه چې په چاپ کې هم ده.
+class _SilhouettePainter extends CustomPainter {
+  const _SilhouettePainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.drawRect(Offset.zero & size, Paint()..color = cardPhotoGround);
+    final side = size.shortestSide * 0.92;
+    canvas.save();
+    canvas.translate((size.width - side) / 2, size.height - side);
+    canvas.scale(side / 100);
+    canvas.drawPath(svgPath(cardSilhouette), Paint()..color = cardPhotoFigure);
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(_SilhouettePainter old) => false;
+}
+
+const cardPhotoGround = Color(0xFFE6EBF3);
+const cardPhotoFigure = Color(0xFFB3BECF);

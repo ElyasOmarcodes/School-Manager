@@ -246,11 +246,8 @@ void main() {
       expect(f.single.audience, 'staff');
 
       // **د رنګ توپیر** — دروازې ته د یوه متره پېژندنه. د هرې کینډۍ
-      // اصلي رنګ د هغې تر ټولو لویې (لومړۍ ګرادیانت) بڼې رنګ دی.
-      int main(BuiltInTemplate x) => [
-        ...x.layout.shapes,
-        ...x.layout.back!.shapes,
-      ].firstWhere((sh) => sh.color2 != null).color;
+      // اصلي رنګ د هغې د هنري پوړ له ترکیبه راځي.
+      int main(BuiltInTemplate x) => paletteOf(x.layout.art!).main;
       expect({main(s.single), main(t.single), main(f.single)}, hasLength(3));
 
       // ټولې کینډۍ د پای نېټه لري — مخ یا شا کې.
@@ -275,7 +272,7 @@ void main() {
         final l = t.layout;
         final photo = l.fields.firstWhere((f) => f.kind == CardFieldKind.photo);
         final qrFront = l.fields.any((f) => f.kind == CardFieldKind.qr);
-        return '${photo.radius.toStringAsFixed(2)}'
+        return '${l.art!.style}/${photo.shape}/${photo.radius.toStringAsFixed(2)}'
             '/${photo.x.toStringAsFixed(2)},${photo.w.toStringAsFixed(2)}'
             '/qr-front:$qrFront'
             '/back:${l.back!.shapes.length},${l.back!.fields.length}';
@@ -644,7 +641,10 @@ void main() {
     );
 
     test('نمبر ختیځې شمېرې ښیي، خو ډیټابیس لاتیني ساتي', () {
-      expect(values.textFor(CardFieldKind.idNo, locale), '۱۴۰۵-۰۰۴۲');
+      expect(
+        values.textFor(CardFieldKind.idNo, locale),
+        '\u200E۱۴۰۵-۰۰۴۲\u200E',
+      );
       expect(values.idNo, '1405-0042');
     });
 
@@ -796,7 +796,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('احمد ولي'), findsOneWidget);
-      expect(find.text('۱۴۰۵-۰۰۴۲'), findsOneWidget);
+      expect(find.text('\u200E۱۴۰۵-۰۰۴۲\u200E'), findsOneWidget);
       expect(find.text('لسم — الف'), findsNothing);
     });
   });

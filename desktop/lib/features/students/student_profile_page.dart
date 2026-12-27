@@ -490,14 +490,14 @@ class _StudentProfilePageState extends State<StudentProfilePage> {
                   children: [
                     _Field(
                       s.phone,
-                      st.phone == null ? '—' : locale.num(st.phone!),
+                      st.phone == null ? '—' : locale.serial(st.phone!),
                     ),
                     _Field('سرپرست', p.primaryGuardian?.fullName ?? '—'),
                     _Field(
                       'د سرپرست ټیلیفون',
                       p.primaryGuardian?.phone == null
                           ? '—'
-                          : locale.num(p.primaryGuardian!.phone!),
+                          : locale.serial(p.primaryGuardian!.phone!),
                     ),
                     _Field(s.province, st.province ?? '—'),
                     _Field(s.district, st.district ?? '—'),

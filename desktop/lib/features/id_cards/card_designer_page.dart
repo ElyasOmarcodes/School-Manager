@@ -252,6 +252,10 @@ class _CardDesignerPageState extends State<CardDesignerPage> {
     },
     yearLabel: '1405',
     phone: '0700123456',
+    bloodGroup: 'O+',
+    schoolAddress: 'کابل، د خیرخانې مېنه',
+    schoolPhone: '0788123456',
+    issuedOn: DateTime(2026, 11, 3),
     expiresOn: DateTime(2026, 12, 21),
     qrPayload: 'SM1.1405-0042.1.preview',
   );
@@ -310,6 +314,7 @@ class _CardDesignerPageState extends State<CardDesignerPage> {
                   onRemove: _removeField,
                   onAdd: _addField,
                   onTemplate: _applyTemplate,
+                  onPalette: (c) => _mutateFull(repaletteCard(_full, c)),
                 ),
               ),
               VerticalDivider(width: 1, color: p.line),
@@ -399,6 +404,20 @@ class _CardDesignerPageState extends State<CardDesignerPage> {
                                     // غځېږي.
                                     w: (fieldRatioW(f) + dx).clamp(0.03, 1.0),
                                     h: (fieldRatioH(f) + dy).clamp(0.03, 1.0),
+                                  ),
+                                );
+                              } else if (f.fits) {
+                                // خانه‌لرونکی متن: خانه لویېږي، او توری ورسره.
+                                final h = (f.h + dy).clamp(0.02, 1.0);
+                                _updateField(
+                                  i,
+                                  f.copyWith(
+                                    w: (f.w + dx).clamp(0.05, 1.0),
+                                    h: h,
+                                    fontScale: (f.fontScale * h / f.h).clamp(
+                                      0.015,
+                                      0.3,
+                                    ),
                                   ),
                                 );
                               } else {
@@ -561,6 +580,7 @@ class _LeftPanel extends StatelessWidget {
   final ValueChanged<int> onRemove;
   final ValueChanged<CardFieldKind> onAdd;
   final ValueChanged<BuiltInTemplate> onTemplate;
+  final ValueChanged<CardPalette> onPalette;
 
   const _LeftPanel({
     required this.layout,
@@ -572,6 +592,7 @@ class _LeftPanel extends StatelessWidget {
     required this.onRemove,
     required this.onAdd,
     required this.onTemplate,
+    required this.onPalette,
   });
 
   @override
@@ -591,6 +612,22 @@ class _LeftPanel extends StatelessWidget {
               onTap: canEdit ? () => onTemplate(t) : null,
             ),
           ),
+
+        if (layout.art case final art?) ...[
+          const SizedBox(height: 14),
+          const _Head(text: 'رنګونه'),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              for (final c in cardPalettes(art.style))
+                _PaletteDot(
+                  palette: c,
+                  selected: paletteOf(art).key == c.key,
+                  onTap: canEdit ? () => onPalette(c) : null,
+                ),
+            ],
+          ),
+        ],
 
         const SizedBox(height: 18),
         const _Head(text: 'ساحې'),
@@ -654,6 +691,70 @@ class _LeftPanel extends StatelessWidget {
   }
 }
 
+/// یو رنګي ترکیب — په یوه کلیک ټول کارت (مخ او شا) بدلوي.
+class _PaletteDot extends StatelessWidget {
+  final CardPalette palette;
+  final bool selected;
+  final VoidCallback? onTap;
+
+  const _PaletteDot({
+    required this.palette,
+    required this.selected,
+    this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(10),
+      child: SizedBox(
+        width: 54,
+        child: Column(
+          children: [
+            Container(
+              width: 34,
+              height: 34,
+              padding: const EdgeInsets.all(2.5),
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                border: Border.all(
+                  color: selected ? AppColors.modIdCards : p.line,
+                  width: selected ? 2 : 1,
+                ),
+              ),
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  border: Border.all(color: Color(palette.metalFlat), width: 2),
+                  gradient: LinearGradient(
+                    begin: Alignment.topRight,
+                    end: Alignment.bottomLeft,
+                    colors: [Color(palette.bright), Color(palette.deep)],
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 5),
+            Text(
+              palette.name,
+              textAlign: TextAlign.center,
+              maxLines: 2,
+              style: TextStyle(
+                fontSize: 10.5,
+                height: 1.35,
+                fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                color: selected ? p.ink : p.muted,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 /// د یوې کینډۍ کوچنۍ مخکتنه — نه یوازې نوم.
 ///
 /// **ولې مخکتنه؟** ځکه چې «څنډه» او «ګرادیانت» نومونه هېڅ نه وايي.
@@ -709,12 +810,16 @@ class _TemplateCard extends StatelessWidget {
                   children: [
                     Row(
                       children: [
-                        Text(
-                          template.name,
-                          style: TextStyle(
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.w700,
-                            color: p.ink,
+                        Flexible(
+                          child: Text(
+                            template.name,
+                            maxLines: 2,
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              height: 1.4,
+                              fontWeight: FontWeight.w700,
+                              color: p.ink,
+                            ),
                           ),
                         ),
                         if (template.isPortrait) ...[
@@ -813,7 +918,8 @@ class _FieldRow extends StatelessWidget {
                     ? (field.text ?? field.kind.label)
                     // د «نښه: ارزښت» کرښې خپله نښه ښیي — چې څلور
                     // «ثابت متن» کرښې سره بېلې وپېژندل شي.
-                    : ((field.label ?? '').isNotEmpty
+                    : ((field.label ?? '').isNotEmpty &&
+                              field.label != field.kind.label
                           ? '${field.kind.label} — ${field.label}'
                           : field.kind.label),
                 maxLines: 1,
@@ -957,7 +1063,7 @@ class _Handle extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final w = fieldWidth(field, cardWidth);
-    final h = field.kind.isBox
+    final h = field.kind.isBox || field.fits
         ? fieldHeight(field, cardHeight)
         : field.fontScale * cardHeight * 1.4;
 
@@ -1324,6 +1430,14 @@ class _RightPanel extends StatelessWidget {
             enabled: canEdit,
             onChanged: (v) => onField(i, f.copyWith(y: v)),
           ),
+          if (f.fits)
+            _Slider(
+              label: 'د خانې لوړوالی',
+              value: f.h,
+              max: 0.4,
+              enabled: canEdit,
+              onChanged: (v) => onField(i, f.copyWith(h: v.clamp(0.02, 1.0))),
+            ),
           if (f.kind.isBox) ...[
             _Slider(
               label: 'پلنوالی',
@@ -1361,7 +1475,7 @@ class _RightPanel extends StatelessWidget {
                 ),
                 onChanged: (v) => onField(i, f.copyWith(label: v)),
               ),
-              if ((f.label ?? '').isNotEmpty)
+              if ((f.label ?? '').isNotEmpty && f.icon == null)
                 _Slider(
                   label: 'د نښې پلنوالی',
                   value: f.labelW,
@@ -1428,6 +1542,20 @@ class _RightPanel extends StatelessWidget {
             enabled: canEdit,
             onChanged: (c) => onField(i, f.copyWith(color: c)),
           ),
+          if (f.fill != null)
+            _ColorRow(
+              label: 'د ګولۍ رنګ',
+              value: f.fill!,
+              enabled: canEdit,
+              onChanged: (c) => onField(i, f.copyWith(fill: c, fill2: c)),
+            ),
+          if (f.icon != null)
+            _ColorRow(
+              label: 'د نښې رنګ',
+              value: f.iconColor,
+              enabled: canEdit,
+              onChanged: (c) => onField(i, f.copyWith(iconColor: c)),
+            ),
         ],
       ],
     );

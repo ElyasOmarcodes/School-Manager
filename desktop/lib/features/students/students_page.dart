@@ -360,7 +360,7 @@ class _StudentsPageState extends State<StudentsPage>
                   cell: (context, r) => Text(
                     r.student.phone == null
                         ? '—'
-                        : locale.num(r.student.phone!),
+                        : locale.serial(r.student.phone!),
                     style: AppTheme.tabular(
                       TextStyle(fontSize: 12.5, color: context.palette.inkSoft),
                     ),

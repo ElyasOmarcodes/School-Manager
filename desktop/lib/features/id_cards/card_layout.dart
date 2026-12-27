@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 
+export 'card_art.dart' show CardPalette, cardPalettes, paletteOf;
 export 'card_templates.dart';
 
 /// **د کارت یوه برخه** — یوه ساحه، یو انځور، یا یو ثابت متن.
@@ -137,6 +138,26 @@ class CardField {
   /// څو کرښې — د پتې او شرطونو لپاره.
   final int maxLines;
 
+  /// د ګولۍ دویم رنګ — ګرادیانت.
+  final int? fill2;
+
+  /// **د معلوماتو خانه:** نښه (icon) په نرم مربع کې، ورسره وړه نښه (label)
+  /// او لاندې يې ارزښت. نوم يې د [cardIcons] له لیسته دی.
+  final String? icon;
+  final int iconColor;
+  final int iconFill;
+
+  /// د انځور بڼه: `arch` (محراب) | تش = د [radius] له مخې.
+  final String? shape;
+
+  /// `naskh` = نسخ لیک؛ تش = Vazirmatn.
+  final String? font;
+
+  /// **متن هېڅکله نه پرې کېږي.** که [h] ورکړل شي، متن په خپله خانه کې
+  /// عمودي منځ ته راځي، او که اوږد وي، لږ کوچنی کېږي — اوږد نومونه
+  /// («عبدالرحمن سلیمان‌خېل») بشپړ ښکاري.
+  bool get fits => !kind.isBox && h > 0 && kind != CardFieldKind.signature;
+
   const CardField({
     required this.kind,
     required this.x,
@@ -157,6 +178,12 @@ class CardField {
     this.labelColor = 0xFF667085,
     this.fill,
     this.maxLines = 1,
+    this.fill2,
+    this.icon,
+    this.iconColor = 0xFF1440B8,
+    this.iconFill = 0xFFEAF1FF,
+    this.shape,
+    this.font,
   });
 
   CardField copyWith({
@@ -178,8 +205,17 @@ class CardField {
     int? labelColor,
     int? fill,
     int? maxLines,
+    int? fill2,
+    int? iconColor,
+    int? iconFill,
   }) => CardField(
     kind: kind,
+    fill2: fill2 ?? this.fill2,
+    icon: icon,
+    iconColor: iconColor ?? this.iconColor,
+    iconFill: iconFill ?? this.iconFill,
+    shape: shape,
+    font: font,
     radius: radius ?? this.radius,
     borderColor: borderColor ?? this.borderColor,
     borderWidth: borderWidth ?? this.borderWidth,
@@ -220,6 +256,10 @@ class CardField {
     if (label != null) 'lc': labelColor,
     if (fill != null) 'fill': fill,
     if (maxLines != 1) 'ml': maxLines,
+    if (fill2 != null) 'fill2': fill2,
+    if (icon != null) ...{'i': icon, 'ic': iconColor, 'if': iconFill},
+    if (shape != null) 'sh': shape,
+    if (font != null) 'fn': font,
   };
 
   static CardField fromJson(Map<String, Object?> j) => CardField(
@@ -245,6 +285,12 @@ class CardField {
     labelColor: (j['lc'] as num?)?.toInt() ?? 0xFF667085,
     fill: (j['fill'] as num?)?.toInt(),
     maxLines: (j['ml'] as num?)?.toInt() ?? 1,
+    fill2: (j['fill2'] as num?)?.toInt(),
+    icon: j['i'] as String?,
+    iconColor: (j['ic'] as num?)?.toInt() ?? 0xFF1440B8,
+    iconFill: (j['if'] as num?)?.toInt() ?? 0xFFEAF1FF,
+    shape: j['sh'] as String?,
+    font: j['fn'] as String?,
   );
 }
 
@@ -433,6 +479,21 @@ double fieldWidth(CardField f, double cardWidth) {
 double fieldHeight(CardField f, double cardHeight) =>
     (f.h > 0 ? f.h : 0.2) * cardHeight;
 
+/// د معلوماتو د خانې ([CardField.icon]) د برخو ځایونه — د پردې او چاپ
+/// ګډ حساب. [bw]/[bh] د خانې اندازه ده، [h] د کارت لوړوالی.
+({double icon, double textX, double textW, double labelH, double labelSize})
+cellGeometry(CardField f, double bw, double bh, double h) {
+  final icon = bh;
+  final gap = bh * 0.26;
+  return (
+    icon: icon,
+    textX: icon + gap,
+    textW: (bw - icon - gap).clamp(1.0, bw),
+    labelH: bh * 0.42,
+    labelSize: f.fontScale * h * 0.74,
+  );
+}
+
 /// د یوې ساحې اغېزناک پلنوالی، د کارت په نسبت (۰..۱).
 ///
 /// د اندازې د بدلولو لپاره پکار دی: یوه ساحه چې `w == 0` وي، خپل
@@ -457,8 +518,36 @@ enum BandSide {
   };
 }
 
+/// **هنري پوړ** — کوم ډیزاین، کوم رنګونه، مخ که شا. رسم يې په
+/// `card_art.dart` کې دی.
+@immutable
+class CardArt {
+  /// `mihrab` | `heritage` | `modern`
+  final String style;
+  final String palette;
+  final bool back;
+
+  const CardArt(this.style, this.palette, {this.back = false});
+
+  Map<String, Object?> toJson() => {
+    's': style,
+    'p': palette,
+    if (back) 'b': true,
+  };
+
+  static CardArt? fromJson(Object? j) => j is Map<String, Object?>
+      ? CardArt(
+          j['s'] as String? ?? 'mihrab',
+          j['p'] as String? ?? '',
+          back: j['b'] == true,
+        )
+      : null;
+}
+
 /// د یوه کارت بشپړ ډیزاین.
 class CardLayout {
+  final CardArt? art;
+
   final int background;
   final int bandColor;
 
@@ -519,6 +608,7 @@ class CardLayout {
     this.fields = const [],
     this.shapes = const [],
     this.back,
+    this.art,
   });
 
   bool get hasBack => back != null;
@@ -538,10 +628,13 @@ class CardLayout {
     List<CardField>? fields,
     List<CardShape>? shapes,
     CardLayout? back,
+    CardArt? art,
+    bool clearArt = false,
     bool clearBackgroundImage = false,
     bool clearBandColor2 = false,
     bool clearBack = false,
   }) => CardLayout(
+    art: clearArt ? null : (art ?? this.art),
     shapes: shapes ?? this.shapes,
     back: clearBack ? null : (back ?? this.back),
     background: background ?? this.background,
@@ -576,6 +669,7 @@ class CardLayout {
     'overlayOpacity': overlayOpacity,
     'fields': [for (final f in fields) f.toJson()],
     if (shapes.isNotEmpty) 'shapes': [for (final x in shapes) x.toJson()],
+    if (art != null) 'art': art!.toJson(),
     if (back != null) 'back': back!.toJson(),
   };
 
@@ -596,6 +690,7 @@ class CardLayout {
   static CardLayout fromJson(Map<String, Object?> j) {
     {
       return CardLayout(
+        art: CardArt.fromJson(j['art']),
         shapes: [
           for (final x in (j['shapes'] as List? ?? const []))
             CardShape.fromJson(x as Map<String, Object?>),
