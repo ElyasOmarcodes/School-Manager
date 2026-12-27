@@ -102,12 +102,12 @@ void main() {
     await t.hit(find.text(item));
   }
 
-  /// دویمه ازموینه نمرې لري (لومړۍ — کلنۍ — لا پیل ده).
-  Future<void> exam(WidgetTester t, String button, {int at = 1}) async {
+  /// ازموینې › ازموینه › ټولګی › مضمون.
+  Future<void> into(WidgetTester t, List<String> path) async {
     await t.rest(4);
-    final f = find.text(button);
-    await t.hit(f.at(f.evaluate().length > at ? at : 0));
-    await t.rest(6);
+    for (final x in path) {
+      await t.hit(find.text(x));
+    }
   }
 
   // ── جدولي لیستونه ─────────────────────────────────────────
@@ -148,28 +148,48 @@ void main() {
   }
 
   const list = 'دا لیست چاپ کړه';
+  const mid = 'څلورنیم‌میاشتنۍ';
+  const cls = 'ابتدائیه — ب';
+  const results = 'د شاګردانو پایلې';
+  const cards = 'د هر شاګرد کارنامه چاپ کړه';
+  // یوه ازموینه، ټول ټولګي.
   doc('results', '/exams', (t) async {
-    await exam(t, 'پایلې');
+    await into(t, [mid, results]);
+    await export(t, list);
+  }, size: _a4);
+  // یو ټولګی — هر مضمون خپله ستنه.
+  doc('results-class', '/exams', (t) async {
+    await into(t, [mid, cls, results]);
     await export(t, list);
   }, size: _a4Wide);
   doc('report-cards', '/exams', (t) async {
-    await exam(t, 'پایلې');
-    await export(t, 'د هر شاګرد کارنامه چاپ کړه');
-  }, size: _a4);
+    await into(t, [mid, cls, results]);
+    await export(t, cards);
+  }, size: _a4, pages: 18);
   doc('marks', '/exams', (t) async {
-    await exam(t, 'د نمرو ثبت');
+    await into(t, [mid, cls, 'وګوره']);
     await export(t, list);
   }, size: _a4);
-  doc('combined', '/exams', (t) async {
-    await exam(t, 'راټولې پایلې');
+  // څلورنیم‌میاشتنۍ + کلنۍ = ۱۰۰.
+  Future<void> yearClass(WidgetTester t) async {
+    await t.rest(6);
+    await t.hit(find.text('ټولې درجې'));
+    await t.hit(find.text(cls).last);
+  }
+
+  doc('year', '/exams/results', (t) async {
+    await yearClass(t);
     await export(t, list);
   }, size: (420, 297));
-  doc('top', '/exams', (t) async {
-    await t.rest(4);
-    await t.hit(find.byIcon(Icons.emoji_events_rounded).at(1));
-    await t.rest(4);
+  doc('year-cards', '/exams/results', (t) async {
+    await yearClass(t);
+    await export(t, cards);
+  }, size: _a4, pages: 18);
+  doc('leaders', '/exams/results', (t) async {
+    await t.rest(6);
+    await t.hit(find.text('لومړي نمرې'));
     await export(t, list);
-  }, size: _a4Wide);
+  }, size: _a4);
   doc(
     'student-card',
     '/students',

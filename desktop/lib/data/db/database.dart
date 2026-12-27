@@ -143,7 +143,7 @@ class AppDatabase extends _$AppDatabase {
   );
 
   @override
-  int get schemaVersion => 12;
+  int get schemaVersion => 13;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -302,6 +302,19 @@ class AppDatabase extends _$AppDatabase {
         await m.addColumn(schools, schools.disabledModules);
         await m.addColumn(academicYears, academicYears.closedAt);
         await m.addColumn(enrollments, enrollments.outcome);
+      }
+
+      // ── ۱۲ → ۱۳: د ازموینو طرحه (۴۰ + ۶۰) ─────────────────
+      // پخوا «۱۰۰» یعنې «وزن نه دی ټاکل شوی». اوس وزن = د کال په ۱۰۰
+      // کې د ازموینې نمرې؛ میاشتنۍ او کوچنۍ نه پکې شمېرل کېږي. لیکل
+      // شوې نمرې نه بدلېږي — یوازې هغه وزن چې کارن نه و ټاکلی.
+      if (from < 13) {
+        await m.addColumn(schools, schools.examSchemeJson);
+        await customStatement(
+          "UPDATE exams SET weight_percent = CASE exam_type "
+          "WHEN 'midterm' THEN 40 WHEN 'final' THEN 60 ELSE 0 END "
+          'WHERE weight_percent = 100',
+        );
       }
       await _createIndexes();
     },

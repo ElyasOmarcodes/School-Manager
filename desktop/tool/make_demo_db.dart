@@ -20,6 +20,7 @@ import 'dart:math';
 
 import 'package:drift/drift.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:school_manager/core/utils/numerals.dart';
 import 'package:school_manager/core/utils/calendars.dart';
 import 'package:school_manager/data/db/database.dart';
 import 'package:school_manager/data/repositories/academic_repository.dart';
@@ -886,85 +887,99 @@ Future<void> _exams(
   final academic = AcademicRepository(db);
   final grades = await academic.grades();
 
-  // وزنونه ټولټال ۱۰۰: لومړۍ ۲۵، دویمه ۲۵، کلنۍ ۴۰، میاشتنۍ ۱۰.
-  const weights = [25, 25, 40, 10];
-  final defs = <(String, String, int, DateTime, DateTime)>[
+  // د افغانستان نصاب: څلورنیم‌میاشتنۍ ۴۰ + کلنۍ ۶۰ = ۱۰۰؛ میاشتنۍ او
+  // کوچنۍ د ادارې خپله خوښه ده.
+  final scheme = await exams.scheme();
+  final year = Numerals.toEastern((await academic.currentYear())!.label);
+  final month = _inYear(20, 18);
+  final quiz = _daysAgo(4);
+  String jm(DateTime d) => jalaliMonths[jalali.parts(d).month - 1];
+
+  final defs = <(String, String, DateTime, DateTime)>[
     (
-      'د لومړۍ ثلثې ازموینه',
+      'څلورنیم‌میاشتنۍ ازموینه $year',
       'midterm',
-      1,
-      _inYear(80, 6),
-      _inYear(73, 12),
+      _inYear(38, 8),
+      _inYear(31, 15),
     ),
+    ('کلنۍ ازموینه $year', 'final', _daysAgo(9), _daysAgo(1)),
     (
-      'د دویمې ثلثې ازموینه',
-      'midterm',
-      2,
-      _inYear(38, 24),
-      _inYear(31, 30),
-    ),
-    (
-      'کلنۍ (سالانه) ازموینه',
-      'final',
-      3,
-      _daysAgo(-20),
-      _daysAgo(-28),
-    ),
-    (
-      'میاشتنۍ ازموینه — ${jalaliMonths[jalali.parts(_daysAgo(12)).month - 1]}',
+      'د ${jm(month)} $year میاشتنۍ ازموینه',
       'monthly',
-      1,
-      _daysAgo(12),
-      _daysAgo(10),
+      month,
+      month.add(const Duration(days: 2)),
+    ),
+    (
+      'کوچنۍ ازموینه — '
+          '${Numerals.toEastern('${jalali.parts(quiz).day}')} ${jm(quiz)}',
+      'quiz',
+      quiz,
+      quiz,
     ),
   ];
 
-  for (var e = 0; e < defs.length; e++) {
-    final (name, kind, term, from, to) = defs[e];
+  // د هر شاګرد خپله وړتیا — نو کمزوری شاګرد په هره ازموینه کې کمزوری
+  // وي، نه تصادفي. اوسط ~۶۶٪.
+  final skill = {
+    for (final s in students)
+      s.id:
+          0.66 +
+          (_rand.nextDouble() + _rand.nextDouble() + _rand.nextDouble() - 1.5) *
+              0.30,
+  };
+
+  for (final (name, key, from, to) in defs) {
+    final kind = scheme.kindOf(key);
     final examId = await exams.create(
       name: name,
-      examType: kind,
+      examType: key,
       academicYearId: yearId,
-      term: term,
-      weightPercent: weights[e],
+      weightPercent: kind.weight,
       startsOn: from,
       endsOn: to,
     );
 
-    for (final g in grades) {
+    for (final (i, g) in grades.indexed) {
       final subs = await academic.subjects(gradeId: g.id);
-      if (subs.isEmpty) continue;
-      // میاشتنۍ ازموینه یوازې درې فنون لري — لکه ریښتیا.
-      final chosen = kind == 'monthly' ? subs.take(3).toList() : subs;
+      // کوچنۍ ازموینه یوازې د دوو ټولګیو ده.
+      if (subs.isEmpty || (key == 'quiz' && i > 1)) continue;
+      // غیر رسمي ازموینې یوازې درې فنون لري — لکه ریښتیا.
+      final chosen = kind.counts ? subs : subs.take(3).toList();
       await exams.addSubjects(
         examId: examId,
         gradeId: g.id,
         subjectIds: [for (final s in chosen) s.id],
-        fullMark: kind == 'monthly' ? 20 : 100,
-        passMark: kind == 'monthly' ? 8 : 40,
+        fullMark: kind.fullMark,
+        passMark: scheme.passMarkFor(kind.fullMark),
       );
     }
-
-    // وروستۍ ازموینه لا نمرې نه لري — چې «نه‌دي ثبت شوي» حالت وښکاري.
-    if (e == 2) continue;
 
     final subjectRows = await db.select(db.examSubjects).get()
       ..removeWhere((r) => r.examId != examId);
 
     for (final row in subjectRows) {
+      // کلنۍ لا روانه ده: لومړي ټولګي بشپړ، یو نیمګړی، نور لا نه دي پیل.
+      if (key == 'final') {
+        final at = grades.indexWhere((g) => g.id == row.gradeId);
+        final open = grades.length ~/ 2;
+        final first = subjectRows
+            .where((r) => r.gradeId == row.gradeId)
+            .take(4)
+            .any((r) => r.id == row.id);
+        if (at > open || (at == open && !first)) continue;
+      }
       final inGrade = students.where((s) => s.gradeId == row.gradeId);
       if (inGrade.isEmpty) continue;
 
       final marks = <int, ({double? obtained, bool isAbsent})>{};
       for (final s in inGrade) {
-        // ۴٪ غیرحاضر؛ پاتې يې نمرې د یوې نورمالې څپې په څېر.
-        if (_rand.nextInt(25) == 0) {
+        if (_rand.nextInt(70) == 0) {
           marks[s.id] = (obtained: null, isAbsent: true);
           continue;
         }
-        final base = row.fullMark * (0.45 + _rand.nextDouble() * 0.53);
+        final r = skill[s.id]! + (_rand.nextDouble() - 0.5) * 0.22;
         marks[s.id] = (
-          obtained: base.clamp(0, row.fullMark.toDouble()).roundToDouble(),
+          obtained: (row.fullMark * r.clamp(0.12, 0.98)).roundToDouble(),
           isAbsent: false,
         );
       }
@@ -975,8 +990,8 @@ Future<void> _exams(
       );
     }
 
-    // لومړۍ دوه خپرې شوې دي، میاشتنۍ نه — چې دواړه حالتونه شته وي.
-    await exams.publish(examId, published: e < 2);
+    // څلورنیم‌میاشتنۍ خپره شوې، نورې لا نه — دواړه حالتونه ښکاري.
+    await exams.publish(examId, published: key == 'midterm');
   }
 }
 

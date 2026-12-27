@@ -306,8 +306,14 @@ ORDER BY g.level, sec.name, e.roll_no, s.first_name
             .get();
     if (exams.isEmpty) return const {};
 
-    // د هرې ازموینې × مضمون نمره — او د هرې ازموینې وزن.
-    final weight = {for (final e in exams) e.id: e.weightPercent};
+    // د هرې ازموینې × مضمون نمره — او د هرې ازموینې وزن. میاشتنۍ (وزن ۰)
+    // په کال کې نه شمېرل کېږي — مګر دا چې بله هېڅ ازموینه نه وي.
+    final counted = exams.any((e) => e.weightPercent > 0);
+    final weight = {
+      for (final e in exams)
+        if (!counted || e.weightPercent > 0)
+          e.id: counted ? e.weightPercent : 1,
+    };
     final rows = await db
         .customSelect(
           '''
@@ -318,6 +324,7 @@ FROM marks m
 JOIN exam_subjects es ON es.id = m.exam_subject_id
 JOIN exams x ON x.id = es.exam_id
 WHERE x.academic_year_id = ? AND x.deleted_at IS NULL
+  AND x.id IN (${weight.keys.join(',')})
   AND (m.obtained IS NOT NULL OR m.is_absent = 1)
 ''',
           variables: [Variable<int>(yearId)],
@@ -342,9 +349,11 @@ WHERE x.academic_year_id = ? AND x.deleted_at IS NULL
       final sub = perSubject
           .putIfAbsent(sid, () => {})
           .putIfAbsent(r.read<int>('sub'), () => [0, 0, 0]);
-      sub[0] += got;
-      sub[1] += fm;
-      sub[2] += pm;
+      // هماغه حساب چې د پایلو پاڼه يې کوي: د ازموینې ونډه، نه خامه نمره.
+      final k = counted && fm > 0 ? weight[r.read<int>('eid')]! / fm : 1.0;
+      sub[0] += got * k;
+      sub[1] += fm * k;
+      sub[2] += pm * k;
     }
 
     return {
@@ -353,12 +362,12 @@ WHERE x.academic_year_id = ? AND x.deleted_at IS NULL
           var sum = 0.0, w = 0.0;
           for (final e in entry.value.entries) {
             if (e.value[1] == 0) continue;
-            final wt = (weight[e.key] ?? 100).toDouble();
+            final wt = weight[e.key]!.toDouble();
             sum += e.value[0] / e.value[1] * 100 * wt;
             w += wt;
           }
           final failed = perSubject[entry.key]!.values
-              .where((s) => s[0] < s[2])
+              .where((s) => s[0] + 1e-6 < s[2])
               .length;
           return (percent: w == 0 ? 0.0 : sum / w, failed: failed);
         }(),

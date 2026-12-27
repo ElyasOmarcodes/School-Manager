@@ -3,6 +3,9 @@ import 'package:drift/drift.dart';
 import '../../core/utils/clock.dart';
 import '../../core/utils/numerals.dart';
 import '../db/database.dart';
+import 'exam_scheme.dart';
+
+export 'exam_scheme.dart';
 
 // ═══════════════════════════════════════════════════════════
 //  د نمرو کچه
@@ -37,6 +40,10 @@ GradeBand bandFor(double percent) =>
 //  ماډلونه
 // ═══════════════════════════════════════════════════════════
 
+/// مضمون د **کتاب** په نوم ښکاري («صرف بهایي»)، نه د فن په نوم.
+const subjectTitleSql =
+    "COALESCE(NULLIF(TRIM(COALESCE(sub.book, '')), ''), sub.name)";
+
 class ExamRow {
   final Exam exam;
   final int subjectCount;
@@ -68,49 +75,52 @@ class ExamSubjectRow {
   });
 }
 
-/// د نمرې د لیکلو یوه کرښه.
-class MarkEntry {
-  final Student student;
-  final int? rollNo;
-  final double? obtained;
-  final bool isAbsent;
-  final String? remarks;
-
-  /// «لسم — الف». **دا ولې پکار دی؟** ځکه چې د نمرو لیست د ټولګي
-  /// په کچه دی، نه د بخش — نو د «الف» او «ب» شاګردان یو ځای دي او
-  /// استاد باید وپېژني چې کوم يې د کوم بخش دی.
-  final String? className;
-
-  const MarkEntry({
-    required this.student,
-    this.rollNo,
-    this.obtained,
-    this.isAbsent = false,
-    this.remarks,
-    this.className,
-  });
-}
-
 /// د یوه مضمون پایله د یوه شاګرد لپاره.
 class SubjectResult {
+  final int subjectId;
+
+  /// د `exam_subjects` کرښه — د ثبت لپاره. په راټوله پایله کې `null`.
+  final int? examSubjectId;
   final String subjectName;
   final double? obtained;
   final int fullMark;
   final int passMark;
   final bool isAbsent;
 
+  /// **په راټوله پایله کې** د هرې ازموینې برخه («۳۲ + ۴۶»)، د ازموینو په
+  /// ترتیب؛ `null` = دا مضمون په هغه ازموینه کې نه و.
+  final List<SubjectResult?> parts;
+
   const SubjectResult({
     required this.subjectName,
     required this.fullMark,
     required this.passMark,
+    this.subjectId = 0,
+    this.examSubjectId,
     this.obtained,
     this.isAbsent = false,
+    this.parts = const [],
   });
 
   /// نمره ثبت شوې (یا «غیرحاضر» لیکل شوی). تشه خانه ناکامي نه ده.
-  bool get isEntered => isAbsent || obtained != null;
+  /// په راټوله پایله کې: **ټولې** برخې ثبت دي.
+  bool get isEntered => parts.isEmpty
+      ? isAbsent || obtained != null
+      : parts.every((p) => p == null || p.isEntered);
 
-  bool get passed => !isAbsent && (obtained ?? 0) >= passMark;
+  /// لږ تر لږه یوه برخه ثبت ده.
+  bool get anyEntered =>
+      parts.isEmpty ? isEntered : parts.any((p) => p?.isEntered ?? false);
+
+  /// تر اوسه د ثبت شویو برخو بشپړه نمره.
+  int get enteredFull => parts.isEmpty
+      ? (isEntered ? fullMark : 0)
+      : parts.fold(0, (a, p) => a + (p?.enteredFull ?? 0));
+
+  /// په یوه برخه کې هم غیرحاضر و.
+  bool get everAbsent => isAbsent || parts.any((p) => p?.isAbsent ?? false);
+
+  bool get passed => !isAbsent && (obtained ?? 0) + 1e-9 >= passMark;
   double get percent => fullMark == 0 ? 0 : ((obtained ?? 0) / fullMark) * 100;
 }
 
@@ -123,7 +133,7 @@ enum ExamOutcome { none, partial, passed, failed }
 mixin _Outcome {
   List<SubjectResult> get subjects;
 
-  bool get hasMarks => subjects.any((s) => s.isEntered);
+  bool get hasMarks => subjects.any((s) => s.anyEntered);
   bool get isComplete =>
       subjects.isNotEmpty && subjects.every((s) => s.isEntered);
 
@@ -144,44 +154,19 @@ mixin _Outcome {
       : ExamOutcome.failed;
 
   /// تر اوسه د ثبت شویو مضامینو پوره نمرې او سلنه.
-  int get enteredFull =>
-      subjects.fold(0, (a, s) => a + (s.isEntered ? s.fullMark : 0));
+  int get enteredFull => subjects.fold(0, (a, s) => a + s.enteredFull);
 }
 
-/// د یوه شاګرد بشپړه پایله.
-class StudentResult with _Outcome {
-  final Student student;
-  final int? rollNo;
-  @override
-  final List<SubjectResult> subjects;
-  final double obtainedTotal;
-  final int fullTotal;
-  final int rank;
-  final int outOf;
-
-  const StudentResult({
-    required this.student,
-    required this.subjects,
-    required this.obtainedTotal,
-    required this.fullTotal,
-    required this.rank,
-    required this.outOf,
-    this.rollNo,
-  });
-
-  double get percent =>
-      enteredFull == 0 ? 0 : (obtainedTotal / enteredFull) * 100;
-  GradeBand get band => bandFor(percent);
-
-  // **پاس/ناکام د اوسط له مخې نه ټاکل کېږي** ([_Outcome.failed]). یو
-  // شاګرد چې په ریاضي کې ۱۰ واخلي خو په نورو کې ۹۰، اوسط يې ښه دی — خو
-  // هغه مضمون ناکام دی او باید بیا ازموینه ورکړي.
-}
+/// د یوه شاګرد کارنامه — د پایلو د جدول هماغه کرښه، د خپل ټولګي دننه.
+typedef StudentResult = ResultRow;
 
 /// د چاپي کارنامې ټول معلومات — پایله، ټولګی، حاضري، عکس.
 class ReportCard {
   final StudentResult result;
   final String className;
+
+  /// هغه ازموینې چې په دې کارنامه کې حساب شوې (یوه یا څو).
+  final List<Exam> exams;
 
   /// د کال له پیله د ازموینې تر پایه.
   final int present;
@@ -191,6 +176,7 @@ class ReportCard {
   const ReportCard({
     required this.result,
     required this.className,
+    required this.exams,
     this.present = 0,
     this.absent = 0,
     this.leave = 0,
@@ -199,53 +185,150 @@ class ReportCard {
   int get marked => present + absent + leave;
 }
 
-/// د یوه مضمون د ټولګي انځور — د استاد لپاره.
-class SubjectStats {
-  final String subjectName;
-  final int fullMark;
+/// **د یوې ډلې لنډیز** — ټوله ازموینه، یو ټولګی، یا یو مضمون. هماغه
+/// شمېرې په کارتونو، سرلیکونو او فلټرونو کې، نو هېڅکله سره نه اوړي.
+class ExamStats {
+  final int total;
+  final int passed;
+  final int failed;
+
+  /// لا نه‌ثبت یا نیمګړې نمرې.
+  final int pending;
+  final int absent;
+  final int top;
+
+  /// د هغو کسانو اوسط سلنه چې نمره لري.
   final double average;
   final double highest;
   final double lowest;
-  final int passed;
-  final int failed;
-  final int absent;
 
-  const SubjectStats({
-    required this.subjectName,
-    required this.fullMark,
-    required this.average,
-    required this.highest,
-    required this.lowest,
-    required this.passed,
-    required this.failed,
-    required this.absent,
+  const ExamStats({
+    this.total = 0,
+    this.passed = 0,
+    this.failed = 0,
+    this.pending = 0,
+    this.absent = 0,
+    this.top = 0,
+    this.average = 0,
+    this.highest = 0,
+    this.lowest = 0,
   });
 
-  int get total => passed + failed + absent;
-  double get passPercent => total == 0 ? 0 : (passed / total) * 100;
+  factory ExamStats.of(Iterable<ResultRow> rows, ExamScheme scheme) {
+    final list = rows.toList();
+    int count(bool Function(ResultRow) t) => list.where(t).length;
+    // غیرحاضر د اوسط برخه نه ده: هغه ازموینه نه ده ورکړې.
+    final scores = [
+      for (final r in list)
+        if (r.subjects.any((s) => s.obtained != null)) r.percent,
+    ];
+    return ExamStats(
+      total: list.length,
+      passed: count((r) => r.outcome == ExamOutcome.passed),
+      failed: count((r) => r.outcome == ExamOutcome.failed),
+      pending: count(
+        (r) =>
+            r.outcome == ExamOutcome.none || r.outcome == ExamOutcome.partial,
+      ),
+      absent: count((r) => r.anyAbsent),
+      top: count((r) => r.isTop(scheme)),
+      average: scores.isEmpty
+          ? 0
+          : scores.reduce((a, b) => a + b) / scores.length,
+      highest: scores.isEmpty ? 0 : scores.reduce((a, b) => a > b ? a : b),
+      lowest: scores.isEmpty ? 0 : scores.reduce((a, b) => a < b ? a : b),
+    );
+  }
+
+  bool get hasMarks => total > pending || average > 0;
+}
+
+/// د ازموینې دننه یو ټولګی — «لسم — الف».
+class ExamClass {
+  final int sectionId;
+  final int gradeId;
+  final String name;
+  final int subjectCount;
+
+  /// څو نمرې لیکل شوې، له څو څخه.
+  final int marked;
+  final int expected;
+  final ExamStats stats;
+
+  /// اول نمره.
+  final ResultRow? first;
+
+  const ExamClass({
+    required this.sectionId,
+    required this.gradeId,
+    required this.name,
+    required this.subjectCount,
+    required this.marked,
+    required this.expected,
+    required this.stats,
+    this.first,
+  });
+
+  double get progress => expected == 0 ? 0 : marked / expected;
+  bool get isComplete => expected > 0 && marked >= expected;
+}
+
+/// د یوه ټولګي یو مضمون.
+class ExamClassSubject {
+  final int subjectId;
+  final int? examSubjectId;
+  final String name;
+  final int fullMark;
+  final int passMark;
+  final int marked;
+  final ExamStats stats;
+
+  const ExamClassSubject({
+    required this.subjectId,
+    required this.name,
+    required this.fullMark,
+    required this.passMark,
+    required this.marked,
+    required this.stats,
+    this.examSubjectId,
+  });
+
+  int get expected => stats.total;
+  bool get isComplete => expected > 0 && marked >= expected;
+
+  /// اوسط، لوړه او ټیټه **په نمرو** (نه سلنه) — استاد په نمرو فکر کوي.
+  double inMarks(double percent) => percent * fullMark / 100;
 }
 
 // ═══════════════════════════════════════════════════════════
 //  د پایلو فلټر
 // ═══════════════════════════════════════════════════════════
 
-/// **د پایلو د کتنې فلټر.**
-///
-/// **دا ولې د یوه ساده «بخش وټاکه» پر ځای دی؟**
-/// ځکه چې مدیر دوه بېلې پوښتنې لري:
-///
-///  1. «د دوهم ټولګي ټول مضامین راوښیه» — یو ټولګی، ټول مضامین.
-///     دا کارنامه ده.
-///  2. «د ریاضي نمرې په ټولو ټولګیو کې راوښیه» — یو مضمون، ټول
-///     ټولګي. دا د یوه استاد یا د یوه مضمون کتنه ده.
-///
-/// **خو دواړه یو ځای «ټول» کېدی نه شي.** «د ټولو ټولګیو ټول
-/// مضامین» یو داسې جدول جوړوي چې نه لوستل کېږي او نه معنا لري —
-/// د اته سوو شاګردانو × د اتلسو مضامینو کرښې. نو یوه پرېکړه تل
-/// ټاکل شوې ده.
+/// د نمرې شرط: «۳۰ او پورته»، «۲۰ او ټیټ»، «مساوي له ۴۰»، «له ۲۰ تر ۳۰».
+enum MarkOp { atLeast, atMost, equal, between }
+
+class MarkTest {
+  final MarkOp op;
+  final double a;
+  final double b;
+  const MarkTest(this.op, this.a, [this.b = 0]);
+
+  bool matches(double v) {
+    const e = 1e-6;
+    return switch (op) {
+      MarkOp.atLeast => v >= a - e,
+      MarkOp.atMost => v <= a + e,
+      MarkOp.equal => (v - a).abs() < e,
+      MarkOp.between => v >= (a < b ? a : b) - e && v <= (a < b ? b : a) + e,
+    };
+  }
+}
+
+/// **د پایلو فلټر — په هره کچه یو شان.** ټوله ازموینه، یو ټولګی، یو
+/// مضمون: هماغه پوښتنې (کامیاب، ناکام، ممتاز، دومره نمرې…).
 class ResultFilter {
-  /// `null` = ټول ټولګي.
   final int? gradeId;
+  final int? sectionId;
 
   /// `null` = ټول مضامین.
   final int? subjectId;
@@ -255,71 +338,60 @@ class ResultFilter {
   /// `rank` (د نمرو له مخې) | `name` | `roll`
   final String sort;
 
-  /// `all` | `passed` | `failed` | `absent`
+  /// `all` | `passed` | `failed` | `top` | `first3` | `absent` | `pending`
   final String outcome;
+
+  /// یو مضمون → پر نمره؛ ټول مضامین → پر سلنه.
+  final MarkTest? mark;
 
   const ResultFilter({
     this.gradeId,
+    this.sectionId,
     this.subjectId,
     this.query = '',
     this.sort = 'rank',
     this.outcome = 'all',
+    this.mark,
   });
 
-  /// **دا هغه قاعده ده چې د دواړو «ټول» مخه نیسي.**
-  ///
-  /// کله چې کارن یو فلټر «ټول» کړي، بل يې پخپله یوې ټاکلې ارزښت
-  /// ته ورګرځي — نه دا چې تېروتنه ورته وښودل شي. یوه پرده چې
-  /// «دا کار نه شي کېدی» وايي، له هغې کمزورې ده چې پخپله سمه
-  /// پرېکړه وکړي.
   ResultFilter copyWith({
-    int? gradeId,
-    int? subjectId,
+    int? Function()? gradeId,
+    int? Function()? sectionId,
+    int? Function()? subjectId,
     String? query,
     String? sort,
     String? outcome,
-    bool allGrades = false,
-    bool allSubjects = false,
-
-    /// که «ټول» وټاکل شي، بل فلټر دې دې ارزښت ته ورشي.
-    int? fallbackGradeId,
-    int? fallbackSubjectId,
-  }) {
-    var g = allGrades ? null : (gradeId ?? this.gradeId);
-    var s = allSubjects ? null : (subjectId ?? this.subjectId);
-
-    if (g == null && s == null) {
-      if (allGrades) {
-        s = fallbackSubjectId ?? this.subjectId;
-      } else {
-        g = fallbackGradeId ?? this.gradeId;
-      }
-    }
-
-    return ResultFilter(
-      gradeId: g,
-      subjectId: s,
-      query: query ?? this.query,
-      sort: sort ?? this.sort,
-      outcome: outcome ?? this.outcome,
-    );
-  }
-
-  bool get isSingleSubject => subjectId != null;
-  bool get isAllGrades => gradeId == null;
+    MarkTest? Function()? mark,
+  }) => ResultFilter(
+    gradeId: gradeId == null ? this.gradeId : gradeId(),
+    sectionId: sectionId == null ? this.sectionId : sectionId(),
+    subjectId: subjectId == null ? this.subjectId : subjectId(),
+    query: query ?? this.query,
+    sort: sort ?? this.sort,
+    outcome: outcome ?? this.outcome,
+    mark: mark == null ? this.mark : mark(),
+  );
 }
 
 /// د پایلو یوه کرښه — یو شاګرد، یو یا څو مضامین.
 class ResultRow with _Outcome {
   final Student student;
-  final String? gradeName;
-  final String? sectionName;
+  final int gradeId;
+  final int sectionId;
+
+  /// «لسم — الف».
+  final String className;
   final int? rollNo;
   @override
   final List<SubjectResult> subjects;
   final double obtained;
   final int full;
+
+  /// `0` = لا نمره نه لري، نو درجه هم نه.
   final int rank;
+
+  /// د درجې د ډلې شمېر — «۳م له ۲۸».
+  final int outOf;
 
   const ResultRow({
     required this.student,
@@ -327,92 +399,219 @@ class ResultRow with _Outcome {
     required this.obtained,
     required this.full,
     required this.rank,
-    this.gradeName,
-    this.sectionName,
+    this.outOf = 0,
+    this.gradeId = 0,
+    this.sectionId = 0,
+    this.className = '—',
     this.rollNo,
   });
+
+  ResultRow ranked(int rank, int outOf) => ResultRow(
+    student: student,
+    subjects: subjects,
+    obtained: obtained,
+    full: full,
+    rank: rank,
+    outOf: outOf,
+    gradeId: gradeId,
+    sectionId: sectionId,
+    className: className,
+    rollNo: rollNo,
+  );
 
   String get fullName => [
     student.firstName,
     if (student.lastName?.isNotEmpty ?? false) student.lastName,
   ].join(' ');
 
-  String get className => gradeName == null
-      ? '—'
-      : '$gradeName${(sectionName ?? '').isEmpty ? '' : ' — $sectionName'}';
+  double get obtainedTotal => obtained;
+  int get fullTotal => full;
 
+  /// تر اوسه د **ثبت شویو** نمرو سلنه.
   double get percent => enteredFull == 0 ? 0 : (obtained / enteredFull) * 100;
 
-  /// سلنه د **ټولو** مضامینو له مخې — د کال په مجموعه او د ممتازو په
-  /// پرتله کې. (که نه، د یوه مضمون ۹۵ به د شپږو له ۹۰ مخکې شوای.)
+  /// سلنه د **ټولو** مضامینو له مخې — د درجې او ممتازو په پرتله کې. (که
+  /// نه، د یوه مضمون ۹۵ به د شپږو له ۹۰ مخکې شوای.)
   double get percentOfAll => full == 0 ? 0 : (obtained / full) * 100;
   GradeBand get band => bandFor(percent);
 
-  bool get anyAbsent => subjects.any((s) => s.isAbsent);
+  // **پاس/ناکام د اوسط له مخې نه ټاکل کېږي** ([_Outcome.failed]). یو
+  // شاګرد چې په ریاضي کې ۱۰ واخلي خو په نورو کې ۹۰، اوسط يې ښه دی — خو
+  // هغه مضمون ناکام دی او باید بیا ازموینه ورکړي.
+
+  bool get anyAbsent => subjects.any((s) => s.everAbsent);
+
+  /// ممتاز = لوړه سلنه **او** هېڅ ناکام مضمون.
+  bool isTop(ExamScheme scheme) =>
+      hasMarks && failed.isEmpty && percent + 1e-9 >= scheme.topPercent;
 }
 
-/// یو ممتاز شاګرد — د ښوونځي یا د یوه ټولګي په کچه.
-class TopStudent {
-  final Student student;
-  final String className;
-  final int? gradeId;
-  final double percent;
-  final double obtained;
-  final int full;
-  final int position;
+/// د پایلو بشپړ جدول: ټول کسان (د درجې سره) او هغه چې فلټر يې غواړي.
+class ExamBoard {
+  /// د پیل د نېټې په ترتیب — «څلورنیم‌میاشتنۍ، کلنۍ».
+  final List<Exam> exams;
+  final ExamScheme scheme;
 
-  const TopStudent({
-    required this.student,
-    required this.className,
-    required this.percent,
-    required this.obtained,
-    required this.full,
-    required this.position,
-    this.gradeId,
+  /// د ډلې ټول کسان — د لنډیز شمېرو لپاره.
+  final List<ResultRow> all;
+
+  /// فلټر او ترتیب شوي — پر پرده او په چاپ کې.
+  final List<ResultRow> rows;
+
+  const ExamBoard({
+    this.exams = const [],
+    this.scheme = ExamScheme.standard,
+    this.all = const [],
+    this.rows = const [],
   });
 
-  String get fullName => [
-    student.firstName,
-    if (student.lastName?.isNotEmpty ?? false) student.lastName,
-  ].join(' ');
+  bool get isCombined => exams.length > 1;
+  ExamStats get stats => ExamStats.of(all, scheme);
+
+  /// د ټولو کسانو مضامین، په ترتیب — د جدول ستنې.
+  List<SubjectResult> get subjects {
+    final seen = <int, SubjectResult>{};
+    for (final r in all) {
+      for (final s in r.subjects) {
+        seen.putIfAbsent(s.subjectId, () => s);
+      }
+    }
+    return seen.values.toList();
+  }
+
+  /// هماغه جدول، بل فلټر — پرته له دې چې ډیټابیس بیا ولوستل شي.
+  ExamBoard filtered(ResultFilter f) => ExamBoard(
+    exams: exams,
+    scheme: scheme,
+    all: all,
+    rows: ExamRepository.applyFilter(all, f, scheme),
+  );
+
+  List<ExamClass> get classes {
+    final groups = <int, List<ResultRow>>{};
+    for (final r in all) {
+      groups.putIfAbsent(r.sectionId, () => []).add(r);
+    }
+    return [
+      for (final g in groups.values)
+        () {
+          final ranked = ExamRepository.rankRows(g);
+          final first = ranked.where((r) => r.rank == 1).firstOrNull;
+          return ExamClass(
+            sectionId: g.first.sectionId,
+            gradeId: g.first.gradeId,
+            name: g.first.className,
+            subjectCount: g.first.subjects.length,
+            marked: g.fold(
+              0,
+              (a, r) => a + r.subjects.where((s) => s.isEntered).length,
+            ),
+            expected: g.fold(0, (a, r) => a + r.subjects.length),
+            stats: ExamStats.of(g, scheme),
+            first: first != null && first.obtained > 0 ? first : null,
+          );
+        }(),
+    ];
+  }
+
+  List<ExamClassSubject> get classSubjects => [
+    for (final s in subjects)
+      () {
+        final rows = [
+          for (final r in all)
+            if (r.subjects.where((x) => x.subjectId == s.subjectId).firstOrNull
+                case final SubjectResult x)
+              ExamRepository.single(r, x),
+        ];
+        return ExamClassSubject(
+          subjectId: s.subjectId,
+          examSubjectId: s.examSubjectId,
+          name: s.subjectName,
+          fullMark: s.fullMark,
+          passMark: s.passMark,
+          marked: rows.where((r) => r.subjects.first.isEntered).length,
+          stats: ExamStats.of(rows, scheme),
+        );
+      }(),
+  ];
+
+  /// لومړي کسان — د ټول جدول، د سلنې له مخې. مساوي کسان ټول راځي.
+  List<ResultRow> leaders(int limit) => [
+    for (final r in rankedAll)
+      if (r.rank > 0 && r.rank <= limit && r.obtained > 0) r,
+  ];
+
+  /// د هر ټولګي لومړي — د ټولګي خپله درجه.
+  List<({ExamClass cls, List<ResultRow> top})> leadersPerClass(int limit) {
+    final groups = <int, List<ResultRow>>{};
+    for (final r in all) {
+      groups.putIfAbsent(r.sectionId, () => []).add(r);
+    }
+    return [
+      for (final c in classes)
+        if ([
+              for (final r in ExamRepository.rankRows(groups[c.sectionId]!))
+                if (r.rank > 0 && r.rank <= limit && r.obtained > 0) r,
+            ]..sort((a, b) => a.rank.compareTo(b.rank))
+            case final List<ResultRow> top when top.isNotEmpty)
+          (cls: c, top: top),
+    ];
+  }
+
+  List<ResultRow> get rankedAll =>
+      [...all]..sort((a, b) => _byRank(a.rank).compareTo(_byRank(b.rank)));
 }
 
-/// د دوو ازموینو راټوله شوې پایله — «۴۰ + ۶۰ = ۱۰۰».
-class CombinedResult {
-  final Student student;
-  final String className;
-  final int? rollNo;
-
-  /// هره ازموینه او هغه څه چې راوړي يې.
-  final List<({Exam exam, double scaled, double percent, bool hasMarks})> parts;
-
-  final double total;
-  final int rank;
-
-  const CombinedResult({
-    required this.student,
-    required this.className,
-    required this.parts,
-    required this.total,
-    required this.rank,
-    this.rollNo,
-  });
-
-  String get fullName => [
-    student.firstName,
-    if (student.lastName?.isNotEmpty ?? false) student.lastName,
-  ].join(' ');
-
-  /// ټول برخې لا نه دي بشپړې — نو مجموعه لا وروستۍ نه ده.
-  bool get isPartial => parts.any((p) => !p.hasMarks);
-  GradeBand get band => bandFor(total);
-}
+int _byRank(int r) => r == 0 ? 1 << 30 : r;
 
 // ═══════════════════════════════════════════════════════════
 
 class ExamRepository {
   final AppDatabase db;
   ExamRepository(this.db);
+
+  // ── طرحه ────────────────────────────────────────────────
+
+  Future<ExamScheme> scheme() async {
+    final s = await (db.select(db.schools)..limit(1)).getSingleOrNull();
+    return ExamScheme.parse(s?.examSchemeJson);
+  }
+
+  /// طرحه ساتي، او هغه ازموینې ورسره برابروي چې **لا هېڅ نمره نه لري**.
+  ///
+  /// هغه ازموینه چې نمرې پکې لیکل شوې، نه لمسېږي: «۳۵ له ۴۰» په یوه
+  /// بدلون «۳۵ له ۵۰» نه شي کېدی. هغه د ازموینې له خپل سمونه بدلېږي.
+  Future<void> saveScheme(ExamScheme next) async {
+    await db.transaction(() async {
+      await db
+          .update(db.schools)
+          .write(SchoolsCompanion(examSchemeJson: Value(next.toJson())));
+      for (final k in next.kinds) {
+        final empty = await db
+            .customSelect(
+              '''
+SELECT e.id AS id FROM exams e
+WHERE e.exam_type = ? AND e.deleted_at IS NULL AND NOT EXISTS (
+  SELECT 1 FROM marks m JOIN exam_subjects es ON es.id = m.exam_subject_id
+  WHERE es.exam_id = e.id)
+''',
+              variables: [Variable<String>(k.key)],
+              readsFrom: {db.exams, db.marks, db.examSubjects},
+            )
+            .get();
+        for (final r in empty) {
+          final id = r.read<int>('id');
+          await update(id: id, weightPercent: k.weight);
+          await _setMarksRange(id, k.fullMark, next.passMarkFor(k.fullMark));
+        }
+      }
+    });
+  }
+
+  Future<void> _setMarksRange(int examId, int full, int pass) =>
+      (db.update(db.examSubjects)..where((e) => e.examId.equals(examId))).write(
+        ExamSubjectsCompanion(fullMark: Value(full), passMark: Value(pass)),
+      );
 
   // ── ازموینې ─────────────────────────────────────────────
 
@@ -528,9 +727,9 @@ ORDER BY e.starts_on DESC
     final rows = await db
         .customSelect(
           '''
-SELECT es.*, s.name AS subject_name, g.name AS grade_name
+SELECT es.*, $subjectTitleSql AS subject_name, g.name AS grade_name
 FROM exam_subjects es
-JOIN subjects s ON s.id = es.subject_id
+JOIN subjects sub ON sub.id = es.subject_id
 JOIN grades g ON g.id = es.grade_id
 WHERE es.exam_id = ? ${gradeId == null ? '' : 'AND es.grade_id = ?'}
 ORDER BY g.level, es.sort_order
@@ -565,41 +764,6 @@ ORDER BY g.level, es.sort_order
 
   // ── نمرې ────────────────────────────────────────────────
 
-  /// د یوه مضمون د یوه بخش د نمرو لیکلو لیست.
-  Future<List<MarkEntry>> markSheet({
-    required int examSubjectId,
-    required int sectionId,
-  }) async {
-    final rows = await db
-        .customSelect(
-          '''
-SELECT s.*, e.roll_no AS roll_no,
-       m.obtained AS obtained, m.is_absent AS is_absent,
-       m.remarks AS remarks
-FROM enrollments e
-JOIN students s ON s.id = e.student_id AND s.deleted_at IS NULL
-LEFT JOIN marks m ON m.student_id = s.id AND m.exam_subject_id = ?
-WHERE e.section_id = ? AND ${rosterSql('e')}
-ORDER BY e.roll_no, s.first_name
-''',
-          variables: [Variable<int>(examSubjectId), Variable<int>(sectionId)],
-          readsFrom: {db.enrollments, db.students, db.marks},
-        )
-        .get();
-
-    return rows
-        .map(
-          (r) => MarkEntry(
-            student: db.students.map(r.data),
-            rollNo: r.data['roll_no'] as int?,
-            obtained: (r.data['obtained'] as num?)?.toDouble(),
-            isAbsent: (r.data['is_absent'] as int? ?? 0) == 1,
-            remarks: r.data['remarks'] as String?,
-          ),
-        )
-        .toList();
-  }
-
   /// ډله‌ییز ثبت — استاد ټوله کرښه ډکوي بیا یو ځل ساتي.
   ///
   /// **تشه خانه** (`obtained: null`, نه غیرحاضر) = نمره **پاکېږي**. پخوا
@@ -609,6 +773,10 @@ ORDER BY e.roll_no, s.first_name
     required int examSubjectId,
     required Map<int, ({double? obtained, bool isAbsent})> byStudent,
     required int byUserId,
+
+    /// د نمرو پاڼه هره کرښه پخپله ساتي؛ د پلټنې یوه کرښه يې د وتلو پر
+    /// مهال لیکل کېږي ([logMarks])، نه د هرې نمرې لپاره.
+    bool audit = true,
   }) async {
     final subject = await (db.select(
       db.examSubjects,
@@ -657,59 +825,100 @@ ORDER BY e.roll_no, s.first_name
         written++;
       }
 
-      await db
-          .into(db.auditLogs)
-          .insert(
-            AuditLogsCompanion.insert(
-              action: 'update',
-              entity: 'marks',
-              entityId: Value(examSubjectId),
-              userId: Value(byUserId),
-              changesJson: Value('{"count":$written}'),
-            ),
-          );
+      if (audit) await logMarks(examSubjectId, written, byUserId);
     });
 
     return written;
   }
 
-  // ── پایلې ───────────────────────────────────────────────
+  Future<void> logMarks(int examSubjectId, int count, int byUserId) async {
+    if (count == 0) return;
+    await db
+        .into(db.auditLogs)
+        .insert(
+          AuditLogsCompanion.insert(
+            action: 'update',
+            entity: 'marks',
+            entityId: Value(examSubjectId),
+            userId: Value(byUserId),
+            changesJson: Value('{"count":$count}'),
+          ),
+        );
+  }
 
-  /// د یوه بخش بشپړه نتیجه، د درجې له مخې ترتیب شوې.
+  // ═════════════════════════════════════════════════════════
+  //  د پایلو انجن — یو ځای، ټولې پوښتنې
+  // ═════════════════════════════════════════════════════════
+
+  /// **د پایلو جدول** — یوه ازموینه، یا څو سره یوځای.
   ///
-  /// **درجه‌بندي (rank) دلته کېږي، نه په SQL کې.** ولې؟ ځکه چې
-  /// مساوي مجموعې باید **مساوي درجه** ولري — دوه شاګردان چې دواړه
-  /// ۴۵۰ ولري، دواړه دویم دي، او راتلونکی څلورم. یوه ساده
-  /// `ROW_NUMBER()` به يې دویم او دریم کړي، چې ناسمه ده.
-  Future<List<StudentResult>> sectionResults({
-    required int examId,
-    required int sectionId,
+  /// یوازې څلورنیم‌میاشتنۍ ← `[mid]`؛ د کال نمره ← `[mid, annual]`؛ یوازې د
+  /// یوې میاشتې ← `[monthly]`. ټولګی، مضمون او نور شرطونه په [filter] کې.
+  ///
+  /// **په راټوله کې** د هرې ازموینې نمره د هغې ونډې ته راوړل کېږي
+  /// (`weight_percent`): که کلنۍ له ۱۰۰ لیکل شوې وي خو ونډه يې ۶۰ وي،
+  /// ۸۰ به ۴۸ شي. که له ۶۰ لیکل شوې وي، هماغسې پاتې کېږي.
+  ///
+  /// **درجه تل مخکې له فلټره ټاکل کېږي** — که وروسته وای، د «احمد» په
+  /// لټولو سره به هر احمد «لومړی» شوی و.
+  Future<ExamBoard> board(
+    List<int> examIds, {
+    ResultFilter filter = const ResultFilter(),
   }) async {
+    final rules = await scheme();
+    if (examIds.isEmpty) return ExamBoard(scheme: rules);
+    final ids = examIds.toSet().join(',');
+    final exams =
+        await (db.select(db.exams)
+              ..where((e) => e.id.isIn(examIds))
+              ..orderBy([
+                (e) => OrderingTerm.asc(e.startsOn),
+                (e) => OrderingTerm.asc(e.id),
+              ]))
+            .get();
+    final slot = {for (var i = 0; i < exams.length; i++) exams[i].id: i};
+
+    final where = <String>[rosterSql('en'), 's.deleted_at IS NULL'];
+    final args = <Variable<Object>>[];
+    void eq(String col, int? v) {
+      if (v == null) return;
+      where.add('$col = ?');
+      args.add(Variable<int>(v));
+    }
+
+    eq('sec.grade_id', filter.gradeId);
+    eq('sec.id', filter.sectionId);
+    eq('es.subject_id', filter.subjectId);
+
     final rows = await db
         .customSelect(
           '''
-SELECT s.id AS s_id, s.admission_no, s.first_name, s.last_name,
-       s.father_name, s.gender, s.status AS s_status, s.card_version,
-       s.admitted_on, s.created_at, s.updated_at,
-       en.roll_no AS roll_no,
-       sub.name AS subject_name,
+SELECT s.*, en.roll_no AS roll_no, sec.id AS sec_id, sec.grade_id AS grade_id,
+       $sectionLabelSql AS class_name,
+       es.id AS es_id, es.exam_id AS exam_id, es.subject_id AS subject_id,
+       $subjectTitleSql AS subject_name,
        es.full_mark AS full_mark, es.pass_mark AS pass_mark,
-       es.sort_order AS sort_order,
        m.obtained AS obtained, m.is_absent AS is_absent
-FROM enrollments en
-JOIN students s ON s.id = en.student_id AND s.deleted_at IS NULL
-JOIN sections sec ON sec.id = en.section_id
-JOIN exam_subjects es ON es.exam_id = ? AND es.grade_id = sec.grade_id
+FROM exam_subjects es
+JOIN exams x ON x.id = es.exam_id
+JOIN sections sec ON sec.grade_id = es.grade_id
+JOIN grades g ON g.id = sec.grade_id
+JOIN enrollments en ON en.section_id = sec.id
+  AND en.academic_year_id = x.academic_year_id
+JOIN students s ON s.id = en.student_id
 JOIN subjects sub ON sub.id = es.subject_id
 LEFT JOIN marks m ON m.exam_subject_id = es.id AND m.student_id = s.id
-WHERE en.section_id = ? AND ${rosterSql('en')}
-ORDER BY s.id, es.sort_order
+WHERE es.exam_id IN ($ids) AND ${where.join(' AND ')}
+ORDER BY g.sort_order, g.level, sec.name, en.roll_no, s.id,
+         x.starts_on, x.id, es.sort_order, es.id
 ''',
-          variables: [Variable<int>(examId), Variable<int>(sectionId)],
+          variables: args,
           readsFrom: {
             db.enrollments,
             db.students,
             db.sections,
+            db.grades,
+            db.exams,
             db.examSubjects,
             db.subjects,
             db.marks,
@@ -717,97 +926,201 @@ ORDER BY s.id, es.sort_order
         )
         .get();
 
-    // په شاګردانو ډلبندي.
+    // د SQL کرښې یو شاګرد څو ځله راوړي — د هر مضمون لپاره یوه.
     final byStudent = <int, List<QueryRow>>{};
     for (final r in rows) {
-      byStudent.putIfAbsent(r.read<int>('s_id'), () => []).add(r);
+      byStudent.putIfAbsent(r.read<int>('id'), () => []).add(r);
     }
 
-    final drafts =
-        <
-          ({
-            Student student,
-            int? rollNo,
-            List<SubjectResult> subs,
-            double obtained,
-            int full,
-          })
-        >[];
+    final combined = exams.length > 1;
+    final drafts = <ResultRow>[];
+    for (final group in byStudent.values) {
+      final first = group.first;
+      final student = db.students.map(first.data);
 
-    for (final entry in byStudent.entries) {
-      final first = entry.value.first;
-      final student = Student(
-        id: first.read<int>('s_id'),
-        admissionNo: first.read<String>('admission_no'),
-        firstName: first.read<String>('first_name'),
-        lastName: first.data['last_name'] as String?,
-        fatherName: first.read<String>('father_name'),
-        gender: first.read<String>('gender'),
-        residency: 'day',
-        status: first.read<String>('s_status'),
-        cardVersion: first.read<int>('card_version'),
-        admittedOn: first.read<DateTime>('admitted_on'),
-        createdAt: first.read<DateTime>('created_at'),
-        updatedAt: first.read<DateTime>('updated_at'),
-      );
-
-      final subs = <SubjectResult>[];
-      var obtained = 0.0;
-      var full = 0;
-      for (final r in entry.value) {
-        final mark = (r.data['obtained'] as num?)?.toDouble();
-        final absent = (r.data['is_absent'] as int? ?? 0) == 1;
-        final fm = r.read<int>('full_mark');
-
-        subs.add(
-          SubjectResult(
-            subjectName: r.read<String>('subject_name'),
-            fullMark: fm,
-            passMark: r.read<int>('pass_mark'),
-            obtained: mark,
-            isAbsent: absent,
-          ),
+      final bySubject = <int, List<SubjectResult?>>{};
+      for (final r in group) {
+        final parts = bySubject.putIfAbsent(
+          r.read<int>('subject_id'),
+          () => List.filled(exams.length, null),
         );
-        obtained += mark ?? 0;
-        full += fm;
+        final at = slot[r.read<int>('exam_id')]!;
+        final full = r.read<int>('full_mark');
+        final pass = r.read<int>('pass_mark');
+        final weight = exams[at].weightPercent;
+        // ونډه نه لري (میاشتنۍ) ← خپله بشپړه نمره يې.
+        final share = combined && weight > 0 && full > 0 ? weight : full;
+        final k = full == 0 ? 1.0 : share / full;
+        final mark = (r.data['obtained'] as num?)?.toDouble();
+        parts[at] = SubjectResult(
+          subjectId: r.read<int>('subject_id'),
+          examSubjectId: r.read<int>('es_id'),
+          subjectName: r.read<String>('subject_name'),
+          fullMark: share,
+          passMark: (pass * k).round(),
+          obtained: mark == null ? null : mark * k,
+          isAbsent: (r.data['is_absent'] as int? ?? 0) == 1,
+        );
       }
 
-      drafts.add((
+      final subs = [
+        for (final p in bySubject.values) combined ? _merge(p) : p.first!,
+      ];
+      final row = ResultRow(
         student: student,
+        gradeId: first.read<int>('grade_id'),
+        sectionId: first.read<int>('sec_id'),
+        className: first.read<String>('class_name'),
         rollNo: first.data['roll_no'] as int?,
-        subs: subs,
-        obtained: obtained,
-        full: full,
-      ));
+        subjects: subs,
+        obtained: subs.fold(0, (a, x) => a + (x.obtained ?? 0)),
+        full: subs.fold(0, (a, x) => a + x.fullMark),
+        rank: 0,
+      );
+      // تعلیق شوی شاګرد ازموینه نه ورکوي — مګر دا چې نمره يې لا شته.
+      if (student.status == 'suspended' && !row.hasMarks) continue;
+      drafts.add(row);
     }
 
-    drafts.sort((a, b) => b.obtained.compareTo(a.obtained));
+    final all = rankRows(drafts);
+    return ExamBoard(
+      exams: exams,
+      scheme: rules,
+      all: all,
+      rows: applyFilter(all, filter, rules),
+    );
+  }
 
-    final out = <StudentResult>[];
+  /// د یوه مضمون برخې سره یوځای — «۳۲ + ۴۶ = ۷۸ له ۱۰۰».
+  static SubjectResult _merge(List<SubjectResult?> parts) {
+    final have = [for (final p in parts) ?p];
+    final entered = have.where((p) => p.isEntered);
+    final marks = have.where((p) => p.obtained != null);
+    return SubjectResult(
+      subjectId: have.first.subjectId,
+      subjectName: have.first.subjectName,
+      fullMark: have.fold(0, (a, p) => a + p.fullMark),
+      passMark: have.fold(0, (a, p) => a + p.passMark),
+      obtained: marks.isEmpty
+          ? null
+          : marks.fold(0.0, (a, p) => a! + p.obtained!),
+      // یوازې هغه وخت چې په ټولو برخو کې غیرحاضر وي؛ که نه، د پاتې
+      // ازموینې نمره حساب ده.
+      isAbsent: entered.isNotEmpty && entered.every((p) => p.isAbsent),
+      parts: parts,
+    );
+  }
+
+  /// د یوه مضمون لپاره هماغه کرښه — د مضمون د لنډیز لپاره.
+  static ResultRow single(ResultRow r, SubjectResult s) => ResultRow(
+    student: r.student,
+    gradeId: r.gradeId,
+    sectionId: r.sectionId,
+    className: r.className,
+    rollNo: r.rollNo,
+    subjects: [s],
+    obtained: s.obtained ?? 0,
+    full: s.fullMark,
+    rank: 0,
+  );
+
+  /// **درجه‌بندي.** مساوي نمره = مساوي درجه، او راتلونکی يې پرېږدي: دوه
+  /// دویم کسان، بیا څلورم. سلنه پرتله کېږي، نه خامه مجموعه — یو ټولګی
+  /// شپږ مضامین لري او بل اته.
+  static List<ResultRow> rankRows(List<ResultRow> rows) {
+    final marked = [
+      for (final r in rows)
+        if (r.hasMarks) r,
+    ]..sort((a, b) => b.percentOfAll.compareTo(a.percentOfAll));
+    final rankOf = <int, int>{};
     var rank = 0;
-    double? lastTotal;
-    for (var i = 0; i < drafts.length; i++) {
-      final d = drafts[i];
-      // مساوي مجموعه = مساوي درجه؛ بې‌نمرو = هېڅ درجه («۱م له ۲۸» مه).
-      final marked = d.subs.any((x) => x.isEntered);
-      if (marked && (lastTotal == null || d.obtained != lastTotal)) {
+    double? last;
+    for (var i = 0; i < marked.length; i++) {
+      final v = marked[i].percentOfAll;
+      if (last == null || (v - last).abs() > 1e-9) {
         rank = i + 1;
-        lastTotal = d.obtained;
+        last = v;
       }
-      out.add(
-        StudentResult(
-          student: d.student,
-          rollNo: d.rollNo,
-          subjects: d.subs,
-          obtainedTotal: d.obtained,
-          fullTotal: d.full,
-          rank: marked ? rank : 0,
-          outOf: drafts.length,
-        ),
-      );
+      rankOf[marked[i].student.id] = rank;
+    }
+    return [
+      for (final r in rows) r.ranked(rankOf[r.student.id] ?? 0, rows.length),
+    ];
+  }
+
+  /// د فلټر پلي کول — د پایلې، نمرې او نوم شرطونه **له راټولولو وروسته**،
+  /// ځکه چې «ناکام» د ټولو مضامینو له مخې ټاکل کېږي.
+  static List<ResultRow> applyFilter(
+    List<ResultRow> all,
+    ResultFilter f,
+    ExamScheme scheme,
+  ) {
+    final q = Numerals.toLatin(f.query.trim()).toLowerCase();
+    final out = [
+      for (final r in all)
+        if (_matches(r, f.outcome, scheme) &&
+            _markOk(r, f) &&
+            _named(r.student, q))
+          r,
+    ];
+    switch (f.sort) {
+      case 'name':
+        out.sort((a, b) => a.fullName.compareTo(b.fullName));
+      case 'roll':
+        out.sort((a, b) => (a.rollNo ?? 9999).compareTo(b.rollNo ?? 9999));
+      default:
+        // بې نمرو شاګردان (درجه ۰) په پای کې، نه په سر کې.
+        out.sort((a, b) => _byRank(a.rank).compareTo(_byRank(b.rank)));
     }
     return out;
   }
+
+  static bool _markOk(ResultRow r, ResultFilter f) {
+    final t = f.mark;
+    if (t == null) return true;
+    // نه‌لیکل شوې نمره صفر نه ده — «۲۰ او ټیټ» يې نه نیسي.
+    if (!r.subjects.any((s) => s.obtained != null)) return false;
+    return t.matches(
+      f.subjectId != null
+          ? r.obtained
+          : double.parse(r.percent.toStringAsFixed(1)),
+    );
+  }
+
+  static bool _matches(ResultRow r, String outcome, ExamScheme scheme) =>
+      switch (outcome) {
+        'passed' => r.outcome == ExamOutcome.passed,
+        'failed' => r.outcome == ExamOutcome.failed,
+        'top' => r.isTop(scheme),
+        'first3' => r.rank > 0 && r.rank <= 3 && r.obtained > 0,
+        'absent' => r.anyAbsent,
+        'pending' =>
+          r.outcome == ExamOutcome.none || r.outcome == ExamOutcome.partial,
+        _ => true,
+      };
+
+  static bool _named(Student s, String q) =>
+      q.isEmpty ||
+      [
+        '${s.firstName} ${s.lastName ?? ''}',
+        s.fatherName,
+        s.admissionNo,
+      ].any((t) => t.toLowerCase().contains(q));
+
+  /// د یوې ازموینې پایلې — لنډه لار.
+  Future<List<ResultRow>> results({
+    required int examId,
+    ResultFilter filter = const ResultFilter(),
+  }) async => (await board([examId], filter: filter)).rows;
+
+  /// د یوه بخش بشپړه نتیجه، د درجې له مخې ترتیب شوې.
+  Future<List<StudentResult>> sectionResults({
+    required int examId,
+    required int sectionId,
+  }) => results(
+    examId: examId,
+    filter: ResultFilter(sectionId: sectionId),
+  );
 
   /// د یوه شاګرد کارنامه.
   Future<StudentResult?> studentResult({
@@ -816,9 +1129,7 @@ ORDER BY s.id, es.sort_order
   }) async {
     // د ازموینې د کال ټولګی — نه د نن. شاګرد چې سږ یو ټولګی پورته شوی،
     // د پروسږکال کارنامه يې لا هم د پروسږکال ټولګي ده.
-    final exam = await (db.select(
-      db.exams,
-    )..where((e) => e.id.equals(examId))).getSingleOrNull();
+    final exam = await byId(examId);
     if (exam == null) return null;
     final enrollment =
         await (db.select(db.enrollments)
@@ -836,50 +1147,33 @@ ORDER BY s.id, es.sort_order
       examId: examId,
       sectionId: enrollment.sectionId,
     );
-    for (final r in all) {
-      if (r.student.id == studentId) return r;
-    }
-    return null;
+    return all.where((r) => r.student.id == studentId).firstOrNull;
   }
 
   /// د څو شاګردانو کارنامې — په هماغه ترتیب چې غوښتل شوې.
   ///
+  /// څو ازموینې ← د کال کارنامه (د هرې ازموینې ستنه، بیا مجموعه).
+  ///
   /// مقام د **ټولګي دننه** دی، نه د هغه لیست چې پر پرده فلټر شوی: که
   /// مدیر یوازې یو شاګرد ولټوي او کارنامه يې چاپ کړي، «۱ له ۱» به درواغ وي.
   Future<List<ReportCard>> reportCards({
-    required int examId,
+    required List<int> examIds,
     required List<int> studentIds,
   }) async {
-    if (studentIds.isEmpty) return const [];
-    final ids = studentIds.join(',');
-    final places = await db
-        .customSelect(
-          'SELECT en.student_id AS st, en.section_id AS sec, '
-          '$sectionLabelSql AS label FROM enrollments en '
-          'JOIN sections sec ON sec.id = en.section_id '
-          'JOIN grades g ON g.id = sec.grade_id '
-          'JOIN exams e ON e.id = ? AND e.academic_year_id = en.academic_year_id '
-          'WHERE en.student_id IN ($ids) ORDER BY en.is_active, en.id',
-          variables: [Variable<int>(examId)],
-          readsFrom: {db.enrollments, db.sections, db.grades, db.exams},
-        )
-        .get();
-    // وروستۍ کرښه بریالۍ ده = فعاله او نوې نوم‌لیکنه.
-    final place = {
-      for (final r in places)
-        r.read<int>('st'): (
-          section: r.read<int>('sec'),
-          label: r.read<String>('label'),
-        ),
+    if (studentIds.isEmpty || examIds.isEmpty) return const [];
+    final whole = await board(examIds);
+    final groups = <int, List<ResultRow>>{};
+    for (final r in whole.all) {
+      groups.putIfAbsent(r.sectionId, () => []).add(r);
+    }
+    final results = {
+      for (final g in groups.values)
+        for (final r in rankRows(g)) r.student.id: r,
     };
 
-    final results = <int, StudentResult>{};
-    for (final sec in {for (final p in place.values) p.section}) {
-      for (final r in await sectionResults(examId: examId, sectionId: sec)) {
-        if (place[r.student.id]?.section == sec) results[r.student.id] = r;
-      }
-    }
-
+    // حاضري د کال له پیله د **وروستۍ** ازموینې تر پایه.
+    final ids = studentIds.join(',');
+    final last = whole.exams.last;
     final counts = <int, Map<String, int>>{};
     for (final r
         in await db
@@ -890,7 +1184,7 @@ ORDER BY s.id, es.sort_order
               'WHERE a.session_id = 0 AND a.student_id IN ($ids) '
               'AND a.date >= y.starts_on AND a.date <= e.ends_on '
               'GROUP BY a.student_id, a.status',
-              variables: [Variable<int>(examId)],
+              variables: [Variable<int>(last.id)],
               readsFrom: {db.attendances, db.exams, db.academicYears},
             )
             .get()) {
@@ -904,7 +1198,8 @@ ORDER BY s.id, es.sort_order
         if (results[id] case final StudentResult r)
           ReportCard(
             result: r,
-            className: place[id]!.label,
+            className: r.className,
+            exams: whole.exams,
             // ناوخته هم راغلی دی — حاضر شمېرل کېږي.
             present: (counts[id]?['present'] ?? 0) + (counts[id]?['late'] ?? 0),
             absent: counts[id]?['absent'] ?? 0,
@@ -942,518 +1237,33 @@ ORDER BY e.starts_on DESC
     for (final r in rows) {
       final examId = r.read<int>('exam_id');
       final result = await studentResult(examId: examId, studentId: studentId);
-      if (result == null) continue;
-      final exam = await (db.select(
-        db.exams,
-      )..where((e) => e.id.equals(examId))).getSingle();
-      out.add((exam: exam, result: result));
+      final exam = result == null ? null : await byId(examId);
+      if (exam != null) out.add((exam: exam, result: result!));
     }
     return out;
-  }
-
-  /// د یوه مضمون د ټولګي انځور.
-  Future<List<SubjectStats>> subjectStats({
-    required int examId,
-    required int sectionId,
-  }) async {
-    final rows = await db
-        .customSelect(
-          '''
-SELECT sub.name AS subject_name, es.full_mark AS full_mark,
-       AVG(CASE WHEN m.is_absent = 0 THEN m.obtained END) AS avg_mark,
-       MAX(CASE WHEN m.is_absent = 0 THEN m.obtained END) AS max_mark,
-       MIN(CASE WHEN m.is_absent = 0 THEN m.obtained END) AS min_mark,
-       SUM(CASE WHEN m.is_absent = 0 AND m.obtained >= es.pass_mark
-                THEN 1 ELSE 0 END) AS passed,
-       SUM(CASE WHEN m.is_absent = 0 AND m.obtained < es.pass_mark
-                THEN 1 ELSE 0 END) AS failed,
-       SUM(CASE WHEN m.is_absent = 1 THEN 1 ELSE 0 END) AS absent
-FROM enrollments en
-JOIN sections sec ON sec.id = en.section_id
-JOIN exam_subjects es ON es.exam_id = ? AND es.grade_id = sec.grade_id
-JOIN subjects sub ON sub.id = es.subject_id
-LEFT JOIN marks m ON m.exam_subject_id = es.id AND m.student_id = en.student_id
-WHERE en.section_id = ? AND ${rosterSql('en')}
-GROUP BY es.id
-ORDER BY es.sort_order
-''',
-          variables: [Variable<int>(examId), Variable<int>(sectionId)],
-          readsFrom: {
-            db.enrollments,
-            db.sections,
-            db.examSubjects,
-            db.subjects,
-            db.marks,
-          },
-        )
-        .get();
-
-    return rows
-        .map(
-          (r) => SubjectStats(
-            subjectName: r.read<String>('subject_name'),
-            fullMark: r.read<int>('full_mark'),
-            average: (r.data['avg_mark'] as num?)?.toDouble() ?? 0,
-            highest: (r.data['max_mark'] as num?)?.toDouble() ?? 0,
-            lowest: (r.data['min_mark'] as num?)?.toDouble() ?? 0,
-            passed: r.read<int>('passed'),
-            failed: r.read<int>('failed'),
-            absent: r.read<int>('absent'),
-          ),
-        )
-        .toList();
-  }
-
-  // ═════════════════════════════════════════════════════════
-  //  د پایلو انجن — یو فلټر، څو پوښتنې
-  // ═════════════════════════════════════════════════════════
-
-  /// **د پایلو نرمه پوښتنه.** د `ResultFilter` له مخې یا یو ټولګی
-  /// له ټولو مضامینو سره راوړي، یا یو مضمون له ټولو ټولګیو سره.
-  Future<List<ResultRow>> results({
-    required int examId,
-    ResultFilter filter = const ResultFilter(),
-  }) async {
-    final where = <String>[
-      examRosterSql('en', '$examId'),
-      's.deleted_at IS NULL',
-    ];
-    final args = <Variable<Object>>[Variable<int>(examId)];
-
-    if (filter.gradeId != null) {
-      where.add('sec.grade_id = ?');
-      args.add(Variable<int>(filter.gradeId!));
-    }
-    if (filter.subjectId != null) {
-      where.add('es.subject_id = ?');
-      args.add(Variable<int>(filter.subjectId!));
-    }
-
-    final rows = await db
-        .customSelect(
-          '''
-SELECT s.*, en.roll_no AS roll_no,
-       g.name AS grade_name, sec.name AS section_name,
-       sub.name AS subject_name,
-       es.full_mark AS full_mark, es.pass_mark AS pass_mark,
-       es.sort_order AS sort_order,
-       m.obtained AS obtained, m.is_absent AS is_absent
-FROM enrollments en
-JOIN students s ON s.id = en.student_id
-JOIN sections sec ON sec.id = en.section_id
-JOIN grades g ON g.id = sec.grade_id
-JOIN exam_subjects es ON es.exam_id = ? AND es.grade_id = sec.grade_id
-JOIN subjects sub ON sub.id = es.subject_id
-LEFT JOIN marks m ON m.exam_subject_id = es.id AND m.student_id = s.id
-WHERE ${where.join(' AND ')}
-ORDER BY g.sort_order, g.level, sec.name, s.id, es.sort_order
-''',
-          variables: args,
-          readsFrom: {
-            db.enrollments,
-            db.students,
-            db.sections,
-            db.grades,
-            db.examSubjects,
-            db.subjects,
-            db.marks,
-          },
-        )
-        .get();
-
-    // په شاګردانو ډلبندي — د SQL کرښې یو شاګرد څو ځله راوړي،
-    // د هر مضمون لپاره یوه.
-    final order = <int>[];
-    final byStudent = <int, List<QueryRow>>{};
-    for (final r in rows) {
-      final id = r.read<int>('id');
-      if (!byStudent.containsKey(id)) order.add(id);
-      byStudent.putIfAbsent(id, () => []).add(r);
-    }
-
-    final drafts = <ResultRow>[];
-    for (final id in order) {
-      final group = byStudent[id]!;
-      final first = group.first;
-
-      final subs = <SubjectResult>[];
-      var obtained = 0.0;
-      var full = 0;
-      for (final r in group) {
-        final mark = (r.data['obtained'] as num?)?.toDouble();
-        final fm = r.read<int>('full_mark');
-        subs.add(
-          SubjectResult(
-            subjectName: r.read<String>('subject_name'),
-            fullMark: fm,
-            passMark: r.read<int>('pass_mark'),
-            obtained: mark,
-            isAbsent: (r.data['is_absent'] as int? ?? 0) == 1,
-          ),
-        );
-        obtained += mark ?? 0;
-        full += fm;
-      }
-
-      drafts.add(
-        ResultRow(
-          student: db.students.map(first.data),
-          gradeName: first.data['grade_name'] as String?,
-          sectionName: first.data['section_name'] as String?,
-          rollNo: first.data['roll_no'] as int?,
-          subjects: subs,
-          obtained: obtained,
-          full: full,
-          rank: 0,
-        ),
-      );
-    }
-
-    // **درجه‌بندي تل د نمرو له مخې او مخکې له فلټره ده.** که وروسته
-    // وای، د «احمد» په لټولو سره به هر احمد «لومړی» شوی و.
-    final ranked = drafts.where((d) => d.hasMarks).toList()
-      ..sort((a, b) => b.obtained.compareTo(a.obtained));
-    final rankOf = <int, int>{};
-    var rank = 0;
-    double? last;
-    for (var i = 0; i < ranked.length; i++) {
-      if (last == null || ranked[i].obtained != last) {
-        rank = i + 1;
-        last = ranked[i].obtained;
-      }
-      rankOf[ranked[i].student.id] = rank;
-    }
-
-    // د پایلې فلټر **له راټولولو وروسته** پلی کېږي — ځکه چې «ناکام»
-    // د ټولو مضامینو له مخې ټاکل کېږي، نه د یوې کرښې.
-    final q = Numerals.toLatin(filter.query.trim()).toLowerCase();
-    final out = [
-      for (final d in drafts)
-        if (_matches(d, filter.outcome) && _named(d.student, q))
-          ResultRow(
-            student: d.student,
-            gradeName: d.gradeName,
-            sectionName: d.sectionName,
-            rollNo: d.rollNo,
-            subjects: d.subjects,
-            obtained: d.obtained,
-            full: d.full,
-            rank: rankOf[d.student.id] ?? 0,
-          ),
-    ];
-
-    switch (filter.sort) {
-      case 'name':
-        out.sort((a, b) => a.fullName.compareTo(b.fullName));
-      case 'roll':
-        out.sort((a, b) => (a.rollNo ?? 9999).compareTo(b.rollNo ?? 9999));
-      default:
-        // بې نمرو شاګردان (درجه ۰) په پای کې، نه په سر کې.
-        out.sort(
-          (a, b) => (a.rank == 0 ? 1 << 30 : a.rank).compareTo(
-            b.rank == 0 ? 1 << 30 : b.rank,
-          ),
-        );
-    }
-    return out;
-  }
-
-  static bool _matches(ResultRow d, String? outcome) => switch (outcome) {
-    'passed' => d.outcome == ExamOutcome.passed,
-    'failed' => d.outcome == ExamOutcome.failed,
-    'absent' => d.anyAbsent,
-    'pending' =>
-      d.outcome == ExamOutcome.none || d.outcome == ExamOutcome.partial,
-    _ => true,
-  };
-
-  static bool _named(Student s, String q) =>
-      q.isEmpty ||
-      [
-        '${s.firstName} ${s.lastName ?? ''}',
-        s.fatherName,
-        s.admissionNo,
-      ].any((t) => t.toLowerCase().contains(q));
-
-  /// د نمرو د ثبت لیست — یو مضمون، یو ټولګی (ټول بخشونه).
-  ///
-  /// **ولې د بخش پر ځای ټولګی؟** ځکه چې د «لسم — الف» او «لسم — ب»
-  /// ریاضي یوه ازموینه ده. که هر بخش جلا ډکېده، استاد به دوه ځله
-  /// هماغه پاڼه پرانیستله.
-  Future<List<MarkEntry>> markSheetForGrade({
-    required int examId,
-    required int gradeId,
-    required int subjectId,
-    String query = '',
-  }) async {
-    final es = await examSubjectFor(
-      examId: examId,
-      gradeId: gradeId,
-      subjectId: subjectId,
-    );
-    if (es == null) return const [];
-
-    final where = <String>[
-      examRosterSql('en', '$examId'),
-      's.deleted_at IS NULL',
-    ];
-    final args = <Variable<Object>>[
-      Variable<int>(es.id),
-      Variable<int>(gradeId),
-    ];
-    final q = query.trim();
-    if (q.isNotEmpty) {
-      where.add(
-        '(s.first_name LIKE ? OR s.last_name LIKE ? '
-        'OR s.father_name LIKE ? OR s.admission_no LIKE ?)',
-      );
-      final like = '%${Numerals.toLatin(q)}%';
-      args.addAll(List.filled(4, Variable<String>(like)));
-    }
-
-    final rows = await db
-        .customSelect(
-          '''
-SELECT s.*, en.roll_no AS roll_no,
-       $sectionLabelSql AS class_name,
-       m.obtained AS obtained, m.is_absent AS is_absent, m.remarks AS remarks
-FROM enrollments en
-JOIN students s ON s.id = en.student_id
-JOIN sections sec ON sec.id = en.section_id
-JOIN grades g ON g.id = sec.grade_id
-LEFT JOIN marks m ON m.student_id = s.id AND m.exam_subject_id = ?
-WHERE sec.grade_id = ? AND ${where.join(' AND ')}
-ORDER BY sec.name, en.roll_no, s.first_name
-''',
-          variables: args,
-          readsFrom: {
-            db.enrollments,
-            db.students,
-            db.sections,
-            db.grades,
-            db.marks,
-          },
-        )
-        .get();
-
-    return rows
-        .map(
-          (r) => MarkEntry(
-            student: db.students.map(r.data),
-            rollNo: r.data['roll_no'] as int?,
-            obtained: (r.data['obtained'] as num?)?.toDouble(),
-            isAbsent: (r.data['is_absent'] as int? ?? 0) == 1,
-            remarks: r.data['remarks'] as String?,
-            className: r.data['class_name'] as String?,
-          ),
-        )
-        .toList();
-  }
-
-  /// د یوه ټولګي/مضمون د `exam_subjects` کرښه — د ثبت لپاره پکار ده.
-  Future<ExamSubject?> examSubjectFor({
-    required int examId,
-    required int gradeId,
-    required int subjectId,
-  }) {
-    return (db.select(db.examSubjects)
-          ..where((e) => e.examId.equals(examId))
-          ..where((e) => e.gradeId.equals(gradeId))
-          ..where((e) => e.subjectId.equals(subjectId))
-          ..limit(1))
-        .getSingleOrNull();
-  }
-
-  // ═════════════════════════════════════════════════════════
-  //  ممتاز شاګردان
-  // ═════════════════════════════════════════════════════════
-
-  /// **د ښوونځي په کچه لومړي کسان.**
-  ///
-  /// دلته «سلنه» پرتله کېږي، نه خامې نمرې — ځکه چې یو ټولګی ښايي
-  /// شپږ مضامین ولري او بل اته. که خامې مجموعې پرتله کېدلې، د اتو
-  /// مضامینو ټولګی به تل ګټلې وه.
-  Future<List<TopStudent>> topOverall({
-    required int examId,
-    int limit = 5,
-  }) async {
-    final all = await results(examId: examId);
-    return _rankTop(all, limit);
-  }
-
-  /// د هر ټولګي لومړي کسان — کلی د ټولګي `id` دی.
-  Future<Map<int, List<TopStudent>>> topPerGrade({
-    required int examId,
-    int limit = 3,
-  }) async {
-    final grades = await db.select(db.grades).get();
-    final out = <int, List<TopStudent>>{};
-    for (final g in grades) {
-      final rows = await results(
-        examId: examId,
-        filter: ResultFilter(gradeId: g.id),
-      );
-      final top = _rankTop(rows, limit, gradeId: g.id);
-      if (top.isNotEmpty) out[g.id] = top;
-    }
-    return out;
-  }
-
-  static List<TopStudent> _rankTop(
-    List<ResultRow> rows,
-    int limit, {
-    int? gradeId,
-  }) {
-    // یوازې هغه چې لږ تر لږه یوه نمره لري — تش ریکارډونه «لومړی»
-    // نه کېږي.
-    final scored =
-        rows
-            .where(
-              (r) => r.full > 0 && r.subjects.any((s) => s.obtained != null),
-            )
-            .toList()
-          ..sort((a, b) => b.percentOfAll.compareTo(a.percentOfAll));
-
-    final out = <TopStudent>[];
-    var position = 0;
-    double? last;
-    for (var i = 0; i < scored.length; i++) {
-      // **مساوي سلنه = مساوي ځای**، نو که دوه کسان دواړه پنځم وي،
-      // دواړه ښکاري — یو يې د لیست د پولې له امله نه غورځي.
-      if (out.length >= limit && scored[i].percentOfAll != last) break;
-      if (last == null || scored[i].percentOfAll != last) {
-        position = i + 1;
-        last = scored[i].percentOfAll;
-      }
-      out.add(
-        TopStudent(
-          student: scored[i].student,
-          className: scored[i].className,
-          gradeId: gradeId,
-          percent: scored[i].percentOfAll,
-          obtained: scored[i].obtained,
-          full: scored[i].full,
-          position: position,
-        ),
-      );
-    }
-    return out;
-  }
-
-  // ═════════════════════════════════════════════════════════
-  //  د دواړو ازموینو جمع
-  // ═════════════════════════════════════════════════════════
-
-  /// **د څو ازموینو راټوله شوې پایله.**
-  ///
-  /// په ډېرو ښوونځیو کې د کال نمره ۱۰۰ ده: څلورنیم‌میاشتنۍ ازموینه
-  /// تر ۴۰ او کلنۍ تر ۶۰. دلته هره ازموینه خپل `weightPercent` لري،
-  /// او د شاګرد سلنه پر هغه وزن ضربېږي:
-  ///
-  /// ```
-  /// د کال نمره = Σ (د ازموینې سلنه ÷ ۱۰۰ × د ازموینې وزن)
-  /// ```
-  ///
-  /// **ولې سلنه او نه خامه نمره؟** ځکه چې یوه ازموینه ښايي له ۳۰۰
-  /// وي او بله له ۶۰۰. خامې مجموعې راټولول به دویمې ته دوه ځله وزن
-  /// ورکړی و — پرته له دې چې چا يې غوښتي وي.
-  Future<List<CombinedResult>> combined({
-    required List<int> examIds,
-    int? gradeId,
-    String query = '',
-    String sort = 'rank',
-  }) async {
-    if (examIds.isEmpty) return const [];
-
-    final exams = <Exam>[];
-    for (final id in examIds) {
-      final e = await byId(id);
-      if (e != null) exams.add(e);
-    }
-    if (exams.isEmpty) return const [];
-
-    // هره ازموینه یو ځل لوستل کېږي، بیا په شاګردانو ډلبندي.
-    final byStudent = <int, Map<int, ResultRow>>{};
-    final meta = <int, ({String className, int? rollNo, Student student})>{};
-
-    for (final e in exams) {
-      final rows = await results(
-        examId: e.id,
-        filter: ResultFilter(gradeId: gradeId),
-      );
-      for (final r in rows) {
-        byStudent.putIfAbsent(r.student.id, () => {})[e.id] = r;
-        meta[r.student.id] = (
-          className: r.className,
-          rollNo: r.rollNo,
-          student: r.student,
-        );
-      }
-    }
-
-    final drafts = <CombinedResult>[];
-    for (final entry in byStudent.entries) {
-      final m = meta[entry.key]!;
-      final parts =
-          <({Exam exam, double scaled, double percent, bool hasMarks})>[];
-      var total = 0.0;
-
-      for (final e in exams) {
-        final r = entry.value[e.id];
-        final has = r != null && r.hasMarks;
-        final percent = r?.percentOfAll ?? 0;
-        final scaled = percent / 100 * e.weightPercent;
-        parts.add((exam: e, scaled: scaled, percent: percent, hasMarks: has));
-        total += scaled;
-      }
-
-      drafts.add(
-        CombinedResult(
-          student: m.student,
-          className: m.className,
-          rollNo: m.rollNo,
-          parts: parts,
-          total: total,
-          rank: 0,
-        ),
-      );
-    }
-
-    drafts.sort((a, b) => b.total.compareTo(a.total));
-    final out = <CombinedResult>[];
-    var rank = 0;
-    double? last;
-    for (var i = 0; i < drafts.length; i++) {
-      if (last == null || drafts[i].total != last) {
-        rank = i + 1;
-        last = drafts[i].total;
-      }
-      out.add(
-        CombinedResult(
-          student: drafts[i].student,
-          className: drafts[i].className,
-          rollNo: drafts[i].rollNo,
-          parts: drafts[i].parts,
-          total: drafts[i].total,
-          rank: rank,
-        ),
-      );
-    }
-
-    if (sort == 'name') {
-      out.sort((a, b) => a.fullName.compareTo(b.fullName));
-    }
-    // لټون وروسته له درجه‌بندۍ — که نه، هر لټول شوی کس «لومړی» کېده.
-    final q = Numerals.toLatin(query.trim()).toLowerCase();
-    return [
-      for (final r in out)
-        if (_named(r.student, q)) r,
-    ];
   }
 
   // ═════════════════════════════════════════════════════════
   //  د ازموینې اداره
   // ═════════════════════════════════════════════════════════
+
+  /// د یوه ټولګي/مضمون د `exam_subjects` کرښه — د نمرو د ثبت لپاره.
+  Future<ExamSubject?> examSubjectFor({
+    required int examId,
+    required int sectionId,
+    required int subjectId,
+  }) async {
+    final sec = await (db.select(
+      db.sections,
+    )..where((s) => s.id.equals(sectionId))).getSingleOrNull();
+    if (sec == null) return null;
+    return (db.select(db.examSubjects)
+          ..where((e) => e.examId.equals(examId))
+          ..where((e) => e.gradeId.equals(sec.gradeId))
+          ..where((e) => e.subjectId.equals(subjectId))
+          ..limit(1))
+        .getSingleOrNull();
+  }
 
   Future<Exam?> byId(int id) =>
       (db.select(db.exams)..where((e) => e.id.equals(id))).getSingleOrNull();
@@ -1513,6 +1323,11 @@ WHERE exam_subject_id IN (SELECT id FROM exam_subjects WHERE exam_id = ?)
   }
 
   /// د یوې ازموینې مضامین له سره ټاکي — زاړه چې نمرې نه لري، ځي.
+  ///
+  /// بشپړه نمره د ټولې ازموینې لپاره یوه ده. که نمرې لا لیکل شوې وي،
+  /// نوې بشپړه نمره د لوړې لیکل شوې نمرې تر لاندې نه شي کېدی.
+  ///
+  /// بېرته راګرځي: د تېروتنې پیغام، یا `null`. هېڅ شی نیم نه پاتې کېږي.
   Future<String?> setSubjects({
     required int examId,
     required Map<int, List<int>> subjectsByGrade,
@@ -1522,32 +1337,57 @@ WHERE exam_subject_id IN (SELECT id FROM exam_subjects WHERE exam_id = ?)
     final existing = await (db.select(
       db.examSubjects,
     )..where((e) => e.examId.equals(examId))).get();
-
     final wanted = <String>{
       for (final e in subjectsByGrade.entries)
         for (final s in e.value) '${e.key}:$s',
     };
+    final stats = {
+      for (final r
+          in await db
+              .customSelect(
+                'SELECT m.exam_subject_id AS es, MAX(m.obtained) AS top '
+                'FROM marks m JOIN exam_subjects es ON es.id = m.exam_subject_id '
+                'WHERE es.exam_id = ? GROUP BY m.exam_subject_id',
+                variables: [Variable<int>(examId)],
+                readsFrom: {db.marks, db.examSubjects},
+              )
+              .get())
+        r.read<int>('es'): (r.data['top'] as num?)?.toDouble() ?? 0,
+    };
 
-    for (final e in existing) {
-      if (wanted.contains('${e.gradeId}:${e.subjectId}')) continue;
-      final marks = await (db.select(
-        db.marks,
-      )..where((m) => m.examSubjectId.equals(e.id))).get();
-      if (marks.isNotEmpty) {
-        return 'یو مضمون چې نمرې لري، له ازموینې نه ایستل کېږي.';
+    final drop = [
+      for (final e in existing)
+        if (!wanted.contains('${e.gradeId}:${e.subjectId}')) e,
+    ];
+    if (drop.any((e) => stats.containsKey(e.id))) {
+      return 'یو مضمون چې نمرې لري، له ازموینې نه ایستل کېږي.';
+    }
+    final highest = stats.values.fold(0.0, (a, b) => a > b ? a : b);
+    if (highest > fullMark) {
+      return 'یو شاګرد ${Numerals.toEastern(_plain(highest))} نمرې اخیستې — '
+          'بشپړه نمره له دې کمه نه شي کېدی.';
+    }
+
+    await db.transaction(() async {
+      for (final e in drop) {
+        await (db.delete(
+          db.examSubjects,
+        )..where((x) => x.id.equals(e.id))).go();
       }
-      await (db.delete(db.examSubjects)..where((x) => x.id.equals(e.id))).go();
-    }
-
-    for (final entry in subjectsByGrade.entries) {
-      await addSubjects(
-        examId: examId,
-        gradeId: entry.key,
-        subjectIds: entry.value,
-        fullMark: fullMark,
-        passMark: passMark,
-      );
-    }
+      for (final entry in subjectsByGrade.entries) {
+        await addSubjects(
+          examId: examId,
+          gradeId: entry.key,
+          subjectIds: entry.value,
+          fullMark: fullMark,
+          passMark: passMark,
+        );
+      }
+      await _setMarksRange(examId, fullMark, passMark);
+    });
     return null;
   }
+
+  static String _plain(double v) =>
+      v == v.roundToDouble() ? '${v.round()}' : '$v';
 }

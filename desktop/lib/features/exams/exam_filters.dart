@@ -4,54 +4,73 @@ import '../../core/l10n/strings.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/numerals.dart';
-import '../../data/db/database.dart';
+import '../../core/widgets/form_kit.dart';
 import '../../data/repositories/exam_repository.dart';
 import '../../widgets/filter_bar.dart';
 
-/// **د ازموینو د پاڼو ګډه فلټر کرښه.**
+/// د پایلې فلټرونه — د ټولې ازموینې، ټولګي او مضمون لپاره یو شان.
+const outcomeOptions = <({String value, String label})>[
+  (value: 'passed', label: 'کامیاب'),
+  (value: 'failed', label: 'ناکام'),
+  (value: 'top', label: 'ممتاز'),
+  (value: 'first3', label: 'لومړي درې'),
+  (value: 'absent', label: 'غیرحاضر'),
+  (value: 'pending', label: 'نمرې يې نیمګړې دي'),
+];
+
+const _sorts = <({String value, String label})>[
+  (value: 'rank', label: 'لوړه نمره'),
+  (value: 'roll', label: 'د حاضرۍ نمبر'),
+  (value: 'name', label: 'د نوم له مخې'),
+];
+
+/// **د پایلو فلټر کرښه — په هره کچه هماغه یوه.**
 ///
-/// د نمرو ثبت او د پایلو کتنه دواړه هماغه پوښتنه لري: «کوم ټولګی،
-/// کوم مضمون؟» نو یوه کرښه دواړو ته — که دوه جلا جوړې شوې وای، یوه
-/// به ژر له بلې سره توپیر پیدا کړ او کارن به ګیج شو.
-///
-/// توپیر يې یوازې دا دی چې د پایلو په حالت کې «ټول» هم شته.
-class ExamFilterBar extends StatefulWidget {
-  final List<Grade> grades;
-  final List<Subject> subjects;
+/// لټون + د ځای فلټر (ټولګی، که پکار وي) + پایله؛ مضمون، د نمرې شرط او
+/// ترتیب په «پرمختللي فلټرونه» کې. کارن يې یو ځل زده کوي او هر ځای يې
+/// پېژني.
+class ResultFilterBar extends StatefulWidget {
   final ResultFilter filter;
   final ValueChanged<ResultFilter> onChanged;
 
-  /// ایا «ټول» اختیار شته؟ د نمرو د ثبت پر مهال نه — یوه نمره یوه
-  /// ټاکلې خانه ته ځي.
-  final bool allowAll;
-
-  /// د ترتیب او پایلې فلټرونه — یوازې د پایلو په پاڼه کې.
-  final bool showSortAndOutcome;
-
+  /// ټولګي — تش = د ټولګي فلټر نه ښکاري (موږ لا د یوه ټولګي دننه یو).
+  final List<({int value, String label})> sections;
+  final List<({int value, String label})> subjects;
   final bool madrasa;
-  final String? countLabel;
-  final List<Widget> trailing;
+  final String defaultSort;
 
-  const ExamFilterBar({
+  /// د یوه مضمون بشپړه نمره — د «۳۰ او پورته» لپاره. `null` = سلنه.
+  final int? fullMark;
+  final String? countLabel;
+  final List<Widget> actions;
+
+  const ResultFilterBar({
     super.key,
-    required this.grades,
-    required this.subjects,
     required this.filter,
     required this.onChanged,
-    this.allowAll = false,
-    this.showSortAndOutcome = false,
+    this.sections = const [],
+    this.subjects = const [],
     this.madrasa = false,
+    this.defaultSort = 'rank',
+    this.fullMark,
     this.countLabel,
-    this.trailing = const [],
+    this.actions = const [],
   });
 
   @override
-  State<ExamFilterBar> createState() => _ExamFilterBarState();
+  State<ResultFilterBar> createState() => _ResultFilterBarState();
 }
 
-class _ExamFilterBarState extends State<ExamFilterBar> {
+class _ResultFilterBarState extends State<ResultFilterBar> {
   late final _search = TextEditingController(text: widget.filter.query);
   bool _open = false;
+
+  @override
+  void didUpdateWidget(ResultFilterBar old) {
+    super.didUpdateWidget(old);
+    // «ټول پاک کړه» له بهره هم راځي.
+    if (widget.filter.query != _search.text) _search.text = widget.filter.query;
+  }
 
   @override
   void dispose() {
@@ -59,128 +78,295 @@ class _ExamFilterBarState extends State<ExamFilterBar> {
     super.dispose();
   }
 
-  void _grade(int? v) {
-    if (v == null && !widget.allowAll) return;
-    widget.onChanged(
-      v == null
-          ? widget.filter.copyWith(
-              allGrades: true,
-              fallbackSubjectId: widget.subjects.firstOrNull?.id,
-            )
-          : widget.filter.copyWith(gradeId: v),
+  @override
+  Widget build(BuildContext context) {
+    final f = widget.filter;
+    final active =
+        (f.sort == widget.defaultSort ? 0 : 1) +
+        (f.mark == null ? 0 : 1) +
+        (widget.subjects.isNotEmpty && f.subjectId != null ? 1 : 0);
+    final sorts = [
+      for (final o in _sorts)
+        if (o.value != widget.defaultSort) o,
+    ];
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        FilterBar(
+          searchController: _search,
+          searchHint: 'د شاګرد نوم یا نمبر…',
+          searchWidth: 240,
+          onSearchChanged: (v) => widget.onChanged(f.copyWith(query: v)),
+          primary: [
+            if (widget.sections.isNotEmpty)
+              QuickFilter<int>(
+                label: widget.madrasa ? 'ټولې درجې' : 'ټول ټولګي',
+                icon: Icons.school_rounded,
+                value: f.sectionId,
+                options: widget.sections,
+                onChanged: (v) => widget.onChanged(
+                  // د بل ټولګي مضمون په نوي ټولګي کې ښايي نه وي.
+                  f.copyWith(sectionId: () => v, subjectId: () => null),
+                ),
+              ),
+            QuickFilter<String>(
+              label: 'ټولې پایلې',
+              icon: Icons.rule_rounded,
+              value: f.outcome == 'all' ? null : f.outcome,
+              options: outcomeOptions,
+              onChanged: (v) =>
+                  widget.onChanged(f.copyWith(outcome: v ?? 'all')),
+            ),
+          ],
+          activeCount: active,
+          open: _open,
+          onToggle: () => setState(() => _open = !_open),
+          countLabel: widget.countLabel,
+          actions: widget.actions,
+        ),
+        FilterSheet(
+          open: _open,
+          activeCount: active,
+          onClear: () => widget.onChanged(
+            ResultFilter(
+              gradeId: f.gradeId,
+              sectionId: f.sectionId,
+              subjectId: widget.subjects.isEmpty ? f.subjectId : null,
+              query: f.query,
+              outcome: f.outcome,
+              sort: widget.defaultSort,
+            ),
+          ),
+          children: [
+            if (widget.subjects.isNotEmpty)
+              FilterField(
+                label: 'مضمون',
+                child: QuickFilter<int>(
+                  label: 'ټول مضامین',
+                  expand: true,
+                  value: f.subjectId,
+                  options: widget.subjects,
+                  onChanged: (v) => widget.onChanged(
+                    f.copyWith(subjectId: () => v, mark: () => null),
+                  ),
+                ),
+              ),
+            MarkTestField(
+              value: f.mark,
+              fullMark: widget.fullMark,
+              onChanged: (t) => widget.onChanged(f.copyWith(mark: () => t)),
+            ),
+            FilterField(
+              label: 'ترتیب',
+              child: QuickFilter<String>(
+                label: _sorts
+                    .firstWhere((o) => o.value == widget.defaultSort)
+                    .label,
+                expand: true,
+                value: f.sort == widget.defaultSort ? null : f.sort,
+                options: sorts,
+                onChanged: (v) => widget.onChanged(
+                  f.copyWith(sort: v ?? widget.defaultSort),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ],
     );
   }
+}
 
-  void _subject(int? v) {
-    if (v == null && !widget.allowAll) return;
-    widget.onChanged(
-      v == null
-          ? widget.filter.copyWith(
-              allSubjects: true,
-              fallbackGradeId: widget.grades.firstOrNull?.id,
-            )
-          : widget.filter.copyWith(subjectId: v),
-    );
+/// **د نمرې شرط** — «۳۰ او پورته»، «۲۰ او ټیټ»، «مساوي»، «له – تر».
+///
+/// لومړی شرط ټاکل کېږي، بیا د شمېرې خانه راځي — تشه خانه چې څوک نه
+/// پوهېږي څه پکې ولیکي، نه ښکاري.
+class MarkTestField extends StatefulWidget {
+  final MarkTest? value;
+  final int? fullMark;
+  final ValueChanged<MarkTest?> onChanged;
+
+  const MarkTestField({
+    super.key,
+    required this.value,
+    required this.onChanged,
+    this.fullMark,
+  });
+
+  @override
+  State<MarkTestField> createState() => _MarkTestFieldState();
+}
+
+class _MarkTestFieldState extends State<MarkTestField> {
+  late MarkOp? _op = widget.value?.op;
+  late final _a = TextEditingController(text: _text(widget.value?.a));
+  late final _b = TextEditingController(
+    text: widget.value?.op == MarkOp.between ? _text(widget.value?.b) : '',
+  );
+
+  static String _text(double? v) =>
+      v == null ? '' : Numerals.toEastern(rawMark(v));
+
+  @override
+  void didUpdateWidget(MarkTestField old) {
+    super.didUpdateWidget(old);
+    if (widget.value == null && old.value != null) {
+      _op = null;
+      _a.clear();
+      _b.clear();
+    }
   }
 
   @override
-  Widget build(BuildContext context) {
-    final s = S.of(context);
-    final p = context.palette;
-    final f = widget.filter;
-    final grade = widget.madrasa ? 'درجه' : s.grade;
-    final active = (f.sort == 'rank' ? 0 : 1) + (f.outcome == 'all' ? 0 : 1);
+  void dispose() {
+    _a.dispose();
+    _b.dispose();
+    super.dispose();
+  }
 
-    return Container(
-      padding: const EdgeInsets.fromLTRB(24, 12, 24, 12),
-      decoration: BoxDecoration(
-        color: p.surface,
-        border: Border(bottom: BorderSide(color: p.line)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+  void _emit() {
+    final a = double.tryParse(Numerals.toLatin(_a.text));
+    final b = double.tryParse(Numerals.toLatin(_b.text));
+    final op = _op;
+    final ready = op != null && a != null && (op != MarkOp.between || b != null);
+    widget.onChanged(ready ? MarkTest(op, a, b ?? 0) : null);
+  }
+
+  Widget _box(TextEditingController c, String hint) => SizedBox(
+    width: 74,
+    child: TextBox(
+      controller: c,
+      hint: hint,
+      number: true,
+      autofocus: c == _a,
+      onChanged: (_) => _emit(),
+    ),
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    final locale = S.of(context).locale;
+    final full = widget.fullMark;
+    return FilterField(
+      label: full == null ? 'اوسط سلنه (٪)' : 'نمره (له ${locale.num(full)})',
+      width: _op == null
+          ? 208
+          : _op == MarkOp.between
+          ? 340
+          : 250,
+      child: Row(
         children: [
-          FilterBar(
-            searchController: _search,
-            searchHint: 'د شاګرد نوم یا نمبر…',
-            searchWidth: 260,
-            onSearchChanged: (v) => widget.onChanged(f.copyWith(query: v)),
-            primary: [
-              QuickFilter<int>(
-                label: widget.allowAll
-                    ? 'ټولې ${widget.madrasa ? 'درجې' : 'ټولګي'}'
-                    : grade,
-                icon: Icons.school_rounded,
-                value: f.gradeId,
-                clearable: widget.allowAll,
-                options: [
-                  for (final g in widget.grades) (value: g.id, label: g.name),
-                ],
-                onChanged: _grade,
-              ),
-              QuickFilter<int>(
-                label: widget.allowAll ? 'ټول مضامین' : 'مضمون',
-                icon: Icons.menu_book_rounded,
-                value: f.subjectId,
-                clearable: widget.allowAll,
-                options: [
-                  for (final x in widget.subjects) (value: x.id, label: x.name),
-                ],
-                onChanged: _subject,
-              ),
-            ],
-            activeCount: active,
-            open: _open,
-            onToggle: widget.showSortAndOutcome
-                ? () => setState(() => _open = !_open)
-                : null,
-            countLabel: widget.countLabel,
-            actions: widget.trailing,
-          ),
-          if (widget.showSortAndOutcome)
-            FilterSheet(
-              open: _open,
-              activeCount: active,
-              onClear: () =>
-                  widget.onChanged(f.copyWith(sort: 'rank', outcome: 'all')),
-              children: [
-                FilterField(
-                  label: 'پایله',
-                  child: QuickFilter<String>(
-                    label: s.all,
-                    expand: true,
-                    value: f.outcome == 'all' ? null : f.outcome,
-                    options: [
-                      (value: 'passed', label: s.passed),
-                      (value: 'failed', label: s.failed),
-                      (value: 'absent', label: s.absent),
-                      (value: 'pending', label: 'نیمګړې نمرې'),
-                    ],
-                    onChanged: (v) =>
-                        widget.onChanged(f.copyWith(outcome: v ?? 'all')),
-                  ),
-                ),
-                FilterField(
-                  label: 'ترتیب',
-                  child: QuickFilter<String>(
-                    label: s.sortByMarks,
-                    expand: true,
-                    value: f.sort == 'rank' ? null : f.sort,
-                    options: [
-                      (value: 'name', label: s.sortByName),
-                      (value: 'roll', label: 'د حاضرۍ نمبر'),
-                    ],
-                    onChanged: (v) =>
-                        widget.onChanged(f.copyWith(sort: v ?? 'rank')),
-                  ),
-                ),
+          Expanded(
+            child: QuickFilter<MarkOp>(
+              label: 'هره نمره',
+              expand: true,
+              value: _op,
+              options: const [
+                (value: MarkOp.atLeast, label: 'دومره او پورته'),
+                (value: MarkOp.atMost, label: 'دومره او ټیټ'),
+                (value: MarkOp.equal, label: 'مساوي له'),
+                (value: MarkOp.between, label: 'له … تر …'),
               ],
+              onChanged: (v) {
+                setState(() => _op = v);
+                _emit();
+              },
             ),
+          ),
+          if (_op != null) ...[
+            const SizedBox(width: 8),
+            _box(_a, locale.num(full == null ? 50 : full ~/ 2)),
+          ],
+          if (_op == MarkOp.between) ...[
+            const SizedBox(width: 8),
+            _box(_b, locale.num(full ?? 100)),
+          ],
         ],
       ),
     );
   }
 }
+
+/// **د شمېرو کرښه چې فلټر هم ده**: پر «ناکام ۵» کېکاږه ← یوازې هغه پنځه.
+class OutcomeTiles extends StatelessWidget {
+  final ExamStats stats;
+  final String outcome;
+  final ValueChanged<String> onPick;
+
+  /// اوسط په نمرو («۲۸٫۵ له ۴۰») — د مضمون په کچه؛ که نه، سلنه.
+  final int? fullMark;
+
+  const OutcomeTiles({
+    super.key,
+    required this.stats,
+    required this.outcome,
+    required this.onPick,
+    this.fullMark,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final l = S.of(context).locale;
+    Widget tile(String key, IconData icon, Color color, int n, String label) =>
+        StatTile(
+          icon: icon,
+          color: color,
+          value: l.num(n),
+          label: label,
+          selected: outcome == key && key != 'all',
+          onTap: () => onPick(outcome == key ? 'all' : key),
+        );
+    final full = fullMark;
+    return StatRow(
+      children: [
+        tile(
+          'all',
+          Icons.groups_rounded,
+          AppColors.modExams,
+          stats.total,
+          'ټول شاګردان',
+        ),
+        tile(
+          'passed',
+          Icons.check_circle_rounded,
+          AppColors.success,
+          stats.passed,
+          'کامیاب',
+        ),
+        tile(
+          'failed',
+          Icons.cancel_rounded,
+          AppColors.danger,
+          stats.failed,
+          'ناکام',
+        ),
+        tile('top', Icons.emoji_events_rounded, gold, stats.top, 'ممتاز'),
+        tile(
+          'pending',
+          Icons.hourglass_bottom_rounded,
+          AppColors.warning,
+          stats.pending,
+          'نمرې نیمګړې',
+        ),
+        StatTile(
+          icon: Icons.donut_large_rounded,
+          color: AppColors.modReports,
+          value: !stats.hasMarks
+              ? '—'
+              : full == null
+              ? '${l.num(stats.average.round())}٪'
+              : l.num(rawMark(_one(stats.average * full / 100))),
+          label: full == null ? 'اوسط' : 'اوسط له ${l.num(full)}',
+        ),
+      ],
+    );
+  }
+
+  static double _one(double v) => (v * 10).round() / 10;
+}
+
+const gold = Color(0xFFD4A017);
 
 /// د اکسپورټ تڼۍ — چاپ، کارنامې، او CSV.
 ///
@@ -252,6 +438,115 @@ class ExportButton extends StatelessWidget {
   }
 }
 
+/// د درجې نښه — لومړي درې سره زر، سپین زر، مس؛ نور خړ.
+class RankBadge extends StatelessWidget {
+  final int rank;
+  final double size;
+  const RankBadge(this.rank, {super.key, this.size = 28});
+
+  static const _medals = [gold, Color(0xFF8E95AB), Color(0xFFB87333)];
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    if (rank == 0) {
+      return SizedBox(
+        width: size,
+        child: Text(
+          '—',
+          textAlign: TextAlign.center,
+          style: TextStyle(color: p.faint),
+        ),
+      );
+    }
+    final medal = rank <= 3 ? _medals[rank - 1] : null;
+    return Container(
+      width: size,
+      height: size,
+      alignment: Alignment.center,
+      decoration: medal == null
+          ? null
+          : BoxDecoration(
+              color: medal.withValues(alpha: 0.15),
+              shape: BoxShape.circle,
+              border: Border.all(color: medal.withValues(alpha: 0.45)),
+            ),
+      child: Text(
+        S.of(context).locale.num(rank),
+        style: AppTheme.tabular(
+          TextStyle(
+            fontSize: size * 0.43,
+            fontWeight: FontWeight.w800,
+            color: medal ?? p.muted,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// د نمرو د ثبت پرمختګ — یوه نرۍ کرښه له شمېرو سره.
+class MarkProgress extends StatelessWidget {
+  final int marked;
+  final int expected;
+  const MarkProgress({super.key, required this.marked, required this.expected});
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    final l = S.of(context).locale;
+    final done = expected > 0 && marked >= expected;
+    final v = expected == 0 ? 0.0 : (marked / expected).clamp(0.0, 1.0);
+    final color = done
+        ? AppColors.success
+        : marked == 0
+        ? p.faint
+        : AppColors.warning;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                done
+                    ? 'ټولې نمرې ثبت شوې'
+                    : marked == 0
+                    ? 'نمرې لا نه دي پیل شوې'
+                    : '${l.num(marked)} له ${l.num(expected)} نمرو ثبت شوې',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontSize: 12, color: p.muted),
+              ),
+            ),
+            Text(
+              '${l.num((v * 100).floor())}٪',
+              style: AppTheme.tabular(
+                TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                  color: color,
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 7),
+        ClipRRect(
+          borderRadius: BorderRadius.circular(3),
+          child: LinearProgressIndicator(
+            value: v,
+            minHeight: 5,
+            backgroundColor: p.surfaceAlt,
+            valueColor: AlwaysStoppedAnimation(color),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 /// د نمرې رنګ — د سلنې له مخې. یو ځای، چې ټولې پاڼې يې یو شان وښيي.
 Color markColor(double percent) {
   if (percent >= 80) return AppColors.success;
@@ -261,13 +556,10 @@ Color markColor(double percent) {
 }
 
 /// «۴۵ / ۱۰۰» — د ختیځو شمېرو سره.
-String markText(double? obtained, int full, AppLocale locale) {
-  if (obtained == null) return '—';
-  final v = obtained == obtained.roundToDouble()
-      ? obtained.round().toString()
-      : obtained.toStringAsFixed(1);
-  return '${locale.num(v)} / ${locale.num(full)}';
-}
+String markText(double? obtained, int full, AppLocale locale) =>
+    obtained == null
+    ? '—'
+    : '${locale.num(rawMark(obtained))} / ${locale.num(full)}';
 
 /// د پایلې نوم — په لیست، پروفایل، CSV او کارنامه کې یو شان.
 String outcomeLabel(ExamOutcome o) => switch (o) {
@@ -285,5 +577,7 @@ Color outcomeColor(ExamOutcome o) => switch (o) {
 };
 
 /// د CSV او چاپ لپاره خامه نمره — «36» نه «36.0»؛ «36.5» هماغسې.
-String rawMark(double v) =>
-    v == v.roundToDouble() ? '${v.round()}' : v.toStringAsFixed(1);
+String rawMark(double v) {
+  final r = (v * 10).round() / 10;
+  return r == r.roundToDouble() ? '${r.round()}' : r.toStringAsFixed(1);
+}

@@ -365,7 +365,7 @@ class _StudentStoryState extends State<StudentStory>
                 TextButton.icon(
                   onPressed: () => printReportCards(
                     exams: ExamRepository(widget.db),
-                    exam: x.exam,
+                    examIds: [x.exam.id],
                     studentIds: [widget.studentId],
                   ),
                   icon: const Icon(Icons.print_rounded, size: 16),
@@ -385,7 +385,7 @@ class _StudentStoryState extends State<StudentStory>
                             '${l.num(x.result.enteredFull)}',
                       ),
                       _fact('فیصدي', '${l.num(x.result.percent.round())}٪'),
-                      _fact('درجه', x.result.band.label),
+                      _fact('ارزونه', x.result.band.label),
                       _fact(
                         'په ټولګي کې',
                         '${l.num(x.result.rank)}م له ${l.num(x.result.outOf)}',

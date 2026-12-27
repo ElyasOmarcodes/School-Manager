@@ -50,13 +50,9 @@ import '../leave/leave_page.dart';
 import '../students/enroll_page.dart';
 import '../students/student_profile_page.dart';
 import '../subjects/subjects_page.dart';
-import '../exams/combined_results_page.dart';
-import '../exams/exam_list_page.dart';
 import '../exams/exam_settings_page.dart';
-import '../exams/mark_entry_page.dart';
+import '../exams/exams_page.dart';
 import '../exams/question_papers_page.dart';
-import '../exams/results_page.dart';
-import '../exams/top_students_page.dart';
 import '../fees/fees_page.dart';
 import '../id_cards/card_designer_page.dart';
 import '../id_cards/cards_page.dart';
@@ -220,11 +216,9 @@ class _AppShellState extends State<AppShell> with LiveReload<AppShell> {
   /// کوم استاد پرانیستل شوی — `null` یعنې لیست ښکاري.
   int? _openTeacherId;
 
-  /// کومه ازموینه پرانیستل شوې، او کومه کتنه يې ښکاري.
-  Exam? _openExam;
-
-  /// `marks` | `results` | `top` | `combined`
-  String _examView = 'marks';
+  /// د سایډبار هر کېکاږنه — هغه پاڼې چې خپل دننني ګامونه لري
+  /// (ازموینې) ورسره بېرته پیل ته راځي.
+  int _visit = 0;
 
   /// **د شالید حاضري.** د ناستو کړکۍ ګوري او د پورتنۍ کرښې نښه
   /// خبروي — نو مدیر که د فیس پاڼه هم پرانیستې وي، پوهېږي چې د
@@ -402,8 +396,7 @@ class _AppShellState extends State<AppShell> with LiveReload<AppShell> {
       _designing = false;
       _designTemplate = null;
       _openSession = null;
-      _openExam = null;
-      _examView = 'marks';
+      _visit++;
     });
   }
 
@@ -918,78 +911,29 @@ class _AppShellState extends State<AppShell> with LiveReload<AppShell> {
     // ── ازموینې ─────────────────────────────────────────
     final examRepo = widget.examRepo;
     if (_route.startsWith('/exams') && examRepo != null && academic != null) {
-      if (_route == '/exams/settings' || _route == '/exams/new') {
+      if (_route == '/exams/settings') {
         return ExamSettingsPage(
-          key: ValueKey(_route),
           exams: examRepo,
-          academic: academic,
-          startWithNew: _route == '/exams/new',
           canEdit: widget.session.permissions.can('exams', Perm.edit),
         );
       }
-
-      // د یوې ازموینې دننه — نمرې، پایلې، ممتازین.
-      final open = _openExam;
-      if (open != null) {
-        return switch (_examView) {
-          'results' => ResultsPage(
-            exam: open,
-            exams: examRepo,
-            academic: academic,
-            onBack: () => setState(() => _openExam = null),
-            onTopStudents: () => setState(() => _examView = 'top'),
-            onExport: _saveCsv,
-            onPrint: _print,
-          ),
-          'top' => TopStudentsPage(
-            exam: open,
-            exams: examRepo,
-            academic: academic,
-            onBack: () => setState(() => _examView = 'results'),
-            onExport: _saveCsv,
-            onPrint: _print,
-          ),
-          _ => MarkEntryPage(
-            exam: open,
-            exams: examRepo,
-            academic: academic,
-            session: widget.session,
-            onBack: () => setState(() => _openExam = null),
-            onExport: _saveCsv,
-            onPrint: _print,
-          ),
-        };
-      }
-
-      if (_examView == 'combined') {
-        return CombinedResultsPage(
-          exams: examRepo,
-          academic: academic,
-          onBack: () => setState(() => _examView = 'marks'),
-          onExport: _saveCsv,
-          onPrint: _print,
-        );
-      }
-
-      return ExamListPage(
+      return ExamsPage(
+        // پر «ازموینې» بیا کېکاږنه ← بېرته کوره پاڼې ته.
+        key: ValueKey('$_route#$_visit'),
         exams: examRepo,
         academic: academic,
-        onEnterMarks: (e) => setState(() {
-          _openExam = e;
-          _examView = 'marks';
-        }),
-        onResults: (e) => setState(() {
-          _openExam = e;
-          _examView = 'results';
-        }),
-        onTopStudents: (e) => setState(() {
-          _openExam = e;
-          _examView = 'top';
-        }),
-        onCombined: () => setState(() => _examView = 'combined'),
-        onSettings: widget.session.permissions.can('exams', Perm.create)
-            ? () => _go('/exams/new')
+        session: widget.session,
+        startWithNew: _route == '/exams/new',
+        results: _route == '/exams/results',
+        onExport: _saveCsv,
+        onPrint: _print,
+        onScheme: widget.session.permissions.can('exams', Perm.edit)
+            ? () => _go('/exams/settings')
             : null,
+        onOpenStudent: (id) {
+          _go('/students');
+          setState(() => _openStudentId = id);
+        },
       );
     }
     if (_route == '/staff' && widget.staffRepo != null) {

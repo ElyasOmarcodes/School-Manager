@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:school_manager/core/l10n/strings.dart';
 import 'package:school_manager/core/utils/calendars.dart';
 import 'package:school_manager/data/db/database.dart';
+import 'package:school_manager/data/repositories/exam_repository.dart';
 import 'package:school_manager/data/repositories/academic_repository.dart';
 import 'package:school_manager/data/repositories/actor.dart';
 import 'package:school_manager/data/repositories/cash_repository.dart';
@@ -901,7 +902,7 @@ void main() {
   });
 
   // ═══════════════════════════════════════════════════════
-  group('لېږد ۱۱ → ۱۲', () {
+  group('لېږد ۱۱ → ۱۳', () {
     test('زوړ ډیټابیس پرانیستل کېږي، ډیټا روغه پاتې کېږي', () async {
       final dir = Directory.systemTemp.createTempSync('mig');
       final file = '${dir.path}/old.db';
@@ -914,6 +915,23 @@ void main() {
         fromLevel: 1,
         toLevel: 1,
       );
+      // زاړه پروګرام هرې ازموینې ته وزن ۱۰۰ ورکاوه.
+      final yearId = (await fresh.select(fresh.academicYears).getSingle()).id;
+      for (final (type, weight) in const [
+        ('midterm', 100),
+        ('final', 100),
+        ('monthly', 100),
+        ('midterm', 25), // مدیر پخپله ټاکلی و — نه لمسېږي
+      ]) {
+        await ExamRepository(fresh).create(
+          name: '$type-$weight',
+          examType: type,
+          academicYearId: yearId,
+          weightPercent: weight,
+          startsOn: DateTime(2026, 5, 1),
+          endsOn: DateTime(2026, 5, 3),
+        );
+      }
       await fresh.close();
 
       // بېرته نسخې ۱۱ ته: نوي جدولونه او ستنې لرې کوو.
@@ -928,6 +946,7 @@ void main() {
         r.execute('DROP TABLE $t');
       }
       r.execute('ALTER TABLE schools DROP COLUMN disabled_modules');
+      r.execute('ALTER TABLE schools DROP COLUMN exam_scheme_json');
       r.execute('ALTER TABLE academic_years DROP COLUMN closed_at');
       r.execute('ALTER TABLE enrollments DROP COLUMN outcome');
       r.execute('PRAGMA user_version = 11');
@@ -942,7 +961,16 @@ void main() {
       final v = await up
           .customSelect('PRAGMA user_version', variables: const <Variable>[])
           .getSingle();
-      expect(v.data.values.first, 12);
+      expect(v.data.values.first, 13);
+      // د کال په ۱۰۰ کې ونډه: څلورنیم‌میاشتنۍ ۴۰، کلنۍ ۶۰، میاشتنۍ نه.
+      expect(
+        {
+          for (final e in await up.select(up.exams).get())
+            e.name: e.weightPercent,
+        },
+        {'midterm-100': 40, 'final-100': 60, 'monthly-100': 0, 'midterm-25': 25},
+      );
+      expect((await ExamRepository(up).scheme()).yearTotal, 100);
       // بیک‌اپ کاپي.
       final snap = await YearRepository(up).snapshot(file, '1405');
       expect(DatabaseFile.isValidSqlite(snap!), isTrue);

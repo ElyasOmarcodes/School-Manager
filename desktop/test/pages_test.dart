@@ -119,20 +119,52 @@ void main() {
     });
   }
   // ── ازموینې ──────────────────────────────────────────────
-  Future<void> exam(WidgetTester t, String button) async {
+  /// ازموینې › ازموینه › ټولګی › مضمون.
+  Future<void> into(WidgetTester t, List<String> path) async {
     await t.rest(4);
-    await t.hit(find.text(button));
-    await t.rest(6);
+    for (final x in path) {
+      await t.hit(find.text(x));
+    }
   }
+  const mid = 'څلورنیم‌میاشتنۍ';
 
   act('p36-exams', '/exams', (t) => t.rest());
-  act('p37-marks', '/exams', (t) => exam(t, 'د نمرو ثبت'));
-  act('p38-results', '/exams', (t) => exam(t, 'پایلې'));
-  act('p39-combined', '/exams', (t) => exam(t, 'راټولې پایلې'));
-  act('p40-top', '/exams', (t) async {
-    await t.rest(4);
-    await t.hit(find.byIcon(Icons.emoji_events_rounded));
-    await t.rest(4);
+  act('p37-exam', '/exams', (t) => into(t, [mid]));
+  act('p37b-exam-running', '/exams', (t) => into(t, ['کلنۍ']));
+  act('p38-exam-class', '/exams', (t) => into(t, ['کلنۍ', 'ابتدائیه — ب']));
+  act('p39-exam-marks', '/exams', (t) async {
+    await into(t, [mid, 'ابتدائیه — ب', 'وګوره']);
+  });
+  act('p39b-exam-failed', '/exams', (t) => into(t, [mid, 'ناکام']));
+  act('p39c-exam-class-results', '/exams', (t) async {
+    await into(t, [mid, 'ابتدائیه — ب', 'د شاګردانو پایلې']);
+  });
+  act('p40-results-year', '/exams/results', (t) => t.rest());
+  act('p40b-results-one', '/exams/results', (t) async {
+    await t.rest();
+    await t.hit(find.widgetWithText(FilterChip, 'کلنۍ ازموینه ۱۴۰۵'));
+  });
+  act('p40c-results-leaders', '/exams/results', (t) async {
+    await t.rest();
+    await t.hit(find.textContaining('لومړي نمرې'));
+  });
+  act('p40d-results-filters', '/exams/results', (t) async {
+    await t.rest();
+    await t.hit(find.text('پرمختللي فلټرونه'));
+  });
+  act('p40e-student-result', '/exams/results', (t) async {
+    await t.rest();
+    await t.hit(find.textContaining('ولد '));
+  });
+  act('p40f-exam-new', '/exams/new', (t) => t.rest());
+  act('p40g-exam-new-kind', '/exams/new', (t) async {
+    await t.rest();
+    await t.hit(
+      find.descendant(
+        of: find.byType(AppDialog),
+        matching: find.text('میاشتنۍ'),
+      ),
+    );
   });
   act('p41-students', '/students', (t) => t.rest());
   act('p42-teachers', '/teachers', (t) => t.rest());

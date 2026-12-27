@@ -6,7 +6,6 @@ import 'package:printing/printing.dart';
 
 import '../../core/utils/calendars.dart';
 import '../../core/utils/pdf_kit.dart';
-import '../../data/db/database.dart';
 import '../../data/repositories/exam_repository.dart';
 
 /// د شاګرد کارنامه — چاپي بڼه.
@@ -14,17 +13,25 @@ import '../../data/repositories/exam_repository.dart';
 /// **ولې هر شاګرد یوه بشپړه پاڼه؟** ځکه چې کارنامه کور ته ځي او د
 /// پلار په لاس کې پاتې کېږي. که دوه په یوه پاڼه وای، هغه به يې
 /// پرې کولو ته اړ و — او د یوه بل کور د ماشوم نمرې به يې لیدلې.
+///
+/// څو ازموینې (څلورنیم‌میاشتنۍ + کلنۍ) = **د کال کارنامه**: د هرې ازموینې
+/// ستنه، بیا مجموعه له ۱۰۰.
 Future<void> printReportCards({
   required ExamRepository exams,
-  required Exam exam,
+  required List<int> examIds,
   required List<int> studentIds,
 }) async {
+  final cards = await exams.reportCards(
+    examIds: examIds,
+    studentIds: studentIds,
+  );
+  if (cards.isEmpty) return;
+  final yearId = cards.first.exams.first.academicYearId;
   final year = await (exams.db.select(
     exams.db.academicYears,
-  )..where((y) => y.id.equals(exam.academicYearId))).getSingleOrNull();
+  )..where((y) => y.id.equals(yearId))).getSingleOrNull();
   final bytes = await buildReportCards(
-    cards: await exams.reportCards(examId: exam.id, studentIds: studentIds),
-    exam: exam,
+    cards: cards,
     head: await Letterhead.of(exams.db),
     yearLabel: year?.label ?? '',
   );
@@ -33,7 +40,6 @@ Future<void> printReportCards({
 
 Future<Uint8List> buildReportCards({
   required List<ReportCard> cards,
-  required Exam exam,
   required Letterhead head,
   required String yearLabel,
 }) async {
@@ -44,7 +50,7 @@ Future<Uint8List> buildReportCards({
         pageFormat: PdfPageFormat.a4,
         margin: const pw.EdgeInsets.all(14 * PdfPageFormat.mm),
         textDirection: pw.TextDirection.rtl,
-        build: (_) => _card(c, exam: exam, head: head, yearLabel: yearLabel),
+        build: (_) => _card(c, head: head, yearLabel: yearLabel),
       ),
     );
   }
@@ -60,11 +66,12 @@ const PdfColor _bad = PdfColor.fromInt(0xFFF43F5E);
 
 pw.Widget _card(
   ReportCard card, {
-  required Exam exam,
   required Letterhead head,
   required String yearLabel,
 }) {
   final r = card.result;
+  final exams = card.exams;
+  final multi = exams.length > 1;
   // نیمګړې پایله نه شنه ده او نه سره — د مور/پلار لاس ته یوه پاڼه چې
   // «ناکام» پرې لیکلي وي، پداسې حال کې چې نمرې لا نه دي ثبت، ظلم دی.
   final tone = !r.isComplete
@@ -95,7 +102,9 @@ pw.Widget _card(
           mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
           children: [
             pw.Text(
-              'د زده‌کړې کارنامه — ${exam.name}',
+              multi
+                  ? 'د کال کارنامه — ${exams.map((e) => e.name).join(' + ')}'
+                  : 'د زده‌کړې کارنامه — ${exams.first.name}',
               style: const pw.TextStyle(
                 fontSize: 13,
                 fontWeight: pw.FontWeight.bold,
@@ -103,7 +112,7 @@ pw.Widget _card(
               ),
             ),
             pw.Text(
-              'درسي کال ${pdfNum(yearLabel)}  ·  ${pdfNum(calendarDate(exam.endsOn))}',
+              'درسي کال ${pdfNum(yearLabel)}  ·  ${pdfNum(calendarDate(exams.last.endsOn))}',
               style: const pw.TextStyle(fontSize: 10, color: _muted),
             ),
           ],
@@ -131,23 +140,28 @@ pw.Widget _card(
       // ── د مضمونونو جدول ────────────────────────────────
       pdfRtlTable(
         border: pw.TableBorder.all(color: _line, width: 0.6),
-        widths: const {
-          0: pw.FlexColumnWidth(3),
-          1: pw.FlexColumnWidth(1.2),
-          2: pw.FlexColumnWidth(1.2),
-          3: pw.FlexColumnWidth(1.2),
-          4: pw.FlexColumnWidth(1.4),
+        widths: {
+          0: const pw.FlexColumnWidth(2.6),
+          for (var i = 1; i <= (multi ? exams.length + 2 : 4); i++)
+            i: const pw.FlexColumnWidth(1.3),
         },
         rows: [
           pw.TableRow(
             decoration: const pw.BoxDecoration(
               color: PdfColor.fromInt(0xFFF1F3F9),
             ),
+            verticalAlignment: pw.TableCellVerticalAlignment.middle,
             children: [
               _th('مضمون'),
-              _th('بشپړه'),
-              _th('لاسته راغلې'),
-              _th('سلنه'),
+              if (multi) ...[
+                for (var i = 0; i < exams.length; i++)
+                  _th(_partHead(card, i)),
+                _th('مجموعه\n(له ${pdfNum(r.subjects.first.fullMark)})'),
+              ] else ...[
+                _th('بشپړه'),
+                _th('لاسته راغلې'),
+                _th('سلنه'),
+              ],
               _th('پایله'),
             ],
           ),
@@ -160,22 +174,28 @@ pw.Widget _card(
                   align: pw.TextAlign.right,
                   bold: true,
                 ),
-                _td(pad: pad, pdfNum(s.fullMark)),
-                _td(
-                  pad: pad,
-                  s.isAbsent
-                      ? 'غیرحاضر'
-                      : s.obtained == null
-                      ? '—'
-                      : _fmt(s.obtained!),
-                  color: s.isAbsent ? _bad : _ink,
-                ),
-                _td(
-                  pad: pad,
-                  s.isAbsent || s.obtained == null
-                      ? '—'
-                      : '${pdfNum(s.percent.round())}٪',
-                ),
+                if (multi) ...[
+                  for (final q in s.parts)
+                    _td(
+                      pad: pad,
+                      q == null ? '' : _mark(q),
+                      color: q?.isAbsent ?? false ? _bad : _ink,
+                    ),
+                  _td(pad: pad, _mark(s), bold: true),
+                ] else ...[
+                  _td(pad: pad, pdfNum(s.fullMark)),
+                  _td(
+                    pad: pad,
+                    _mark(s),
+                    color: s.isAbsent ? _bad : _ink,
+                  ),
+                  _td(
+                    pad: pad,
+                    s.isAbsent || s.obtained == null
+                        ? '—'
+                        : '${pdfNum(s.percent.round())}٪',
+                  ),
+                ],
                 _td(
                   pad: pad,
                   !s.isEntered
@@ -204,7 +224,7 @@ pw.Widget _card(
             '${_fmt(r.obtainedTotal)} له ${pdfNum(r.enteredFull)}',
           ),
           _summary('سلنه', '${pdfNum(r.percent.round())}٪'),
-          _summary('درجه', r.hasMarks ? r.band.label : '—'),
+          _summary('ارزونه', r.hasMarks ? r.band.label : '—'),
           _summary(
             'مقام',
             r.rank == 0 ? '—' : '${pdfNum(r.rank)}م له ${pdfNum(r.outOf)}',
@@ -283,6 +303,21 @@ pw.Widget _card(
     ],
   );
 }
+
+/// «څلورنیم‌میاشتنۍ ازموینه (له ۴۰)».
+String _partHead(ReportCard card, int i) {
+  final full = card.result.subjects
+      .map((s) => s.parts[i]?.fullMark)
+      .nonNulls
+      .firstOrNull;
+  return '${card.exams[i].name}${full == null ? '' : '\n(له ${pdfNum(full)})'}';
+}
+
+String _mark(SubjectResult s) => s.isAbsent
+    ? 'غیرحاضر'
+    : s.obtained == null
+    ? '—'
+    : _fmt(s.obtained!);
 
 pw.Widget _field(String label, String value) => pw.Expanded(
   child: pw.Column(

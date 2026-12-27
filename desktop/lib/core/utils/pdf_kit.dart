@@ -89,7 +89,12 @@ List<double> _widest(
   List<List<String>> rows, {
   int sample = 120,
 }) {
-  final out = [for (final c in columns) c.length.toDouble()];
+  // اوږد سرلیک پر لنډو شمېرو («د اول او دوهم صنف حساب» ← ۳۹) په درېیو
+  // کرښو راټولېدی شي — که نه، د شپږو مضامینو لیست به A3 غوښته.
+  final out = [
+    for (final c in columns)
+      math.min(c.length.toDouble(), (c.length / 3).ceilToDouble() + 3),
+  ];
   for (final row in rows.take(sample)) {
     for (var c = 0; c < out.length && c < row.length; c++) {
       // اوږد متن راټولېږي، نو ټوله اوږدوالی نه شمېرو — یوازې

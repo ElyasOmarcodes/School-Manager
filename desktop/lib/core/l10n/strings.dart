@@ -204,8 +204,8 @@ class S {
     'New leave',
   );
 
-  String get examSettings =>
-      _pick('د ازموینو تنظیمات', 'تنظیمات امتحانات', 'Exam settings');
+  String get examScheme =>
+      _pick('د نمرو طرحه', 'طرح نمرات', 'Marking scheme');
   String get questionPapers => _pick(
     'د سوالیه پاڼې جوړول',
     'ایجاد ورقه سوالات',
@@ -222,9 +222,6 @@ class S {
   String get marks => _pick('نمرې', 'نمرات', 'Marks');
   String get enterMarks => _pick('د نمرو ثبت', 'ثبت نمرات', 'Enter marks');
   String get results => _pick('پایلې', 'نتایج', 'Results');
-  String get topStudents => _pick('ممتاز شاګردان', 'ممتازین', 'Top students');
-  String get combinedResults =>
-      _pick('راټولې پایلې', 'نتایج مجموعی', 'Combined results');
   String get passed => _pick('کامیاب', 'کامیاب', 'Passed');
   String get failed => _pick('ناکام', 'ناکام', 'Failed');
   String get sortByMarks => _pick('د نمرو له مخې', 'بر اساس نمره', 'By marks');

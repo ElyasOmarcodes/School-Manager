@@ -140,7 +140,8 @@ String _lblHolidays(S s) => 'کلیز او رخصتۍ';
 String _lblLeaveList(S s) => s.leaveRequests;
 String _lblNewLeave(S s) => s.newLeave;
 String _lblExamList(S s) => s.exams;
-String _lblExamSettings(S s) => s.examSettings;
+String _lblExamResults(S s) => s.results;
+String _lblExamSettings(S s) => s.examScheme;
 String _lblQuestionPapers(S s) => s.questionPapers;
 String _lblTimetableGrid(S s) => s.timetable;
 String _lblSubstitutes(S s) => 'عوضي استاد';
@@ -333,7 +334,13 @@ List<NavGroup> buildNav() => [
           route: '/exams',
           icon: Icons.assignment_turned_in_rounded,
           label: _lblExamList,
-          hint: 'نمرې ولیکئ، پایلې وګورئ او کارنامې چاپ کړئ',
+          hint: 'ازموینه ‹ ټولګی ‹ مضمون ‹ د شاګردانو نمرې',
+        ),
+        NavSubItem(
+          route: '/exams/results',
+          icon: Icons.leaderboard_rounded,
+          label: _lblExamResults,
+          hint: 'یوه ازموینه یا څو یوځای: مقام، کامیاب، ناکام، ممتاز',
         ),
         NavSubItem(
           route: '/exams/papers',
@@ -346,7 +353,7 @@ List<NavGroup> buildNav() => [
           route: '/exams/settings',
           icon: Icons.tune_rounded,
           label: _lblExamSettings,
-          hint: 'نوې ازموینه، مضامین او د پاس نمرې',
+          hint: 'څلورنیم‌میاشتنۍ ۴۰، کلنۍ ۶۰، د بریا حد',
         ),
       ],
     ),

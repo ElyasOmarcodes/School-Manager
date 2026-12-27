@@ -38,6 +38,11 @@ Future<Uint8List> buildReportPdf({
           ? AppLocale.ps.grouped(int.parse(v))
           : e(v),
   ];
+  // لومړۍ ستنه معمولاً نوم دی — ورته لږ ډېر ځای. خو که شمېره وي (مقام،
+  // د حاضرۍ نمبر)، لږ ځای او منځ ته.
+  final named = table.rows.any(
+    (r) => r.isNotEmpty && r.first.length > 6,
+  );
   return buildPdfDocument(
     schoolName: schoolName,
     title: table.title,
@@ -52,9 +57,10 @@ Future<Uint8List> buildReportPdf({
         totals: table.totals.isEmpty
             ? null
             : show(table.totals),
-        // لومړۍ ستنه معمولاً نوم دی — ورته لږ ډېر ځای.
-        weights: const {0: 1.6},
-        numericColumns: [for (var i = 1; i < table.columns.length; i++) i],
+        weights: named ? const {0: 1.6} : null,
+        numericColumns: [
+          for (var i = named ? 1 : 0; i < table.columns.length; i++) i,
+        ],
       ),
     ],
   );

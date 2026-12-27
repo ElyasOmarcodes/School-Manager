@@ -110,7 +110,8 @@ class Exams extends Table {
   IntColumn get id => integer().autoIncrement()();
   TextColumn get name => text()();
 
-  /// `monthly` | `midterm` | `final` | `quiz`
+  /// د `ExamScheme` د یوه ډول کلی: `midterm` | `final` | `monthly` |
+  /// `quiz`، یا هغه ډول چې اداره يې پخپله زیات کړی (`c1`…).
   TextColumn get examType => text().withDefault(const Constant('midterm'))();
 
   IntColumn get academicYearId => integer().references(AcademicYears, #id)();
@@ -122,13 +123,10 @@ class Exams extends Table {
   /// د تېروتنې لار ده.
   IntColumn get term => integer().withDefault(const Constant(1))();
 
-  /// **دا ازموینه د کال په ۱۰۰ نمرو کې څومره برخه لري؟**
+  /// **دا ازموینه د کال په ۱۰۰ نمرو کې څو نمرې لري؟**
   ///
-  /// په ډېرو ښوونځیو کې څلورنیم‌میاشتنۍ ازموینه ۴۰ او کلنۍ ۶۰ نمرې
-  /// وړي — مجموعه ۱۰۰. که دا ستنه نه وای، د دواړو راټولول به یوازې
-  /// د لاس په حساب ممکن و، او هر ښوونځی به يې بېل کاوه.
-  ///
-  /// تلواله ۱۰۰ ده، یعنې «دا ازموینه پخپله بشپړه ده».
+  /// څلورنیم‌میاشتنۍ ۴۰ او کلنۍ ۶۰ — مجموعه ۱۰۰. `۰` یعنې «د کال په
+  /// نمره کې نه شمېرل کېږي» (میاشتنۍ او غیر رسمي ازموینې).
   IntColumn get weightPercent => integer().withDefault(const Constant(100))();
 
   DateTimeColumn get startsOn => dateTime()();

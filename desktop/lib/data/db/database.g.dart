@@ -280,6 +280,17 @@ class $SchoolsTable extends Schools with TableInfo<$SchoolsTable, School> {
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _examSchemeJsonMeta = const VerificationMeta(
+    'examSchemeJson',
+  );
+  @override
+  late final GeneratedColumn<String> examSchemeJson = GeneratedColumn<String>(
+    'exam_scheme_json',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _createdAtMeta = const VerificationMeta(
     'createdAt',
   );
@@ -318,6 +329,7 @@ class $SchoolsTable extends Schools with TableInfo<$SchoolsTable, School> {
     periodMinutesCsv,
     timetableColorBy,
     disabledModules,
+    examSchemeJson,
     createdAt,
   ];
   @override
@@ -517,6 +529,15 @@ class $SchoolsTable extends Schools with TableInfo<$SchoolsTable, School> {
         ),
       );
     }
+    if (data.containsKey('exam_scheme_json')) {
+      context.handle(
+        _examSchemeJsonMeta,
+        examSchemeJson.isAcceptableOrUnknown(
+          data['exam_scheme_json']!,
+          _examSchemeJsonMeta,
+        ),
+      );
+    }
     if (data.containsKey('created_at')) {
       context.handle(
         _createdAtMeta,
@@ -628,6 +649,10 @@ class $SchoolsTable extends Schools with TableInfo<$SchoolsTable, School> {
         DriftSqlType.string,
         data['${effectivePrefix}disabled_modules'],
       ),
+      examSchemeJson: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}exam_scheme_json'],
+      ),
       createdAt: attachedDatabase.typeMapping.read(
         DriftSqlType.dateTime,
         data['${effectivePrefix}created_at'],
@@ -707,6 +732,12 @@ class School extends DataClass implements Insertable<School> {
   /// «خلاصې»؟ ځکه چې یوه نوې برخه چې په راتلونکې نسخه کې راشي، باید
   /// پخپله ښکاره شي — نه دا چې هېڅوک يې ونه ویني.
   final String? disabledModules;
+
+  /// **د ازموینو طرحه** (`ExamScheme` په JSON کې): کوم ډولونه شته، د هر
+  /// یوه بشپړه نمره څو ده، او کوم د کال په ۱۰۰ نمرو کې شمېرل کېږي.
+  ///
+  /// تش = د پوهنې وزارت معیار: څلورنیم‌میاشتنۍ ۴۰ + کلنۍ ۶۰.
+  final String? examSchemeJson;
   final DateTime createdAt;
   const School({
     required this.id,
@@ -733,6 +764,7 @@ class School extends DataClass implements Insertable<School> {
     this.periodMinutesCsv,
     required this.timetableColorBy,
     this.disabledModules,
+    this.examSchemeJson,
     required this.createdAt,
   });
   @override
@@ -775,6 +807,9 @@ class School extends DataClass implements Insertable<School> {
     map['timetable_color_by'] = Variable<String>(timetableColorBy);
     if (!nullToAbsent || disabledModules != null) {
       map['disabled_modules'] = Variable<String>(disabledModules);
+    }
+    if (!nullToAbsent || examSchemeJson != null) {
+      map['exam_scheme_json'] = Variable<String>(examSchemeJson);
     }
     map['created_at'] = Variable<DateTime>(createdAt);
     return map;
@@ -820,6 +855,9 @@ class School extends DataClass implements Insertable<School> {
       disabledModules: disabledModules == null && nullToAbsent
           ? const Value.absent()
           : Value(disabledModules),
+      examSchemeJson: examSchemeJson == null && nullToAbsent
+          ? const Value.absent()
+          : Value(examSchemeJson),
       createdAt: Value(createdAt),
     );
   }
@@ -854,6 +892,7 @@ class School extends DataClass implements Insertable<School> {
       periodMinutesCsv: serializer.fromJson<String?>(json['periodMinutesCsv']),
       timetableColorBy: serializer.fromJson<String>(json['timetableColorBy']),
       disabledModules: serializer.fromJson<String?>(json['disabledModules']),
+      examSchemeJson: serializer.fromJson<String?>(json['examSchemeJson']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
     );
   }
@@ -885,6 +924,7 @@ class School extends DataClass implements Insertable<School> {
       'periodMinutesCsv': serializer.toJson<String?>(periodMinutesCsv),
       'timetableColorBy': serializer.toJson<String>(timetableColorBy),
       'disabledModules': serializer.toJson<String?>(disabledModules),
+      'examSchemeJson': serializer.toJson<String?>(examSchemeJson),
       'createdAt': serializer.toJson<DateTime>(createdAt),
     };
   }
@@ -914,6 +954,7 @@ class School extends DataClass implements Insertable<School> {
     Value<String?> periodMinutesCsv = const Value.absent(),
     String? timetableColorBy,
     Value<String?> disabledModules = const Value.absent(),
+    Value<String?> examSchemeJson = const Value.absent(),
     DateTime? createdAt,
   }) => School(
     id: id ?? this.id,
@@ -944,6 +985,9 @@ class School extends DataClass implements Insertable<School> {
     disabledModules: disabledModules.present
         ? disabledModules.value
         : this.disabledModules,
+    examSchemeJson: examSchemeJson.present
+        ? examSchemeJson.value
+        : this.examSchemeJson,
     createdAt: createdAt ?? this.createdAt,
   );
   School copyWithCompanion(SchoolsCompanion data) {
@@ -1000,6 +1044,9 @@ class School extends DataClass implements Insertable<School> {
       disabledModules: data.disabledModules.present
           ? data.disabledModules.value
           : this.disabledModules,
+      examSchemeJson: data.examSchemeJson.present
+          ? data.examSchemeJson.value
+          : this.examSchemeJson,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
     );
   }
@@ -1031,6 +1078,7 @@ class School extends DataClass implements Insertable<School> {
           ..write('periodMinutesCsv: $periodMinutesCsv, ')
           ..write('timetableColorBy: $timetableColorBy, ')
           ..write('disabledModules: $disabledModules, ')
+          ..write('examSchemeJson: $examSchemeJson, ')
           ..write('createdAt: $createdAt')
           ..write(')'))
         .toString();
@@ -1062,6 +1110,7 @@ class School extends DataClass implements Insertable<School> {
     periodMinutesCsv,
     timetableColorBy,
     disabledModules,
+    examSchemeJson,
     createdAt,
   ]);
   @override
@@ -1092,6 +1141,7 @@ class School extends DataClass implements Insertable<School> {
           other.periodMinutesCsv == this.periodMinutesCsv &&
           other.timetableColorBy == this.timetableColorBy &&
           other.disabledModules == this.disabledModules &&
+          other.examSchemeJson == this.examSchemeJson &&
           other.createdAt == this.createdAt);
 }
 
@@ -1120,6 +1170,7 @@ class SchoolsCompanion extends UpdateCompanion<School> {
   final Value<String?> periodMinutesCsv;
   final Value<String> timetableColorBy;
   final Value<String?> disabledModules;
+  final Value<String?> examSchemeJson;
   final Value<DateTime> createdAt;
   const SchoolsCompanion({
     this.id = const Value.absent(),
@@ -1146,6 +1197,7 @@ class SchoolsCompanion extends UpdateCompanion<School> {
     this.periodMinutesCsv = const Value.absent(),
     this.timetableColorBy = const Value.absent(),
     this.disabledModules = const Value.absent(),
+    this.examSchemeJson = const Value.absent(),
     this.createdAt = const Value.absent(),
   });
   SchoolsCompanion.insert({
@@ -1173,6 +1225,7 @@ class SchoolsCompanion extends UpdateCompanion<School> {
     this.periodMinutesCsv = const Value.absent(),
     this.timetableColorBy = const Value.absent(),
     this.disabledModules = const Value.absent(),
+    this.examSchemeJson = const Value.absent(),
     this.createdAt = const Value.absent(),
   }) : name = Value(name);
   static Insertable<School> custom({
@@ -1200,6 +1253,7 @@ class SchoolsCompanion extends UpdateCompanion<School> {
     Expression<String>? periodMinutesCsv,
     Expression<String>? timetableColorBy,
     Expression<String>? disabledModules,
+    Expression<String>? examSchemeJson,
     Expression<DateTime>? createdAt,
   }) {
     return RawValuesInsertable({
@@ -1228,6 +1282,7 @@ class SchoolsCompanion extends UpdateCompanion<School> {
       if (periodMinutesCsv != null) 'period_minutes_csv': periodMinutesCsv,
       if (timetableColorBy != null) 'timetable_color_by': timetableColorBy,
       if (disabledModules != null) 'disabled_modules': disabledModules,
+      if (examSchemeJson != null) 'exam_scheme_json': examSchemeJson,
       if (createdAt != null) 'created_at': createdAt,
     });
   }
@@ -1257,6 +1312,7 @@ class SchoolsCompanion extends UpdateCompanion<School> {
     Value<String?>? periodMinutesCsv,
     Value<String>? timetableColorBy,
     Value<String?>? disabledModules,
+    Value<String?>? examSchemeJson,
     Value<DateTime>? createdAt,
   }) {
     return SchoolsCompanion(
@@ -1284,6 +1340,7 @@ class SchoolsCompanion extends UpdateCompanion<School> {
       periodMinutesCsv: periodMinutesCsv ?? this.periodMinutesCsv,
       timetableColorBy: timetableColorBy ?? this.timetableColorBy,
       disabledModules: disabledModules ?? this.disabledModules,
+      examSchemeJson: examSchemeJson ?? this.examSchemeJson,
       createdAt: createdAt ?? this.createdAt,
     );
   }
@@ -1363,6 +1420,9 @@ class SchoolsCompanion extends UpdateCompanion<School> {
     if (disabledModules.present) {
       map['disabled_modules'] = Variable<String>(disabledModules.value);
     }
+    if (examSchemeJson.present) {
+      map['exam_scheme_json'] = Variable<String>(examSchemeJson.value);
+    }
     if (createdAt.present) {
       map['created_at'] = Variable<DateTime>(createdAt.value);
     }
@@ -1396,6 +1456,7 @@ class SchoolsCompanion extends UpdateCompanion<School> {
           ..write('periodMinutesCsv: $periodMinutesCsv, ')
           ..write('timetableColorBy: $timetableColorBy, ')
           ..write('disabledModules: $disabledModules, ')
+          ..write('examSchemeJson: $examSchemeJson, ')
           ..write('createdAt: $createdAt')
           ..write(')'))
         .toString();
@@ -19031,7 +19092,8 @@ class Exam extends DataClass implements Insertable<Exam> {
   final int id;
   final String name;
 
-  /// `monthly` | `midterm` | `final` | `quiz`
+  /// د `ExamScheme` د یوه ډول کلی: `midterm` | `final` | `monthly` |
+  /// `quiz`، یا هغه ډول چې اداره يې پخپله زیات کړی (`c1`…).
   final String examType;
   final int academicYearId;
 
@@ -19042,13 +19104,10 @@ class Exam extends DataClass implements Insertable<Exam> {
   /// د تېروتنې لار ده.
   final int term;
 
-  /// **دا ازموینه د کال په ۱۰۰ نمرو کې څومره برخه لري؟**
+  /// **دا ازموینه د کال په ۱۰۰ نمرو کې څو نمرې لري؟**
   ///
-  /// په ډېرو ښوونځیو کې څلورنیم‌میاشتنۍ ازموینه ۴۰ او کلنۍ ۶۰ نمرې
-  /// وړي — مجموعه ۱۰۰. که دا ستنه نه وای، د دواړو راټولول به یوازې
-  /// د لاس په حساب ممکن و، او هر ښوونځی به يې بېل کاوه.
-  ///
-  /// تلواله ۱۰۰ ده، یعنې «دا ازموینه پخپله بشپړه ده».
+  /// څلورنیم‌میاشتنۍ ۴۰ او کلنۍ ۶۰ — مجموعه ۱۰۰. `۰` یعنې «د کال په
+  /// نمره کې نه شمېرل کېږي» (میاشتنۍ او غیر رسمي ازموینې).
   final int weightPercent;
   final DateTime startsOn;
   final DateTime endsOn;
@@ -32834,6 +32893,7 @@ typedef $$SchoolsTableCreateCompanionBuilder =
       Value<String?> periodMinutesCsv,
       Value<String> timetableColorBy,
       Value<String?> disabledModules,
+      Value<String?> examSchemeJson,
       Value<DateTime> createdAt,
     });
 typedef $$SchoolsTableUpdateCompanionBuilder =
@@ -32862,6 +32922,7 @@ typedef $$SchoolsTableUpdateCompanionBuilder =
       Value<String?> periodMinutesCsv,
       Value<String> timetableColorBy,
       Value<String?> disabledModules,
+      Value<String?> examSchemeJson,
       Value<DateTime> createdAt,
     });
 
@@ -32991,6 +33052,11 @@ class $$SchoolsTableFilterComposer
 
   ColumnFilters<String> get disabledModules => $composableBuilder(
     column: $table.disabledModules,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get examSchemeJson => $composableBuilder(
+    column: $table.examSchemeJson,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -33129,6 +33195,11 @@ class $$SchoolsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get examSchemeJson => $composableBuilder(
+    column: $table.examSchemeJson,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<DateTime> get createdAt => $composableBuilder(
     column: $table.createdAt,
     builder: (column) => ColumnOrderings(column),
@@ -33244,6 +33315,11 @@ class $$SchoolsTableAnnotationComposer
     builder: (column) => column,
   );
 
+  GeneratedColumn<String> get examSchemeJson => $composableBuilder(
+    column: $table.examSchemeJson,
+    builder: (column) => column,
+  );
+
   GeneratedColumn<DateTime> get createdAt =>
       $composableBuilder(column: $table.createdAt, builder: (column) => column);
 }
@@ -33300,6 +33376,7 @@ class $$SchoolsTableTableManager
                 Value<String?> periodMinutesCsv = const Value.absent(),
                 Value<String> timetableColorBy = const Value.absent(),
                 Value<String?> disabledModules = const Value.absent(),
+                Value<String?> examSchemeJson = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
               }) => SchoolsCompanion(
                 id: id,
@@ -33326,6 +33403,7 @@ class $$SchoolsTableTableManager
                 periodMinutesCsv: periodMinutesCsv,
                 timetableColorBy: timetableColorBy,
                 disabledModules: disabledModules,
+                examSchemeJson: examSchemeJson,
                 createdAt: createdAt,
               ),
           createCompanionCallback:
@@ -33354,6 +33432,7 @@ class $$SchoolsTableTableManager
                 Value<String?> periodMinutesCsv = const Value.absent(),
                 Value<String> timetableColorBy = const Value.absent(),
                 Value<String?> disabledModules = const Value.absent(),
+                Value<String?> examSchemeJson = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
               }) => SchoolsCompanion.insert(
                 id: id,
@@ -33380,6 +33459,7 @@ class $$SchoolsTableTableManager
                 periodMinutesCsv: periodMinutesCsv,
                 timetableColorBy: timetableColorBy,
                 disabledModules: disabledModules,
+                examSchemeJson: examSchemeJson,
                 createdAt: createdAt,
               ),
           withReferenceMapper: (p0) => p0

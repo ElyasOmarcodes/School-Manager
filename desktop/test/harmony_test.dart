@@ -38,11 +38,21 @@ void main() {
   Future<Exam> examOf(ExamRepository r, String type) async =>
       (await r.list()).firstWhere((e) => e.exam.examType == type).exam;
 
+  /// کلنۍ ازموینه، بې نمرو.
+  Future<Exam> blankFinal(AppDatabase db, ExamRepository exams) async {
+    final fin = await examOf(exams, 'final');
+    await db.customStatement(
+      'DELETE FROM marks WHERE exam_subject_id IN '
+      '(SELECT id FROM exam_subjects WHERE exam_id = ${fin.id})',
+    );
+    return fin;
+  }
+
   group('د ازموینې څلور حالتونه', () {
     test('بې نمرو ازموینه: هېڅوک «ناکام» نه دی او درجه نه لري', () async {
       final db = openDemo();
       final exams = ExamRepository(db);
-      final fin = await examOf(exams, 'final');
+      final fin = await blankFinal(db, exams);
       final rows = await exams.results(examId: fin.id);
       expect(rows, isNotEmpty);
       expect(rows.every((r) => r.outcome == ExamOutcome.none), isTrue);
@@ -63,7 +73,7 @@ void main() {
     test('یوه نمره = نیمګړې؛ سلنه یوازې د ثبت شوي مضمون', () async {
       final db = openDemo();
       final exams = ExamRepository(db);
-      final fin = await examOf(exams, 'final');
+      final fin = await blankFinal(db, exams);
       final first = (await exams.results(examId: fin.id)).first;
       final es = await db
           .customSelect(
@@ -83,10 +93,10 @@ void main() {
         examId: fin.id,
       )).firstWhere((r) => r.student.id == first.student.id);
 
-      await save(80);
+      await save(48);
       var r = await mine();
       expect(r.outcome, ExamOutcome.partial);
-      expect(r.percent, 80);
+      expect(r.percent, 80); // ۴۸ له ۶۰
       expect(r.percentOfAll, lessThan(80));
       expect(r.rank, 1);
       final story = await exams.studentResult(
@@ -118,13 +128,18 @@ void main() {
       expect(found.single.rank, low.rank);
 
       final ids = [for (final e in await exams.list()) e.exam.id];
-      final comb = await exams.combined(examIds: ids, gradeId: grade.id);
-      final last = comb.last;
-      final one = await exams.combined(
-        examIds: ids,
-        gradeId: grade.id,
-        query: last.student.admissionNo,
-      );
+      final comb = (await exams.board(
+        ids,
+        filter: ResultFilter(gradeId: grade.id),
+      )).rows;
+      final last = comb.lastWhere((r) => r.rank > 0);
+      final one = (await exams.board(
+        ids,
+        filter: ResultFilter(
+          gradeId: grade.id,
+          query: last.student.admissionNo,
+        ),
+      )).rows;
       expect(one.single.rank, last.rank);
     });
   });

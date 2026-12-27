@@ -81,6 +81,12 @@ class Schools extends Table {
   /// پخپله ښکاره شي — نه دا چې هېڅوک يې ونه ویني.
   TextColumn get disabledModules => text().nullable()();
 
+  /// **د ازموینو طرحه** (`ExamScheme` په JSON کې): کوم ډولونه شته، د هر
+  /// یوه بشپړه نمره څو ده، او کوم د کال په ۱۰۰ نمرو کې شمېرل کېږي.
+  ///
+  /// تش = د پوهنې وزارت معیار: څلورنیم‌میاشتنۍ ۴۰ + کلنۍ ۶۰.
+  TextColumn get examSchemeJson => text().nullable()();
+
   DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
 }
 

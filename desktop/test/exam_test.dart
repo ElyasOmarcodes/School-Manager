@@ -102,6 +102,20 @@ void main() {
     );
   }
 
+  /// د ټولګي د یوه مضمون پاڼه — هماغه چې د نمرو پاڼه يې کاروي.
+  Future<List<ResultRow>> sheet([int subjectIndex = 0]) async =>
+      (await exams.board(
+        [examId],
+        filter: ResultFilter(
+          sectionId: sectionId,
+          subjectId: subjectIds[subjectIndex],
+          sort: 'roll',
+        ),
+      )).rows;
+
+  SubjectResult markOf(List<ResultRow> rows, String name) =>
+      rows.firstWhere((r) => r.student.firstName == name).subjects.single;
+
   // ═════════════════════════════════════════════════════════
 
   group('د ازموینې جوړول', () {
@@ -140,40 +154,25 @@ void main() {
 
   group('د نمرو لیکل', () {
     test('د نمرو پاڼه ټول شاګردان ښیي، حتی هغه چې نمره نه لري', () async {
-      final subs = await examSubjects();
-      final sheet = await exams.markSheet(
-        examSubjectId: subs.first.examSubject.id,
-        sectionId: sectionId,
-      );
-      expect(sheet, hasLength(4));
-      expect(sheet.every((e) => e.obtained == null), isTrue);
+      final rows = await sheet();
+      expect(rows, hasLength(4));
+      expect(rows.every((r) => r.subjects.single.obtained == null), isTrue);
+      expect(rows.map((r) => r.rollNo), [1, 2, 3, 4]);
     });
 
     test('نمرې ثبتېږي او بیرته راځي', () async {
       await mark(0, {'احمد': 85, 'کریم': 42});
 
-      final subs = await examSubjects();
-      final sheet = await exams.markSheet(
-        examSubjectId: subs.first.examSubject.id,
-        sectionId: sectionId,
-      );
-      final ahmad = sheet.firstWhere((e) => e.student.firstName == 'احمد');
-      expect(ahmad.obtained, 85);
+      final rows = await sheet();
+      expect(markOf(rows, 'احمد').obtained, 85);
     });
 
     test('سمول کار کوي — دویم ثبت نه ماتېږي', () async {
       await mark(0, {'احمد': 85});
       await mark(0, {'احمد': 90});
 
-      final subs = await examSubjects();
-      final sheet = await exams.markSheet(
-        examSubjectId: subs.first.examSubject.id,
-        sectionId: sectionId,
-      );
-      expect(
-        sheet.firstWhere((e) => e.student.firstName == 'احمد').obtained,
-        90,
-      );
+      final rows = await sheet();
+      expect(markOf(rows, 'احمد').obtained, 90);
       expect(await db.select(db.marks).get(), hasLength(1));
     });
 
@@ -181,27 +180,16 @@ void main() {
       // استاد «۹۵۰» ولیکل — یو اضافي صفر. باید ۱۰۰ شي، نه ۹۵۰.
       await mark(0, {'احمد': 950});
 
-      final subs = await examSubjects();
-      final sheet = await exams.markSheet(
-        examSubjectId: subs.first.examSubject.id,
-        sectionId: sectionId,
-      );
-      expect(
-        sheet.firstWhere((e) => e.student.firstName == 'احمد').obtained,
-        100,
-      );
+      final rows = await sheet();
+      expect(markOf(rows, 'احمد').obtained, 100);
     });
 
     test('غیرحاضر له صفر نمرې بېل دی', () async {
       await mark(0, {'احمد': null, 'کریم': 0}, absent: {'احمد'});
 
-      final subs = await examSubjects();
-      final sheet = await exams.markSheet(
-        examSubjectId: subs.first.examSubject.id,
-        sectionId: sectionId,
-      );
-      final ahmad = sheet.firstWhere((e) => e.student.firstName == 'احمد');
-      final karim = sheet.firstWhere((e) => e.student.firstName == 'کریم');
+      final rows = await sheet();
+      final ahmad = markOf(rows, 'احمد');
+      final karim = markOf(rows, 'کریم');
 
       expect(ahmad.isAbsent, isTrue);
       expect(ahmad.obtained, isNull);
@@ -324,40 +312,313 @@ void main() {
   });
 
   group('د مضمون انځور', () {
+    Future<ExamClassSubject> math() async => (await exams.board(
+      [examId],
+      filter: ResultFilter(sectionId: sectionId),
+    )).classSubjects.firstWhere((s) => s.name == 'ریاضي');
+
     test('اوسط، لوړه، ټیټه او د پاس شمېر', () async {
       await mark(0, {'احمد': 90, 'کریم': 70, 'زرغونه': 50, 'بلال': 30});
-
-      final stats = await exams.subjectStats(
-        examId: examId,
-        sectionId: sectionId,
-      );
-      final math = stats.firstWhere((s) => s.subjectName == 'ریاضي');
-
-      expect(math.average, 60);
-      expect(math.highest, 90);
-      expect(math.lowest, 30);
-      expect(math.passed, 3);
-      expect(math.failed, 1);
-      expect(math.passPercent, 75);
+      final m = await math();
+      expect(m.inMarks(m.stats.average), 60);
+      expect(m.inMarks(m.stats.highest), 90);
+      expect(m.inMarks(m.stats.lowest), 30);
+      expect(m.stats.passed, 3);
+      expect(m.stats.failed, 1);
+      expect(m.isComplete, isTrue);
     });
 
-    test('غیرحاضر نه په اوسط کې راځي نه په ناکامو کې', () async {
+    test('غیرحاضر په اوسط کې نه راځي، خو په ناکامو کې شمېرل کېږي', () async {
       await mark(
         0,
         {'احمد': 100, 'کریم': 50, 'زرغونه': null, 'بلال': null},
         absent: {'زرغونه', 'بلال'},
       );
+      final m = await math();
+      expect(m.stats.average, 75);
+      expect(m.stats.absent, 2);
+      expect(m.stats.passed, 2);
+      // د ټولګي په پایله کې هم غیرحاضر «ناکام» دی — شمېرې سره نه اوړي.
+      expect(m.stats.failed, 2);
+    });
+  });
 
-      final stats = await exams.subjectStats(
-        examId: examId,
-        sectionId: sectionId,
+  // ═════════════════════════════════════════════════════════
+  //  د افغانستان نصاب: ۴۰ + ۶۰ = ۱۰۰
+  // ═════════════════════════════════════════════════════════
+
+  group('د نمرو طرحه', () {
+    test('تلواله ۴۰ + ۶۰ = ۱۰۰، بریا ۴۰٪', () async {
+      final s = await exams.scheme();
+      expect(s.yearTotal, 100);
+      expect([for (final k in s.counted) k.fullMark], [40, 60]);
+      expect(s.passMarkFor(40), 16);
+      expect(s.passMarkFor(60), 24);
+      expect(s.passMarkFor(100), 40);
+      expect(s.kindOf('monthly').weight, 0);
+    });
+
+    test('خراب یا تش JSON تلوالې ته راګرځي', () {
+      for (final bad in [null, '', '{', '[]', '{"kinds":[]}', '{"kinds":7}']) {
+        expect(ExamScheme.parse(bad).yearTotal, 100, reason: '$bad');
+      }
+    });
+
+    test('ثبت او بېرته لوستل، نوی ډول هم', () async {
+      await db.into(db.schools).insert(SchoolsCompanion.insert(name: 'ازمایښت'));
+      final s = await exams.scheme();
+      final key = s.nextKey();
+      await exams.saveScheme(
+        s.copyWith(
+          kinds: [
+            ...s.kinds,
+            ExamKind(key: key, name: 'شفاهي', fullMark: 25, counts: true),
+          ],
+          passPercent: 50,
+        ),
       );
-      final math = stats.firstWhere((s) => s.subjectName == 'ریاضي');
+      final back = await exams.scheme();
+      expect(back.kindOf(key).name, 'شفاهي');
+      expect(back.yearTotal, 125);
+      expect(back.passMarkFor(40), 20);
+      expect(back.nextKey(), isNot(key));
+    });
 
-      expect(math.average, 75);
-      expect(math.absent, 2);
-      expect(math.failed, 0);
-      expect(math.passed, 2);
+    test('بې نمرو ازموینه د طرحې سره بدلېږي؛ لیکل شوې نه', () async {
+      await db.into(db.schools).insert(SchoolsCompanion.insert(name: 'ازمایښت'));
+      final fin = await exams.create(
+        name: 'کلنۍ',
+        examType: 'final',
+        academicYearId: yearId,
+        weightPercent: 60,
+        startsOn: DateTime(2026, 11, 1),
+        endsOn: DateTime(2026, 11, 9),
+      );
+      await exams.addSubjects(
+        examId: fin,
+        gradeId: gradeId,
+        subjectIds: subjectIds,
+        fullMark: 60,
+        passMark: 24,
+      );
+      await mark(0, {'احمد': 85});
+      final s = await exams.scheme();
+      await exams.saveScheme(
+        s.copyWith(
+          kinds: [
+            for (final k in s.kinds)
+              k.counts ? k.copyWith(fullMark: 50) : k,
+          ],
+        ),
+      );
+      final a = await exams.subjectsOf(fin);
+      expect(a.first.examSubject.fullMark, 50);
+      expect(a.first.examSubject.passMark, 20);
+      expect((await exams.byId(fin))!.weightPercent, 50);
+      final b = await exams.subjectsOf(examId);
+      expect(b.first.examSubject.fullMark, 100);
+    });
+  });
+
+  group('څلورنیم‌میاشتنۍ + کلنۍ', () {
+    late int mid;
+    late int fin;
+
+    Future<int> exam(String kind, int full, DateTime on) async {
+      final id = await exams.create(
+        name: kind,
+        examType: kind,
+        academicYearId: yearId,
+        weightPercent: (await exams.scheme()).kindOf(kind).weight,
+        startsOn: on,
+        endsOn: on,
+      );
+      await exams.addSubjects(
+        examId: id,
+        gradeId: gradeId,
+        subjectIds: subjectIds,
+        fullMark: full,
+        passMark: (full * 0.4).round(),
+      );
+      return id;
+    }
+
+    /// [byName]: نوم → د درې مضامینو نمرې؛ `-1` = غیرحاضر، `null` = تش.
+    Future<void> put(int id, Map<String, List<double?>> byName) async {
+      for (final (i, es) in (await exams.subjectsOf(id)).indexed) {
+        await exams.saveMarks(
+          examSubjectId: es.examSubject.id,
+          byStudent: {
+            for (final e in byName.entries)
+              if (e.value[i] != null)
+                studentByName[e.key]!: (
+                  obtained: e.value[i] == -1 ? null : e.value[i],
+                  isAbsent: e.value[i] == -1,
+                ),
+          },
+          byUserId: 1,
+        );
+      }
+    }
+
+    setUp(() async {
+      mid = await exam('midterm', 40, DateTime(2026, 7, 20));
+      fin = await exam('final', 60, DateTime(2026, 11, 20));
+      await put(mid, {
+        'احمد': [32, 38, 40],
+        'کریم': [10, 30, 30],
+        'زرغونه': [12, 20, 20],
+        'بلال': [20, -1, 20],
+      });
+      await put(fin, {
+        'احمد': [46, 56, 58],
+        'کریم': [35, 40, 40],
+        'زرغونه': [20, 30, 30],
+        'بلال': [30, 30, null],
+      });
+    });
+
+    ResultRow of(ExamBoard b, String n) =>
+        b.all.firstWhere((r) => r.student.firstName == n);
+
+    test('۳۲ + ۴۶ = ۷۸ له ۱۰۰، او دواړه برخې ښکاري', () async {
+      final b = await exams.board([mid, fin]);
+      expect(b.isCombined, isTrue);
+      expect([for (final e in b.exams) e.id], [mid, fin]);
+      final r = of(b, 'احمد');
+      expect(r.subjects.first.obtained, 78);
+      expect(r.subjects.first.fullMark, 100);
+      expect([for (final x in r.subjects.first.parts) x!.obtained], [32, 46]);
+      expect(r.obtainedTotal, 270);
+      expect(r.fullTotal, 300);
+      expect(r.percent, 90);
+      expect(r.isTop(b.scheme), isTrue);
+      expect(r.rank, 1);
+    });
+
+    test('بریا د مجموعې له مخې ده، نه د هرې ازموینې', () async {
+      final b = await exams.board([mid, fin]);
+      // کریم: ۱۰ + ۳۵ = ۴۵ ← کامیاب، که څه هم په څلورنیم‌میاشتنۍ کې ناکام و.
+      expect(of(b, 'کریم').outcome, ExamOutcome.passed);
+      final m = await exams.board([mid]);
+      expect(of(m, 'کریم').outcome, ExamOutcome.failed);
+      // زرغونه: ۱۲ + ۲۰ = ۳۲ ← په یوه مضمون کې پاتې.
+      final z = of(b, 'زرغونه');
+      expect(z.outcome, ExamOutcome.failed);
+      expect(z.failed.single.obtained, 32);
+    });
+
+    test('نیمه لیکل شوې پایله «نیمګړې» ده، نه ناکامه', () async {
+      final r = of(await exams.board([mid, fin]), 'بلال');
+      expect(r.outcome, ExamOutcome.partial);
+      expect(r.anyAbsent, isTrue);
+    });
+
+    test('زړه ازموینه چې له ۱۰۰ لیکل شوې وه، ۴۰ ته راوړل کېږي', () async {
+      final old = await exam('midterm', 100, DateTime(2026, 7, 1));
+      await put(old, {
+        'احمد': [80, 95, 100],
+      });
+      final r = of(await exams.board([old, fin]), 'احمد');
+      expect(r.subjects.first.obtained, 32 + 46);
+      expect(r.subjects.first.fullMark, 100);
+    });
+
+    test('فلټرونه: کامیاب، ناکام، ممتاز، لومړي، غیرحاضر، نیمګړي', () async {
+      final b = await exams.board([mid, fin]);
+      List<String> pick(ResultFilter f) => [
+        for (final r in b.filtered(f).rows) r.student.firstName,
+      ];
+      expect(pick(const ResultFilter(outcome: 'passed')), ['احمد', 'کریم']);
+      expect(pick(const ResultFilter(outcome: 'failed')), ['زرغونه']);
+      expect(pick(const ResultFilter(outcome: 'top')), ['احمد']);
+      expect(pick(const ResultFilter(outcome: 'absent')), ['بلال']);
+      expect(pick(const ResultFilter(outcome: 'pending')), ['بلال']);
+      expect(pick(const ResultFilter(outcome: 'first3')), hasLength(3));
+      expect(pick(const ResultFilter()), hasLength(4));
+    });
+
+    test('د نمرې شرط: پورته، ټیټ، مساوي، ترمنځ', () async {
+      final math = subjectIds.first;
+      final b = await exams.board(
+        [mid],
+        filter: ResultFilter(subjectId: math),
+      );
+      List<String> pick(MarkTest t) => [
+        for (final r in b
+            .filtered(
+              ResultFilter(subjectId: math, mark: t, sort: 'roll'),
+            )
+            .rows)
+          r.student.firstName,
+      ];
+      expect(pick(const MarkTest(MarkOp.atLeast, 20)), ['احمد', 'بلال']);
+      expect(pick(const MarkTest(MarkOp.atMost, 12)), ['کریم', 'زرغونه']);
+      expect(pick(const MarkTest(MarkOp.equal, 20)), ['بلال']);
+      expect(pick(const MarkTest(MarkOp.between, 11, 25)), ['زرغونه', 'بلال']);
+      // سرچپه لیکل شوي حدونه هم سم کار کوي.
+      expect(pick(const MarkTest(MarkOp.between, 25, 11)), ['زرغونه', 'بلال']);
+    });
+
+    test('فلټر درجه نه بدلوي', () async {
+      final b = await exams.board([mid, fin]);
+      final z = b
+          .filtered(const ResultFilter(outcome: 'failed'))
+          .rows
+          .single;
+      expect(z.rank, of(b, 'زرغونه').rank);
+      expect(z.rank, 3);
+    });
+
+    test('کارنامه: یوه ازموینه، او دواړه یوځای', () async {
+      final ids = [studentByName['احمد']!, studentByName['کریم']!];
+      final one = await exams.reportCards(examIds: [mid], studentIds: ids);
+      expect(one, hasLength(2));
+      expect(one.first.exams.single.id, mid);
+      final both = await exams.reportCards(
+        examIds: [mid, fin],
+        studentIds: ids,
+      );
+      final a = both.firstWhere(
+        (c) => c.result.student.id == studentByName['احمد'],
+      );
+      expect(a.exams, hasLength(2));
+      expect(a.result.obtainedTotal, 270);
+      expect(a.result.outOf, 4);
+    });
+
+    test('د ازموینې سمون: د لیکل شوې نمرې لاندې بشپړه نمره نه منل کېږي', () async {
+      final err = await exams.setSubjects(
+        examId: mid,
+        subjectsByGrade: {gradeId: subjectIds},
+        fullMark: 30,
+        passMark: 12,
+      );
+      expect(err, isNotNull);
+      expect((await exams.subjectsOf(mid)).first.examSubject.fullMark, 40);
+      expect(
+        await exams.setSubjects(
+          examId: mid,
+          subjectsByGrade: {gradeId: subjectIds},
+          fullMark: 50,
+          passMark: 20,
+        ),
+        isNull,
+      );
+      expect((await exams.subjectsOf(mid)).first.examSubject.fullMark, 50);
+    });
+
+    test('د لیکل شویو نمرو مضمون نه لرې کېږي', () async {
+      final err = await exams.setSubjects(
+        examId: mid,
+        subjectsByGrade: {
+          gradeId: subjectIds.take(2).toList(),
+        },
+        fullMark: 40,
+        passMark: 16,
+      );
+      expect(err, isNotNull);
+      expect(await exams.subjectsOf(mid), hasLength(3));
     });
   });
 
