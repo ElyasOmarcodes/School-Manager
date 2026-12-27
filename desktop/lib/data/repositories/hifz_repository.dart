@@ -234,12 +234,12 @@ JOIN students s ON s.id = h.student_id
 LEFT JOIN teachers t ON t.id = h.teacher_id
 WHERE s.deleted_at IS NULL AND s.status = 'active'
   ${teacherId == null ? '' : 'AND h.teacher_id = ?'}
-  ${query.trim().isEmpty ? '' : "AND (s.first_name || ' ' || COALESCE(s.last_name,'') || ' ' || s.father_name) LIKE ?"}
+  ${query.trim().isEmpty ? '' : "AND hit(s.first_name || ' ' || COALESCE(s.last_name,'') || ' ' || s.father_name, ?)"}
 ORDER BY s.first_name, s.last_name
 ''',
           variables: [
             if (teacherId != null) Variable<int>(teacherId),
-            if (query.trim().isNotEmpty) Variable<String>(likeOf(query)),
+            if (query.trim().isNotEmpty) Variable<String>(query),
           ],
           readsFrom: {
             db.hifzProfiles,

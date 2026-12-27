@@ -7,6 +7,7 @@ import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 
 import '../../data/db/database.dart' show AppDatabase;
+import '../l10n/strings.dart' show AppLocale;
 import 'numerals.dart';
 
 /// ═══════════════════════════════════════════════════════════
@@ -380,6 +381,7 @@ class Letterhead {
 }
 
 String pdfNum(Object v) => Numerals.toEastern('$v');
+String pdfDays(int n) => AppLocale.ps.days(n);
 
 /// د رسمي پاڼې سر: لوګو، نوم، پته — په منځ کې.
 pw.Widget pdfLetterhead(

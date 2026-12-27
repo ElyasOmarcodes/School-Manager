@@ -271,7 +271,7 @@ class _YearBar extends StatelessWidget {
         Text(
           over
               ? 'کال پای ته رسېدلی — اوس يې تړلی شئ'
-              : '${l.num(left)} ورځې پاتې',
+              : '${l.days(left)} پاتې',
           style: TextStyle(
             fontSize: 12.5,
             fontWeight: FontWeight.w700,

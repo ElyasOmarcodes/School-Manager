@@ -6,6 +6,7 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/calendars.dart';
 import '../../core/utils/numerals.dart';
+import '../../core/utils/text_search.dart';
 import '../../core/widgets/form_kit.dart';
 import '../../core/widgets/live_reload.dart';
 import '../../core/widgets/panel.dart';
@@ -149,13 +150,11 @@ class _HostelPageState extends State<HostelPage> with LiveReload<HostelPage> {
     final beds = rooms.fold(0, (a, r) => a + r.room.capacity);
     final used = rooms.fold(0, (a, r) => a + r.occupants.length);
     final buildings = {for (final r in rooms) ?r.room.building};
-    final q = _search.text.trim();
     final shown = rooms.where((r) {
       if (_building != null && r.room.building != _building) return false;
       if (_onlyFree && r.isFull) return false;
-      return q.isEmpty ||
-          r.room.name.contains(q) ||
-          r.occupants.any((o) => o.name.contains(q));
+      return textHit(r.room.name, _search.text) ||
+          r.occupants.any((o) => textHit(o.name, _search.text));
     }).toList();
 
     return SingleChildScrollView(

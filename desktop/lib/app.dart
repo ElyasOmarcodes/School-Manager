@@ -63,10 +63,9 @@ class _SchoolManagerAppState extends State<SchoolManagerApp> {
 
   /// د ښوونځي محلي سرور — د موبایل اپ لپاره.
   ///
-  /// **ولې پخپله نه چالانېږي؟** ځکه چې یو سرور د شبکې پورټ نیسي.
-  /// که پروګرام هر ځل پرته له پوښتنې پورټ ونیسي، د ویندوز فایروال
-  /// به هر ځل پوښتنه وکړي او مدیر به ونه پوهېږي ولې. نو تر هغې
-  /// ولاړ دی چې مدیر يې په تنظیماتو کې چالان کړي.
+  /// **لومړی ځل يې مدیر چالانوي**، ځکه چې سرور د شبکې پورټ نیسي او د
+  /// ویندوز فایروال پوښتنه کوي — مدیر باید پوه شي ولې. وروسته
+  /// پروګرام حالت یاد ساتي (`serverOn`) او پخپله يې چالانوي.
   LocalServer? _server;
 
   @override
@@ -105,6 +104,15 @@ class _SchoolManagerAppState extends State<SchoolManagerApp> {
     }
 
     await _openDatabase(path);
+    if (_config.serverOn) {
+      // که پورټ نیول شوی وي، پروګرام دې پرې نه دروي — «اړیکه» پاڼه
+      // حالت ښیي او تڼۍ هلته ده.
+      try {
+        await _server?.start();
+      } on Object catch (e) {
+        debugPrint('سرور ونه چالانېد: $e');
+      }
+    }
     if (!mounted) return;
     setState(() => _stage = _Stage.login);
   }
@@ -118,7 +126,7 @@ class _SchoolManagerAppState extends State<SchoolManagerApp> {
     await _prepareServer(db);
   }
 
-  /// سرور جوړوي (خو نه يې چالانوي) او تلوالې کینډۍ کېږدي.
+  /// سرور جوړوي (چالانول يې د `_boot` کار دی) او تلوالې کینډۍ کېږدي.
   Future<void> _prepareServer(AppDatabase db) async {
     await MessageRepository(db).ensureDefaultTemplates();
     // مضمونونه او درسي ساعتونه — د مهالویش او ازموینو مخکې شرط.

@@ -20,11 +20,22 @@ class FakeServer {
   /// که `true` وي، هر توکن ۴۰۱ اخلي.
   bool tokenRevoked = false;
 
+  /// د ښوونځي کلیز — ډیسکټاپ يې له هر ځواب سره لېږي.
+  String calendar = 'jalali';
+
+  Map<String, dynamic>? leaveSent;
   int notifyCalls = 0;
   final List<(int, bool)> decidedLeaves = [];
   final List<int> readMessageIds = [];
 
-  late final MockClient client = MockClient(_handle);
+  late final MockClient client = MockClient((req) async {
+    final res = await _handle(req);
+    return http.Response.bytes(
+      res.bodyBytes,
+      res.statusCode,
+      headers: {...res.headers, 'x-school-calendar': calendar},
+    );
+  });
 
   Future<http.Response> _handle(http.Request req) async {
     if (!reachable) {
@@ -232,7 +243,11 @@ class FakeServer {
 
     if (RegExp(r'^/api/parent/children/\d+/attendance').hasMatch(path)) {
       return _json({
-        'month': '2026-05',
+        'month': req.url.queryParameters['month'] ?? '1405-02',
+        // ۱ ثور — یا د پوښتل شوې میاشتې (دلته یوازې حمل) لومړۍ ورځ.
+        'from': req.url.queryParameters['month'] == '1405-01'
+            ? '2026-03-21'
+            : '2026-04-21',
         'summary': {'present': 16, 'absent': 1, 'leave': 0},
         'days': [
           {'date': '2026-05-04', 'status': 'present'},
@@ -328,6 +343,7 @@ class FakeServer {
     }
 
     if (path == '/api/parent/leave') {
+      leaveSent = jsonDecode(req.body) as Map<String, dynamic>;
       return _json({'ok': true, 'id': 9, 'status': 'pending'});
     }
 

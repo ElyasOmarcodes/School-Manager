@@ -271,7 +271,7 @@ class S {
   String get absent => _pick('غیرحاضر', 'غایب', 'Absent');
   String get late => _pick('ناوخته', 'تأخیر', 'Late');
   String get onLeave => _pick('رخصت', 'رخصت', 'On leave');
-  String get unmarked => _pick('نه‌نښه‌شوی', 'ثبت‌نشده', 'Unmarked');
+  String get unmarked => _pick('نه دی ثبت شوی', 'ثبت‌نشده', 'Unmarked');
   String get live => _pick('ژوندی', 'زنده', 'Live');
   String get nothingHere =>
       _pick('دلته لا هېڅ نشته.', 'هنوز چیزی اینجا نیست.', 'Nothing here yet.');

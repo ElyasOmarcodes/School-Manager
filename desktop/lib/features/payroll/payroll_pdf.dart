@@ -51,7 +51,7 @@ Future<Uint8List> buildPayrollSheet({
               i.deductions + i.absenceDeduction == 0
                   ? '—'
                   : _n(i.deductions + i.absenceDeduction),
-              i.absentDays == 0 ? '—' : '${pdfNum(i.absentDays)} ورځې',
+              i.absentDays == 0 ? '—' : pdfDays(i.absentDays),
               _n(i.netPay),
               '',
             ],
@@ -193,7 +193,7 @@ pw.Widget _slip(PayrollItem i, String period, Letterhead head) {
               cell('اضافي', _n(i.allowances)),
               cell('کسر', _n(i.deductions)),
               cell(
-                'غیرحاضري (${pdfNum(i.absentDays)} ورځې)',
+                'غیرحاضري (${pdfDays(i.absentDays)})',
                 _n(i.absenceDeduction),
               ),
               cell('خالص', '${_n(i.netPay)} افغانۍ', strong: true),

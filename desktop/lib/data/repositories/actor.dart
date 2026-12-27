@@ -40,7 +40,3 @@ Future<void> logAudit(
 DateTime? sqlDate(Object? raw) => raw == null
     ? null
     : DateTime.fromMillisecondsSinceEpoch((raw as int) * 1000);
-
-/// د لټون بڼه — د LIKE لپاره، د `%` او `_` له خطر پرته.
-String likeOf(String q) =>
-    '%${q.trim().replaceAll('%', '').replaceAll('_', '')}%';

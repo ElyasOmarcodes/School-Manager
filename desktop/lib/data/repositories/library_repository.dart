@@ -48,12 +48,12 @@ SELECT b.*, (SELECT COUNT(*) FROM library_loans l
 FROM library_books b
 WHERE b.deleted_at IS NULL
   ${category == null ? '' : 'AND b.category = ?'}
-  ${query.trim().isEmpty ? '' : "AND (b.title || ' ' || COALESCE(b.author,'') || ' ' || COALESCE(b.code,'') || ' ' || COALESCE(b.category,'')) LIKE ?"}
+  ${query.trim().isEmpty ? '' : "AND hit(b.title || ' ' || COALESCE(b.author,'') || ' ' || COALESCE(b.code,'') || ' ' || COALESCE(b.category,''), ?)"}
 ORDER BY b.title
 ''',
           variables: [
             if (category != null) Variable<String>(category),
-            if (query.trim().isNotEmpty) Variable<String>(likeOf(query)),
+            if (query.trim().isNotEmpty) Variable<String>(query),
           ],
           readsFrom: {db.libraryBooks, db.libraryLoans},
         )
@@ -275,7 +275,7 @@ WHERE 1 = 1
   ${borrowerKind == null ? '' : 'AND borrower_kind = ?'}
   ${borrowerId == null ? '' : 'AND borrower_id = ?'}
   ${bookId == null ? '' : 'AND book_id = ?'}
-  ${query.trim().isEmpty ? '' : "AND (title || ' ' || COALESCE(who,'')) LIKE ?"}
+  ${query.trim().isEmpty ? '' : "AND hit(title || ' ' || COALESCE(who,''), ?)"}
 ORDER BY (returned_on IS NOT NULL), due_on LIMIT $limit
 ''',
           variables: [
@@ -283,7 +283,7 @@ ORDER BY (returned_on IS NOT NULL), due_on LIMIT $limit
             if (borrowerKind != null) Variable<String>(borrowerKind),
             if (borrowerId != null) Variable<int>(borrowerId),
             if (bookId != null) Variable<int>(bookId),
-            if (query.trim().isNotEmpty) Variable<String>(likeOf(query)),
+            if (query.trim().isNotEmpty) Variable<String>(query),
           ],
           readsFrom: {
             db.libraryLoans,

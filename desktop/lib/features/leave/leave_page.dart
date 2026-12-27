@@ -268,9 +268,11 @@ class _LeavePageState extends State<LeavePage> with LiveReload<LeavePage> {
                   title: 'موده',
                   flex: 2,
                   cell: (context, r) => Text(
-                    '${context.cal.short(r.request.fromDate)} – '
-                    '${context.cal.short(r.request.toDate)}'
-                    '  (${locale.num(r.days)} ورځې)',
+                    [
+                      context.cal.short(r.request.fromDate),
+                      if (r.days > 1) '– ${context.cal.short(r.request.toDate)}',
+                      ' (${locale.days(r.days)})',
+                    ].join(' '),
                     style: AppTheme.tabular(
                       TextStyle(fontSize: 12, color: p.inkSoft),
                     ),

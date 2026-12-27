@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:school_manager/core/utils/calendars.dart';
 import 'package:school_manager/data/db/database.dart';
 import 'package:school_manager/data/repositories/academic_repository.dart';
 import 'package:school_manager/data/repositories/attendance_repository.dart';
@@ -56,8 +57,7 @@ void main() {
     ),
   );
 
-  Future<Response> post(String path, Object body, {String? token}) async =>
-      api(
+  Future<Response> post(String path, Object body, {String? token}) async => api(
     Request(
       'POST',
       Uri.parse('http://x$path'),
@@ -358,29 +358,34 @@ void main() {
       expect(second['sent'], 0);
     });
 
-    test('که د کور اپ نه وي تړل شوی، پیغام د روښانه لامل سره ناکامېږي', () async {
-      final a = await admit('0001', 'احمد');
-      await att.lockDay(date: today, byUserId: 1);
+    test(
+      'که د کور اپ نه وي تړل شوی، پیغام د روښانه لامل سره ناکامېږي',
+      () async {
+        final a = await admit('0001', 'احمد');
+        await att.lockDay(date: today, byUserId: 1);
 
-      final token = await pairManager();
-      final j = await jsonOf(
-        await post('/api/manager/notify', {'date': '2026-05-12'}, token: token),
-      );
+        final token = await pairManager();
+        final j = await jsonOf(
+          await post('/api/manager/notify', {
+            'date': '2026-05-12',
+          }, token: token),
+        );
 
-      expect(j['sent'], 0);
-      expect(j['failed'], 1);
+        expect(j['sent'], 0);
+        expect(j['failed'], 1);
 
-      final msg = await db.select(db.messages).getSingle();
-      expect(msg.status, 'failed');
-      expect(msg.error, isNotNull);
+        final msg = await db.select(db.messages).getSingle();
+        expect(msg.status, 'failed');
+        expect(msg.error, isNotNull);
 
-      // **مهمه:** ناکام پیغام باید حاضري «خبر شوې» نه کړي — سبا
-      // بیا هڅه کېږي.
-      final att2 = await (db.select(
-        db.attendances,
-      )..where((x) => x.studentId.equals(a))).getSingle();
-      expect(att2.parentNotified, isFalse);
-    });
+        // **مهمه:** ناکام پیغام باید حاضري «خبر شوې» نه کړي — سبا
+        // بیا هڅه کېږي.
+        final att2 = await (db.select(
+          db.attendances,
+        )..where((x) => x.studentId.equals(a))).getSingle();
+        expect(att2.parentNotified, isFalse);
+      },
+    );
 
     test('د پیغام متن د شاګرد نوم، ټولګی او نېټه لري', () async {
       final a = await admit('0001', 'احمد');
@@ -393,7 +398,7 @@ void main() {
       final msg = await db.select(db.messages).getSingle();
       expect(msg.body, contains('احمد'));
       expect(msg.body, contains('۲۰۲۶-۰۵-۱۲'));
-      expect(msg.body, contains('د نور لیسه'));
+      expect(msg.body, contains('په نور لیسه کې'));
       // هېڅ نه‌ډک شوی ځای‌نیوونکی پاتې نه شي.
       expect(msg.body, isNot(contains('{student}')));
       expect(msg.body, isNot(contains('{school}')));
@@ -420,6 +425,50 @@ void main() {
       expect(items.first['attendancePercent'], 100);
     });
 
+    test('حاضري د ښوونځي د کلیز په میاشت ده، نه په میلادي', () async {
+      activeCalendarSystem = CalendarSystem.jalali;
+      addTearDown(() => activeCalendarSystem = null);
+      final a = await admit('0001', 'احمد');
+      // ۱ ثور ۱۴۰۵ = ۲۱ اپریل ۲۰۲۶؛ ۳۱ ثور = ۲۱ مې.
+      for (final (d, st) in [
+        (DateTime(2026, 4, 20), 'absent'), // ۳۱ حمل — بهر
+        (DateTime(2026, 4, 21), 'absent'),
+        (DateTime(2026, 5, 21), 'present'),
+        (DateTime(2026, 5, 22), 'present'), // ۱ جوزا — بهر
+      ]) {
+        await att.markRoster(
+          sectionId: 1,
+          date: d,
+          statusByStudentId: {a: st},
+          byUserId: 1,
+        );
+      }
+      final p = await pairParent(a);
+      final r = await get(
+        '/api/parent/children/$a/attendance?month=1405-02',
+        token: p.token,
+      );
+      expect(r.headers['x-school-calendar'], 'jalali');
+      final j = await jsonOf(r);
+      expect(j['month'], '1405-02');
+      expect(j['from'], '2026-04-21');
+      expect(j['to'], '2026-05-21');
+      expect(
+        [for (final d in j['days'] as List) (d as Map)['date']],
+        ['2026-04-21', '2026-05-21'],
+      );
+      expect(j['summary'], {'absent': 1, 'present': 1});
+
+      // ناسمه میاشت اپ نه ماتوي — روانه میاشت راځي.
+      final bad = await jsonOf(
+        await get(
+          '/api/parent/children/$a/attendance?month=xx',
+          token: p.token,
+        ),
+      );
+      expect(bad['month'], periodOf(DateTime.now(), CalendarSystem.jalali));
+    });
+
     test('د صندوق پیغامونه یوازې د خپل کور دي', () async {
       final a = await admit('0001', 'احمد');
       final k = await admit('0002', 'کریم');
@@ -430,7 +479,9 @@ void main() {
       final token = await pairManager();
       await post('/api/manager/notify', {'date': '2026-05-12'}, token: token);
 
-      final j = await jsonOf(await get('/api/parent/messages', token: pa.token));
+      final j = await jsonOf(
+        await get('/api/parent/messages', token: pa.token),
+      );
       final items = j['items'] as List;
       expect(items, hasLength(1));
       expect(items.first['body'], contains('احمد'));
@@ -459,11 +510,9 @@ void main() {
 
       // مدیر يې له تلیفونه منلی شي.
       final leaveId = (await jsonOf(r))['id'];
-      final decide = await post(
-        '/api/manager/leave/$leaveId/decide',
-        {'approve': true},
-        token: token,
-      );
+      final decide = await post('/api/manager/leave/$leaveId/decide', {
+        'approve': true,
+      }, token: token);
       expect(decide.statusCode, 200);
 
       final saved = await db.select(db.leaveRequests).getSingle();
@@ -484,11 +533,9 @@ void main() {
 
       final token = await pairManager();
       final leave = await db.select(db.leaveRequests).getSingle();
-      await post(
-        '/api/manager/leave/${leave.id}/decide',
-        {'approve': true},
-        token: token,
-      );
+      await post('/api/manager/leave/${leave.id}/decide', {
+        'approve': true,
+      }, token: token);
 
       // اوس ورځ تړو — دا شاګرد باید «رخصت» شي، نه غیرحاضر.
       await att.lockDay(date: today, byUserId: 1);
@@ -613,22 +660,25 @@ void main() {
   });
 
   group('خبرتیاوې', () {
-    test('د یوې ورځې لپاره یوازې یوه خبرتیا جوړېږي، خو شمېره تازه کېږي', () async {
-      final notif = NotificationRepository(db);
-      await admit('0001', 'احمد');
-      await att.lockDay(date: today, byUserId: 1);
+    test(
+      'د یوې ورځې لپاره یوازې یوه خبرتیا جوړېږي، خو شمېره تازه کېږي',
+      () async {
+        final notif = NotificationRepository(db);
+        await admit('0001', 'احمد');
+        await att.lockDay(date: today, byUserId: 1);
 
-      final first = await notif.syncAbsenceDigest(date: today);
-      expect(first!.total, 1);
+        final first = await notif.syncAbsenceDigest(date: today);
+        expect(first!.total, 1);
 
-      await admit('0002', 'کریم');
-      await att.lockDay(date: today, byUserId: 1);
-      final second = await notif.syncAbsenceDigest(date: today);
+        await admit('0002', 'کریم');
+        await att.lockDay(date: today, byUserId: 1);
+        final second = await notif.syncAbsenceDigest(date: today);
 
-      expect(second!.total, 2);
-      expect(second.notification.id, first.notification.id);
-      expect(await db.select(db.appNotifications).get(), hasLength(1));
-    });
+        expect(second!.total, 2);
+        expect(second.notification.id, first.notification.id);
+        expect(await db.select(db.appNotifications).get(), hasLength(1));
+      },
+    );
 
     test('کله چې ټولو ته پیغام ولاړ، خبرتیا «شوې» نښه کېږي', () async {
       final a = await admit('0001', 'احمد');

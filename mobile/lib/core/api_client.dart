@@ -4,6 +4,8 @@ import 'dart:io';
 
 import 'package:http/http.dart' as http;
 
+import 'calendar.dart';
+
 /// د ښوونځي سرور سره اړیکه.
 ///
 /// **دا سرور چېرې دی؟** د ښوونځي په کمپیوټر کې — هماغه چې مدیریتي
@@ -80,6 +82,8 @@ class ApiClient {
     } on http.ClientException {
       throw const ApiException('د شبکې اړیکه پرې شوه. بیا هڅه وکړئ.');
     }
+
+    setSchoolCalendar(res.headers['x-school-calendar']);
 
     Map<String, dynamic> body;
     try {
@@ -226,10 +230,9 @@ class ApiClient {
     ];
   }
 
-  Future<ChildAttendance> childAttendance(int id, {DateTime? month}) async {
+  Future<ChildAttendance> childAttendance(int id, {String? month}) async {
     final j = await _get('/api/parent/children/$id/attendance', {
-      if (month != null)
-        'month': '${month.year}-${month.month.toString().padLeft(2, '0')}',
+      if (month != null) 'month': month,
     });
     return ChildAttendance.fromJson(j);
   }
@@ -494,14 +497,15 @@ class ChildInfo {
 }
 
 class ChildAttendance {
-  final String month;
+  /// د میاشتې لومړۍ ورځ — میاشت د ښوونځي د کلیز ده.
+  final DateTime from;
   final Map<String, int> summary;
 
   /// «2026-05-12» → «absent»
   final Map<String, String> byDate;
 
   const ChildAttendance({
-    required this.month,
+    required this.from,
     required this.summary,
     required this.byDate,
   });
@@ -513,7 +517,7 @@ class ChildAttendance {
       days[m['date'] as String] = m['status'] as String;
     }
     return ChildAttendance(
-      month: j['month'] as String? ?? '',
+      from: DateTime.tryParse(j['from'] as String? ?? '') ?? DateTime.now(),
       summary: {
         for (final e in (j['summary'] as Map? ?? const {}).entries)
           e.key as String: (e.value as num).toInt(),

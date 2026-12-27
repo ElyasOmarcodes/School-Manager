@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 
 import '../core/api_client.dart';
+import '../core/calendar.dart';
 import '../core/design.dart';
 import '../core/session_store.dart';
 import '../core/strings.dart';
+import 'month_grid.dart';
 import 'widgets.dart';
 
 /// د والدینو اپ.
@@ -99,6 +101,18 @@ class _ParentHomeState extends State<ParentHome> {
           _results = res;
         });
       }
+    } on ApiException catch (e) {
+      if (mounted) _toast(e.message, M.danger);
+    }
+  }
+
+  Future<void> _openMonth(CalMonth m) async {
+    try {
+      final att = await widget.api.childAttendance(
+        _children[_childIndex].id,
+        month: m.key,
+      );
+      if (mounted) setState(() => _attendance = att);
     } on ApiException catch (e) {
       if (mounted) _toast(e.message, M.danger);
     }
@@ -390,16 +404,15 @@ class _ParentHomeState extends State<ParentHome> {
             child: LoadingState(),
           )
         else ...[
-          Text(
-            '${child.name} — ${num_(_attendance!.month, t.locale)}',
-            style: TextStyle(
-              fontSize: 15,
-              fontWeight: FontWeight.w700,
-              color: p.ink,
-            ),
+          MonthBar(
+            month: CalMonth.of(_attendance!.from),
+            canNext: CalMonth.of(
+              _attendance!.from,
+            ).shift(1).first.isBefore(DateTime.now()),
+            onChange: _openMonth,
           ),
-          const SizedBox(height: 16),
-          _MonthGrid(attendance: _attendance!),
+          const SizedBox(height: 8),
+          _MonthAttendance(attendance: _attendance!),
           const SizedBox(height: 20),
           const Wrap(
             spacing: 14,
@@ -504,7 +517,7 @@ class _ParentHomeState extends State<ParentHome> {
                     ),
                     const Spacer(),
                     Text(
-                      num_(_stamp(m.createdAt), t.locale),
+                      dateShort(m.createdAt, t.locale),
                       style: TextStyle(fontSize: 11, color: p.faint),
                     ),
                   ],
@@ -589,75 +602,30 @@ class _ParentHomeState extends State<ParentHome> {
       ),
     );
   }
-
-  static String _stamp(DateTime t) =>
-      '${t.month.toString().padLeft(2, '0')}/${t.day.toString().padLeft(2, '0')}';
 }
 
 // ═══════════════════════════════════════════════════════════
 
 /// د میاشتې کلیز — هره ورځ یو رنګ.
-class _MonthGrid extends StatelessWidget {
+class _MonthAttendance extends StatelessWidget {
   final ChildAttendance attendance;
-  const _MonthGrid({required this.attendance});
+  const _MonthAttendance({required this.attendance});
 
   @override
-  Widget build(BuildContext context) {
-    final p = context.pal;
-    final t = T.of(context);
-    final parts = attendance.month.split('-');
-    final year = int.tryParse(parts.first) ?? DateTime.now().year;
-    final month = parts.length > 1
-        ? (int.tryParse(parts[1]) ?? DateTime.now().month)
-        : DateTime.now().month;
-    final days = DateTime(year, month + 1, 0).day;
+  Widget build(BuildContext context) => MonthGrid(
+    month: CalMonth.of(attendance.from),
+    colorOf: (d) => switch (attendance.byDate[_iso(d)]) {
+      'present' => M.success,
+      'late' => M.warning,
+      'absent' => M.danger,
+      'leave' => M.info,
+      _ => null,
+    },
+  );
 
-    return Wrap(
-      spacing: 8,
-      runSpacing: 8,
-      children: [
-        for (var d = 1; d <= days; d++)
-          Builder(
-            builder: (context) {
-              final key =
-                  '$year-${month.toString().padLeft(2, '0')}'
-                  '-${d.toString().padLeft(2, '0')}';
-              final status = attendance.byDate[key];
-              final color = switch (status) {
-                'present' => M.success,
-                'late' => M.warning,
-                'absent' => M.danger,
-                'leave' => M.info,
-                _ => null,
-              };
-
-              return Container(
-                width: 40,
-                height: 40,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: color?.withValues(alpha: 0.14) ?? p.surfaceAlt,
-                  borderRadius: BorderRadius.circular(11),
-                  border: Border.all(
-                    color: color?.withValues(alpha: 0.4) ?? Colors.transparent,
-                  ),
-                ),
-                child: Text(
-                  num_(d, t.locale),
-                  style: TextStyle(
-                    fontSize: 12.5,
-                    fontWeight: color == null
-                        ? FontWeight.w500
-                        : FontWeight.w700,
-                    color: color ?? p.faint,
-                  ),
-                ),
-              );
-            },
-          ),
-      ],
-    );
-  }
+  static String _iso(DateTime t) =>
+      '${t.year}-${t.month.toString().padLeft(2, '0')}'
+      '-${t.day.toString().padLeft(2, '0')}';
 }
 
 class _Legend extends StatelessWidget {
@@ -804,11 +772,11 @@ class _LeaveSheetState extends State<_LeaveSheet> {
   }
 
   Future<void> _pickRange() async {
-    final r = await showDateRangePicker(
-      context: context,
-      firstDate: DateTime.now().subtract(const Duration(days: 30)),
-      lastDate: DateTime.now().add(const Duration(days: 120)),
-      initialDateRange: DateTimeRange(start: _from, end: _to),
+    final r = await pickSchoolRange(
+      context,
+      first: DateTime.now().subtract(const Duration(days: 30)),
+      last: DateTime.now().add(const Duration(days: 120)),
+      initial: DateTimeRange(start: _from, end: _to),
     );
     if (r != null) {
       setState(() {
@@ -882,7 +850,7 @@ class _LeaveSheetState extends State<_LeaveSheet> {
             onPressed: _pickRange,
             icon: const Icon(Icons.date_range_rounded, size: 18),
             label: Text(
-              '${num_(_iso(_from), t.locale)} → ${num_(_iso(_to), t.locale)}',
+              dateRange(_from, _to, t.locale),
             ),
           ),
           const SizedBox(height: 14),
@@ -925,10 +893,6 @@ class _LeaveSheetState extends State<_LeaveSheet> {
       ),
     );
   }
-
-  static String _iso(DateTime t) =>
-      '${t.year}-${t.month.toString().padLeft(2, '0')}'
-      '-${t.day.toString().padLeft(2, '0')}';
 }
 
 /// د یوې خپرې شوې ازموینې کارت.
@@ -1004,7 +968,7 @@ class _ResultCardState extends State<_ResultCard> {
                         ),
                         const SizedBox(height: 3),
                         Text(
-                          '${num_(r.date, t.locale)}  •  '
+                          '${isoLong(r.date, t.locale)}  •  '
                           'مقام ${num_(r.rank, t.locale)} '
                           'له ${num_(r.outOf, t.locale)} څخه',
                           style: TextStyle(fontSize: 11.5, color: p.muted),

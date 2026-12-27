@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../core/api_client.dart';
+import '../core/calendar.dart';
 import '../core/design.dart';
 import '../core/session_store.dart';
 import '../core/strings.dart';
@@ -509,7 +510,8 @@ class _ManagerHomeState extends State<ManagerHome> {
                           borderRadius: BorderRadius.circular(20),
                         ),
                         child: Text(
-                          '${num_(a.monthlyAbsences, t.locale)} ورځې',
+                          '${num_(a.monthlyAbsences, t.locale)} '
+                          '${a.monthlyAbsences == 1 ? 'ورځ' : 'ورځې'}',
                           style: TextStyle(
                             fontSize: 11.5,
                             fontWeight: FontWeight.w700,
@@ -625,11 +627,13 @@ class _ManagerHomeState extends State<ManagerHome> {
                 children: [
                   Icon(Icons.date_range_rounded, size: 15, color: p.muted),
                   const SizedBox(width: 8),
-                  Text(
-                    '${num_(l.fromDate, t.locale)} → '
-                    '${num_(l.toDate, t.locale)}'
-                    '  (${num_(l.days, t.locale)} ورځې)',
-                    style: TextStyle(fontSize: 12.5, color: p.inkSoft),
+                  Expanded(
+                    child: Text(
+                      '${_range(l, t.locale)}'
+                      '  (${num_(l.days, t.locale)} '
+                      '${l.days == 1 ? 'ورځ' : 'ورځې'})',
+                      style: TextStyle(fontSize: 12.5, color: p.inkSoft),
+                    ),
                   ),
                 ],
               ),
@@ -718,4 +722,12 @@ class _ManagerHomeState extends State<ManagerHome> {
       ],
     );
   }
+}
+
+String _range(LeaveInfo l, MLocale locale) {
+  final a = DateTime.tryParse(l.fromDate);
+  final b = DateTime.tryParse(l.toDate);
+  return a == null || b == null
+      ? isoLong(l.fromDate, locale)
+      : dateRange(a, b, locale);
 }

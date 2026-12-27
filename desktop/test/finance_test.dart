@@ -1,5 +1,6 @@
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:school_manager/data/repositories/actor.dart';
 import 'package:school_manager/data/db/database.dart';
 import 'package:school_manager/data/repositories/academic_repository.dart';
 import 'package:school_manager/data/repositories/fee_repository.dart';
@@ -204,6 +205,77 @@ void main() {
     });
   });
 
+  group('سمون او بېرته راګرځول', () {
+    const by = Actor(1, 'admin');
+
+    test('بښنه بېرته اخیستل: حالت له مخکنیو تادیو راځي', () async {
+      await generate();
+      final a = await invoiceOf('احمد');
+      final k = await invoiceOf('کریم');
+      await fees.pay(invoiceId: a.invoice.id, amount: 200, byUserId: 1);
+      await fees.waive(a.invoice.id, byUserId: 1);
+      await fees.waive(k.invoice.id, byUserId: 1);
+
+      await fees.unwaive(a.invoice.id, by: by);
+      await fees.unwaive(k.invoice.id, by: by);
+
+      expect((await invoiceOf('احمد')).invoice.status, 'partial');
+      expect((await invoiceOf('احمد')).balance, 300);
+      expect((await invoiceOf('کریم')).invoice.status, 'unpaid');
+    });
+
+    test('د فیس د ډول سمون زاړه بلونه نه لمسوي، نوي يې اخلي', () async {
+      await generate();
+      await fees.updateType(
+        id: monthlyFeeId,
+        name: 'د میاشتې فیس',
+        amount: 700,
+        frequency: 'monthly',
+      );
+      await generate(period: '1405-06');
+
+      expect((await invoiceOf('احمد')).invoice.amount, 500);
+      expect(
+        (await invoiceOf('احمد', period: '1405-06')).invoice.amount,
+        700,
+      );
+      expect((await fees.types()).map((t) => t.name), contains('د میاشتې فیس'));
+    });
+
+    test('غلطه تادیه لرې کېږي؛ تادیه لرونکی بل نه ړنګېږي', () async {
+      await generate();
+      final id = (await invoiceOf('احمد')).invoice.id;
+      await fees.pay(invoiceId: id, amount: 500, byUserId: 1);
+      expect(await fees.removeInvoice(id, by: by), contains('تادیه لري'));
+
+      final pay = (await fees.paymentsOf(id)).single;
+      await fees.removePayment(pay.id, by: by);
+      expect((await invoiceOf('احمد')).invoice.status, 'unpaid');
+      expect(await fees.removeInvoice(id, by: by), isNull);
+
+      final log = await db.select(db.auditLogs).get();
+      expect(
+        log.any((l) => l.action == 'delete' && l.entity == 'fee_invoices'),
+        isTrue,
+      );
+    });
+
+    test('د شاګرد په دوسیه کې: هر بل، ډول، او ورکړې', () async {
+      await generate();
+      await generate(period: '1405-06');
+      final a = await invoiceOf('احمد');
+      await fees.pay(invoiceId: a.invoice.id, amount: 150, byUserId: 1);
+
+      final all = await fees.ofStudent(studentByName['احمد']!);
+      expect(all, hasLength(2));
+      expect(all.map((x) => x.feeName).toSet(), {'میاشتنی فیس'});
+      expect(
+        all.firstWhere((x) => x.invoice.period == '1405-05').paid,
+        150,
+      );
+    });
+  });
+
   group('د راټولولو لنډیز', () {
     test('د دورې شمېرې سمې دي', () async {
       await generate();
@@ -352,6 +424,32 @@ void main() {
       final item = (await payroll.items(runId))
           .firstWhere((i) => i.employeeKind == 'teacher');
       expect(item.baseSalary, 20000);
+    });
+
+    test('غیرحاضري یوازې د هماغې کلیزې میاشتې شمېرل کېږي', () async {
+      await seedEmployees();
+      final t = (await db.select(db.teachers).get()).single.id;
+      // جوزا ۱۴۰۵ = ۲۲ مې … ۲۱ جون ۲۰۲۶.
+      for (final (d, st) in [
+        (DateTime(2026, 5, 21), 'absent'), // ۳۱ ثور — بهر
+        (DateTime(2026, 5, 22), 'absent'),
+        (DateTime(2026, 6, 21), 'absent'),
+        (DateTime(2026, 6, 10), 'leave'), // اجازه — معاش نه کمېږي
+        (DateTime(2026, 6, 22), 'absent'), // ۱ سرطان — بهر
+      ]) {
+        await db
+            .into(db.staffAttendances)
+            .insert(
+              StaffAttendancesCompanion.insert(
+                personKind: 'teacher',
+                personId: t,
+                date: d,
+                status: st,
+              ),
+            );
+      }
+      expect(await payroll.absencesIn('1405-03'), {('teacher', t): 2});
+      expect(PayrollRepository.absenceCut(20000, 2), 1333);
     });
 
     test('تصویب او ورکړه حالت بدلوي', () async {

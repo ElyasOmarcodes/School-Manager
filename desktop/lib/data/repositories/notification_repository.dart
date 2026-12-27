@@ -120,7 +120,8 @@ SELECT a.student_id AS student_id,
   s.first_name || COALESCE(' ' || s.last_name, '') AS name
 FROM attendances a
 JOIN students s ON s.id = a.student_id AND s.deleted_at IS NULL
-WHERE a.date = ? AND a.status = 'absent' AND a.parent_notified = 0
+WHERE a.date = ? AND a.$officialDay AND a.status = 'absent'
+  AND a.parent_notified = 0
 ORDER BY s.first_name
 ''',
           variables: [Variable<DateTime>(day)],
@@ -144,7 +145,7 @@ ORDER BY s.first_name
     final body = names.length <= 3
         ? '$preview غیرحاضر ${names.length == 1 ? 'دی' : 'دي'}. '
               'ایا غواړئ والدینو ته پیغام ولېږئ؟'
-        : '$preview او ${names.length - 3} نور نور غیرحاضر دي. '
+        : '$preview او ${names.length - 3} نور غیرحاضر دي. '
               'ایا غواړئ والدینو ته پیغام ولېږئ؟';
 
     final n = await push(

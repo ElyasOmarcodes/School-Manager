@@ -11,6 +11,7 @@ import '../../data/db/database.dart';
 import '../../data/repositories/academic_repository.dart';
 import '../../data/repositories/attendance_repository.dart';
 import '../../data/repositories/attendance_session_repository.dart';
+import '../../widgets/filter_bar.dart';
 import '../auth/auth_service.dart';
 
 /// **په لاس نښه کول — پرته له سکینه.**
@@ -31,9 +32,10 @@ class ManualRoster extends StatefulWidget {
   final DateTime Function() clock;
   final VoidCallback? onChanged;
 
-  /// له ډاشبورډه راغلی فلټر — «نن غیرحاضر» چې وهل شي، لیست باید
-  /// همدلته پر غیرحاضرو ولاړ وي، نه چې کارن يې بیا ولټوي.
-  final String? initialStatus;
+  /// د حالت فلټر د پاڼې پورتني کارتونه ټاکي (او له ډاشبورډه «نن
+  /// غیرحاضر»)، نو همدلته نه ساتل کېږي — یو ځای، دوه لارې.
+  final String? status;
+  final ValueChanged<String?> onStatus;
 
   const ManualRoster({
     super.key,
@@ -44,7 +46,8 @@ class ManualRoster extends StatefulWidget {
     required this.user,
     required this.clock,
     this.onChanged,
-    this.initialStatus,
+    this.status,
+    required this.onStatus,
   });
 
   @override
@@ -52,7 +55,10 @@ class ManualRoster extends StatefulWidget {
 }
 
 class _ManualRosterState extends State<ManualRoster> {
-  late RosterFilter _filter = RosterFilter(status: widget.initialStatus);
+  late RosterFilter _filter = RosterFilter(status: widget.status);
+  final _search = TextEditingController();
+  bool _open = false;
+  bool _madrasa = false;
   List<SessionRosterEntry> _rows = const [];
   List<Grade> _grades = const [];
   bool _loading = true;
@@ -67,7 +73,20 @@ class _ManualRosterState extends State<ManualRoster> {
   @override
   void didUpdateWidget(ManualRoster old) {
     super.didUpdateWidget(old);
-    if (old.session?.id != widget.session?.id) _load();
+    if (old.status != widget.status) {
+      _filter = widget.status == null
+          ? _filter.copyWith(clearStatus: true)
+          : _filter.copyWith(status: widget.status);
+    }
+    if (old.session?.id != widget.session?.id || old.status != widget.status) {
+      _load();
+    }
+  }
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
   }
 
   Future<void> _load() async {
@@ -78,16 +97,20 @@ class _ManualRosterState extends State<ManualRoster> {
       filter: _filter,
     );
     final grades = _grades.isEmpty ? await widget.academic.grades() : _grades;
+    final madrasa = await widget.academic.isMadrasa();
     if (!mounted) return;
     setState(() {
       _rows = rows;
       _grades = grades;
+      _madrasa = madrasa;
       _loading = false;
       // هغه ټاکنې چې نور په لیسټ کې نشته، پاکېږي — که نه، د یوه
       // پټ شوي شاګرد حالت به په پټه بدل شوی و.
       _selected.retainWhere((id) => rows.any((r) => r.student.id == id));
     });
   }
+
+  int get _advanced => [widget.status, _filter.residency].nonNulls.length;
 
   void _setFilter(RosterFilter f) {
     setState(() => _filter = f);
@@ -121,21 +144,60 @@ class _ManualRosterState extends State<ManualRoster> {
     final locale = s.locale;
     final p = context.palette;
 
-    final counts = <String, int>{};
-    for (final r in _rows) {
-      final k = r.status ?? 'unmarked';
-      counts[k] = (counts[k] ?? 0) + 1;
-    }
-
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _FilterRow(
-          filter: _filter,
-          grades: _grades,
-          counts: counts,
-          total: _rows.length,
-          onChanged: _setFilter,
+        FilterBar(
+          searchController: _search,
+          onSearchChanged: (v) => _setFilter(_filter.copyWith(query: v)),
+          searchHint: 'نوم، د پلار نوم یا آی‌ډي…',
+          primary: [
+            if (_grades.isNotEmpty)
+              QuickFilter<int>(
+                label: _madrasa ? 'ټولې درجې' : 'ټول ټولګي',
+                icon: Icons.class_rounded,
+                value: _filter.gradeId,
+                options: [
+                  for (final g in _grades) (value: g.id, label: g.name),
+                ],
+                onChanged: (v) => _setFilter(
+                  v == null
+                      ? _filter.copyWith(clearGrade: true)
+                      : _filter.copyWith(gradeId: v),
+                ),
+              ),
+          ],
+          activeCount: _advanced,
+          open: _open,
+          onToggle: () => setState(() => _open = !_open),
+          countLabel: '${locale.num(_rows.length)} کسان',
+        ),
+        FilterSheet(
+          open: _open,
+          activeCount: _advanced,
+          onClear: () {
+            _filter = _filter.copyWith(clearResidency: true);
+            widget.onStatus(null);
+            _load();
+          },
+          children: [
+            StatusFilter(value: widget.status, onChanged: widget.onStatus),
+            FilterDropdown<String>(
+              label: 'سکونت',
+              allLabel: 'ورځني او لیلیه',
+              icon: Icons.night_shelter_rounded,
+              value: _filter.residency,
+              options: [
+                (value: 'day', label: s.dayScholar),
+                (value: 'boarding', label: s.boarder),
+              ],
+              onChanged: (v) => _setFilter(
+                v == null
+                    ? _filter.copyWith(clearResidency: true)
+                    : _filter.copyWith(residency: v),
+              ),
+            ),
+          ],
         ),
         const SizedBox(height: 10),
 
@@ -222,99 +284,24 @@ class _ManualRosterState extends State<ManualRoster> {
 
 // ═══════════════════════════════════════════════════════════
 
-class _FilterRow extends StatelessWidget {
-  final RosterFilter filter;
-  final List<Grade> grades;
-  final Map<String, int> counts;
-  final int total;
-  final ValueChanged<RosterFilter> onChanged;
-
-  const _FilterRow({
-    required this.filter,
-    required this.grades,
-    required this.counts,
-    required this.total,
-    required this.onChanged,
-  });
+/// د حالت منو — د شاګردانو او کارمندانو لیست دواړه يې کاروي.
+class StatusFilter extends StatelessWidget {
+  final String? value;
+  final ValueChanged<String?> onChanged;
+  const StatusFilter({super.key, required this.value, required this.onChanged});
 
   @override
-  Widget build(BuildContext context) {
-    final s = S.of(context);
-    final locale = s.locale;
-
-    return Wrap(
-      spacing: 9,
-      runSpacing: 9,
-      crossAxisAlignment: WrapCrossAlignment.center,
-      children: [
-        SizedBox(
-          width: 200,
-          child: TextField(
-            onChanged: (v) => onChanged(filter.copyWith(query: v)),
-            decoration: InputDecoration(
-              hintText: '${s.search}…',
-              isDense: true,
-              prefixIcon: const Icon(Icons.search_rounded, size: 17),
-            ),
-          ),
-        ),
-        if (grades.isNotEmpty)
-          SizedBox(
-            width: 165,
-            child: DropdownButtonFormField<int?>(
-              initialValue: filter.gradeId,
-              isDense: true,
-              isExpanded: true,
-              decoration: InputDecoration(labelText: s.grade, isDense: true),
-              items: [
-                DropdownMenuItem(value: null, child: Text(s.all)),
-                for (final g in grades)
-                  DropdownMenuItem(value: g.id, child: Text(g.name)),
-              ],
-              onChanged: (v) => onChanged(
-                v == null
-                    ? filter.copyWith(clearGrade: true)
-                    : filter.copyWith(gradeId: v),
-              ),
-            ),
-          ),
-        SegmentedChoice<String?>(
-          value: filter.residency,
-          options: [
-            (value: null, label: s.all, icon: null),
-            (value: 'day', label: s.dayScholar, icon: null),
-            (value: 'boarding', label: s.boarder, icon: null),
-          ],
-          onChanged: (v) => onChanged(
-            v == null
-                ? filter.copyWith(clearResidency: true)
-                : filter.copyWith(residency: v),
-          ),
-        ),
-
-        // د حالت فلټرونه خپل شمېر وړي — نو مدیر پوهېږي څو نه‌نښه‌شوي
-        // پاتې دي، پرته له دې چې پرې کېکاږي.
-        for (final st in const ['unmarked', 'present', 'absent', 'leave'])
-          _CountChip(
-            label: statusText(st, s),
-            count: counts[st] ?? 0,
-            color: st == 'unmarked'
-                ? context.palette.faint
-                : attendanceColor(st),
-            selected: filter.status == st,
-            onTap: () => onChanged(
-              filter.status == st
-                  ? filter.copyWith(clearStatus: true)
-                  : filter.copyWith(status: st),
-            ),
-          ),
-        Text(
-          '${locale.num(total)} کسان',
-          style: TextStyle(fontSize: 12, color: context.palette.muted),
-        ),
-      ],
-    );
-  }
+  Widget build(BuildContext context) => FilterDropdown<String>(
+    label: 'حالت',
+    allLabel: 'ټول حالتونه',
+    icon: Icons.flag_rounded,
+    value: value,
+    options: [
+      for (final st in const ['present', 'late', 'absent', 'leave', 'unmarked'])
+        (value: st, label: statusText(st, S.of(context))),
+    ],
+    onChanged: onChanged,
+  );
 }
 
 Color attendanceColor(String? status) => switch (status) {
@@ -334,73 +321,6 @@ String statusText(String? status, S s) => switch (status) {
   'holiday' => 'رخصتي',
   _ => s.unmarked,
 };
-
-class _CountChip extends StatelessWidget {
-  final String label;
-  final int count;
-  final Color color;
-  final bool selected;
-  final VoidCallback onTap;
-
-  const _CountChip({
-    required this.label,
-    required this.count,
-    required this.color,
-    required this.selected,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final locale = S.of(context).locale;
-    final p = context.palette;
-
-    return GestureDetector(
-      onTap: onTap,
-      child: AnimatedContainer(
-        duration: AppMotion.fast,
-        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 9),
-        decoration: BoxDecoration(
-          color: selected ? color.withValues(alpha: 0.14) : p.surface,
-          borderRadius: BorderRadius.circular(AppTheme.radiusSm),
-          border: Border.all(
-            color: selected ? color.withValues(alpha: 0.5) : p.line,
-          ),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              width: 7,
-              height: 7,
-              decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-            ),
-            const SizedBox(width: 7),
-            Text(
-              label,
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                color: selected ? color : p.inkSoft,
-              ),
-            ),
-            const SizedBox(width: 6),
-            Text(
-              locale.num(count),
-              style: AppTheme.tabular(
-                TextStyle(
-                  fontSize: 11.5,
-                  fontWeight: FontWeight.w700,
-                  color: p.faint,
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
 
 class _RosterTile extends StatefulWidget {
   final SessionRosterEntry entry;

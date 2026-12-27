@@ -4,7 +4,6 @@ import 'package:drift/drift.dart';
 
 import '../../core/utils/calendars.dart';
 import '../db/database.dart';
-import 'actor.dart';
 import 'attendance_repository.dart' show dateOnly;
 
 /// د جدول نوم ← هغه څه چې کارن يې پېژني.
@@ -175,7 +174,7 @@ FROM audit_logs a) x WHERE 1 = 1
   ${from == null ? '' : 'AND x.at >= ?'}
   ${to == null ? '' : 'AND x.at < ?'}
   ${hideSessions ? "AND x.action NOT IN ('login','logout')" : ''}
-  ${query.trim().isEmpty ? '' : "AND (COALESCE(x.target,'') || ' ' || COALESCE(x.user_name,'')) LIKE ?"}
+  ${query.trim().isEmpty ? '' : "AND hit(COALESCE(x.target,'') || ' ' || COALESCE(x.user_name,''), ?)"}
 ORDER BY x.at DESC, x.id DESC LIMIT $limit OFFSET $offset
 ''',
           variables: [
@@ -185,7 +184,7 @@ ORDER BY x.at DESC, x.id DESC LIMIT $limit OFFSET $offset
             if (from != null) Variable<DateTime>(dateOnly(from)),
             if (to != null)
               Variable<DateTime>(DateTime(to.year, to.month, to.day + 1)),
-            if (query.trim().isNotEmpty) Variable<String>(likeOf(query)),
+            if (query.trim().isNotEmpty) Variable<String>(query),
           ],
           readsFrom: {db.auditLogs},
         )

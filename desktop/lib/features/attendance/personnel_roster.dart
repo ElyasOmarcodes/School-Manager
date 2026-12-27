@@ -10,8 +10,9 @@ import '../../core/widgets/panel.dart';
 import '../../data/db/database.dart';
 import '../../data/repositories/attendance_session_repository.dart';
 import '../../data/repositories/staff_attendance_repository.dart';
+import '../../widgets/filter_bar.dart';
 import '../auth/auth_service.dart';
-import 'manual_roster.dart' show attendanceColor, statusText;
+import 'manual_roster.dart' show StatusFilter, attendanceColor, statusText;
 
 /// **د استادانو او کارمندانو لاسي حاضري.**
 ///
@@ -25,6 +26,10 @@ class PersonnelRoster extends StatefulWidget {
   final DateTime Function() clock;
   final VoidCallback? onChanged;
 
+  /// وګوره `ManualRoster.status`.
+  final String? status;
+  final ValueChanged<String?> onStatus;
+
   const PersonnelRoster({
     super.key,
     required this.staff,
@@ -32,6 +37,8 @@ class PersonnelRoster extends StatefulWidget {
     required this.user,
     required this.clock,
     this.onChanged,
+    this.status,
+    required this.onStatus,
   });
 
   @override
@@ -41,9 +48,9 @@ class PersonnelRoster extends StatefulWidget {
 class _PersonnelRosterState extends State<PersonnelRoster> {
   List<PersonnelRosterEntry> _rows = const [];
   bool _loading = true;
-  String _query = '';
   String? _kindFilter;
-  String? _statusFilter;
+  final _search = TextEditingController();
+  bool _open = false;
   final Set<String> _selected = {};
 
   /// د ناستې خپل هدف تل غالب دی — که ناسته «یوازې استادان» وي،
@@ -56,14 +63,28 @@ class _PersonnelRosterState extends State<PersonnelRoster> {
     _load();
   }
 
+  @override
+  void didUpdateWidget(PersonnelRoster old) {
+    super.didUpdateWidget(old);
+    if (old.session?.id != widget.session?.id || old.status != widget.status) {
+      _load();
+    }
+  }
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
   Future<void> _load() async {
     setState(() => _loading = true);
     final rows = await widget.staff.roster(
       date: widget.clock(),
       sessionId: widget.session?.storageId ?? 0,
       kind: _kind,
-      query: _query,
-      status: _statusFilter,
+      query: _search.text,
+      status: widget.status,
     );
     if (!mounted) return;
     setState(() {
@@ -103,12 +124,6 @@ class _PersonnelRosterState extends State<PersonnelRoster> {
     final locale = s.locale;
     final p = context.palette;
 
-    final counts = <String, int>{};
-    for (final r in _rows) {
-      final k = r.status ?? 'unmarked';
-      counts[k] = (counts[k] ?? 0) + 1;
-    }
-
     final chosen = _rows
         .where((r) => _selected.contains('${r.person.kind}:${r.person.id}'))
         .map((r) => r.person)
@@ -117,56 +132,38 @@ class _PersonnelRosterState extends State<PersonnelRoster> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Wrap(
-          spacing: 9,
-          runSpacing: 9,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          children: [
-            SizedBox(
-              width: 200,
-              child: TextField(
-                onChanged: (v) {
-                  setState(() => _query = v);
-                  _load();
-                },
-                decoration: InputDecoration(
-                  hintText: '${s.search}…',
-                  isDense: true,
-                  prefixIcon: const Icon(Icons.search_rounded, size: 17),
-                ),
-              ),
-            ),
-            // که ناسته يې خپله ټاکلې وي، دا ټاکنه بنده ده.
+        FilterBar(
+          searchController: _search,
+          onSearchChanged: (_) => _load(),
+          searchHint: 'نوم یا د کار نمبر…',
+          primary: [
+            // که ناسته يې خپله ټاکلې وي، دا ټاکنه نشته.
             if (widget.session?.personnelKind == null)
-              SegmentedChoice<String?>(
+              QuickFilter<String>(
+                label: 'استادان او کارمندان',
+                icon: Icons.groups_2_rounded,
                 value: _kindFilter,
                 options: [
-                  (value: null, label: s.all, icon: null),
-                  (value: 'teacher', label: s.teachers, icon: null),
-                  (value: 'staff', label: s.staff, icon: null),
+                  (value: 'teacher', label: s.teachers),
+                  (value: 'staff', label: s.staff),
                 ],
                 onChanged: (v) {
                   setState(() => _kindFilter = v);
                   _load();
                 },
               ),
-            for (final st in const ['unmarked', 'present', 'absent', 'leave'])
-              _CountChip(
-                label: statusText(st, s),
-                count: counts[st] ?? 0,
-                color: st == 'unmarked' ? p.faint : attendanceColor(st),
-                selected: _statusFilter == st,
-                onTap: () {
-                  setState(
-                    () => _statusFilter = _statusFilter == st ? null : st,
-                  );
-                  _load();
-                },
-              ),
-            Text(
-              '${locale.num(_rows.length)} کسان',
-              style: TextStyle(fontSize: 12, color: p.muted),
-            ),
+          ],
+          activeCount: widget.status == null ? 0 : 1,
+          open: _open,
+          onToggle: () => setState(() => _open = !_open),
+          countLabel: '${locale.num(_rows.length)} کسان',
+        ),
+        FilterSheet(
+          open: _open,
+          activeCount: widget.status == null ? 0 : 1,
+          onClear: () => widget.onStatus(null),
+          children: [
+            StatusFilter(value: widget.status, onChanged: widget.onStatus),
           ],
         ),
         const SizedBox(height: 10),
@@ -250,73 +247,6 @@ class _PersonnelRosterState extends State<PersonnelRoster> {
                 ),
         ),
       ],
-    );
-  }
-}
-
-class _CountChip extends StatelessWidget {
-  final String label;
-  final int count;
-  final Color color;
-  final bool selected;
-  final VoidCallback onTap;
-
-  const _CountChip({
-    required this.label,
-    required this.count,
-    required this.color,
-    required this.selected,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final locale = S.of(context).locale;
-    final p = context.palette;
-
-    return GestureDetector(
-      onTap: onTap,
-      child: AnimatedContainer(
-        duration: AppMotion.fast,
-        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 9),
-        decoration: BoxDecoration(
-          color: selected ? color.withValues(alpha: 0.14) : p.surface,
-          borderRadius: BorderRadius.circular(AppTheme.radiusSm),
-          border: Border.all(
-            color: selected ? color.withValues(alpha: 0.5) : p.line,
-          ),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              width: 7,
-              height: 7,
-              decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-            ),
-            const SizedBox(width: 7),
-            Text(
-              label,
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                color: selected ? color : p.inkSoft,
-              ),
-            ),
-            const SizedBox(width: 6),
-            Text(
-              locale.num(count),
-              style: AppTheme.tabular(
-                TextStyle(
-                  fontSize: 11.5,
-                  fontWeight: FontWeight.w700,
-                  color: p.faint,
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
     );
   }
 }

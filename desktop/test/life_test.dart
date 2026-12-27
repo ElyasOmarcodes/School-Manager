@@ -370,6 +370,27 @@ void main() {
       await h.togglePara(s, 5);
       expect((await h.profile(s))!.completedOn, isNull);
     });
+
+    test('له حفظه لرې کول — ورځنی تاریخچه نه ورکېږي', () async {
+      final h = HifzRepository(db);
+      final s = await admit('حافظ');
+      await h.enroll([s], by: by);
+      await db
+          .into(db.hifzRecords)
+          .insert(
+            HifzRecordsCompanion.insert(
+              studentId: s,
+              date: today,
+              kind: 'sabaq',
+              para: 1,
+              fromPage: const Value(1),
+              toPage: const Value(2),
+            ),
+          );
+      await h.removeFromHifz(s, by: by);
+      expect(await h.profile(s), isNull);
+      expect(await db.select(db.hifzRecords).get(), hasLength(1));
+    });
   });
 
   // ═══════════════════════════════════════════════════════
@@ -511,6 +532,19 @@ void main() {
   });
 
   // ═══════════════════════════════════════════════════════
+  test('صندوق: نوی ډول د لیست په پای کې او یوازې په خپل لوري کې', () async {
+    final c = CashRepository(db);
+    await c.seedCategories();
+    final id = await c.addCategory('  د مسجد مرسته ', 'in');
+    final incomes = await c.categories(direction: 'in');
+    expect(incomes.last.id, id);
+    expect(incomes.last.name, 'د مسجد مرسته');
+    expect(
+      (await c.categories(direction: 'out')).any((x) => x.id == id),
+      isFalse,
+    );
+  });
+
   group('کتابتون', () {
     test('امانت، شتون، ځنډ، ورکېدل، او د ړنګولو مخنیوی', () async {
       final lib = LibraryRepository(db);
@@ -949,6 +983,10 @@ void main() {
       r.execute('ALTER TABLE schools DROP COLUMN exam_scheme_json');
       r.execute('ALTER TABLE academic_years DROP COLUMN closed_at');
       r.execute('ALTER TABLE enrollments DROP COLUMN outcome');
+      // هغه زیانمن index چې نسخه ۱۴ يې لرې کوي.
+      r.execute(
+        'CREATE INDEX ix_att_session ON attendances (session_id, date)',
+      );
       r.execute('PRAGMA user_version = 11');
       r.dispose();
 
@@ -961,7 +999,15 @@ void main() {
       final v = await up
           .customSelect('PRAGMA user_version', variables: const <Variable>[])
           .getSingle();
-      expect(v.data.values.first, 13);
+      expect(v.data.values.first, 14);
+      expect(
+        await up
+            .customSelect(
+              "SELECT name FROM sqlite_master WHERE name = 'ix_att_session'",
+            )
+            .get(),
+        isEmpty,
+      );
       // د کال په ۱۰۰ کې ونډه: څلورنیم‌میاشتنۍ ۴۰، کلنۍ ۶۰، میاشتنۍ نه.
       expect(
         {

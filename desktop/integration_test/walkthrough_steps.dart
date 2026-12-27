@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -5,7 +6,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:school_manager/core/l10n/strings.dart';
 import 'package:school_manager/data/db/database.dart';
 import 'package:school_manager/data/repositories/card_repository.dart';
+import 'package:school_manager/core/utils/calendars.dart';
+import 'package:school_manager/core/utils/numerals.dart';
+import 'package:school_manager/core/widgets/form_kit.dart';
+import 'package:school_manager/data/repositories/paper_repository.dart';
 import 'package:school_manager/data/repositories/report_repository.dart';
+import 'package:school_manager/features/exams/exam_marks_view.dart';
+import 'package:school_manager/features/exams/paper_editor.dart';
 import 'package:school_manager/features/id_cards/card_canvas.dart';
 import 'package:school_manager/features/id_cards/card_layout.dart';
 import 'package:school_manager/features/id_cards/card_pdf.dart';
@@ -70,8 +77,35 @@ Future<int> pdfPages(String path) async {
   return m == null ? 0 : int.parse(m[1]!);
 }
 
-/// **د ګامونو لیست.** هر ګام یو ریښتینی عمل دی.
-Future<void> runAllSteps(Walker w, String dbPath) async {
+String _east(Object n) => Numerals.toEastern('$n');
+
+/// د نن له میاشتې [by] میاشتې لرې — «قوس ۱۴۰۵» (شمسي).
+String _month(int by) => periodLabel(
+  shiftPeriod(periodOf(DateTime.now(), CalendarSystem.jalali), by),
+  AppLocale.fromCode('ps'),
+);
+
+/// ټولې برخې، یا یوازې یوه (`a`…`d`) — هره برخه خپله کاپي او خپل
+/// ننوتل لري، نو په جلا پروسو کې یوځای ځغلېدلی شي.
+Future<void> runSteps(Walker w, String part) async {
+  if (part == 'all' || part == 'a') await _wrongPassword(w);
+  await _login(w);
+  final parts = {
+    'a': [_dashboard, _students, _studentRecords, _reports],
+    'b': [_attendance, _classes, _timetable],
+    'c': [_exams, _papers, _finance],
+    'd': [_people, _cards, _settings],
+  };
+  for (final e in parts.entries) {
+    if (part != 'all' && part != e.key) continue;
+    for (final f in e.value) {
+      await f(w);
+    }
+  }
+  await _logout(w);
+}
+
+Future<void> _wrongPassword(Walker w) async {
   // ═════════════ ننوتل ═════════════
   await w.step('ننوتل', 'غلط پاسورډ رد کېږي', (r) async {
     await w.enter(w.field('کارن نوم'), 'admin');
@@ -80,7 +114,9 @@ Future<void> runAllSteps(Walker w, String dbPath) async {
     w.expect(r, w.has('کارن نوم'), 'د ننوتلو پاڼه پاتې شوه');
     w.expect(r, w.hasPart('سم نه'), 'د تېروتنې پیغام');
   });
+}
 
+Future<void> _login(Walker w) async {
   await w.step('ننوتل', 'سم پاسورډ ننباسي', (r) async {
     await w.enter(w.field('کارن نوم'), 'admin');
     await w.enter(w.field('پاسورډ'), 'admin123');
@@ -88,21 +124,50 @@ Future<void> runAllSteps(Walker w, String dbPath) async {
     w.expect(r, !w.has('کارن نوم'), 'ډاشبورډ ته ننوت');
     w.expect(r, find.text('ډاشبورډ').evaluate().isNotEmpty, 'سایډبار ښکاري');
   });
+}
 
-  // ═════════════ ډاشبورډ ═════════════
-  await w.step('ډاشبورډ', 'د «ټول شاګردان» کارت شاګردانو ته وړي', (r) async {
+// ═══════════════════════════════════════════════════════════
+//  ډاشبورډ
+// ═══════════════════════════════════════════════════════════
+Future<void> _dashboard(Walker w) async {
+  await w.step('ډاشبورډ', 'د «شاګردان» کارت لیست ته وړي، شمېر سم دی', (
+    r,
+  ) async {
     await w.nav('ډاشبورډ');
-    await w.tapText('ټول شاګردان', wait: 1500);
-    w.expect(r, countLabel('شاګردان') != null, 'د شاګردانو لیست پرانیستل شو');
+    final n = w.count(
+      "SELECT COUNT(*) FROM students WHERE status = 'active' "
+      'AND deleted_at IS NULL',
+    );
+    w.expect(r, w.has(_east(n)), 'پر کارت $n شاګردان');
+    await w.tap(
+      find.byWidgetPredicate((x) => x is Text && x.data == 'شاګردان').last,
+      wait: 1500,
+    );
+    w.expect(r, countLabel('شاګردان') == n, 'په لیست کې هم $n');
   });
-
-  await w.step('ډاشبورډ', 'چټکې لارې (زر لاسرسی)', (r) async {
+  await w.step('ډاشبورډ', 'چټک لټون (Ctrl+K) شاګرد مومي', (r) async {
     await w.nav('ډاشبورډ');
-    w.expect(r, w.has('زر لاسرسی') || w.hasPart('لاسرسی'), 'د چټکو لارو برخه');
-    await w.tapText('حاضري ونیسه', wait: 1500);
-    w.expect(r, w.hasPart('حاضري'), 'د حاضرۍ پاڼې ته ولاړ');
+    await w.tapText('شاګرد، پاڼه، کار…', wait: 900);
+    await w.enter(find.byType(TextField).last, 'سوالیه');
+    await w.settle(700);
+    w.expect(r, w.hasPart('د سوالیه پاڼې جوړول'), 'پاڼه وموندل شوه');
+    await w.esc();
   });
+  await w.step('ډاشبورډ', 'د هرې پاڼې مرسته', (r) async {
+    await w.tap(find.byIcon(Icons.help_outline_rounded), wait: 900);
+    w.expect(
+      r,
+      find.byTooltip('بندول').evaluate().isNotEmpty,
+      'مرسته پرانیستل شوه',
+    );
+    await w.esc();
+  });
+}
 
+// ═══════════════════════════════════════════════════════════
+//  شاګردان
+// ═══════════════════════════════════════════════════════════
+Future<void> _students(Walker w) async {
   // ═════════════ شاګردان ═════════════
   int? all;
   await w.step('شاګردان', 'لیست او شمېر', (r) async {
@@ -161,72 +226,201 @@ Future<void> runAllSteps(Walker w, String dbPath) async {
     await resetFilter(w, 'ټول پروفایلونه');
   });
 
-  await w.step('شاګردان', 'د شاګرد پروفایل پرانیستل', (r) async {
-    final rows = find.byType(InkWell);
-    // لومړی د جدول کرښه — هغه چې نوم لري.
-    final name = find.textContaining('ایوب');
-    await w.tap(name.evaluate().isNotEmpty ? name : rows.at(30), wait: 1600);
-    w.expect(r, w.hasPart('د پلار') || w.hasPart('پروفایل'), 'پروفایل ښکاري');
+  final first = w.sql(
+    'SELECT first_name || CASE WHEN last_name IS NULL THEN '
+    "'' ELSE ' ' || last_name END FROM students WHERE deleted_at IS NULL "
+    "AND status = 'active' ORDER BY id LIMIT 1",
+  );
+  await w.step('شاګردان', 'د شاګرد بشپړه دوسیه — هر ټب', (r) async {
+    final f = find.byWidgetPredicate(
+      (x) => x is TextField && (x.decoration?.hintText ?? '').startsWith('نوم'),
+    );
+    await w.enter(f, '$first');
+    await w.settle(900);
+    await w.tap(find.text('$first'), wait: 1800, last: true);
+    for (final tab in const [
+      'ازموینې',
+      'فیس',
+      'حفظ',
+      'یادښتونه',
+      'نور او تاریخچه',
+      'پېژندنه او حاضري',
+    ]) {
+      await w.tap(find.text(tab), wait: 900, last: true);
+      if (tab == 'ازموینې') {
+        w.expect(r, w.hasPart('کلنۍ ازموینه'), 'د ازموینو پایلې');
+      }
+    }
+    w.expect(r, w.hasPart('ولد '), 'د پلار نوم');
   });
 
   await w.step('شاګردان', 'نوی شاګرد — د داخلې فورم', (r) async {
-    // پروفایل خلاص دی: فرعي «شاګردان» بېرته لیست ته وړي.
     await w.nav('شاګردان', 'شاګردان');
     await w.tapText('نوی شاګرد', wait: 1500);
+    w.expect(r, w.hasPart('د پلار نوم'), 'فورم پرانیستل شو');
+  });
+  await w.step('شاګردان', 'نوې نوم لیکنه', (r) async {
+    await w.nav('شاګردان', 'نوې نوم لیکنه');
+    w.expect(r, w.hasPart('نوم'), 'پاڼه پرانیستل شوه');
+  });
+}
+
+Future<void> _studentRecords(Walker w) async {
+  const who = 'د شاګرد نوم، د پلار نوم یا نمبر…';
+  await w.step('سلوک', 'نوی یادښت: شاګرد ← کټګوري ← ثبت', (r) async {
+    final n = w.count('SELECT COUNT(*) FROM student_logs');
+    await w.nav('شاګردان', 'سلوک او یادښتونه');
+    await w.tapText('نوی یادښت', wait: 1000);
+    // بې شاګرده ثبت نه کېږي.
+    await w.save(wait: 700);
+    w.expect(r, w.has('شاګرد وټاکئ.'), 'بې شاګرده ثبت نه شو');
+    await w.person(who, 'احمد');
+    await w.enter(
+      w.field('څه پېښ شول؟ (که کټګوري بس وي، تش يې پرېږدئ)'),
+      'E2E ستاینه',
+    );
+    await w.save();
     w.expect(
       r,
-      w.hasPart('نوم') && w.hasPart('د پلار نوم'),
-      'فورم پرانیستل شو',
+      w.count('SELECT COUNT(*) FROM student_logs') == n + 1,
+      'په ډیټابیس کې یو زیات شو',
+    );
+    w.expect(r, w.hasPart('E2E ستاینه'), 'په لیست کې ښکاري');
+  });
+  await w.step('اسناد', 'نوی سند: پخپله متن، ګڼه، او چاپ', (r) async {
+    final n = w.count('SELECT COUNT(*) FROM certificates');
+    await w.nav('شاګردان', 'اسناد');
+    await w.tapText('نوی سند', wait: 1000);
+    await w.person(who, 'احمد');
+    await w.settle(600);
+    await w.save(wait: 2000);
+    w.expect(
+      r,
+      w.count('SELECT COUNT(*) FROM certificates') == n + 1,
+      'سند ثبت شو',
+    );
+    final pages = await w.printed('certificate');
+    w.expect(r, pages == 1, 'د سند PDF: $pages پاڼه');
+  });
+  await w.step('حفظ', 'د نن سبق ثبتول', (r) async {
+    final n = w.count('SELECT COUNT(*) FROM hifz_records');
+    await w.nav('حفظ');
+    await w.tapText('ثبت', wait: 1000);
+    w.expect(r, w.dialogOpen, 'کړکۍ');
+    await w.save();
+    w.expect(
+      r,
+      w.count('SELECT COUNT(*) FROM hifz_records') == n + 1,
+      'سبق ثبت شو',
     );
   });
-
-  await w.step('شاګردان', 'نوې نوم لیکنه (ډله‌ییز)', (r) async {
-    await w.nav('شاګردان', 'نوې نوم لیکنه');
-    w.expect(r, true, 'پاڼه پرانیستل شوه');
+  await w.step('کتابتون', 'امانت ورکول او بېرته راوړل', (r) async {
+    const open = 'SELECT COUNT(*) FROM library_loans WHERE returned_on IS NULL';
+    final n = w.count(open);
+    await w.nav('کتابتون');
+    await w.tapText('امانت ورکول', wait: 1000);
+    await w.enter(
+      w.field('د کتاب نوم…'),
+      '${w.sql('SELECT title FROM library_books WHERE deleted_at IS NULL ORDER BY copies DESC LIMIT 1')}',
+    );
+    await w.settle(700);
+    await w.tap(
+      find.descendant(
+        of: find.byWidgetPredicate(
+          (x) => x is LabeledField && x.label == 'کتاب',
+        ),
+        matching: find.byType(InkWell),
+      ),
+      wait: 600,
+    );
+    await w.person('شاګرد، استاد یا کارمند…', 'احمد');
+    await w.save();
+    w.expect(r, w.count(open) == n + 1, 'امانت ثبت شو');
+    await w.nav('کتابتون', 'امانتونه');
+    w.expect(r, w.hasPart('احمد'), 'په امانتونو کې ښکاري');
   });
+  await w.step('لیلیه', 'نوې خونه', (r) async {
+    await w.nav('لیلیه');
+    await w.tapText('نوې خونه', wait: 1000);
+    await w.enter(w.labeled('د خونې نوم یا نمبر'), 'E2E خونه');
+    await w.save();
+    w.expect(r, w.hasPart('E2E خونه'), 'خونه په لیست کې ده');
+    w.expect(
+      r,
+      w.count("SELECT COUNT(*) FROM hostel_rooms WHERE name = 'E2E خونه'") == 1,
+      'په ډیټابیس کې',
+    );
+  });
+  await w.step('ګدام', 'نوی توکی او لومړنی شمېر', (r) async {
+    await w.nav('ګدام');
+    await w.tapText('نوی توکی', wait: 1000);
+    await w.enter(w.labeled('نوم'), 'E2E توکی');
+    await w.enter(w.labeled('اوس څو دي؟'), '۱۲');
+    await w.save();
+    w.expect(r, w.hasPart('E2E توکی'), 'توکی ښکاري');
+    w.expect(
+      r,
+      w.count(
+            'SELECT SUM(quantity) FROM inventory_moves m JOIN inventory_items i '
+            "ON i.id = m.item_id WHERE i.name = 'E2E توکی'",
+          ) ==
+          12,
+      'شمېر ۱۲ (ختیځې شمېرې ولوستل شوې)',
+    );
+  });
+}
 
-  // ═════════════ حاضري ═════════════
-  await w.step('حاضري', 'د حاضرۍ پاڼه — لیست', (r) async {
-    await w.nav('حاضري');
+// ═══════════════════════════════════════════════════════════
+//  حاضري، کلیز، اجازت
+// ═══════════════════════════════════════════════════════════
+Future<void> _attendance(Walker w) async {
+  await w.step('حاضري', 'ناسته پرانیستل او لیست', (r) async {
+    await w.nav('حاضري', 'حاضري اخیستل');
+    await w.tap(find.byType(SessionCard), wait: 2200);
     if (w.has('لیست')) await w.tapText('لیست', wait: 1200);
-    w.expect(r, !w.has('لیست ته لاړ شه') || true, 'لیست ښکاري');
+    w.expect(r, w.hasPart('ولد ') || w.hasPart('حاضر'), 'لیست ښکاري');
   });
-
+  await w.step('حاضري', 'د «غیرحاضر» کارت کېکاږل لیست فلټروي', (r) async {
+    final n = w.count(
+      'SELECT COUNT(*) FROM attendances a JOIN students s '
+      "ON s.id = a.student_id WHERE a.session_id = 0 AND a.status = 'absent' "
+      "AND s.status = 'active' AND a.date = (SELECT MAX(date) FROM attendances)",
+    );
+    await w.tap(find.text('غیرحاضر').first, wait: 1000);
+    w.expect(r, w.has('${_east(n)} کسان'), 'یوازې $n غیرحاضر');
+    await w.tap(find.text('غیرحاضر').first, wait: 1000);
+    w.expect(r, !w.has('${_east(n)} کسان'), 'بیا کېکاږل فلټر پاکوي');
+  });
   await w.step('حاضري', 'سکینر او کیمره ټبونه', (r) async {
     if (w.has('سکینر')) await w.tapText('سکینر', wait: 1000);
     if (w.has('کیمره')) await w.tapText('کیمره', wait: 1200);
     if (w.has('لیست')) await w.tapText('لیست', wait: 1000);
-    w.expect(r, true, 'ټبونه بدل شول');
+    w.expect(r, w.hasPart('حاضر'), 'ټبونه بدل شول');
   });
-
   await w.step('حاضري', 'د حاضریانو تنظیمات', (r) async {
     await w.nav('حاضري', 'د حاضریانو تنظیمات');
     w.expect(r, w.hasPart('حاضري'), 'تنظیمات ښکاري');
   });
 
-  // ═════════════ رخصتۍ ═════════════
-  await w.step('رخصتۍ', 'کلیز پرانیستل (پرته له overflow)', (r) async {
-    await w.nav('حاضري', 'رخصتۍ (کلیز)');
-    w.expect(r, w.has('نوې رخصتي'), 'تڼۍ ښکاري');
-  });
-
-  await w.step('رخصتۍ', 'راتلونکې او مخکنۍ میاشت', (r) async {
+  await w.step('کلیز', 'راتلونکې او مخکنۍ میاشت', (r) async {
+    await w.nav('حاضري', 'کلیز او رخصتۍ');
     final page = find.byType(HolidaysPage);
-    final next = find.descendant(
-      of: page,
-      matching: find.byIcon(Icons.chevron_left_rounded),
-    );
-    final prev = find.descendant(
-      of: page,
-      matching: find.byIcon(Icons.chevron_right_rounded),
-    );
-    await w.tap(next, wait: 900);
-    await w.tap(prev, wait: 900);
-    await w.tap(prev, wait: 900);
-    await w.tap(next, wait: 900);
-    w.expect(r, true, 'میاشتې بدلې شوې');
+    Finder icon(IconData i) =>
+        find.descendant(of: page, matching: find.byIcon(i));
+    w.expect(r, w.hasPart(_month(0)), 'روانه میاشت: ${_month(0)}');
+    await w.tap(icon(Icons.chevron_right_rounded), wait: 900);
+    w.expect(r, w.hasPart(_month(1)), 'راتلونکې: ${_month(1)}');
+    await w.tap(icon(Icons.chevron_left_rounded), wait: 900);
+    await w.tap(icon(Icons.chevron_left_rounded), wait: 900);
+    w.expect(r, w.hasPart(_month(-1)), 'مخکنۍ: ${_month(-1)}');
+    await w.tap(icon(Icons.chevron_right_rounded), wait: 900);
   });
-
+  await w.step('کلیز', 'نوې پېښه', (r) async {
+    await w.tapText('نوې پېښه', wait: 1000);
+    await w.enter(w.labeled('د پېښې نوم'), 'E2E غونډه');
+    await w.save();
+    w.expect(r, w.hasPart('E2E غونډه'), 'پېښه په کلیز کې ښکاري');
+  });
   await w.step('رخصتۍ', 'نوې رخصتي جوړول (نن)', (r) async {
     await w.tapText('نوې رخصتي', wait: 1000);
     w.expect(r, w.dialogOpen, 'ډیالوګ پرانیستل شو');
@@ -235,18 +429,15 @@ Future<void> runAllSteps(Walker w, String dbPath) async {
     w.expect(r, !w.dialogOpen, 'ډیالوګ وتړل شو');
     w.expect(r, w.hasPart('E2E رخصتي'), 'رخصتي په لیست کې ښکاري');
   });
-
   await w.step('رخصتۍ', 'د رخصتۍ ورځ حاضري بندوي', (r) async {
     await w.nav('حاضري', 'حاضري اخیستل');
     await w.settle(1500);
     w.expect(r, w.hasPart('رخصتي ده'), 'د ناستو په لیست کې بینر');
-    // یوه ناسته پرانیزو — شاګردان باید پخپله «رخصت» شي.
     await w.tap(find.byType(SessionCard), wait: 2500);
     w.expect(r, w.hasPart('رخصتي ده'), 'د ناستې دننه بینر');
   });
-
   await w.step('رخصتۍ', 'رخصتي سمول او ړنګول', (r) async {
-    await w.nav('حاضري', 'رخصتۍ (کلیز)');
+    await w.nav('حاضري', 'کلیز او رخصتۍ');
     await w.tap(find.textContaining('E2E رخصتي'), wait: 1000, last: true);
     w.expect(r, w.dialogOpen, 'د سمون ډیالوګ');
     await w.enter(w.field('د رخصتۍ نوم'), 'E2E سمه شوې');
@@ -254,27 +445,46 @@ Future<void> runAllSteps(Walker w, String dbPath) async {
     w.expect(r, w.hasPart('E2E سمه شوې'), 'نوم بدل شو');
     await w.tap(find.textContaining('E2E سمه شوې'), wait: 1000, last: true);
     await w.tap(w.button('ړنګول'), wait: 1000);
-    // که د تایید پوښتنه وي.
-    if (w.dialogOpen && w.has('ړنګول')) {
-      await w.tap(w.button('ړنګول'), wait: 1000, last: true);
+    if (w.dialogOpen) {
+      await w.tap(
+        find.descendant(
+          of: find.byType(Dialog),
+          matching: find.byType(FilledButton),
+        ),
+        wait: 1000,
+        last: true,
+      );
     }
     await w.settle(800);
     w.expect(r, !w.hasPart('E2E سمه شوې'), 'رخصتي ړنګه شوه');
   });
 
-  // ═════════════ اجازت نامې ═════════════
-  await w.step('اجازت نامې', 'لیست', (r) async {
-    await w.nav('اجازت نامې');
-    w.expect(r, true, 'لیست');
+  await w.step('اجازت نامې', 'لیست او د حالت فلټر', (r) async {
+    await w.nav('اجازت نامې', 'اجازت نامې');
+    w.expect(r, w.hasPart('ورځې'), 'لیست');
   });
   await w.step('اجازت نامې', 'نوې اجازت نامه — فورم', (r) async {
     await w.nav('اجازت نامې', 'د اجازت نامې جوړول');
     w.expect(r, w.hasPart('د اجازې ډول') || w.hasPart('ناروغي'), 'فورم ښکاري');
   });
+  await w.step('پیغامونه', 'پاڼه', (r) async {
+    await w.nav('پیغامونه');
+    w.expect(r, w.hasPart('د اپ له لارې') || w.hasPart('SMS'), 'کانالونه');
+    // یو شاګرد په دوو ناستو کې غیرحاضر = یو ځل، نه دوه.
+    final n = w.count(
+      'SELECT COUNT(*) FROM attendances WHERE session_id = 0 '
+      "AND status = 'absent' AND date = (SELECT MAX(date) FROM attendances)",
+    );
+    w.expect(r, w.hasPart('${_east(n)} کورونه ټاکل شوي'), 'کورونه = $n غیرحاضر');
+  });
+}
 
-  // ═════════════ ټولګي ═════════════
+// ═══════════════════════════════════════════════════════════
+//  ټولګي، کالونه، مضامین، مهالویش
+// ═══════════════════════════════════════════════════════════
+Future<void> _classes(Walker w) async {
   await w.step('ټولګي', 'نوې درجه جوړول', (r) async {
-    await w.nav('ټولګي');
+    await w.nav('ټولګي', 'ټولګي');
     await w.tapText('نوې درجه', wait: 1000);
     w.expect(r, w.dialogOpen, 'ډیالوګ');
     await w.enter(w.field('د درجه نوم'), 'E2E درجه');
@@ -282,19 +492,17 @@ Future<void> runAllSteps(Walker w, String dbPath) async {
     w.expect(r, !w.dialogOpen, 'وتړل شو');
     w.expect(r, w.hasPart('E2E درجه'), 'نوې درجه ښکاري');
   });
-
-  await w.step('ټولګي', 'درجه سمول (ظرفیت)', (r) async {
-    final edit = find.byTooltip('نوم بدلول');
-    if (edit.evaluate().isEmpty) {
-      r.notes.add('د سمون تڼۍ ونه موندل شوه');
-      r.ok = false;
-      return;
-    }
-    await w.tap(edit, wait: 1000, last: true);
-    w.expect(r, w.dialogOpen, 'د سمون ډیالوګ');
-    await w.closeDialog();
+  await w.step('درسي کالونه', 'د ارتقا پاڼه', (r) async {
+    await w.nav('ټولګي', 'درسي کالونه او ارتقا');
+    w.expect(r, w.has('روان درسي کال'), 'روان کال');
+    await w.tapText('کال تړل او ارتقا', wait: 1500);
+    w.expect(r, w.has('پرېکړه') || w.hasPart('د ارتقا'), 'د ارتقا جدول');
+    w.expect(
+      r,
+      w.count('SELECT COUNT(*) FROM academic_years WHERE is_current = 1') == 1,
+      'یوازې کتل کال نه بدلوي',
+    );
   });
-
   // ═════════════ مضامین ═════════════
   int? books;
   await w.step('مضامین', 'لیست او شمېر', (r) async {
@@ -311,7 +519,9 @@ Future<void> runAllSteps(Walker w, String dbPath) async {
     w.expect(r, !w.dialogOpen, 'وتړل شو');
     w.expect(r, countLabel('کتابونه') == (books ?? 0) + 1, 'شمېر یو زیات شو');
   });
+}
 
+Future<void> _timetable(Walker w) async {
   // ═════════════ مهالویش ═════════════
   await w.step('مهالویش', 'جدول او ټکرونه', (r) async {
     await w.nav('مهالویش');
@@ -355,66 +565,339 @@ Future<void> runAllSteps(Walker w, String dbPath) async {
     await w.settle(1800);
   });
 
-  // ═════════════ ازموینې ═════════════
-  await w.step('ازموینې', 'لیست', (r) async {
-    await w.nav('ازموینې');
-    w.expect(r, w.has('نوې ازموینه'), 'تڼۍ ښکاري');
+  await w.step('عوضي استاد', 'پاڼه او د نن حالت', (r) async {
+    await w.nav('مهالویش', 'عوضي استاد');
+    w.expect(
+      r,
+      w.hasPart('استادان نشته') ||
+          w.hasPart('ټول استادان حاضر') ||
+          w.hasPart('رخصتي'),
+      'د نن حالت ښکاري',
+    );
   });
-  await w.step('ازموینې', 'نوې ازموینه — ډیالوګ', (r) async {
-    await w.tap(w.button('نوې ازموینه'), wait: 1300);
-    w.expect(r, w.dialogOpen || w.hasPart('میاشتنۍ'), 'فورم پرانیستل شو');
-  });
-  await w.step('ازموینې', 'د ازموینو تنظیمات', (r) async {
-    await w.nav('ازموینې', 'د ازموینو تنظیمات');
-    w.expect(r, true, 'پاڼه');
-  });
-  await w.step('ازموینې', 'د سوالیه پاڼې جوړول', (r) async {
-    await w.nav('ازموینې', 'د سوالیه پاڼې جوړول');
-    w.expect(r, true, 'پاڼه');
-  });
+}
 
-  // ═════════════ استادان ═════════════
+// ═══════════════════════════════════════════════════════════
+//  ازموینې: ۴۰ + ۶۰، لار، نمرې، پایلې، طرحه
+// ═══════════════════════════════════════════════════════════
+Future<void> _exams(Walker w) async {
+  const mid = 'څلورنیم‌میاشتنۍ';
+  const board =
+      'SELECT m.obtained FROM marks m JOIN exam_subjects es '
+      'ON es.id = m.exam_subject_id JOIN exams x ON x.id = es.exam_id '
+      "WHERE m.student_id = ? AND x.exam_type = 'midterm' "
+      'ORDER BY es.sort_order, es.id LIMIT 1';
+  int? student;
+  Finder mark(int id) => find.byKey(ValueKey('mark-$id'));
+
+  await w.step('ازموینې', 'د کال نمره: ۴۰ + ۶۰ = ۱۰۰', (r) async {
+    await w.nav('ازموینې', 'ازموینې');
+    w.expect(r, w.has(mid) && w.has('کلنۍ'), 'دواړه رسمي ازموینې');
+    w.expect(r, w.hasPart('۴۰') && w.hasPart('۶۰'), 'نمرې يې');
+  });
+  await w.step('ازموینې', 'ازموینه ‹ ټولګی ‹ مضمون', (r) async {
+    await w.tapText(mid, wait: 1500);
+    await w.tapText('ابتدائیه — ب', wait: 1500);
+    await w.tapText('وګوره', wait: 1500);
+    w.expect(
+      r,
+      find.byType(ExamMarksView).evaluate().isNotEmpty,
+      'د نمرو پاڼه',
+    );
+    for (final e in w.t.widgetList<TextField>(find.byType(TextField))) {
+      if (e.key case final ValueKey<String> k
+          when k.value.startsWith('mark-')) {
+        student ??= int.parse(k.value.substring(5));
+      }
+    }
+    w.expect(r, student != null, 'د نمرو خانې');
+  });
+  await w.step('ازموینې', 'نمره پخپله ثبتېږي (۳۷ له ۴۰)', (r) async {
+    await w.enter(mark(student!), '۳۷');
+    await w.settle(1500);
+    w.expect(r, w.sql(board, [student]) == 37.0, 'په ډیټابیس کې ۳۷');
+    w.expect(r, w.has('۹۳٪'), 'سلنه ۹۳٪');
+  });
+  await w.step('ازموینې', 'تر ۴۰ پورته نمره نه ثبتېږي', (r) async {
+    await w.enter(mark(student!), '۹۵');
+    await w.settle(1500);
+    w.expect(r, w.has('تر ۴۰ پورې'), 'خبرداری');
+    w.expect(r, w.sql(board, [student]) == 37.0, 'زړه نمره پر ځای ده');
+    await w.enter(mark(student!), '۳۷');
+    await w.settle(1200);
+  });
+  await w.step('ازموینې', 'د ازموینې «ناکام» کارت ← یوازې ناکام', (r) async {
+    await w.nav('ازموینې', 'ازموینې');
+    await w.tapText(mid, wait: 1500);
+    await w.tapText('ناکام', wait: 1500);
+    final n = countLabel('شاګردان') ?? 0;
+    w.expect(r, n > 0 && n < 182, 'ناکام: $n');
+  });
+  await w.step('پایلې', 'دوه ازموینې یوځای، بیا یوازې یوه', (r) async {
+    await w.nav('ازموینې', 'پایلې');
+    await w.settle(1200);
+    w.expect(r, w.has('۴۰ + ۶۰ = ۱۰۰'), 'یوځای: ۴۰ + ۶۰ = ۱۰۰');
+    final all = countLabel('شاګردان');
+    await w.tap(
+      find.byWidgetPredicate(
+        (x) =>
+            x is FilterChip &&
+            x.label is Text &&
+            ((x.label as Text).data ?? '').startsWith('کلنۍ'),
+      ),
+      wait: 1500,
+    );
+    w.expect(r, w.has('یوازې دا ازموینه'), 'یوازې څلورنیم‌میاشتنۍ');
+    w.expect(r, countLabel('شاګردان') == all, 'شاګردان: $all');
+  });
+  await w.step('پایلې', 'لومړي نمرې او چاپ', (r) async {
+    await w.tap(find.textContaining('لومړي نمرې'), wait: 1200);
+    w.expect(r, w.hasPart('لومړي درې'), 'د هرې درجې لومړي درې');
+  });
+  await w.step('ازموینې', 'نوې میاشتنۍ ازموینه', (r) async {
+    final n = w.count('SELECT COUNT(*) FROM exams');
+    await w.nav('ازموینې', 'ازموینې');
+    await w.tap(w.button('نوې ازموینه'), wait: 1300);
+    await w.tap(
+      find.descendant(
+        of: find.byType(AppDialog),
+        matching: find.text('میاشتنۍ'),
+      ),
+      wait: 800,
+    );
+    final month = _month(0).split(' ').first;
+    w.expect(r, w.hasPart('د $month'), 'نوم پخپله: د $month میاشتنۍ');
+    await w.save(wait: 2000);
+    w.expect(r, w.count('SELECT COUNT(*) FROM exams') == n + 1, 'جوړه شوه');
+    w.expect(
+      r,
+      w.count('SELECT weight_percent FROM exams ORDER BY id DESC LIMIT 1') == 0,
+      'په کال کې نه شمېرل کېږي',
+    );
+  });
+  await w.step('ازموینې', 'د نمرو طرحه', (r) async {
+    await w.nav('ازموینې', 'د نمرو طرحه');
+    w.expect(r, w.hasPart('= ۱۰۰'), '۴۰ + ۶۰ = ۱۰۰');
+  });
+}
+
+// ═══════════════════════════════════════════════════════════
+//  سوالیه پاڼې
+// ═══════════════════════════════════════════════════════════
+Future<void> _papers(Walker w) async {
+  Finder text() =>
+      find.byWidgetPredicate((x) => x is TextField && x.key is ObjectKey);
+  PaperDoc doc() => PaperDoc.parse(
+    '${w.sql('SELECT questions_json FROM question_papers ORDER BY id DESC LIMIT 1')}',
+  );
+
+  await w.step('سوالیه پاڼه', 'لومړی ډول؛ تشریحي بې کرښو', (r) async {
+    await w.nav('ازموینې', 'د سوالیه پاڼې جوړول');
+    await w.tapText('نوې پاڼه', wait: 1300);
+    w.expect(r, w.hasPart('لومړۍ پوښتنه'), 'لومړی ډول پوښتي');
+    await w.tapText('تشریحي', wait: 1000, last: true);
+    await w.enter(text(), 'کلمه تعریف کړئ.');
+    await w.settle(1500);
+    w.expect(r, doc().questions.single.lines == 0, 'کرښې ۰، پخپله ثبت شوه');
+  });
+  await w.step('سوالیه پاڼه', 'خانه خالي: پر کلمه کېکاږنه', (r) async {
+    await w.tapText('خانه خالي', wait: 1000, last: true);
+    await w.enter(text(), 'الحمد لله رب العالمین');
+    await w.settle(300);
+    await w.tapText('لله', wait: 1600);
+    w.expect(r, w.has('الحمد ________ رب العالمین'), 'کرښه د جملې په منځ کې');
+    w.expect(r, doc().questions.last.answerText == 'لله', 'سم ځواب «لله»');
+  });
+  await w.step('سوالیه پاڼه', 'څلور ځوابه او صحیح/غلط', (r) async {
+    await w.tapText('څلور ځوابه', wait: 1000, last: true);
+    await w.enter(text(), 'کوم یو فعل دی؟');
+    for (final (x, v) in const [
+      ('الف', 'زید'),
+      ('ب', 'ضرب'),
+      ('ج', 'في'),
+      ('د', 'المسجد'),
+    ]) {
+      await w.enter(w.field('ځواب $x'), v);
+    }
+    await w.tapText('ب', wait: 600);
+    await w.tapText('صحیح / غلط', wait: 1000, last: true);
+    await w.enter(text(), 'فاعل تل مرفوع وي.');
+    await w.tap(find.byKey(const ValueKey('tf-tick')), wait: 1500);
+    final d = doc();
+    w.expect(r, d.questions.length == 4, '۴ پوښتنې');
+    w.expect(r, d.questions[2].answerText == 'ضرب', 'د څلور ځوابه سم ځواب');
+    w.expect(r, d.questions[3].style == MarkStyle.tick, 'دوه خانې');
+  });
+  await w.step('سوالیه پاڼه', 'کتنه (ریښتیني انځورونه) او چاپ', (r) async {
+    await w.tapText('برابرې يې کړه', wait: 800);
+    await w.tapText('کتنه او چاپ', wait: 1500);
+    await w.waitFor(
+      find.descendant(
+        of: find.byType(AppDialog),
+        matching: find.byType(RawImage),
+      ),
+      ms: 15000,
+    );
+    await w.settle(800);
+    w.expect(r, w.has('ځوابیه ورقه'), 'ځوابیه ورقه وړاندې شوه');
+    await w.shot('paper-preview');
+    await w.tapText('د ځوابونو کیلي', wait: 3500);
+    await w.save(wait: 1500);
+    final pages = await w.printed('paper');
+    w.expect(r, pages == 3, 'PDF: سوالیه + ځوابیه + کیلي = $pages');
+  });
+  await w.step('سوالیه پاڼه', 'لیست ته بېرته', (r) async {
+    await w.tap(find.byIcon(Icons.arrow_back_rounded), wait: 1200);
+    w.expect(r, find.byType(PaperEditor).evaluate().isEmpty, 'لیست');
+    w.expect(r, countLabel('پاڼې') == 3, '۳ پاڼې');
+  });
+}
+
+// ═══════════════════════════════════════════════════════════
+//  مالي
+// ═══════════════════════════════════════════════════════════
+Future<void> _finance(Walker w) async {
+  await w.step('فیس', 'تادیه ← رسید او د صندوق کرښه', (r) async {
+    final n = w.count('SELECT COUNT(*) FROM fee_payments');
+    await w.nav('فیس');
+    w.expect(r, w.has('د ورکړې وړ'), 'لنډیز');
+    await w.tapText('تادیه', wait: 1200);
+    await w.enter(w.labeled('څومره يې راوړي؟'), '۱۰۰');
+    await w.save(wait: 1800);
+    w.expect(
+      r,
+      w.count('SELECT COUNT(*) FROM fee_payments') == n + 1,
+      'تادیه ثبت شوه',
+    );
+    w.expect(
+      r,
+      w.count('SELECT amount FROM fee_payments ORDER BY id DESC LIMIT 1') ==
+          100,
+      '۱۰۰ افغانۍ',
+    );
+    w.expect(r, w.hasPart('رسید'), 'د رسید نمبر');
+  });
+  await w.step('فیس', 'د میاشتې بلونه — دوه ځله نه جوړېږي', (r) async {
+    await w.tapText('د میاشتې بلونه جوړ کړه', wait: 1300);
+    w.expect(r, w.dialogOpen, 'کړکۍ');
+    await w.save(wait: 2500);
+    final a = w.count('SELECT COUNT(*) FROM fee_invoices');
+    await w.settle(4500);
+    await w.tapText('د میاشتې بلونه جوړ کړه', wait: 1300);
+    await w.save(wait: 2500);
+    w.expect(
+      r,
+      w.count('SELECT COUNT(*) FROM fee_invoices') == a,
+      'دویم ځل هېڅ زیات نه شول ($a)',
+    );
+  });
+  await w.step('معاشات', 'لیست او د میاشتې جوړول', (r) async {
+    await w.nav('معاشات');
+    w.expect(r, w.has('کارکوونکي'), 'لنډیز');
+    await w.tapText('د میاشتې لیست جوړ کړه', wait: 1300);
+    w.expect(r, w.dialogOpen, 'کړکۍ');
+  });
+  await w.step('صندوق', 'عاید: ډول، اندازه، موجودي زیاتېږي', (r) async {
+    const sum =
+        "SELECT SUM(CASE direction WHEN 'in' THEN amount ELSE -amount END) "
+        'FROM cash_entries WHERE deleted_at IS NULL';
+    final before = w.count(sum);
+    await w.nav('صندوق');
+    await w.tapText('عاید', wait: 1200);
+    await w.save(wait: 600);
+    w.expect(r, w.has('ډول يې وټاکئ.'), 'بې ډوله ثبت نه کېږي');
+    await w.tap(
+      find.descendant(
+        of: find.byWidgetPredicate((x) => x is ChipChoice<int>),
+        matching: find.byType(GestureDetector),
+      ),
+      wait: 500,
+    );
+    await w.enter(w.labeled('اندازه'), '۲۵۰۰');
+    await w.save();
+    w.expect(r, w.count(sum) == before + 2500, 'موجودي ۲۵۰۰ زیاته شوه');
+  });
+  await w.step('صندوق', 'د میاشتې کتاب چاپول', (r) async {
+    await w.tapText('چاپ', wait: 1500);
+    final pages = await w.printed('cash');
+    w.expect(r, pages >= 1, 'PDF: $pages پاڼې');
+  });
+}
+
+// ═══════════════════════════════════════════════════════════
+//  استادان او کارمندان
+// ═══════════════════════════════════════════════════════════
+Future<void> _people(Walker w) async {
   await w.step('استادان', 'لیست، فلټر او بېرته «ټول»', (r) async {
     await w.nav('استادان');
-    final before = countLabel('استادان');
+    final before = countLabel('استادان') ?? 0;
     await w.tapText('پرمختللي فلټرونه', wait: 900);
+    await pickFilter(w, 'ټول جنس', 'ښځینه');
+    final f = countLabel('استادان') ?? 0;
     await pickFilter(w, 'ټول جنس', 'نارینه');
-    final after = countLabel('استادان');
+    final m = countLabel('استادان') ?? 0;
+    w.expect(r, f + m == before, 'ښځینه $f + نارینه $m = $before');
     await resetFilter(w, 'ټول جنس');
-    w.expect(r, (before ?? 0) > 0, 'شمېر: $before → $after');
+    w.expect(r, countLabel('استادان') == before, '«ټول» فلټر پاک کړ');
   });
-  await w.step('استادان', 'نوی استاد — ډیالوګ', (r) async {
+  await w.step('استادان', 'نوی استاد ثبتول', (r) async {
+    final n = w.count('SELECT COUNT(*) FROM teachers');
     await w.tap(w.button('نوی استاد'), wait: 1300);
-    w.expect(r, w.dialogOpen || w.hasPart('بشپړ نوم'), 'فورم');
+    await w.enter(w.labeled('بشپړ نوم'), 'E2E استاد');
+    await w.save(wait: 1800);
+    w.expect(r, w.count('SELECT COUNT(*) FROM teachers') == n + 1, 'ثبت شو');
+    w.expect(r, w.hasPart('E2E استاد'), 'په لیست کې');
   });
   await w.step('استادان', 'د استاد پروفایل', (r) async {
     await w.nav('استادان');
-    final n = find.textContaining('مولوي');
-    if (n.evaluate().isNotEmpty) {
-      await w.tap(n, wait: 1600, last: true);
-    }
-    w.expect(r, true, 'پروفایل');
+    final name =
+        '${w.sql('SELECT full_name FROM teachers ORDER BY id LIMIT 1')}';
+    await w.enter(find.byType(TextField), name);
+    await w.settle(900);
+    await w.tap(find.text(name), wait: 1600, last: true);
+    w.expect(r, w.hasPart(name), 'پروفایل: $name');
   });
-
-  // ═════════════ کارمندان ═════════════
-  await w.step('کارمندان', 'لیست', (r) async {
+  await w.step('کارمندان', 'نوی کارمند ثبتول', (r) async {
+    final n = w.count('SELECT COUNT(*) FROM staff_members');
     await w.nav('کارمندان');
-    w.expect(r, w.has('نوی کارمند'), 'تڼۍ');
-  });
-  await w.step('کارمندان', 'نوی کارمند — ډیالوګ', (r) async {
     await w.tap(w.button('نوی کارمند'), wait: 1300);
+    await w.enter(w.labeled('بشپړ نوم'), 'E2E کارمند');
+    // بې دندې ثبت نه کېږي — سبب يې لیکل کېږي.
+    await w.save(wait: 700);
+    w.expect(r, w.hasPart('دنده ولیکئ'), 'بې دندې خبرداری');
+    await w.enter(w.labeled('دنده'), 'آشپز');
+    await w.save(wait: 1800);
+    w.expect(
+      r,
+      w.count('SELECT COUNT(*) FROM staff_members') == n + 1,
+      'ثبت شو',
+    );
+  });
+  await w.step('کاروونکي', 'لیست او نوی کاروونکی', (r) async {
+    await w.nav('کاروونکي', 'کاروونکي');
+    await w.tap(w.button('نوی کاروونکی'), wait: 1300);
     w.expect(r, w.dialogOpen, 'ډیالوګ');
   });
+  await w.step('کاروونکي', 'د فعالیت تاریخچه وروستی کار ښیي', (r) async {
+    await w.nav('کاروونکي', 'د فعالیت تاریخچه');
+    w.expect(r, w.hasPart('E2E کارمند'), 'د نوي کارمند ثبت پکې ښکاري');
+  });
+}
 
+Future<void> _cards(Walker w) async {
   // ═════════════ کارتونه ═════════════
   const designs = {
-    null: (
-      'د شاګرد کارت',
-      'د شاګرد پېژند کارت',
+    null: ('سند', 'د زده‌کوونکي پېژندپاڼه', 'د حاضرۍ لپاره دا کوډ سکین کړئ'),
+    'استادان': (
+      'بانکنوټ',
+      'د استاد پېژندپاڼه',
       'د حاضرۍ لپاره دا کوډ سکین کړئ',
     ),
-    'استادان': ('د استاد کارت', 'د استاد پېژند کارت', 'د حاضرۍ لپاره سکین کړئ'),
-    'کارمندان': ('د کارمند کارت', 'د کارکوونکي نمبر', 'د کارت د کارونې شرطونه'),
+    'کارمندان': (
+      'پاسپورټ',
+      'د کارکوونکي پېژندپاڼه',
+      'د کارت د کارونې شرطونه',
+    ),
   };
   for (final e in designs.entries) {
     final (name, frontText, backText) = e.value;
@@ -433,7 +916,7 @@ Future<void> runAllSteps(Walker w, String dbPath) async {
     await w.step('آی‌ډي کارتونه', '$label — شا مخ', (r) async {
       await w.tapText('شا', wait: 1500, last: true);
       w.expect(r, w.hasPart(backText), 'د شا متن: $backText');
-      w.expect(r, !w.hasPart(frontText) || e.key == 'کارمندان', 'مخ پټ شو');
+      w.expect(r, !w.hasPart(frontText), 'مخ پټ شو');
     });
     await w.step('آی‌ډي کارتونه', '$label — بېرته مخ', (r) async {
       await w.tapText('مخ', wait: 1200, last: true);
@@ -451,7 +934,7 @@ Future<void> runAllSteps(Walker w, String dbPath) async {
     await w.tap(w.button('نوی ډیزاین'), wait: 2000);
     w.expect(r, w.has('شا مخ لرې کړه'), 'دوه مخیز ډیزاین');
     await w.tapText('شا', wait: 1200, last: true);
-    w.expect(r, w.hasPart('ساحه زیاته کړه'), 'د شا ساحې د سمون وړ');
+    w.expect(r, w.hasPart('د مدیر لاسلیک او مهر'), 'د شا ساحې د سمون وړ');
   });
   await w.step('آی‌ډي کارتونه', 'ډیزاینر — شا لرې کول او انډو', (r) async {
     await w.tapText('شا مخ لرې کړه', wait: 1200);
@@ -463,7 +946,7 @@ Future<void> runAllSteps(Walker w, String dbPath) async {
     'آی‌ډي کارتونه',
     'د کارتونو PDF — دوه مخیز، له ریښتینو انځورونو',
     (r) async {
-      final db = AppDatabase.atPath(dbPath);
+      final db = AppDatabase.atPath(w.dbPath);
       try {
         final repo = CardRepository(db);
         final active = await repo.active('student');
@@ -524,26 +1007,9 @@ Future<void> runAllSteps(Walker w, String dbPath) async {
     },
     screenshot: false,
   );
+}
 
-  // ═════════════ پیغامونه، فیس، معاشات ═════════════
-  await w.step('پیغامونه', 'پاڼه', (r) async {
-    await w.nav('پیغامونه');
-    w.expect(r, true, 'پاڼه');
-  });
-  await w.step('فیس', 'پاڼه', (r) async {
-    await w.nav('فیس');
-    w.expect(r, w.hasPart('بلونه'), 'د بلونو تڼۍ');
-  });
-  await w.step('فیس', 'د دورې بلونه — ډیالوګ', (r) async {
-    await w.tap(w.button('د دورې بلونه جوړ کړه'), wait: 1300);
-    w.expect(r, w.dialogOpen, 'ډیالوګ');
-  });
-  await w.step('معاشات', 'پاڼه او نوې دوره', (r) async {
-    await w.nav('معاشات');
-    await w.tap(w.button('نوې دوره'), wait: 1300);
-    w.expect(r, w.dialogOpen, 'ډیالوګ');
-  });
-
+Future<void> _reports(Walker w) async {
   // ═════════════ رپوټونه ═════════════
   await w.step('رپوټونه', 'د شاګردانو راپور: ورځنی/اونیز/میاشتنی', (r) async {
     await w.nav('رپوټونه');
@@ -551,7 +1017,7 @@ Future<void> runAllSteps(Walker w, String dbPath) async {
       await w.tapText(x, wait: 1200);
     }
     await w.tap(find.byTooltip('پخوانۍ دوره'), wait: 1300);
-    w.expect(r, w.hasPart('میزان'), 'تېره میاشت: میزان');
+    w.expect(r, w.hasPart(_month(-1)), 'تېره میاشت: ${_month(-1)}');
     w.expect(
       r,
       !w.hasPart('2026-') && !w.hasPart('۲۰۲۶-'),
@@ -578,14 +1044,9 @@ Future<void> runAllSteps(Walker w, String dbPath) async {
     await w.tapText(ReportKind.attendance.label, wait: 1300);
     w.expect(r, w.hasPart('عقرب') || w.hasPart('۱۴۰'), 'میاشت په شمسي کلیز');
   });
+}
 
-  // ═════════════ کاروونکي ═════════════
-  await w.step('کاروونکي', 'لیست او نوی کاروونکی', (r) async {
-    await w.nav('کاروونکي');
-    await w.tap(w.button('نوی کاروونکی'), wait: 1300);
-    w.expect(r, w.dialogOpen, 'ډیالوګ');
-  });
-
+Future<void> _settings(Walker w) async {
   // ═════════════ تنظیمات ═════════════
   await w.step('تنظیمات', 'تیاره بڼه', (r) async {
     await w.nav('تنظیمات');
@@ -609,7 +1070,7 @@ Future<void> runAllSteps(Walker w, String dbPath) async {
   });
   await w.step('تنظیمات', 'هجري قمري کلیز', (r) async {
     await w.tapText('هجري قمري', wait: 1200);
-    await w.nav('حاضري', 'رخصتۍ (کلیز)');
+    await w.nav('حاضري', 'کلیز او رخصتۍ');
     w.expect(
       r,
       w.hasPart('۱۴۴') ||
@@ -624,7 +1085,7 @@ Future<void> runAllSteps(Walker w, String dbPath) async {
   await w.step('تنظیمات', 'میلادي کلیز', (r) async {
     await w.nav('تنظیمات');
     await w.tapText('میلادي', wait: 1200);
-    await w.nav('حاضري', 'رخصتۍ (کلیز)');
+    await w.nav('حاضري', 'کلیز او رخصتۍ');
     w.expect(
       r,
       w.hasPart('۲۰۲۶') || w.hasPart('نومبر') || w.hasPart('نوامبر'),
@@ -634,7 +1095,7 @@ Future<void> runAllSteps(Walker w, String dbPath) async {
   await w.step('تنظیمات', 'بېرته هجري شمسي', (r) async {
     await w.nav('تنظیمات');
     await w.tapText('هجري شمسي', wait: 1200);
-    await w.nav('حاضري', 'رخصتۍ (کلیز)');
+    await w.nav('حاضري', 'کلیز او رخصتۍ');
     w.expect(r, w.hasPart('عقرب') || w.hasPart('۱۴۰۵'), 'شمسي میاشت');
   });
   await w.step('تنظیمات', 'English ژبه', (r) async {
@@ -666,11 +1127,65 @@ Future<void> runAllSteps(Walker w, String dbPath) async {
     });
   }
 
+  await w.step('اړیکه', 'سرور چالانول؛ یو تلیفون په رښتیا تړل کېږي', (r) async {
+    await w.tapText('چالان کړه', wait: 2500);
+    w.expect(r, w.has('سرور روان دی'), 'سرور روان دی');
+    await w.tapText('د مدیر کوډ', wait: 1500);
+    final code = w.sql('SELECT code FROM pairing_codes ORDER BY rowid DESC');
+    w.expect(r, w.hasPart('$code'), 'کوډ ښکاري: $code');
+
+    const base = 'http://127.0.0.1:8787/api';
+    Future<Map<String, dynamic>> curl(List<String> args) async {
+      final x = await Process.run('curl', ['-sS', '--noproxy', '*', ...args]);
+      return jsonDecode('${x.stdout}') as Map<String, dynamic>;
+    }
+
+    final head = await Process.run('curl', [
+      '-sSi',
+      '--noproxy',
+      '*',
+      '$base/ping',
+    ]);
+    w.expect(
+      r,
+      '${head.stdout}'.contains('x-school-calendar: jalali'),
+      'کلیز له ځواب سره',
+    );
+    final pair = await curl([
+      '$base/pair',
+      '-H',
+      'content-type: application/json',
+      '-d',
+      jsonEncode({'code': '$code', 'deviceName': 'E2E تلیفون'}),
+    ]);
+    w.expect(r, pair['role'] == 'manager', 'تلیفون وتړل شو');
+    final sum = await curl([
+      '$base/manager/summary',
+      '-H',
+      'authorization: Bearer ${pair['token']}',
+    ]);
+    w.expect(
+      r,
+      sum['total'] ==
+          w.count(
+            "SELECT COUNT(*) FROM students WHERE status = 'active' "
+            'AND deleted_at IS NULL',
+          ),
+      'اپ ته د شاګردانو سم شمېر: ${sum['total']}',
+    );
+    await w.esc();
+    await w.nav('تنظیمات', 'ډیټابیس');
+    await w.nav('تنظیمات', 'اړیکه');
+    w.expect(r, w.hasPart('E2E تلیفون'), 'په تړل شویو وسایلو کې');
+    w.expect(
+      r,
+      (await w.store.load()).serverOn,
+      'پروګرام یاد ساتي: بل ځل پخپله چالانېږي',
+    );
+  });
+
   // ═════════════ سایډبار ═════════════
-  Finder collapseBtn() => find.descendant(
-    of: find.byType(Sidebar),
-    matching: find.byIcon(Icons.chevron_right_rounded),
-  );
+  Finder collapseBtn() => find.byKey(const ValueKey('sidebar-collapse'));
   await w.step('سایډبار', 'ټولول او فرعي لیست ښکته خلاصېږي', (r) async {
     await w.tap(collapseBtn(), wait: 1000, last: true);
     w.expect(r, !w.has('ډاشبورډ'), 'سایډبار ټول شو');
@@ -692,7 +1207,7 @@ Future<void> runAllSteps(Walker w, String dbPath) async {
 
   // ═════════════ PDF ═════════════
   await w.step('PDF', 'د مهالویش PDF — پاڼې او پلنوالی', (r) async {
-    final db = AppDatabase.atPath(dbPath);
+    final db = AppDatabase.atPath(w.dbPath);
     try {
       final tt = TimetableRepository(db);
       final daily = await tt.dailyGrid();
@@ -721,7 +1236,7 @@ Future<void> runAllSteps(Walker w, String dbPath) async {
   }, screenshot: false);
 
   await w.step('PDF', 'د حاضرۍ رپوټ PDF', (r) async {
-    final db = AppDatabase.atPath(dbPath);
+    final db = AppDatabase.atPath(w.dbPath);
     try {
       final table = await ReportRepository(
         db,
@@ -745,10 +1260,18 @@ Future<void> runAllSteps(Walker w, String dbPath) async {
       await db.close();
     }
   }, screenshot: false);
+}
 
-  // ═════════════ وتل ═════════════
+Future<void> _logout(Walker w) async {
   await w.step('وتل', 'له حساب وتل', (r) async {
-    await w.tap(find.byType(PopupMenuButton<String>), wait: 900, last: true);
+    // د پروفایل مینو — د سر په کرښه کې، نه د جدول د کرښو ⋮.
+    await w.tap(
+      find.ancestor(
+        of: find.byType(CircleAvatar).hitTestable(),
+        matching: find.byType(PopupMenuButton<String>),
+      ),
+      wait: 900,
+    );
     await w.tap(find.byIcon(Icons.logout_rounded), wait: 1800);
     if (w.dialogOpen) {
       await w.tap(

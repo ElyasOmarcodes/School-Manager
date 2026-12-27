@@ -3,6 +3,7 @@ import 'package:drift/drift.dart';
 import '../../core/utils/clock.dart';
 import '../../core/utils/numerals.dart';
 import '../../core/utils/qr_token.dart';
+import '../../core/utils/calendars.dart';
 import '../db/database.dart';
 
 /// یوازې نېټه، پرته له وخته.
@@ -636,7 +637,7 @@ WHERE s.deleted_at IS NULL AND s.status = 'active'
   Future<List<({Student student, String? className, int monthlyAbsences})>>
   absentees(DateTime date, {bool onlyUnnotified = false}) async {
     final day = dateOnly(date);
-    final monthStart = DateTime(day.year, day.month, 1);
+    final monthStart = calendarMonth(day).from;
 
     final rows = await db
         .customSelect(
@@ -644,14 +645,15 @@ WHERE s.deleted_at IS NULL AND s.status = 'active'
 SELECT s.*,
   $sectionLabelSql AS class_name,
   (SELECT COUNT(*) FROM attendances m
-     WHERE m.student_id = s.id AND m.status = 'absent'
+     WHERE m.student_id = s.id AND m.$officialDay AND m.status = 'absent'
        AND m.date >= ? AND m.date <= ?) AS monthly_absences
 FROM attendances a
 JOIN students s ON s.id = a.student_id
 LEFT JOIN enrollments e ON e.student_id = s.id AND e.is_active = 1
 LEFT JOIN sections sec ON sec.id = e.section_id
 LEFT JOIN grades g ON g.id = sec.grade_id
-WHERE a.date = ? AND a.status = 'absent'
+WHERE a.date = ? AND a.$officialDay AND a.status = 'absent'
+  AND s.deleted_at IS NULL
   ${onlyUnnotified ? 'AND a.parent_notified = 0' : ''}
 ORDER BY monthly_absences DESC, s.first_name
 ''',
@@ -692,7 +694,7 @@ ORDER BY monthly_absences DESC, s.first_name
 
     return db.customUpdate(
       'UPDATE attendances SET parent_notified = 1, parent_notified_at = ? '
-      'WHERE date = ? AND student_id IN ($placeholders)',
+      'WHERE date = ? AND $officialDay AND student_id IN ($placeholders)',
       variables: [
         Variable<DateTime>(appNow()),
         Variable<DateTime>(day),
@@ -707,13 +709,13 @@ ORDER BY monthly_absences DESC, s.first_name
     required int studentId,
     required DateTime month,
   }) async {
-    final start = DateTime(month.year, month.month, 1);
-    final end = DateTime(month.year, month.month + 1, 0);
+    final (from: start, to: end) = calendarMonth(month);
 
     final rows = await db
         .customSelect(
           'SELECT status, COUNT(*) AS c FROM attendances '
-          'WHERE student_id = ? AND date >= ? AND date <= ? GROUP BY status',
+          'WHERE student_id = ? AND $officialDay '
+          'AND date >= ? AND date <= ? GROUP BY status',
           variables: [
             Variable<int>(studentId),
             Variable<DateTime>(start),

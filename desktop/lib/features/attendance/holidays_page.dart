@@ -278,7 +278,7 @@ class _HolidaysPageState extends State<HolidaysPage>
                 ),
                 const Spacer(),
                 Text(
-                  '${locale.num(marked.length)} ورځې رخصتي · '
+                  '${locale.days(marked.length)} رخصتي · '
                   '${locale.num(_events.length)} پېښې',
                   style: TextStyle(fontSize: 12.5, color: p.muted),
                 ),
@@ -1002,7 +1002,7 @@ class _HolidayRowState extends State<_HolidayRow> {
                       days == 1
                           ? '${d(h.fromDate)} · یوه ورځ'
                           : '${d(h.fromDate)} – ${d(h.toDate)} · '
-                                '${locale.num(days)} ورځې',
+                                '${locale.days(days)}',
                       style: TextStyle(fontSize: 11.5, color: p.muted),
                     ),
                   ],
@@ -1230,7 +1230,7 @@ class _HolidayDialogState extends State<_HolidayDialog> {
               Text(
                 days == 1
                     ? 'یوه ورځ رخصتي.'
-                    : '${locale.num(days)} ورځې رخصتي.',
+                    : '${locale.days(days)} رخصتي.',
                 style: TextStyle(fontSize: 11.5, color: p.muted),
               ),
               const SizedBox(height: 16),

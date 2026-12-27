@@ -10,12 +10,12 @@ import '../../core/theme/app_motion.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/numerals.dart';
 import '../../core/widgets/panel.dart';
-import '../../core/widgets/typeahead_field.dart';
 import '../../data/db/database.dart';
 import '../../data/repositories/academic_repository.dart';
 import '../../data/repositories/leave_repository.dart';
 import '../../data/repositories/student_repository.dart';
 import '../../data/repositories/user_repository.dart';
+import '../../widgets/filter_bar.dart';
 import '../auth/auth_service.dart';
 
 /// «د اجازت نامې جوړول» — فردي یا ډله ایز.
@@ -59,6 +59,8 @@ class _LeaveCreatePageState extends State<LeaveCreatePage> {
 
   String _reasonType = 'family';
   final _reason = TextEditingController();
+  final _search = TextEditingController();
+  bool _open = false;
   late DateTime _from = widget.clock();
   late DateTime _to = widget.clock();
 
@@ -77,6 +79,7 @@ class _LeaveCreatePageState extends State<LeaveCreatePage> {
   @override
   void dispose() {
     _reason.dispose();
+    _search.dispose();
     super.dispose();
   }
 
@@ -149,6 +152,86 @@ class _LeaveCreatePageState extends State<LeaveCreatePage> {
     widget.onDone();
   }
 
+  int get _advanced =>
+      [_filter.province, _filter.district, _filter.residency].nonNulls.length;
+
+  Widget _filterBar(S s) => FilterBar(
+    searchController: _search,
+    onSearchChanged: (v) => _setFilter(_filter.copyWith(query: v)),
+    searchHint: 'نوم، د پلار نوم، آی‌ډي یا تلیفون…',
+    primary: [
+      if (_grades.isNotEmpty)
+        QuickFilter<int>(
+          label: _madrasa ? 'ټولې درجې' : 'ټول ټولګي',
+          icon: Icons.class_rounded,
+          value: _filter.gradeId,
+          options: [for (final g in _grades) (value: g.id, label: g.name)],
+          onChanged: (v) => _setFilter(
+            v == null
+                ? _filter.copyWith(clearGrade: true)
+                : _filter.copyWith(gradeId: v),
+          ),
+        ),
+    ],
+    activeCount: _advanced,
+    open: _open,
+    onToggle: () => setState(() => _open = !_open),
+  );
+
+  Widget _filterSheet(S s) => FilterSheet(
+    open: _open,
+    activeCount: _advanced,
+    onClear: () => _setFilter(
+      StudentFilter(query: _filter.query, gradeId: _filter.gradeId),
+    ),
+    children: [
+      FilterDropdown<String>(
+        label: s.province,
+        allLabel: 'ټول ولایتونه',
+        icon: Icons.map_rounded,
+        value: _filter.province,
+        options: [for (final x in provinceNames) (value: x, label: x)],
+        onChanged: (v) => _setFilter(
+          v == null
+              ? _filter.copyWith(clearProvince: true)
+              : _filter.copyWith(province: v, clearDistrict: true),
+        ),
+      ),
+      FilterDropdown<String>(
+        label: s.district,
+        allLabel: _filter.province == null
+            ? 'لومړی ولایت وټاکئ'
+            : 'ټولې ولسوالۍ',
+        icon: Icons.place_rounded,
+        enabled: _filter.province != null,
+        value: _filter.district,
+        options: [
+          for (final x in districtsOf(_filter.province)) (value: x, label: x),
+        ],
+        onChanged: (v) => _setFilter(
+          v == null
+              ? _filter.copyWith(clearDistrict: true)
+              : _filter.copyWith(district: v),
+        ),
+      ),
+      FilterDropdown<String>(
+        label: 'سکونت',
+        allLabel: 'ورځني او لیلیه',
+        icon: Icons.night_shelter_rounded,
+        value: _filter.residency,
+        options: [
+          (value: 'day', label: s.dayScholar),
+          (value: 'boarding', label: s.boarder),
+        ],
+        onChanged: (v) => _setFilter(
+          v == null
+              ? _filter.copyWith(clearResidency: true)
+              : _filter.copyWith(residency: v),
+        ),
+      ),
+    ],
+  );
+
   @override
   Widget build(BuildContext context) {
     final s = S.of(context);
@@ -164,11 +247,12 @@ class _LeaveCreatePageState extends State<LeaveCreatePage> {
           flex: 3,
           child: Column(
             children: [
-              _FilterBar(
-                filter: _filter,
-                grades: _grades,
-                madrasa: _madrasa,
-                onChanged: _setFilter,
+              Padding(
+                padding: const EdgeInsets.fromLTRB(24, 18, 24, 8),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [_filterBar(s), _filterSheet(s)],
+                ),
               ),
               Container(
                 padding: const EdgeInsets.fromLTRB(24, 4, 24, 8),
@@ -315,7 +399,7 @@ class _LeaveCreatePageState extends State<LeaveCreatePage> {
                 child: Pill(
                   color: AppColors.modLeave,
                   icon: Icons.event_rounded,
-                  text: '${locale.num(days)} ورځې',
+                  text: locale.days(days),
                 ),
               ),
               const SizedBox(height: 16),
@@ -368,121 +452,6 @@ class _LeaveCreatePageState extends State<LeaveCreatePage> {
 }
 
 // ═══════════════════════════════════════════════════════════
-
-class _FilterBar extends StatelessWidget {
-  final StudentFilter filter;
-  final List<Grade> grades;
-  final bool madrasa;
-  final ValueChanged<StudentFilter> onChanged;
-
-  const _FilterBar({
-    required this.filter,
-    required this.grades,
-    required this.madrasa,
-    required this.onChanged,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final s = S.of(context);
-    final p = context.palette;
-
-    return Container(
-      padding: const EdgeInsets.fromLTRB(24, 16, 24, 12),
-      decoration: BoxDecoration(
-        color: p.surface,
-        border: Border(bottom: BorderSide(color: p.line)),
-      ),
-      child: Wrap(
-        spacing: 10,
-        runSpacing: 10,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        children: [
-          SizedBox(
-            width: 210,
-            child: TextField(
-              onChanged: (v) => onChanged(filter.copyWith(query: v)),
-              decoration: InputDecoration(
-                hintText: '${s.search}…',
-                isDense: true,
-                prefixIcon: const Icon(Icons.search_rounded, size: 18),
-              ),
-            ),
-          ),
-          if (grades.isNotEmpty)
-            SizedBox(
-              width: 180,
-              child: DropdownButtonFormField<int?>(
-                initialValue: filter.gradeId,
-                isDense: true,
-                isExpanded: true,
-                decoration: InputDecoration(
-                  labelText: madrasa ? 'درجه' : s.grade,
-                  isDense: true,
-                ),
-                items: [
-                  DropdownMenuItem(value: null, child: Text(s.all)),
-                  for (final g in grades)
-                    DropdownMenuItem(value: g.id, child: Text(g.name)),
-                ],
-                onChanged: (v) => onChanged(
-                  v == null
-                      ? filter.copyWith(clearGrade: true)
-                      : filter.copyWith(gradeId: v),
-                ),
-              ),
-            ),
-          SizedBox(
-            width: 180,
-            child: TypeAheadField(
-              label: s.province,
-              icon: Icons.map_rounded,
-              value: filter.province,
-              options: provinceNames,
-              onChanged: (v) => onChanged(
-                v == null
-                    ? filter.copyWith(clearProvince: true)
-                    : filter.copyWith(province: v, clearDistrict: true),
-              ),
-            ),
-          ),
-          SizedBox(
-            width: 180,
-            child: TypeAheadField(
-              label: s.district,
-              icon: Icons.place_rounded,
-              enabled: filter.province != null,
-              value: filter.district,
-              options: districtsOf(filter.province),
-              onChanged: (v) => onChanged(
-                v == null
-                    ? filter.copyWith(clearDistrict: true)
-                    : filter.copyWith(district: v),
-              ),
-            ),
-          ),
-          SegmentedChoice<String?>(
-            value: filter.residency,
-            options: [
-              (value: null, label: s.all, icon: null),
-              (value: 'day', label: s.dayScholar, icon: Icons.wb_sunny_rounded),
-              (
-                value: 'boarding',
-                label: s.boarder,
-                icon: Icons.night_shelter_rounded,
-              ),
-            ],
-            onChanged: (v) => onChanged(
-              v == null
-                  ? filter.copyWith(clearResidency: true)
-                  : filter.copyWith(residency: v),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
 
 class _StudentTile extends StatelessWidget {
   final StudentRow row;

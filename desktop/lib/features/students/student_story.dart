@@ -714,7 +714,7 @@ class _StudentStoryState extends State<StudentStory>
                           ? ('بېرته راغلی', AppColors.success)
                           : r.isLate(now)
                           ? (
-                              '${l.num(r.daysLate(now))} ورځې ناوخته',
+                              '${l.days(r.daysLate(now))} ناوخته',
                               AppColors.danger,
                             )
                           : (

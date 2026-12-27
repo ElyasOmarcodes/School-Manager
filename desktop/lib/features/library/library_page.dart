@@ -387,7 +387,7 @@ class _LibraryPageState extends State<LibraryPage>
                         : Icons.schedule_rounded,
                     color: r.isLate(now) ? AppColors.danger : AppColors.info,
                     text: r.isLate(now)
-                        ? '${l.num(r.daysLate(now))} ورځې ناوخته'
+                        ? '${l.days(r.daysLate(now))} ناوخته'
                         : cal.dayMonth(r.loan.dueOn),
                   ),
                 )
@@ -764,7 +764,7 @@ class _LendDialogState extends State<_LendDialog> {
                     for (final d in [7, 14, 30, 90])
                       (
                         value: d,
-                        label: '${l.num(d)} ورځې',
+                        label: l.days(d),
                         color: AppColors.modLibrary,
                         icon: null,
                       ),

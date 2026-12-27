@@ -196,6 +196,8 @@ void main() {
     });
 
     testWidgets('د حاضرۍ کلیز د میاشتې ورځې رنګوي', (tester) async {
+      await tester.binding.setSurfaceSize(const Size(412, 892));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
       await tester.pumpWidget(parentApp());
       await tester.pumpAndSettle();
 

@@ -1,7 +1,6 @@
 import 'package:drift/drift.dart';
 
 import '../../core/utils/clock.dart';
-import '../../core/utils/numerals.dart';
 import '../../core/utils/qr_token.dart';
 import '../../features/id_cards/card_layout.dart';
 import '../db/database.dart';
@@ -87,8 +86,7 @@ class CardRepository {
     int? groupId,
     String? state,
   }) async {
-    final q = Numerals.toLatin(query.trim());
-    final like = '%$q%';
+    final q = query.trim();
 
     final rows = <CardHolder>[];
 
@@ -107,16 +105,12 @@ LEFT JOIN sections sec ON sec.id = e.section_id
 LEFT JOIN grades g ON g.id = sec.grade_id
 WHERE s.deleted_at IS NULL AND s.status = 'active'
   ${groupId == null ? '' : 'AND sec.id = ?'}
-  ${q.isEmpty ? '' : "AND (s.first_name LIKE ? OR s.last_name LIKE ? OR s.admission_no LIKE ?)"}
+  ${q.isEmpty ? '' : "AND hit(s.first_name || ' ' || COALESCE(s.last_name,'') || ' ' || s.father_name || ' ' || s.admission_no, ?)"}
 ORDER BY g.level, sec.name, s.first_name
 ''',
             variables: [
               if (groupId != null) Variable<int>(groupId),
-              if (q.isNotEmpty) ...[
-                Variable<String>(like),
-                Variable<String>(like),
-                Variable<String>(like),
-              ],
+              if (q.isNotEmpty) Variable<String>(q),
             ],
             readsFrom: {db.students, db.enrollments, db.sections, db.grades},
           )
@@ -157,14 +151,11 @@ SELECT id, employee_no AS id_no, full_name,
        qr_secret, card_version, card_expires_on, status
 FROM $table
 WHERE deleted_at IS NULL AND status = 'active'
-  ${q.isEmpty ? '' : 'AND (full_name LIKE ? OR employee_no LIKE ?)'}
+  ${q.isEmpty ? '' : "AND hit(full_name || ' ' || employee_no, ?)"}
 ORDER BY full_name
 ''',
             variables: [
-              if (q.isNotEmpty) ...[
-                Variable<String>(like),
-                Variable<String>(like),
-              ],
+              if (q.isNotEmpty) Variable<String>(q),
             ],
             readsFrom: {db.teachers, db.staffMembers},
           )

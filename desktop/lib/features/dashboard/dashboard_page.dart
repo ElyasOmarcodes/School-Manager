@@ -991,7 +991,7 @@ class _UpcomingCard extends StatelessWidget {
           ? 'نن'
           : n == 1
           ? 'سبا'
-          : '${l.num(n)} ورځې پاتې';
+          : '${l.days(n)} پاتې';
     }
 
     return Panel(
@@ -1223,7 +1223,7 @@ class _ChronicCard extends StatelessWidget {
                       color: a.monthly >= 5
                           ? AppColors.danger
                           : AppColors.warning,
-                      text: '${l.num(a.monthly)} ورځې',
+                      text: l.days(a.monthly),
                     ),
                   ),
               ],

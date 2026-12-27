@@ -6,6 +6,7 @@ import 'package:drift/drift.dart' show Variable;
 import 'package:shelf/shelf.dart';
 import 'package:shelf_router/shelf_router.dart';
 
+import '../core/utils/calendars.dart';
 import '../data/db/database.dart';
 import '../data/repositories/attendance_repository.dart';
 import '../data/repositories/device_repository.dart';
@@ -459,29 +460,32 @@ ORDER BY s.first_name
     }
 
     final q = r.url.queryParameters['month'];
-    final month = q == null
-        ? DateTime.now()
-        : DateTime.tryParse('$q-01') ?? DateTime.now();
+    // د ادارې د کلیز میاشت («1405-10»)؛ بې پوښتنې — روانه میاشت.
+    final now = periodOf(DateTime.now(), activeCalendarSystem);
+    final month = periodRange(q ?? '') == null ? now : q!;
+    final (:from, :to) = periodRange(month)!;
 
     final rows = await d.db
         .customSelect(
           'SELECT date, status, check_in_at FROM attendances '
-          'WHERE student_id = ? AND date >= ? AND date <= ? ORDER BY date',
+          'WHERE student_id = ? AND $officialDay '
+          'AND date >= ? AND date <= ? ORDER BY date',
           variables: [
             Variable<int>(sid),
-            Variable<DateTime>(DateTime(month.year, month.month, 1)),
-            Variable<DateTime>(DateTime(month.year, month.month + 1, 0)),
+            Variable<DateTime>(from),
+            Variable<DateTime>(to),
           ],
           readsFrom: {d.db.attendances},
         )
         .get();
 
     return _json({
-      'month':
-          '${month.year}-${month.month.toString().padLeft(2, '0')}',
+      'month': month,
+      'from': _iso(from),
+      'to': _iso(to),
       'summary': await d.attendance.monthlyBreakdown(
         studentId: sid,
-        month: month,
+        month: from,
       ),
       'days': [
         for (final row in rows)
@@ -615,6 +619,7 @@ ORDER BY s.first_name
       .addMiddleware(_count(d))
       .addMiddleware(_jsonErrors())
       .addMiddleware(_noCache())
+      .addMiddleware(_calendar())
       .addHandler(root.call);
 }
 
@@ -643,6 +648,19 @@ Middleware _jsonErrors() => (inner) => (req) async {
 Middleware _noCache() => (inner) => (req) async {
   final res = await inner(req);
   return res.change(headers: {'cache-control': 'no-store'});
+};
+
+/// د ادارې کلیز له هر ځواب سره ځي — نو د تلیفون اپ خپلې نېټې په هماغه
+/// کلیز ښیي چې په کمپیوټر کې ټاکل شوی، او بدلون يې سمدلاسه رسېږي.
+Middleware _calendar() => (inner) => (req) async {
+  final res = await inner(req);
+  return res.change(
+    headers: {
+      'x-school-calendar': calendarKey(
+        activeCalendarSystem ?? CalendarSystem.jalali,
+      ),
+    },
+  );
 };
 
 Future<bool> _guardianOwns(ApiDeps d, int? guardianId, int studentId) async {

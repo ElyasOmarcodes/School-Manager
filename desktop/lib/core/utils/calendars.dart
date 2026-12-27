@@ -315,6 +315,13 @@ String periodLabel(String period, AppLocale locale) {
   );
 }
 
+/// **د یوې ورځې میاشت — د ادارې په کلیز.** «په دې میاشت کې ۳ ورځې
+/// غیرحاضر» باید له ۱ جدي وشمېرل شي، نه له ۱ دسمبر. که کلیز نه وي
+/// ټاکل شوی (ازموینې)، میلادي میاشت.
+({DateTime from, DateTime to}) calendarMonth(DateTime d) => periodRange(
+  periodOf(d, activeCalendarSystem ?? CalendarSystem.gregorian),
+)!;
+
 /// څو میاشتې مخکې/وروسته دوره.
 String shiftPeriod(String period, int by) {
   final x = _parsePeriod(period);

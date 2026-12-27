@@ -77,6 +77,9 @@ extension NumeralsX on AppLocale {
   String num(Object value) => Numerals.forLocale(value, this);
   String grouped(int value) => Numerals.grouped(value, this);
 
+  /// «۱ ورځ»، «۲ ورځې».
+  String days(int n) => '${num(n)} ${n == 1 ? 'ورځ' : 'ورځې'}';
+
   /// **د پښتو کرښې په منځ کې کوډ** (`1405-0012`، `C-1405-0004`).
   ///
   /// د پښتو توري وروسته یونیکوډ د شمېرو ډلې سرچپه کوي او «۱۴۰۵-۰۰۱۲»

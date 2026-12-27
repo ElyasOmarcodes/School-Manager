@@ -87,10 +87,10 @@ class AppTheme {
     );
   }
 
-  /// د شمېرو لپاره — چې په جدولونو کې ستنې سمې ولاړې وي.
-  static TextStyle tabular(TextStyle? s) => (s ?? const TextStyle()).copyWith(
-    fontFeatures: const [FontFeature.tabularFigures()],
-  );
+  /// د شمېرو لپاره. **`tabularFigures` مه کاروه:** په Vazirmatn کې
+  /// ختیځې شمېرې له یو بل لرې کوي — «۱۴۰۵-۰۰۰۹» د «۱ ۴ ۰ ۵» په څېر
+  /// لوستل کېده، او په څنګ کې نورې پاڼې نښتې شمېرې لرلې.
+  static TextStyle tabular(TextStyle? s) => s ?? const TextStyle();
 
   static ThemeData build(Brightness brightness) {
     final p = AppPalette.from(brightness);

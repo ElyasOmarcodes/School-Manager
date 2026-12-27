@@ -5,6 +5,7 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/calendars.dart';
 import '../../core/utils/numerals.dart';
+import '../../core/utils/text_search.dart';
 import '../../core/widgets/form_kit.dart';
 import '../../core/widgets/live_reload.dart';
 import '../../core/widgets/panel.dart';
@@ -1368,10 +1369,9 @@ class _ClassGridState extends State<_ClassGrid> {
               ),
       );
     }
-    final q = _search.text.trim();
     final list = [
       for (final c in widget.classes)
-        if ((q.isEmpty || c.name.contains(q)) &&
+        if (textHit(c.name, _search.text) &&
             switch (_state) {
               'done' => c.isComplete,
               'open' => !c.isComplete && c.marked > 0,

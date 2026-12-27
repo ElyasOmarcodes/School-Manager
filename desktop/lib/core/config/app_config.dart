@@ -32,6 +32,11 @@ class AppConfig {
   /// ایا د لومړي ران ویزارډ بشپړ شوی؟
   final bool setupComplete;
 
+  /// ایا د موبایل اپ سرور چالان و؟ یو ځل چې مدیر يې چالان کړي، له هر
+  /// بیا پرانیستو سره پخپله چالانېږي — که نه، د والدینو اپ به هر سهار
+  /// مړ و تر څو چا په تنظیماتو کې تڼۍ وهلې وای.
+  final bool serverOn;
+
   const AppConfig({
     this.databasePath,
     this.backupPath,
@@ -39,6 +44,7 @@ class AppConfig {
     this.themeMode = 'system',
     this.calendar = 'jalali',
     this.setupComplete = false,
+    this.serverOn = false,
   });
 
   AppConfig copyWith({
@@ -48,6 +54,7 @@ class AppConfig {
     String? themeMode,
     String? calendar,
     bool? setupComplete,
+    bool? serverOn,
   }) {
     return AppConfig(
       databasePath: databasePath ?? this.databasePath,
@@ -56,6 +63,7 @@ class AppConfig {
       themeMode: themeMode ?? this.themeMode,
       calendar: calendar ?? this.calendar,
       setupComplete: setupComplete ?? this.setupComplete,
+      serverOn: serverOn ?? this.serverOn,
     );
   }
 
@@ -66,6 +74,7 @@ class AppConfig {
     'themeMode': themeMode,
     'calendar': calendar,
     'setupComplete': setupComplete,
+    'serverOn': serverOn,
   };
 
   factory AppConfig.fromJson(Map<String, dynamic> j) => AppConfig(
@@ -75,6 +84,7 @@ class AppConfig {
     themeMode: j['themeMode'] as String? ?? 'system',
     calendar: j['calendar'] as String? ?? 'jalali',
     setupComplete: j['setupComplete'] as bool? ?? false,
+    serverOn: j['serverOn'] as bool? ?? false,
   );
 }
 

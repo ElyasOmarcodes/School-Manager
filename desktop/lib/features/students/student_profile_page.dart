@@ -109,7 +109,7 @@ class _StudentProfilePageState extends State<StudentProfilePage> {
   void initState() {
     super.initState();
     final now = widget.clock();
-    _month = DateTime(now.year, now.month);
+    _month = DateTime(now.year, now.month, now.day);
     _load();
   }
 

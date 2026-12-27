@@ -453,7 +453,7 @@ class _PayrollPageState extends State<PayrollPage>
                     t == 0 ? '—' : l.grouped(t),
                     i.absentDays == 0
                         ? null
-                        : '${l.num(i.absentDays)} ورځې غیرحاضر',
+                        : '${l.days(i.absentDays)} غیرحاضر',
                   );
                 },
               ),

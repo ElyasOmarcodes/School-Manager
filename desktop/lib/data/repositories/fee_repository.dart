@@ -2,7 +2,6 @@ import 'package:drift/drift.dart';
 
 import '../db/database.dart';
 import '../../core/utils/clock.dart';
-import '../../core/utils/numerals.dart';
 import 'attendance_repository.dart' show dateOnly;
 import 'actor.dart';
 import 'student_repository.dart' show Paged;
@@ -259,10 +258,10 @@ WHERE s.deleted_at IS NULL AND s.status = 'active'
     if (query.trim().isNotEmpty) {
       // نوم، تخلص، د پلار نوم او نمبر — ټول په یوه خانه کې.
       where.add(
-        "(s.first_name || ' ' || COALESCE(s.last_name,'') || ' ' || "
-        "s.father_name || ' ' || s.admission_no) LIKE ?",
+        "hit(s.first_name || ' ' || COALESCE(s.last_name,'') || ' ' || "
+        "s.father_name || ' ' || s.admission_no, ?)",
       );
-      args.add(Variable<String>(likeOf(Numerals.toLatin(query))));
+      args.add(Variable<String>(query));
     }
 
     final whereSql = 'WHERE ${where.join(' AND ')}';
@@ -621,7 +620,7 @@ LEFT JOIN sections sec ON sec.id = e.section_id
 LEFT JOIN grades g ON g.id = sec.grade_id
 WHERE i.status IN ('unpaid', 'partial')
   ${sectionId == null ? '' : 'AND e.section_id = ?'}
-  ${query.trim().isEmpty ? '' : "AND (s.first_name || ' ' || COALESCE(s.last_name,'') || ' ' || s.father_name || ' ' || s.admission_no) LIKE ?"}
+  ${query.trim().isEmpty ? '' : "AND hit(s.first_name || ' ' || COALESCE(s.last_name,'') || ' ' || s.father_name || ' ' || s.admission_no, ?)"}
 GROUP BY s.id
 HAVING balance > 0
 ORDER BY balance DESC
@@ -630,7 +629,7 @@ LIMIT ?
           variables: [
             if (sectionId != null) Variable<int>(sectionId),
             if (query.trim().isNotEmpty)
-              Variable<String>(likeOf(Numerals.toLatin(query))),
+              Variable<String>(query),
             Variable<int>(limit),
           ],
           readsFrom: {

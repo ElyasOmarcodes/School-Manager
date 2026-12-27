@@ -215,8 +215,8 @@ class PeopleReportFilter {
         return (start, start.add(const Duration(days: 6)));
       }(),
       ReportRange.month => (
-        DateTime(d.year, d.month, 1),
-        DateTime(d.year, d.month + 1, 0),
+        calendarMonth(d).from,
+        calendarMonth(d).to,
       ),
       ReportRange.custom => (d, d),
     };
@@ -241,7 +241,9 @@ class ReportRepository {
   /// د رپوټ نېټه — د پروګرام په کلیز (شمسي/قمري/میلادي).
   static String _iso(DateTime t) => calendarDate(t);
 
-  /// هغه وروستۍ میاشت چې حاضري پکې ثبت شوې.
+  /// هغه وروستۍ **ورځ** چې حاضري پکې ثبت شوې — پاڼه يې میاشت په خپل
+  /// کلیز کې مومي. (پخوا دا د میلادي میاشتې لومړۍ ورځ وه، نو د ۶ جدي
+  /// حاضري به «قوس» پرانیست.)
   ///
   /// **ولې دا، نه «نن»؟** ځکه چې د میاشتې په لومړۍ ورځ به رپوټ تش
   /// و او مدیر به فکر کاوه چې څه خراب دي. یا که ښوونځی د اوړي په
@@ -250,7 +252,7 @@ class ReportRepository {
   Future<DateTime?> latestAttendanceMonth() async {
     final row = await db
         .customSelect(
-          'SELECT MAX(date) AS d FROM attendances',
+          'SELECT MAX(date) AS d FROM attendances WHERE $officialDay',
           readsFrom: {db.attendances},
         )
         .getSingleOrNull();
@@ -259,7 +261,7 @@ class ReportRepository {
     final at = v is int
         ? DateTime.fromMillisecondsSinceEpoch(v * 1000)
         : DateTime.tryParse('$v');
-    return at == null ? null : DateTime(at.year, at.month, 1);
+    return at == null ? null : DateTime(at.year, at.month, at.day);
   }
 
   // ═══════════════════════════════════════════════════════
@@ -281,8 +283,8 @@ class ReportRepository {
     DateTime? to,
     String? periodLabel,
   }) async {
-    final start = from ?? DateTime(month.year, month.month, 1);
-    final end = to ?? DateTime(month.year, month.month + 1, 0);
+    final start = from ?? calendarMonth(month).from;
+    final end = to ?? calendarMonth(month).to;
 
     final rows = await db
         .customSelect(
@@ -299,7 +301,7 @@ FROM enrollments e
 JOIN students s ON s.id = e.student_id AND s.deleted_at IS NULL
 JOIN sections sec ON sec.id = e.section_id
 JOIN grades g ON g.id = sec.grade_id
-LEFT JOIN attendances a ON a.student_id = s.id
+LEFT JOIN attendances a ON a.student_id = s.id AND a.$officialDay
      AND a.date >= ? AND a.date <= ?
 WHERE e.is_active = 1 ${sectionId == null ? '' : 'AND e.section_id = ?'}
 GROUP BY s.id
@@ -815,7 +817,6 @@ GROUP BY department
   /// توپیر کوي.
   Future<List<ReportPerson>> people(PeopleReportFilter f) async {
     final q = f.query.trim();
-    final like = '%$q%';
 
     if (f.audience == 'student') {
       final where = <String>['s.deleted_at IS NULL', 'e.is_active = 1'];
@@ -838,13 +839,10 @@ GROUP BY department
       }
       if (q.isNotEmpty) {
         where.add(
-          '(s.first_name LIKE ? OR s.last_name LIKE ? '
-          'OR s.admission_no LIKE ?)',
+          "hit(s.first_name || ' ' || COALESCE(s.last_name,'') || ' ' || "
+          "s.father_name || ' ' || s.admission_no, ?)",
         );
-        args
-          ..add(Variable<String>(like))
-          ..add(Variable<String>(like))
-          ..add(Variable<String>(like));
+        args.add(Variable<String>(q));
       }
 
       final rows = await db
@@ -894,10 +892,8 @@ ORDER BY g.level, sec.name, s.first_name
       args.add(Variable<String>(tag));
     }
     if (q.isNotEmpty) {
-      where.add('(full_name LIKE ? OR employee_no LIKE ?)');
-      args
-        ..add(Variable<String>(like))
-        ..add(Variable<String>(like));
+      where.add("hit(full_name || ' ' || employee_no, ?)");
+      args.add(Variable<String>(q));
     }
 
     final rows = await db
@@ -1068,9 +1064,9 @@ ORDER BY full_name
         .customSelect(
           student
               ? 'SELECT date, status, check_in_at FROM attendances '
-                    'WHERE student_id = ? AND date >= ? AND date <= ? '
-                    'ORDER BY date'
-              : 'SELECT date, status, check_in_at FROM staff_attendances '
+                    'WHERE student_id = ? AND $officialDay '
+                    'AND date >= ? AND date <= ? ORDER BY date'
+              : 'SELECT date, status, check_in_at FROM $staffDaySql '
                     'WHERE person_kind = ? AND person_id = ? '
                     'AND date >= ? AND date <= ? ORDER BY date',
           variables: [
@@ -1155,11 +1151,11 @@ ORDER BY full_name
           student
               ? '''
 SELECT student_id AS pid, status, COUNT(*) AS c FROM attendances
-WHERE date >= ? AND date <= ? AND student_id IN ($holes)
+WHERE $officialDay AND date >= ? AND date <= ? AND student_id IN ($holes)
 GROUP BY student_id, status
 '''
               : '''
-SELECT person_id AS pid, status, COUNT(*) AS c FROM staff_attendances
+SELECT person_id AS pid, status, COUNT(*) AS c FROM $staffDaySql
 WHERE person_kind = ? AND date >= ? AND date <= ? AND person_id IN ($holes)
 GROUP BY person_id, status
 ''',

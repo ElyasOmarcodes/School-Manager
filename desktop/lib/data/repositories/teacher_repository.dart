@@ -1,8 +1,8 @@
 import 'package:drift/drift.dart';
 
 import '../../core/utils/clock.dart';
-import '../../core/utils/numerals.dart';
 import '../../core/utils/qr_token.dart';
+import '../../core/utils/calendars.dart';
 import '../db/database.dart';
 import 'student_repository.dart' show Paged;
 
@@ -218,14 +218,11 @@ class TeacherRepository {
 
     final q = filter.query.trim();
     if (q.isNotEmpty) {
-      final needle = '%${Numerals.toLatin(q)}%';
       where.add(
-        '(t.employee_no LIKE ? OR t.full_name LIKE ? '
-        'OR t.phone LIKE ? OR t.specialization LIKE ?)',
+        "hit(t.employee_no || ' ' || t.full_name || ' ' || "
+        "COALESCE(t.phone,'') || ' ' || COALESCE(t.specialization,''), ?)",
       );
-      for (var i = 0; i < 4; i++) {
-        args.add(Variable<String>(needle));
-      }
+      args.add(Variable<String>(q));
     }
 
     final whereSql = 'WHERE ${where.join(' AND ')}';
@@ -390,11 +387,11 @@ ORDER BY sub.name, g.level, sec.name
         .get();
 
     final at = month ?? from ?? appNow();
-    final start = from ?? DateTime(at.year, at.month, 1);
-    final end = to ?? DateTime(at.year, at.month + 1, 0);
+    final start = from ?? calendarMonth(at).from;
+    final end = to ?? calendarMonth(at).to;
     final marks = await db
         .customSelect(
-          'SELECT date, status FROM staff_attendances '
+          'SELECT date, status FROM $staffDaySql '
           "WHERE person_kind = 'teacher' AND person_id = ? "
           'AND date >= ? AND date <= ?',
           variables: [
@@ -427,7 +424,7 @@ ORDER BY sub.name, g.level, sec.name
             periods: r.read<int>('periods'),
           ),
       ],
-      attendanceMonth: from ?? DateTime(at.year, at.month),
+      attendanceMonth: start,
       attendance: {
         for (final r in marks)
           () {

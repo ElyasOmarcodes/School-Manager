@@ -1,8 +1,6 @@
 import 'package:drift/drift.dart';
 
-import '../../core/utils/numerals.dart';
 import '../db/database.dart';
-import 'actor.dart';
 
 /// یو کس د لټون په پایله کې.
 class PersonHit {
@@ -40,8 +38,7 @@ class PeopleSearch {
     int limit = 12,
     bool activeOnly = true,
   }) async {
-    final q = Numerals.toLatin(query.trim());
-    final like = likeOf(q);
+    final q = query.trim();
     final out = <PersonHit>[];
 
     if (kinds.contains('student')) {
@@ -56,14 +53,14 @@ LEFT JOIN enrollments e ON e.student_id = s.id AND e.is_active = 1
 LEFT JOIN sections sec ON sec.id = e.section_id
 LEFT JOIN grades g ON g.id = sec.grade_id
 WHERE s.deleted_at IS NULL ${activeOnly ? "AND s.status = 'active'" : ''}
-  AND (s.first_name || ' ' || COALESCE(s.last_name, '') || ' ' ||
+  AND hit(s.first_name || ' ' || COALESCE(s.last_name, '') || ' ' ||
        s.father_name || ' ' || s.admission_no || ' ' ||
-       COALESCE(s.phone, '')) LIKE ?
+       COALESCE(s.phone, ''), ?)
 ORDER BY (CASE WHEN s.first_name LIKE ? THEN 0 ELSE 1 END), s.first_name
 LIMIT $limit
 ''',
             variables: [
-              Variable<String>(like),
+              Variable<String>(q),
               Variable<String>('${q.replaceAll('%', '')}%'),
             ],
             readsFrom: {db.students, db.enrollments, db.sections, db.grades},
@@ -97,11 +94,11 @@ SELECT id, full_name AS name, employee_no AS code, $col AS job,
        photo_path AS photo
 FROM $table
 WHERE deleted_at IS NULL ${activeOnly ? "AND status = 'active'" : ''}
-  AND (full_name || ' ' || employee_no || ' ' || COALESCE(phone, '') || ' ' ||
-       COALESCE($col, '')) LIKE ?
+  AND hit(full_name || ' ' || employee_no || ' ' || COALESCE(phone, '') || ' ' ||
+       COALESCE($col, ''), ?)
 ORDER BY full_name LIMIT $limit
 ''',
-            variables: [Variable<String>(like)],
+            variables: [Variable<String>(q)],
             readsFrom: {db.teachers, db.staffMembers},
           )
           .get();

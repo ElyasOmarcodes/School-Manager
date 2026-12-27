@@ -276,14 +276,14 @@ FROM certificates c JOIN students s ON s.id = c.student_id
 WHERE 1 = 1
   ${kind == null ? '' : 'AND c.kind = ?'}
   ${studentId == null ? '' : 'AND c.student_id = ?'}
-  ${query.trim().isEmpty ? '' : "AND (s.first_name || ' ' || COALESCE(s.last_name,'') || ' ' || s.father_name || ' ' || c.serial_no) LIKE ?"}
+  ${query.trim().isEmpty ? '' : "AND hit(s.first_name || ' ' || COALESCE(s.last_name,'') || ' ' || s.father_name || ' ' || c.serial_no, ?)"}
 ORDER BY c.id DESC LIMIT $limit
 ''',
           variables: [
             if (kind != null) Variable<String>(kind.key),
             if (studentId != null) Variable<int>(studentId),
             if (query.trim().isNotEmpty)
-              Variable<String>(likeOf(Numerals.toLatin(query))),
+              Variable<String>(query),
           ],
           readsFrom: {db.certificates, db.students},
         )

@@ -76,11 +76,9 @@ class StaffAttendanceRepository {
     if (activeOnly) where.add("status = 'active'");
 
     final args = <Variable<Object>>[];
-    var like = '';
-    final q = query.trim();
-    if (q.isNotEmpty) {
-      like = '%${Numerals.toLatin(q)}%';
-      where.add('(full_name LIKE ? OR employee_no LIKE ?)');
+    if (query.trim().isNotEmpty) {
+      where.add("hit(full_name || ' ' || employee_no, ?)");
+      args.add(Variable<String>(query));
     }
 
     final rows = <Personnel>[];
@@ -94,9 +92,7 @@ SELECT id, employee_no, full_name, specialization AS job_title, phone,
 FROM teachers WHERE ${where.join(' AND ')}
 ORDER BY full_name
 ''',
-            variables: q.isEmpty
-                ? args
-                : [Variable<String>(like), Variable<String>(like)],
+            variables: args,
             readsFrom: {db.teachers},
           )
           .get();
@@ -112,9 +108,7 @@ SELECT id, employee_no, full_name, job_title, phone,
 FROM staff_members WHERE ${where.join(' AND ')}
 ORDER BY full_name
 ''',
-            variables: q.isEmpty
-                ? args
-                : [Variable<String>(like), Variable<String>(like)],
+            variables: args,
             readsFrom: {db.staffMembers},
           )
           .get();
@@ -335,40 +329,5 @@ LIMIT 1
     }
 
     return (target: people.length, marked: marked, present: present);
-  }
-
-  /// د یوه کس د میاشتې حاضري — د پروفایل لپاره.
-  Future<Map<int, String>> monthGrid({
-    required String personKind,
-    required int personId,
-    required DateTime month,
-    int sessionId = 0,
-  }) async {
-    final start = DateTime(month.year, month.month, 1);
-    final end = DateTime(month.year, month.month + 1, 0);
-
-    final rows = await db
-        .customSelect(
-          'SELECT date, status FROM staff_attendances '
-          'WHERE person_kind = ? AND person_id = ? AND session_id = ? '
-          'AND date >= ? AND date <= ?',
-          variables: [
-            Variable<String>(personKind),
-            Variable<int>(personId),
-            Variable<int>(sessionId),
-            Variable<DateTime>(start),
-            Variable<DateTime>(end),
-          ],
-          readsFrom: {db.staffAttendances},
-        )
-        .get();
-
-    return {
-      for (final r in rows)
-        DateTime.fromMillisecondsSinceEpoch(
-          r.read<int>('date') * 1000,
-          isUtc: true,
-        ).toLocal().day: r.read<String>('status'),
-    };
   }
 }

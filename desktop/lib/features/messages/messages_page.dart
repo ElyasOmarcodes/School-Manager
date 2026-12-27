@@ -413,7 +413,7 @@ class _MessagesPageState extends State<MessagesPage>
                       // درې یا ډېرې ورځې = سور. مدیر باید په یوه
                       // نظر وویني چې کوم کور ته زنګ وهل پکار دي.
                       cell: (context, a) => StatusChip(
-                        label: '${locale.num(a.monthlyAbsences)} ورځې',
+                        label: locale.days(a.monthlyAbsences),
                         color: a.monthlyAbsences >= 3
                             ? AppColors.danger
                             : a.monthlyAbsences == 2

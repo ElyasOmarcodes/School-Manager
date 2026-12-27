@@ -101,7 +101,7 @@ WHERE l.deleted_at IS NULL
   ${from == null ? '' : 'AND l.date >= ?'}
   ${to == null ? '' : 'AND l.date <= ?'}
   ${onlyOpen ? "AND l.kind = 'violation' AND l.level >= 2 AND l.resolved_at IS NULL" : ''}
-  ${query.trim().isEmpty ? '' : "AND (s.first_name || ' ' || COALESCE(s.last_name,'') || ' ' || l.detail || ' ' || COALESCE(l.category,'')) LIKE ?"}
+  ${query.trim().isEmpty ? '' : "AND hit(s.first_name || ' ' || COALESCE(s.last_name,'') || ' ' || l.detail || ' ' || COALESCE(l.category,''), ?)"}
 ORDER BY l.date DESC, l.id DESC LIMIT $limit
 ''',
           variables: [
@@ -110,7 +110,7 @@ ORDER BY l.date DESC, l.id DESC LIMIT $limit
             if (sectionId != null) Variable<int>(sectionId),
             if (from != null) Variable<DateTime>(dateOnly(from)),
             if (to != null) Variable<DateTime>(dateOnly(to)),
-            if (query.trim().isNotEmpty) Variable<String>(likeOf(query)),
+            if (query.trim().isNotEmpty) Variable<String>(query),
           ],
           readsFrom: {
             db.studentLogs,

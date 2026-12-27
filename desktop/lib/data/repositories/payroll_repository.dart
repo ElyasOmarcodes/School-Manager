@@ -170,7 +170,7 @@ ORDER BY r.period DESC
     final rows = await db
         .customSelect(
           'SELECT person_kind AS k, person_id AS id, '
-          'COUNT(DISTINCT date) AS c FROM staff_attendances '
+          'COUNT(*) AS c FROM $staffDaySql '
           "WHERE status = 'absent' AND date >= ? AND date <= ? "
           'GROUP BY person_kind, person_id',
           variables: [

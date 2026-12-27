@@ -1,7 +1,6 @@
 import 'package:drift/drift.dart';
 
 import '../../core/utils/clock.dart';
-import '../../core/utils/numerals.dart';
 import '../../core/utils/qr_token.dart';
 import '../db/database.dart';
 import 'student_repository.dart' show Paged;
@@ -103,16 +102,11 @@ class StaffRepository {
 
     final q = filter.query.trim();
     if (q.isNotEmpty) {
-      // کارن ښايي نمبر په ختیځو شمېرو ولیکي — «۰۰۱۲» د «0012» پر
-      // ځای. د لټون مخکې يې لاتیني کوو.
-      final needle = '%${Numerals.toLatin(q)}%';
       where.add(
-        '(s.employee_no LIKE ? OR s.full_name LIKE ? '
-        'OR s.job_title LIKE ? OR s.phone LIKE ?)',
+        "hit(s.employee_no || ' ' || s.full_name || ' ' || "
+        "COALESCE(s.job_title,'') || ' ' || COALESCE(s.phone,''), ?)",
       );
-      for (var i = 0; i < 4; i++) {
-        args.add(Variable<String>(needle));
-      }
+      args.add(Variable<String>(q));
     }
 
     final whereSql = 'WHERE ${where.join(' AND ')}';

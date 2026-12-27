@@ -317,13 +317,13 @@ LEFT JOIN exams x ON x.id = p.exam_id
 WHERE p.deleted_at IS NULL
   ${gradeId == null ? '' : 'AND p.grade_id = ?'}
   ${examId == null ? '' : 'AND p.exam_id = ?'}
-  ${query.trim().isEmpty ? '' : "AND (p.title || ' ' || COALESCE(sub.name,'') || ' ' || COALESCE(sub.book,'')) LIKE ?"}
+  ${query.trim().isEmpty ? '' : "AND hit(p.title || ' ' || COALESCE(sub.name,'') || ' ' || COALESCE(sub.book,''), ?)"}
 ORDER BY p.updated_at DESC, p.id DESC
 ''',
           variables: [
             if (gradeId != null) Variable<int>(gradeId),
             if (examId != null) Variable<int>(examId),
-            if (query.trim().isNotEmpty) Variable<String>(likeOf(query)),
+            if (query.trim().isNotEmpty) Variable<String>(query),
           ],
           readsFrom: {
             db.questionPapers,

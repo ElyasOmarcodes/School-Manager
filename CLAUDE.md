@@ -22,7 +22,7 @@
 2. **عکسي ازموینې (golden)** — `test/screenshots_test.dart` او نورې؛
    هر بدلون شوی سکرین باید عکس ولري.
 3. **په ریښتیني پروګرام کې** — اصلي build، اصلي SQLite فایل، اصلي
-   کلیکونه: `integration_test/walkthrough_test.dart` (پاتې برخه لاندې).
+   کلیکونه: `bash tool/walkthrough.sh OUT` (لاندې).
    نوی افشن → په `walkthrough_steps.dart` کې نوی ګام **له دقیقو شرطونو
    سره** (نه یوازې «پاڼه پرانیستل شوه» — بلکې «شمېر ۱۸۲ ← ۲۳ شو»،
    «بینر ښکاره شو»، «نېټه شمسي ده»).
@@ -47,6 +47,10 @@
   - له BuildContext پرته (repository، PDF): `calendarDate(date)`
   - **میاشتنۍ مودې د کلیز میاشتې دي** (۱ عقرب تر ۳۰ عقرب)، نه میلادي.
     سرلیک «عقرب» او ډاټا «نومبر» = غلطي.
+  - د میاشتې پیل او پای: `calendarMonth(d)`؛ هېڅکله `DateTime(y, m, 1)`.
+  - د موبایل اپ د ښوونځي کلیز د سرور له `x-school-calendar` سر څخه لولي.
+- د ورځو شمېر `locale.days(n)` («۱ ورځ»، «۲ ورځې»)؛ `tabularFigures` مه
+  کاروه — ختیځې شمېرې یو له بل لرې ښیي.
 - لاتیني ارزښتونه په RTL کرښه کې (لکه `O+`) باید سم ښکاره شي — د
   لوري نښه (U+200E) وکاروه.
 
@@ -68,6 +72,16 @@
 - د تنظیماتو پاڼې **پخپله ساتل** کېږي — لاسي «ثبت» نه غواړي.
 
 ## ۳. منطق او ډیټا
+
+- **د ورځې رسمي حاضري = `session_id = 0`** (`officialDay`). هره پوښتنه چې
+  ورځې یا غیرحاضران شمېري باید دا شرط ولري؛ که نه، د دوو ناستو شاګرد دوه
+  ځله شمېرل کېږي. د استاد/کارمند ورځ: `staffDaySql`.
+- **لټون هر ځای یو دی:** په SQL کې `hit(متن, ?)`، په Dart کې `textHit`
+  (`text_search.dart`) — څو کلیمې، هر ترتیب، ي/ی، ګ/گ، ختیځې شمېرې. نوی
+  `LIKE` لټون مه لیکه.
+- **سرعت پر بشپړ ښوونځي کچ کېږي** (`test/performance_test.dart`: ۸۵۰
+  شاګردان، ۱۷۰ زره حاضري). نوې درنه پوښتنه یا نوی index → دلته ازموینه.
+- سرور یاد ساتي چې چالان و (`AppConfig.serverOn`) او بل ځل پخپله پیلېږي.
 
 - **ژوندی تازه کېدل:** د ډیټابیس بدلون (لکه د استاد نوم) سمدلاسه په
   اړوندو پاڼو (مهالویش…) کې ښکاري.
@@ -177,11 +191,10 @@ flutter test test/screenshots_test.dart --update-goldens   # عکسونه نوي
 # ډیمو ډیټابیس (مدرسه) → build/demo/school.db
 flutter test tool/make_demo_db.dart
 
-# ریښتینی پروګرام، ریښتیني کلیکونه (لینکس + Xvfb):
-xvfb-run -a -s "-screen 0 1440x900x24" flutter test \
-  integration_test/walkthrough_test.dart -d linux \
-  --dart-define=E2E_DB=$PWD/build/demo/school.db \
-  --dart-define=E2E_OUT=/path/to/out        # عکسونه + report.json
+# ریښتینی پروګرام، ریښتیني کلیکونه (لینکس + Xvfb) — یو ځل build، بیا څلور
+# برخې یوځای؛ هره یوه خپل ډیټابیس لري. عکسونه + report.json په OUT کې.
+bash tool/walkthrough.sh /path/to/OUT          # یا یوازې یوه برخه: OUT b
+# (په عین وخت کې نور درانه کارونه مه ځغلوه — ځنډ به ناکامي ښکاره شي)
 
 # د لیک معیاري ځوابونه بیا جوړول (که فونټ بدل شي؛ pip install uharfbuzz):
 python3 tool/harfbuzz_fixtures.py

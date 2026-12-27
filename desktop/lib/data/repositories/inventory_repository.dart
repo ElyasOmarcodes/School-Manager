@@ -38,12 +38,12 @@ SELECT i.*, COALESCE((SELECT SUM(m.quantity) FROM inventory_moves m
   (SELECT MAX(m.date) FROM inventory_moves m WHERE m.item_id = i.id) AS last
 FROM inventory_items i WHERE i.deleted_at IS NULL
   ${category == null ? '' : 'AND i.category = ?'}
-  ${query.trim().isEmpty ? '' : "AND (i.name || ' ' || COALESCE(i.category,'') || ' ' || COALESCE(i.location,'')) LIKE ?"}
+  ${query.trim().isEmpty ? '' : "AND hit(i.name || ' ' || COALESCE(i.category,'') || ' ' || COALESCE(i.location,''), ?)"}
 ORDER BY i.category, i.name
 ''',
           variables: [
             if (category != null) Variable<String>(category),
-            if (query.trim().isNotEmpty) Variable<String>(likeOf(query)),
+            if (query.trim().isNotEmpty) Variable<String>(query),
           ],
           readsFrom: {db.inventoryItems, db.inventoryMoves},
         )

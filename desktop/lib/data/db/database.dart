@@ -4,6 +4,7 @@ import 'package:drift/drift.dart';
 import 'package:drift/native.dart';
 import 'package:sqlite3/sqlite3.dart';
 
+import '../../core/utils/text_search.dart';
 import 'tables/academic_tables.dart';
 import 'tables/comm_tables.dart';
 import 'tables/core_tables.dart';
@@ -21,6 +22,24 @@ part 'database.g.dart';
 const sectionLabelSql =
     "(g.name || CASE WHEN TRIM(sec.name) = '' THEN '' "
     "ELSE ' — ' || sec.name END)";
+
+/// **د شاګرد د ورځې رسمي حاضري** = `session_id = 0`.
+///
+/// ښوونځی په یوه ورځ کې څو ناستې لرلای شي (سهار، ماسپښین تکرار، حفظ)،
+/// او هره یې خپله کرښه لیکي. هره پوښتنه چې **ورځې** شمېري — راپور،
+/// پیغام، اعلان، د والدینو اپ — باید یوازې رسمي حاضري وګوري؛ که نه،
+/// یو غیرحاضر شاګرد دوه ځله شمېرل کېږي.
+const officialDay = 'session_id = 0';
+
+/// **د استاد او کارمند د ورځې حاضري** — یو کس، یوه ورځ، یوه کرښه.
+///
+/// د دوی ناسته ډېر ځله بېله وي («د استادانو حاضري»)، نو یوازې صفر کتل
+/// بس نه دي: که رسمي کرښه وي هغه، که نه د ورځې لومړۍ ناسته.
+const staffDaySql =
+    '(SELECT x.* FROM staff_attendances x WHERE x.session_id = '
+    '(SELECT MIN(y.session_id) FROM staff_attendances y '
+    'WHERE y.person_kind = x.person_kind AND y.person_id = x.person_id '
+    'AND y.date = x.date))';
 
 /// **یوازې د روان کال بخشونه.**
 ///
@@ -128,6 +147,7 @@ class AppDatabase extends _$AppDatabase {
           // ۶۴MB کیش — د زرګونو کرښو د جدولونو لپاره.
           raw.execute('PRAGMA cache_size = -64000;');
           raw.execute('PRAGMA busy_timeout = 5000;');
+          _searchFunction(raw);
         },
       ),
     );
@@ -138,12 +158,21 @@ class AppDatabase extends _$AppDatabase {
     NativeDatabase.memory(
       setup: (raw) {
         raw.execute('PRAGMA foreign_keys = ON;');
+        _searchFunction(raw);
       },
     ),
   );
 
+  /// `hit(متن, لټون)` — وګوره [textHit].
+  static void _searchFunction(Database raw) => raw.createFunction(
+    functionName: 'hit',
+    argumentCount: const AllowedArgumentCount(2),
+    deterministic: true,
+    function: (a) => textHit('${a[0] ?? ''}', '${a[1] ?? ''}') ? 1 : 0,
+  );
+
   @override
-  int get schemaVersion => 13;
+  int get schemaVersion => 14;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -316,6 +345,15 @@ class AppDatabase extends _$AppDatabase {
           'WHERE weight_percent = 100',
         );
       }
+
+      // ── ۱۳ → ۱۴: یو زیانمن index ───────────────────────────
+      // `(session_id, date)` د نږدې ټولو کرښو لپاره یو ارزښت لري (صفر)،
+      // خو SQLite بیا هم د `(student_id, date)` پر ځای ټاکه — نو د هر
+      // شاګرد لپاره يې د ټول ښوونځي کال لټاوه: د ارتقا جدول د ۸۵۰
+      // شاګردانو سره ۳۲ ثانیې نیولې.
+      if (from < 14) {
+        await customStatement('DROP INDEX IF EXISTS ix_att_session');
+      }
       await _createIndexes();
     },
     beforeOpen: (details) async {
@@ -449,8 +487,6 @@ class AppDatabase extends _$AppDatabase {
           'ON students (province, district)',
       'CREATE INDEX IF NOT EXISTS ix_students_residency '
           'ON students (residency) WHERE deleted_at IS NULL',
-      'CREATE INDEX IF NOT EXISTS ix_att_session '
-          'ON attendances (session_id, date)',
 
       // ── نسخه ۱۲ ───────────────────────────────────────────
       // د شاګرد پروفایل له هر جدول څخه «د دې شاګرد» پوښتنه کوي.

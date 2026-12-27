@@ -6,6 +6,7 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_motion.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/numerals.dart';
+import '../../core/utils/text_search.dart';
 import '../../core/widgets/panel.dart';
 import '../../data/db/database.dart';
 import '../../data/repositories/academic_repository.dart';
@@ -134,7 +135,6 @@ class _SubjectsPageState extends State<SubjectsPage>
   }
 
   List<Subject> get _visible {
-    final q = _query.trim();
     return _subjects.where((s) {
       if (_gradeFilter != null && s.gradeId != _gradeFilter) return false;
       if (_fanFilter != null && subjectFan(s) != _fanFilter) return false;
@@ -145,10 +145,10 @@ class _SubjectsPageState extends State<SubjectsPage>
         return false;
       }
       if (_teacherFilter != null && s.teacherId != _teacherFilter) return false;
-      if (q.isEmpty) return true;
-      return s.name.contains(q) ||
-          (s.book?.contains(q) ?? false) ||
-          (_teacherName(s.teacherId)?.contains(q) ?? false);
+      return textHit(
+        '${s.name} ${s.book ?? ''} ${_teacherName(s.teacherId) ?? ''}',
+        _query,
+      );
     }).toList();
   }
 

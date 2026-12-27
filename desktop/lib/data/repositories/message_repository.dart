@@ -130,6 +130,12 @@ String renderTemplate(String body, Map<String, String> vars) {
     final key = m.group(1)!;
     final value = vars[key];
     if (value == null) return m.group(0)!;
+    // «په د دارالعلوم… کې» ← «په دارالعلوم… کې».
+    if (key == 'school' &&
+        value.startsWith('د ') &&
+        body.substring(0, m.start).endsWith('په ')) {
+      return value.substring(2);
+    }
     // پیغام پښتو متن دی — نېټه او شمېر يې هم په ختیځو شمېرو.
     return key == 'date' || key == 'count' ? Numerals.toEastern(value) : value;
     // «د {school}» + «د دارالعلوم…» = «د د دارالعلوم…» — یو «د» بس دی.
@@ -394,7 +400,7 @@ class MessageRepository {
     if (okStudents.isNotEmpty) {
       await db.customUpdate(
         'UPDATE attendances SET parent_notified = 1, parent_notified_at = ? '
-        'WHERE date = ? AND student_id IN '
+        'WHERE date = ? AND $officialDay AND student_id IN '
         '(${List.filled(okStudents.length, '?').join(',')})',
         variables: [
           Variable<DateTime>(at),
@@ -698,7 +704,7 @@ LIMIT ? OFFSET ?
     List<int> studentIds,
     DateTime day,
   ) async {
-    final monthStart = DateTime(day.year, day.month, 1);
+    final monthStart = calendarMonth(day).from;
     final ph = List.filled(studentIds.length, '?').join(',');
 
     final rows = await db
@@ -712,7 +718,7 @@ SELECT s.id AS student_id,
   gu.phone        AS guardian_phone,
   gu.preferred_channel AS channel,
   (SELECT COUNT(*) FROM attendances m
-     WHERE m.student_id = s.id AND m.status = 'absent'
+     WHERE m.student_id = s.id AND m.$officialDay AND m.status = 'absent'
        AND m.date >= ? AND m.date <= ?) AS monthly_absences
 FROM students s
 LEFT JOIN enrollments e ON e.student_id = s.id AND e.is_active = 1

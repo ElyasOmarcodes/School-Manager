@@ -2,6 +2,7 @@ import 'package:drift/drift.dart';
 
 import '../../core/utils/clock.dart';
 import '../../core/utils/numerals.dart';
+import '../../core/utils/text_search.dart';
 import '../db/database.dart';
 import 'exam_scheme.dart';
 
@@ -1055,7 +1056,7 @@ ORDER BY g.sort_order, g.level, sec.name, en.roll_no, s.id,
     ResultFilter f,
     ExamScheme scheme,
   ) {
-    final q = Numerals.toLatin(f.query.trim()).toLowerCase();
+    final q = f.query;
     final out = [
       for (final r in all)
         if (_matches(r, f.outcome, scheme) &&
@@ -1100,12 +1101,10 @@ ORDER BY g.sort_order, g.level, sec.name, en.roll_no, s.id,
       };
 
   static bool _named(Student s, String q) =>
-      q.isEmpty ||
-      [
-        '${s.firstName} ${s.lastName ?? ''}',
-        s.fatherName,
-        s.admissionNo,
-      ].any((t) => t.toLowerCase().contains(q));
+      textHit(
+        '${s.firstName} ${s.lastName ?? ''} ${s.fatherName} ${s.admissionNo}',
+        q,
+      );
 
   /// د یوې ازموینې پایلې — لنډه لار.
   Future<List<ResultRow>> results({

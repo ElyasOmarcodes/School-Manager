@@ -303,7 +303,7 @@ SELECT * FROM ($_union) x
 WHERE d >= ? AND d <= ?
   ${isIn == null ? '' : 'AND dir = ?'}
   ${category == null ? '' : 'AND cat = ?'}
-  ${query.trim().isEmpty ? '' : "AND (COALESCE(party,'') || ' ' || COALESCE(note,'') || ' ' || cat || ' ' || COALESCE(vno,'')) LIKE ?"}
+  ${query.trim().isEmpty ? '' : "AND hit(COALESCE(party,'') || ' ' || COALESCE(note,'') || ' ' || cat || ' ' || COALESCE(vno,''), ?)"}
 ORDER BY d DESC, src, sid DESC LIMIT $limit
 ''',
           variables: [
@@ -311,7 +311,7 @@ ORDER BY d DESC, src, sid DESC LIMIT $limit
             Variable<DateTime>(_endOf(to)),
             if (isIn != null) Variable<String>(isIn ? 'in' : 'out'),
             if (category != null) Variable<String>(category),
-            if (query.trim().isNotEmpty) Variable<String>(likeOf(query)),
+            if (query.trim().isNotEmpty) Variable<String>(query),
           ],
           readsFrom: _reads,
         )

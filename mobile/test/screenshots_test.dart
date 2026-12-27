@@ -1,6 +1,7 @@
 @Tags(['screenshots'])
 library;
 
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -9,6 +10,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:school_manager_mobile/app.dart';
 import 'package:school_manager_mobile/core/api_client.dart';
 import 'package:school_manager_mobile/core/session_store.dart';
+import 'package:school_manager_mobile/features/month_grid.dart';
 
 import 'app_test.dart' show MemoryStore;
 import 'fake_server.dart';
@@ -92,6 +94,30 @@ void main() {
       session: parent,
       after: (t) async {
         await t.tap(find.text('حاضري').last);
+        await t.pumpAndSettle();
+      },
+    );
+  });
+
+  testWidgets('m10 — د رخصتۍ موده ټاکل', (tester) async {
+    await _shoot(
+      tester,
+      name: 'm10-leave-range',
+      session: parent,
+      after: (t) async {
+        await t.tap(find.text('حاضري').last);
+        await t.pumpAndSettle();
+        unawaited(
+          pickSchoolRange(
+            t.element(find.byType(MonthGrid)),
+            initial: DateTimeRange(
+              start: DateTime(2026, 5, 12),
+              end: DateTime(2026, 5, 14),
+            ),
+            first: DateTime(2026, 5, 1),
+            last: DateTime(2026, 8, 1),
+          ),
+        );
         await t.pumpAndSettle();
       },
     );

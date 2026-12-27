@@ -399,11 +399,10 @@ class AttendanceSessionRepository {
     }
     if (filter.query.trim().isNotEmpty) {
       where.add(
-        '(s.first_name LIKE ? OR s.last_name LIKE ? '
-        'OR s.father_name LIKE ? OR s.admission_no LIKE ?)',
+        "hit(s.first_name || ' ' || COALESCE(s.last_name,'') || ' ' || "
+        "s.father_name || ' ' || s.admission_no, ?)",
       );
-      final like = '%${filter.query.trim()}%';
-      vars.addAll(List.filled(4, Variable<String>(like)));
+      vars.add(Variable<String>(filter.query));
     }
 
     // د حالت فلټر د `LEFT JOIN` له پایلې وروسته پلی کېږي، نو

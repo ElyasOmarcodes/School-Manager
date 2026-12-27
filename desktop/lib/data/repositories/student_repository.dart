@@ -1,7 +1,6 @@
 import 'package:drift/drift.dart';
 
 import '../../core/utils/clock.dart';
-import '../../core/utils/numerals.dart';
 import '../../core/utils/qr_token.dart';
 import '../../core/data/afghanistan.dart';
 import '../db/database.dart';
@@ -234,16 +233,12 @@ class StudentRepository {
 
     final q = filter.query.trim();
     if (q.isNotEmpty) {
-      // کارن ښايي د آی‌ډي نمبر په ختیځو شمېرو ولیکي (۰۴۲۳) —
-      // ډیټابیس لاتیني ساتي، نو مخکې يې اړوو.
-      final needle = '%${Numerals.toLatin(q)}%';
       where.add(
-        '(s.admission_no LIKE ? OR s.first_name LIKE ? '
-        'OR s.last_name LIKE ? OR s.father_name LIKE ? OR s.phone LIKE ?)',
+        "hit(s.admission_no || ' ' || s.first_name || ' ' || "
+        "COALESCE(s.last_name,'') || ' ' || s.father_name || ' ' || "
+        "COALESCE(s.phone,''), ?)",
       );
-      for (var i = 0; i < 5; i++) {
-        args.add(Variable<String>(needle));
-      }
+      args.add(Variable<String>(q));
     }
 
     const from = '''
@@ -736,7 +731,8 @@ ORDER BY sg.is_primary DESC, gu.id
   Future<DateTime?> latestAttendanceMonth(int studentId) async {
     final row = await db
         .customSelect(
-          'SELECT MAX(date) AS d FROM attendances WHERE student_id = ?',
+          'SELECT MAX(date) AS d FROM attendances '
+          'WHERE student_id = ? AND $officialDay',
           variables: [Variable<int>(studentId)],
           readsFrom: {db.attendances},
         )
@@ -747,7 +743,8 @@ ORDER BY sg.is_primary DESC, gu.id
       raw * 1000,
       isUtc: true,
     ).toLocal();
-    return DateTime(d.year, d.month);
+    // پوره ورځ، نه د میلادي میاشتې لومړۍ — چې سمه د کلیز میاشت شي.
+    return DateTime(d.year, d.month, d.day);
   }
 
   /// د یوې میاشتې ورځ‌په‌ورځ حاضري — د پروفایل د جدول لپاره.
@@ -824,44 +821,6 @@ ORDER BY sg.is_primary DESC, gu.id
           'status',
         ),
     };
-  }
-
-  /// د یوه کال میاشت‌په‌میاشت لنډیز — «حاضر / غیرحاضر / رخصت».
-  Future<List<({int month, int present, int absent, int leave})>> yearlyRollup({
-    required int studentId,
-    required int year,
-    int sessionId = 0,
-  }) async {
-    final rows = await db
-        .customSelect(
-          '''
-SELECT CAST(strftime('%m', date, 'unixepoch') AS INTEGER) AS m,
-       SUM(CASE WHEN status IN ('present','late') THEN 1 ELSE 0 END) AS p,
-       SUM(CASE WHEN status = 'absent' THEN 1 ELSE 0 END) AS a,
-       SUM(CASE WHEN status = 'leave'  THEN 1 ELSE 0 END) AS l
-FROM attendances
-WHERE student_id = ? AND session_id = ?
-  AND CAST(strftime('%Y', date, 'unixepoch') AS INTEGER) = ?
-GROUP BY m ORDER BY m
-''',
-          variables: [
-            Variable<int>(studentId),
-            Variable<int>(sessionId),
-            Variable<int>(year),
-          ],
-          readsFrom: {db.attendances},
-        )
-        .get();
-
-    return [
-      for (final r in rows)
-        (
-          month: r.read<int>('m'),
-          present: r.data['p'] as int? ?? 0,
-          absent: r.data['a'] as int? ?? 0,
-          leave: r.data['l'] as int? ?? 0,
-        ),
-    ];
   }
 
   /// د یوې ورځې د حاضرۍ لاسي سمون — **د پروفایل له پاڼې**.

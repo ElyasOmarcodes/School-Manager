@@ -6,10 +6,12 @@
 //  ګام وروسته د سکرین عکس اخلي. هره تېروتنه (exception، د Flutter
 //  layout تېروتنه، یا ورک شوی تڼۍ) ثبتېږي او په پای کې راپور جوړېږي.
 //
-//  ځغلول:
-//    xvfb-run -s "-screen 0 1440x900x24" flutter test \
+//  ځغلول — یو ځل build، بیا څلور برخې یوځای:
+//    bash tool/walkthrough.sh /path/to/out
+//  یا ټولې برخې پرله‌پسې:
+//    xvfb-run -a -s "-screen 0 1440x900x24" flutter test \
 //      integration_test/walkthrough_test.dart -d linux \
-//      --dart-define=E2E_DB=/path/to/school.db \
+//      --dart-define=E2E_DB=$PWD/build/demo/school.db \
 //      --dart-define=E2E_OUT=/path/to/out
 // ═══════════════════════════════════════════════════════════
 
@@ -20,16 +22,66 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
+import 'package:pdf/pdf.dart';
+import 'package:printing/printing.dart';
+// ignore: implementation_imports
+import 'package:printing/src/interface.dart';
 import 'package:school_manager/app.dart';
 import 'package:school_manager/core/config/app_config.dart';
+import 'package:school_manager/core/widgets/form_kit.dart';
 import 'package:school_manager/data/db/database.dart';
 import 'package:school_manager/features/shell/sidebar.dart';
+import 'package:sqlite3/sqlite3.dart' as sq;
 import 'package:window_manager/window_manager.dart';
 
 import 'walkthrough_steps.dart';
 
-const _db = String.fromEnvironment('E2E_DB');
-const _out = String.fromEnvironment('E2E_OUT', defaultValue: 'build/e2e');
+/// لومړی د پروسې چاپېریال (`tool/walkthrough.sh`)، بیا `--dart-define`.
+String _env(String key, String fallback) =>
+    Platform.environment[key] ??
+    (fallback.isEmpty ? throw StateError('$key نشته') : fallback);
+
+final _db = _env('E2E_DB', const String.fromEnvironment('E2E_DB'));
+final _out = _env(
+  'E2E_OUT',
+  const String.fromEnvironment('E2E_OUT', defaultValue: 'build/e2e'),
+);
+
+/// یوازې یوه برخه (`a`…`d`)، یا ټولې.
+final _part = _env(
+  'E2E_PART',
+  const String.fromEnvironment('E2E_PART', defaultValue: 'all'),
+);
+
+/// چاپګر نشته: PDF نیسو، خو د کتنې انځورونه **ریښتینی** کتابتون جوړوي.
+class CatchPrinter extends PrintingPlatform {
+  final PrintingPlatform real;
+  Uint8List? last;
+  CatchPrinter(this.real);
+
+  @override
+  Future<bool> layoutPdf(
+    Printer? printer,
+    LayoutCallback onLayout,
+    String name,
+    PdfPageFormat format,
+    bool dynamicLayout,
+    bool usePrinterSettings,
+    OutputType outputType,
+    bool forceCustomPrintPaper,
+    bool windowsModernDialog,
+  ) async {
+    last = await onLayout(format);
+    return true;
+  }
+
+  @override
+  Stream<PdfRaster> raster(Uint8List document, List<int>? pages, double dpi) =>
+      real.raster(document, pages, dpi);
+
+  @override
+  dynamic noSuchMethod(Invocation i) => super.noSuchMethod(i);
+}
 
 void main() {
   final binding = IntegrationTestWidgetsFlutterBinding.ensureInitialized();
@@ -71,7 +123,12 @@ void main() {
       );
       await w.settle(2500);
 
-      await runAllSteps(w, dbCopy.absolute.path);
+      w
+        ..dbPath = dbCopy.absolute.path
+        ..store = store
+        ..printer = CatchPrinter(PrintingPlatform.instance);
+      PrintingPlatform.instance = w.printer;
+      await runSteps(w, _part);
     } catch (e, st) {
       w.fail('FATAL', '$e\n$st');
     } finally {
@@ -79,6 +136,10 @@ void main() {
       File('${out.path}/report.json').writeAsStringSync(
         const JsonEncoder.withIndent('  ').convert(w.results),
       );
+      // د جلا پروسې په توګه: وینډو پخپله نه تړل کېږي.
+      if (Platform.environment['E2E_EXIT'] == '1') {
+        exit(w.results.every((r) => r.ok) ? 0 : 1);
+      }
     }
   }, timeout: const Timeout(Duration(minutes: 40)));
 }
@@ -106,9 +167,50 @@ class Walker {
   final Directory out;
   final List<String> flutterErrors = [];
   final List<StepResult> results = [];
+  late final String dbPath;
+  late final CatchPrinter printer;
+  late final ConfigStore store;
   int _shotNo = 0;
 
   Walker(this.t, this.out);
+
+  /// له ډیټابیس نېغ پوښتنه — چې پوه شو پر پرده لیدل شوی کار رښتیا
+  /// ثبت شو، که یوازې ښکاري.
+  Object? sql(String q, [List<Object?> args = const []]) {
+    final d = sq.sqlite3.open(dbPath, mode: sq.OpenMode.readOnly);
+    try {
+      return d.select(q, args).firstOrNull?.values.first;
+    } finally {
+      d.dispose();
+    }
+  }
+
+  int count(String q, [List<Object?> args = const []]) =>
+      (sql(q, args) as num?)?.toInt() ?? 0;
+
+  /// هغه PDF چې وروستۍ د چاپ تڼۍ جوړ کړ — پاڼې يې شمېري او انځور
+  /// يې جوړوي چې په سترګو وکتل شي.
+  Future<int> printed(String name) async {
+    for (var i = 0; i < 60 && printer.last == null; i++) {
+      await settle(150);
+    }
+    final b = printer.last;
+    printer.last = null;
+    if (b == null) return 0;
+    final f = File('${out.path}/$name.pdf')..writeAsBytesSync(b);
+    final info = await Process.run('pdfinfo', [f.path]);
+    await Process.run('pdftoppm', [
+      '-png',
+      '-r',
+      '80',
+      '-l',
+      '3',
+      f.path,
+      '${out.path}/pdf-$name',
+    ]);
+    final m = RegExp(r'Pages:\s+(\d+)').firstMatch('${info.stdout}');
+    return m == null ? 0 : int.parse(m[1]!);
+  }
 
   // ── وخت ─────────────────────────────────────────────────
 
@@ -171,6 +273,35 @@ class Walker {
         w is TextField &&
         (w.decoration?.labelText == label || w.decoration?.hintText == label),
   );
+
+  /// د `LabeledField` دننه د لیکلو خانه.
+  Finder labeled(String label) => find.descendant(
+    of: find.byWidgetPredicate((w) => w is LabeledField && w.label == label),
+    matching: find.byType(TextField),
+  );
+
+  /// د خلاصې کړکۍ اصلي تڼۍ (ثبت، جوړ يې کړه…).
+  Future<void> save({int wait = 1500}) => tap(
+    find.descendant(
+      of: find.byType(AppDialog),
+      matching: find.byType(FilledButton),
+    ),
+    wait: wait,
+    last: true,
+  );
+
+  /// د کس لټون: نوم ولیکه، لومړی ځواب وټاکه.
+  Future<void> person(String hint, String name) async {
+    await enter(field(hint), name);
+    await settle(700);
+    await tap(
+      find.descendant(
+        of: find.byType(PersonPicker),
+        matching: find.byType(InkWell),
+      ),
+      wait: 500,
+    );
+  }
 
   /// سایډبار سر ته سکرول — ځکه چې `ListView` یوازې ښکاره توکي جوړوي.
   Future<void> sidebarTop() async {

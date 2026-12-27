@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:school_manager/core/utils/photo_store.dart';
+import 'package:school_manager/core/utils/calendars.dart';
 import 'package:school_manager/data/db/database.dart';
 import 'package:school_manager/data/repositories/academic_repository.dart';
 import 'package:school_manager/data/repositories/attendance_repository.dart';
@@ -76,9 +77,7 @@ void main() {
       );
 
       await students.bulkAdmit(
-        rows: const [
-          (firstName: 'نوی', fatherName: 'پلار', sectionId: null),
-        ],
+        rows: const [(firstName: 'نوی', fatherName: 'پلار', sectionId: null)],
         academicYearId: year!.id,
         yearPrefix: '1405',
         byUserId: 1,
@@ -110,9 +109,7 @@ void main() {
     test('سرپرست پخپله جوړېږي — یوازې ټیلیفون پاتې وي', () async {
       final year = await academic.currentYear();
       await students.bulkAdmit(
-        rows: const [
-          (firstName: 'احمد', fatherName: 'محمود', sectionId: null),
-        ],
+        rows: const [(firstName: 'احمد', fatherName: 'محمود', sectionId: null)],
         academicYearId: year!.id,
         yearPrefix: '1405',
         byUserId: 1,
@@ -436,7 +433,7 @@ void main() {
       expect(audit.first.userId, 4);
     });
 
-    test('کلنی لنډیز میاشت‌په‌میاشت راټولوي', () async {
+    test('وروستۍ میاشت د کلیز میاشت ده (جدي، نه قوس)', () async {
       final id = await students.admit(
         student: StudentsCompanion.insert(
           admissionNo: '1405-0001',
@@ -451,21 +448,17 @@ void main() {
         byUserName: 'admin',
       );
 
-      for (var d = 1; d <= 5; d++) {
-        await students.setAttendance(
-          studentId: id,
-          date: DateTime(2026, 5, d),
-          status: d <= 3 ? 'present' : 'absent',
-          byUserId: 1,
-          now: today,
-        );
-      }
-
-      final rollup = await students.yearlyRollup(studentId: id, year: 2026);
-      final may = rollup.firstWhere((r) => r.month == 5);
-      expect(may.present, 3);
-      expect(may.absent, 2);
-      expect(may.leave, 0);
+      // ۶ جدي ۱۴۰۵ — د میلادي میاشتې لومړۍ (۱ دسمبر) لا قوس دی.
+      final jadi = DateTime(2026, 12, 27);
+      await students.setAttendance(
+        studentId: id,
+        date: jadi,
+        status: 'present',
+        byUserId: 1,
+        now: jadi,
+      );
+      final latest = await students.latestAttendanceMonth(id);
+      expect(periodOf(latest!, CalendarSystem.jalali), '1405-10');
     });
   });
 
@@ -503,7 +496,10 @@ void main() {
       // بخش پورې تړلې دي.
       expect(all, hasLength(2));
       expect(all.where((e) => e.isActive), hasLength(1));
-      expect(all.firstWhere((e) => e.isActive).sectionId, sections[1].sectionId);
+      expect(
+        all.firstWhere((e) => e.isActive).sectionId,
+        sections[1].sectionId,
+      );
       expect(all.firstWhere((e) => !e.isActive).leftOn, today);
 
       final profile = await students.profile(id);
@@ -547,11 +543,7 @@ void main() {
     });
 
     test('**نوې بڼه زړه پاکوي — یو شاګرد یو انځور**', () async {
-      await store.saveBytes(
-        '1405-0003',
-        Uint8List.fromList([1]),
-        ext: 'png',
-      );
+      await store.saveBytes('1405-0003', Uint8List.fromList([1]), ext: 'png');
       await store.saveBytes('1405-0003', Uint8List.fromList([2]));
 
       final files = store.root.listSync().whereType<File>().toList();

@@ -95,6 +95,15 @@ class _AttendancePageState extends State<AttendancePage> {
   /// کیبورډ ښیي، نو هماغې خانې ته ځي.
   late String _tab = widget.initialTab;
 
+  /// د لیست حالت — د پورتنیو کارتونو کېکاږل يې ټاکي («غیرحاضر» ←
+  /// لیست یوازې غیرحاضران ښیي؛ بیا کېکاږل يې پاکوي).
+  late String? _rosterStatus = widget.initialRosterStatus;
+
+  void _showStatus(String status) => setState(() {
+    _rosterStatus = _tab == 'list' && _rosterStatus == status ? null : status;
+    _tab = 'list';
+  });
+
   /// **د تلوالې ناستې حاضري د صفر لاندې ثبتېږي** — نه د هغې د
   /// کرښې id لاندې. `storageId` همدا پرېکړه یو ځای ساتي.
   int get _sessionId => widget.attendanceSession?.storageId ?? 0;
@@ -404,7 +413,12 @@ class _AttendancePageState extends State<AttendancePage> {
           const SizedBox(height: 14),
 
           FadeSlideIn(
-            child: _SummaryRow(summary: _summary, locale: locale),
+            child: _SummaryRow(
+              summary: _summary,
+              locale: locale,
+              selected: _tab == 'list' ? _rosterStatus : null,
+              onTap: _showStatus,
+            ),
           ),
           const SizedBox(height: 18),
 
@@ -439,6 +453,8 @@ class _AttendancePageState extends State<AttendancePage> {
                       user: widget.session,
                       clock: widget.clock,
                       onChanged: _refresh,
+                      status: _rosterStatus,
+                      onStatus: (v) => setState(() => _rosterStatus = v),
                     )
                   : widget.sessions == null
                   ? const EmptyState(
@@ -453,7 +469,8 @@ class _AttendancePageState extends State<AttendancePage> {
                       user: widget.session,
                       clock: widget.clock,
                       onChanged: _refresh,
-                      initialStatus: widget.initialRosterStatus,
+                      status: _rosterStatus,
+                      onStatus: (v) => setState(() => _rosterStatus = v),
                     ),
             )
           else if (_tab == 'camera')
@@ -666,18 +683,50 @@ class _AttendancePageState extends State<AttendancePage> {
 class _SummaryRow extends StatelessWidget {
   final DaySummary? summary;
   final AppLocale locale;
+  final String? selected;
+  final ValueChanged<String> onTap;
 
-  const _SummaryRow({required this.summary, required this.locale});
+  const _SummaryRow({
+    required this.summary,
+    required this.locale,
+    required this.selected,
+    required this.onTap,
+  });
 
   @override
   Widget build(BuildContext context) {
     final s = summary;
-    final items = <(String, int, Color, IconData)>[
-      ('حاضر', s?.present ?? 0, AppColors.success, Icons.check_circle_rounded),
-      ('ناوخته', s?.late ?? 0, AppColors.warning, Icons.schedule_rounded),
-      ('رخصت', s?.onLeave ?? 0, AppColors.info, Icons.event_available_rounded),
-      ('غیرحاضر', s?.absent ?? 0, AppColors.danger, Icons.cancel_rounded),
+    final items = <(String, String, int, Color, IconData)>[
       (
+        'present',
+        'حاضر',
+        s?.present ?? 0,
+        AppColors.success,
+        Icons.check_circle_rounded,
+      ),
+      (
+        'late',
+        'ناوخته',
+        s?.late ?? 0,
+        AppColors.warning,
+        Icons.schedule_rounded,
+      ),
+      (
+        'leave',
+        'رخصت',
+        s?.onLeave ?? 0,
+        AppColors.info,
+        Icons.event_available_rounded,
+      ),
+      (
+        'absent',
+        'غیرحاضر',
+        s?.absent ?? 0,
+        AppColors.danger,
+        Icons.cancel_rounded,
+      ),
+      (
+        'unmarked',
         'نه دي ثبت شوي',
         s?.unmarked ?? 0,
         AppColors.modSettings,
@@ -690,11 +739,13 @@ class _SummaryRow extends StatelessWidget {
         for (var i = 0; i < items.length; i++) ...[
           Expanded(
             child: _Stat(
-              label: items[i].$1,
-              value: items[i].$2,
-              color: items[i].$3,
-              icon: items[i].$4,
+              label: items[i].$2,
+              value: items[i].$3,
+              color: items[i].$4,
+              icon: items[i].$5,
               locale: locale,
+              selected: selected == items[i].$1,
+              onTap: () => onTap(items[i].$1),
             ),
           ),
           if (i < items.length - 1) const SizedBox(width: 12),
@@ -710,6 +761,8 @@ class _Stat extends StatelessWidget {
   final Color color;
   final IconData icon;
   final AppLocale locale;
+  final bool selected;
+  final VoidCallback onTap;
 
   const _Stat({
     required this.label,
@@ -717,57 +770,69 @@ class _Stat extends StatelessWidget {
     required this.color,
     required this.icon,
     required this.locale,
+    required this.selected,
+    required this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
-      decoration: BoxDecoration(
-        color: p.surface,
-        borderRadius: BorderRadius.circular(AppTheme.radius),
-        border: Border.all(color: p.line),
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: 34,
-            height: 34,
-            decoration: BoxDecoration(
-              color: color.withValues(alpha: 0.13),
-              borderRadius: BorderRadius.circular(10),
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: AnimatedContainer(
+          duration: AppMotion.fast,
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+          decoration: BoxDecoration(
+            color: selected ? color.withValues(alpha: 0.08) : p.surface,
+            borderRadius: BorderRadius.circular(AppTheme.radius),
+            border: Border.all(
+              color: selected ? color.withValues(alpha: 0.55) : p.line,
             ),
-            child: Icon(icon, size: 17, color: color),
           ),
-          const SizedBox(width: 11),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                CountUpText(
-                  value: value,
-                  format: (v) => locale.num(v.round()),
-                  style: AppTheme.tabular(
-                    TextStyle(
-                      fontSize: 19,
-                      fontWeight: FontWeight.w800,
-                      color: color,
-                      height: 1.2,
+          child: Row(
+            children: [
+              Container(
+                width: 34,
+                height: 34,
+                decoration: BoxDecoration(
+                  color: color.withValues(alpha: 0.13),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Icon(icon, size: 17, color: color),
+              ),
+              const SizedBox(width: 11),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    CountUpText(
+                      value: value,
+                      format: (v) => locale.num(v.round()),
+                      style: AppTheme.tabular(
+                        TextStyle(
+                          fontSize: 19,
+                          fontWeight: FontWeight.w800,
+                          color: color,
+                          height: 1.2,
+                        ),
+                      ),
                     ),
-                  ),
+                    Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: 11.5, color: p.muted),
+                    ),
+                  ],
                 ),
-                Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: 11.5, color: p.muted),
-                ),
-              ],
-            ),
+              ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }

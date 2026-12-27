@@ -86,7 +86,7 @@ class SubstitutionRepository {
     for (final r
         in await db
             .customSelect(
-              "SELECT person_id AS id, status FROM staff_attendances "
+              "SELECT person_id AS id, status FROM $staffDaySql "
               "WHERE person_kind = 'teacher' AND date = ? "
               "AND status IN ('absent','leave')",
               variables: [Variable<DateTime>(day)],

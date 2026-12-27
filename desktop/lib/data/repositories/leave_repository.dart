@@ -1,7 +1,6 @@
 import 'package:drift/drift.dart';
 
 import '../../core/utils/clock.dart';
-import '../../core/utils/numerals.dart';
 import '../db/database.dart';
 import 'attendance_repository.dart' show dateOnly;
 import 'student_repository.dart' show Paged;
@@ -52,13 +51,13 @@ class LeaveRepository {
       where.add('sec.grade_id = ?');
       args.add(Variable<int>(gradeId));
     }
-    final q = Numerals.toLatin(query.trim());
+    final q = query.trim();
     if (q.isNotEmpty) {
       where.add(
-        "(s.first_name || ' ' || COALESCE(s.last_name, '') LIKE ? "
-        'OR s.father_name LIKE ? OR s.admission_no LIKE ?)',
+        "hit(s.first_name || ' ' || COALESCE(s.last_name, '') || ' ' || "
+        "s.father_name || ' ' || s.admission_no, ?)",
       );
-      args.addAll(List.filled(3, Variable<String>('%$q%')));
+      args.add(Variable<String>(q));
     }
     final whereSql = where.isEmpty ? '' : 'WHERE ${where.join(' AND ')}';
 

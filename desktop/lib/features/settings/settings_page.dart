@@ -320,6 +320,9 @@ class _SettingsPageState extends State<SettingsPage> {
       } else {
         await widget.server.start();
       }
+      widget.onConfigChanged(
+        widget.config.copyWith(serverOn: widget.server.isRunning),
+      );
     } on Object catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -388,7 +391,6 @@ class _SettingsPageState extends State<SettingsPage> {
                       fontWeight: FontWeight.w800,
                       letterSpacing: 10,
                       color: AppColors.primary,
-                      fontFeatures: [FontFeature.tabularFigures()],
                     ),
                   ),
                 ),
@@ -591,7 +593,8 @@ class _SettingsPageState extends State<SettingsPage> {
                     Text(
                       running
                           ? 'تلیفونونه چې د ښوونځي Wi-Fi ته وصل وي، '
-                                'کولی شي دې کمپیوټر ته وصل شي.'
+                                'کولی شي دې کمپیوټر ته وصل شي. بل ځل چې '
+                                'پروګرام پرانیزئ، سرور پخپله چالانېږي.'
                           : 'تر څو چې سرور ولاړ وي، موبایل اپ نه شي '
                                 'معلومات راښکلی.',
                       style: TextStyle(
