@@ -50,7 +50,7 @@ Future<Uint8List> buildReportCards({
       pw.Page(
         pageFormat: PdfPageFormat.a4,
         margin: const pw.EdgeInsets.all(14 * PdfPageFormat.mm),
-        textDirection: pw.TextDirection.rtl,
+        textDirection: pdfDirection,
         build: (_) => _card(c, head: head, yearLabel: yearLabel),
       ),
     );
@@ -102,18 +102,22 @@ pw.Widget _card(
         child: pw.Row(
           mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
           children: [
-            pw.Text(
-              multi
-                  ? tr('د کال کارنامه — {0}', [
-                      exams.map((e) => e.name).join(' + '),
-                    ])
-                  : tr('د زده‌کړې کارنامه — {0}', [exams.first.name]),
-              style: const pw.TextStyle(
-                fontSize: 13,
-                fontWeight: pw.FontWeight.bold,
-                color: _brand,
+            // د څو ازموینو نومونه اوږدېږي — بیا دوه کرښې، نه د نېټې پر سر.
+            pw.Expanded(
+              child: pw.Text(
+                multi
+                    ? tr('د کال کارنامه — {0}', [
+                        exams.map((e) => e.name).join(' + '),
+                      ])
+                    : tr('د زده‌کړې کارنامه — {0}', [exams.first.name]),
+                style: const pw.TextStyle(
+                  fontSize: 13,
+                  fontWeight: pw.FontWeight.bold,
+                  color: _brand,
+                ),
               ),
             ),
+            pw.SizedBox(width: 16),
             pw.Text(
               tr('درسي کال {0}  ·  {1}', [
                 pdfNum(yearLabel),
@@ -178,7 +182,7 @@ pw.Widget _card(
                 _td(
                   pad: pad,
                   s.subjectName,
-                  align: pw.TextAlign.right,
+                  align: pw.TextAlign.start,
                   bold: true,
                 ),
                 if (multi) ...[

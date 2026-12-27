@@ -372,7 +372,7 @@ class _LibraryPageState extends State<LibraryPage>
           cell: (_, r) => TwoLine(r.borrower, l.num(r.borrowerDetail)),
         ),
         TableColumn(
-          title: tr('ورکړل شوی'),
+          title: trAs('کتاب', 'ورکړل شوی'),
           flex: 2,
           cell: (_, r) => Text(
             cal.dayMonth(r.loan.loanedOn),

@@ -1095,7 +1095,7 @@ class _SlotRow extends StatelessWidget {
             Container(
               width: 118,
               padding: const EdgeInsets.symmetric(horizontal: 12),
-              alignment: Alignment.centerRight,
+              alignment: AlignmentDirectional.centerStart,
               decoration: BoxDecoration(
                 color: p.surfaceAlt,
                 border: Border(left: BorderSide(color: p.line)),

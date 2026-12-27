@@ -11,6 +11,8 @@
 /// یوه لیسټ وای، هېڅ یو به سم نه و.
 library;
 
+import '../l10n/tr.dart';
+
 /// د مدرسې یو مضمون — فن او هغه کتاب چې پرې لوستل کېږي.
 class MadrasaSubject {
   /// فن — «فقه»، «نحو»، «منطق».
@@ -237,8 +239,10 @@ const List<MadrasaLevel> madrasaCurriculum = [
 
 /// د یوې درجې مضامین — د نوم له مخې.
 List<MadrasaSubject> madrasaSubjectsOf(String levelName) {
+  // نوم ښايي په بله ژبه ثبت وي («First level»).
+  final source = sourceOf(levelName);
   for (final l in madrasaCurriculum) {
-    if (l.name == levelName) return l.subjects;
+    if (l.name == source) return l.subjects;
   }
   return const [];
 }

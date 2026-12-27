@@ -61,6 +61,22 @@ class GradeWithSections {
   double get fillPercent => capacity == 0 ? 0 : (enrolled / capacity) * 100;
 }
 
+/// د مکتب د ټولګیو نومونه، له لومړي تر دوولسم.
+List<String> get schoolGradeNames => [
+  tr('لومړی'),
+  tr('دویم'),
+  tr('دریم'),
+  tr('څلورم'),
+  tr('پنځم'),
+  tr('شپږم'),
+  tr('اووم'),
+  tr('اتم'),
+  tr('نهم'),
+  tr('لسم'),
+  tr('یوولسم'),
+  tr('دوولسم'),
+];
+
 /// د ټولګیو، بخشونو او د زده‌کړې کلونو ذخیره.
 class AcademicRepository {
   final AppDatabase db;
@@ -182,20 +198,7 @@ ORDER BY g.level, sec.name
             ),
           );
 
-      final names = [
-        tr('لومړی'),
-        tr('دویم'),
-        tr('دریم'),
-        tr('څلورم'),
-        tr('پنځم'),
-        tr('شپږم'),
-        tr('اووم'),
-        tr('اتم'),
-        tr('نهم'),
-        tr('لسم'),
-        tr('یوولسم'),
-        tr('دوولسم'),
-      ];
+      final names = schoolGradeNames;
 
       for (var level = fromLevel; level <= toLevel; level++) {
         final gradeId = await db
@@ -258,7 +261,8 @@ ORDER BY g.level, sec.name
           );
 
       final existingGrades = {
-        for (final g in await db.select(db.grades).get()) g.name: g.id,
+        for (final g in await db.select(db.grades).get())
+          sourceOf(g.name): g.id,
       };
 
       for (final lvl in madrasaCurriculum) {
@@ -267,7 +271,7 @@ ORDER BY g.level, sec.name
             .into(db.grades)
             .insert(
               GradesCompanion.insert(
-                name: lvl.name,
+                name: tr(lvl.name),
                 level: lvl.level,
                 sortOrder: Value(lvl.level),
               ),
@@ -302,7 +306,7 @@ ORDER BY g.level, sec.name
           final already =
               await (db.select(db.subjects)
                     ..where((t) => t.gradeId.equals(gradeId!))
-                    ..where((t) => t.name.equals(sub.name))
+                    ..where((t) => t.name.equals(tr(sub.name)))
                     ..limit(1))
                   .getSingleOrNull();
           if (already != null) continue;
@@ -311,9 +315,9 @@ ORDER BY g.level, sec.name
               .into(db.subjects)
               .insert(
                 SubjectsCompanion.insert(
-                  name: sub.name,
+                  name: tr(sub.name),
                   gradeId: Value(gradeId),
-                  book: Value(sub.book),
+                  book: Value(tr(sub.book)),
                   // **د مدرسې ټول فنون دیني ګڼل کېږي مګر څو یو.**
                   // حساب، خط او انګلیسي عصري دي؛ پاتې ټول دیني.
                   isReligious: Value(!_worldlyFans.contains(sub.name)),
@@ -375,7 +379,8 @@ ORDER BY g.level, sec.name
     'املا',
   };
 
-  static String difficultyOfFan(String fan) {
+  static String difficultyOfFan(String name) {
+    final fan = sourceOf(name);
     if (_hardFans.contains(fan)) return 'hard';
     if (_easyFans.contains(fan)) return 'easy';
     return 'medium';
@@ -820,8 +825,8 @@ ORDER BY g.level, sec.name
         return [
           for (final f in fans)
             (
-              name: f.name,
-              book: f.book,
+              name: tr(f.name),
+              book: tr(f.book),
               religious: !_worldlyFans.contains(f.name),
             ),
         ];
@@ -829,7 +834,7 @@ ORDER BY g.level, sec.name
     }
     return [
       for (final s in schoolSubjectSuggestions)
-        (name: s.name, book: null, religious: s.religious),
+        (name: tr(s.name), book: null, religious: s.religious),
     ];
   }
 

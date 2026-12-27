@@ -8,6 +8,7 @@ import 'package:path_parsing/path_parsing.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 
+import '../../core/l10n/script.dart';
 import '../../core/l10n/strings.dart';
 import '../../core/utils/photo_store.dart';
 import 'card_art.dart';
@@ -351,6 +352,7 @@ class _CardPrinter {
             width: lw,
             child: pw.Text(
               f.label!,
+              textDirection: _direction(f.label!),
               maxLines: 1,
               overflow: pw.TextOverflow.clip,
               textAlign: pw.TextAlign.right,
@@ -368,6 +370,7 @@ class _CardPrinter {
             width: (boxW - lw).clamp(1.0, w),
             child: pw.Text(
               value.isEmpty ? '—' : value,
+              textDirection: _direction(value),
               maxLines: f.maxLines,
               overflow: pw.TextOverflow.clip,
               textAlign: pw.TextAlign.right,
@@ -473,6 +476,7 @@ class _CardPrinter {
             pw.SizedBox(height: 0.006 * h),
             pw.Text(
               f.text ?? tr('لاسلیک'),
+              textDirection: _direction(f.text ?? tr('لاسلیک')),
               textAlign: pw.TextAlign.center,
               maxLines: 1,
               style: _style(f, h),
@@ -493,6 +497,7 @@ class _CardPrinter {
         } else if (f.fill == null) {
           child = pw.Text(
             text,
+            textDirection: _direction(text),
             maxLines: f.maxLines,
             overflow: pw.TextOverflow.clip,
             textAlign: align,
@@ -514,7 +519,12 @@ class _CardPrinter {
                 color: PdfColor.fromInt(f.fill!),
                 borderRadius: pw.BorderRadius.circular(f.fontScale * h),
               ),
-              child: pw.Text(text, maxLines: 1, style: _style(f, h)),
+              child: pw.Text(
+                text,
+                textDirection: _direction(text),
+                maxLines: 1,
+                style: _style(f, h),
+              ),
             ),
           );
         }
@@ -564,6 +574,7 @@ class _CardPrinter {
           color ?? f.color,
           pw.Text(
             text,
+            textDirection: _direction(text),
             maxLines: lines,
             softWrap: lines > 1,
             overflow: pw.TextOverflow.visible,
@@ -644,6 +655,7 @@ class _CardPrinter {
           fit: pw.BoxFit.none,
           child: pw.Text(
             text,
+            textDirection: _direction(text),
             maxLines: 1,
             softWrap: false,
             style: _fitStyle(f, fs, f.color),
@@ -812,3 +824,7 @@ class _PathClip extends pw.SingleChildWidget {
     context.canvas.restoreContext();
   }
 }
+
+/// هماغه قاعده لکه پر پرده — `cardTextDirection`.
+pw.TextDirection _direction(String text) =>
+    readsRtl([text]) == false ? pw.TextDirection.ltr : pw.TextDirection.rtl;

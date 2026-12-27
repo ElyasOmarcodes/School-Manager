@@ -156,7 +156,9 @@ ORDER BY sl.sort_order
       load[tid] = (load[tid] ?? 0) + 1;
     }
     final byEntry = {for (final s in subs) s.entryId: s};
-    final slotOf = {for (final e in entries) e.read<int>('id'): e.read<int>('slot')};
+    final slotOf = {
+      for (final e in entries) e.read<int>('id'): e.read<int>('slot'),
+    };
     for (final s in subs) {
       final slot = slotOf[s.entryId];
       if (slot == null) continue;
@@ -174,24 +176,25 @@ ORDER BY sl.sort_order
         final slot = e.read<int>('slot');
         final fan = e.read<String>('fan');
         final sub = byEntry[id];
-        final candidates = <SubCandidate>[
-          for (final c in teachers.values)
-            if (!absent.containsKey(c.id) &&
-                (!(busy[slot]?.contains(c.id) ?? false) ||
-                    sub?.substituteTeacherId == c.id))
-              SubCandidate(
-                teacherId: c.id,
-                name: c.fullName,
-                sameSubject:
-                    (fans[c.id]?.contains(fan) ?? false) ||
-                    (c.specialization ?? '').contains(fan),
-                lessonsToday: load[c.id] ?? 0,
-              ),
-        ]..sort((x, y) {
-            if (x.sameSubject != y.sameSubject) return x.sameSubject ? -1 : 1;
-            final l = x.lessonsToday.compareTo(y.lessonsToday);
-            return l != 0 ? l : x.name.compareTo(y.name);
-          });
+        final candidates =
+            <SubCandidate>[
+              for (final c in teachers.values)
+                if (!absent.containsKey(c.id) &&
+                    (!(busy[slot]?.contains(c.id) ?? false) ||
+                        sub?.substituteTeacherId == c.id))
+                  SubCandidate(
+                    teacherId: c.id,
+                    name: c.fullName,
+                    sameSubject:
+                        (fans[c.id]?.contains(fan) ?? false) ||
+                        (c.specialization ?? '').contains(fan),
+                    lessonsToday: load[c.id] ?? 0,
+                  ),
+            ]..sort((x, y) {
+              if (x.sameSubject != y.sameSubject) return x.sameSubject ? -1 : 1;
+              final l = x.lessonsToday.compareTo(y.lessonsToday);
+              return l != 0 ? l : x.name.compareTo(y.name);
+            });
         lessons.add(
           UncoveredLesson(
             entryId: id,

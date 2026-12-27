@@ -134,11 +134,7 @@ class LocalServer {
         for (final a in i.addresses) {
           if (a.address.startsWith('169.254.')) continue; // link-local
           out.add(
-            LanEndpoint(
-              interfaceName: i.name,
-              address: a.address,
-              port: port,
-            ),
+            LanEndpoint(interfaceName: i.name, address: a.address, port: port),
           );
         }
       }

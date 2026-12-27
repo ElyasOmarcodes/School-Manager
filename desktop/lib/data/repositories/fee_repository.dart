@@ -117,17 +117,18 @@ class FeeRepository {
         FeeTypesCompanion(isActive: Value(active)),
       );
 
+  static List<(String, int, String)> get seed => [
+    (tr('میاشتنی فیس'), 500, 'monthly'),
+    (tr('د داخلې فیس'), 1000, 'one_time'),
+    (tr('د کتابونو پیسې'), 800, 'annual'),
+    (tr('د ازموینې فیس'), 200, 'term'),
+  ];
+
   /// د یوه عادي ښوونځي عام فیسونه.
   Future<void> seedDefaultTypes() async {
     if ((await db.select(db.feeTypes).get()).isNotEmpty) return;
-    final list = [
-      (tr('میاشتنی فیس'), 500, 'monthly'),
-      (tr('د داخلې فیس'), 1000, 'one_time'),
-      (tr('د کتابونو پیسې'), 800, 'annual'),
-      (tr('د ازموینې فیس'), 200, 'term'),
-    ];
     var order = 0;
-    for (final (name, amount, freq) in list) {
+    for (final (name, amount, freq) in seed) {
       await db
           .into(db.feeTypes)
           .insert(

@@ -429,7 +429,7 @@ class ExamMarksViewState extends State<ExamMarksView>
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
       child: Row(
         children: [
-          t(tr('نمبر'), width: 34, center: false),
+          t(trAs('لنډ', 'نمبر'), width: 34, center: false),
           t(tr('شاګرد'), center: false),
           const SizedBox(width: 56),
           t(tr('نمره'), width: 148),

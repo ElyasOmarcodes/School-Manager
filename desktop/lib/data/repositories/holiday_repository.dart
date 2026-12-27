@@ -161,6 +161,15 @@ class HolidayRepository {
         HolidaysCompanion(deletedAt: Value(appNow())),
       );
 
+  static List<(String, int, int, int, int, String)> get seed => [
+    (tr('د کوچني اختر رخصتي'), 3, 20, 3, 23, 'religious'),
+    (tr('د لوی اختر رخصتي'), 5, 27, 5, 31, 'religious'),
+    (tr('د استقلال ورځ'), 8, 19, 8, 19, 'official'),
+    (tr('د عاشورا ورځ'), 6, 26, 6, 26, 'religious'),
+    (tr('د میلاد النبي ﷺ ورځ'), 9, 4, 9, 4, 'religious'),
+    (tr('د ژمي رخصتۍ'), 12, 21, 12, 31, 'official'),
+  ];
+
   /// **د افغانستان عام رخصتۍ** — یو ځل، د لومړي ران لپاره.
   ///
   /// وړاندیز دی، نه بندیز: مدیر يې سموي یا ړنګوي. خو یو تش کلیز
@@ -169,17 +178,8 @@ class HolidayRepository {
   Future<void> seedDefaults() async {
     if ((await db.select(db.holidays).get()).isNotEmpty) return;
 
-    final list = <(String, int, int, int, int, String)>[
-      (tr('د کوچني اختر رخصتي'), 3, 20, 3, 23, 'religious'),
-      (tr('د لوی اختر رخصتي'), 5, 27, 5, 31, 'religious'),
-      (tr('د استقلال ورځ'), 8, 19, 8, 19, 'official'),
-      (tr('د عاشورا ورځ'), 6, 26, 6, 26, 'religious'),
-      (tr('د میلاد النبي ﷺ ورځ'), 9, 4, 9, 4, 'religious'),
-      (tr('د ژمي رخصتۍ'), 12, 21, 12, 31, 'official'),
-    ];
-
     final year = appNow().year;
-    for (final (name, m1, d1, m2, d2, kind) in list) {
+    for (final (name, m1, d1, m2, d2, kind) in seed) {
       await db
           .into(db.holidays)
           .insert(

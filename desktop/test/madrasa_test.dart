@@ -92,7 +92,10 @@ void main() {
       await seedMadrasa();
 
       final school = await academic.school();
-      expect(school!.defaultCapacity, AcademicRepository.madrasaDefaultCapacity);
+      expect(
+        school!.defaultCapacity,
+        AcademicRepository.madrasaDefaultCapacity,
+      );
       expect(school.defaultCapacity, greaterThan(60));
       expect(school.timetableMode, 'daily');
       expect(school.classesView, 'grid');
@@ -313,9 +316,7 @@ void main() {
       await timetable.seedDefaultSlots();
 
       final sections = await academic.sections();
-      final slots = (await timetable.slots())
-          .where((s) => !s.isBreak)
-          .toList();
+      final slots = (await timetable.slots()).where((s) => !s.isBreak).toList();
       final grade = (await academic.grades()).firstWhere(
         (g) => g.name == 'درجه رابعه',
       );
@@ -362,7 +363,10 @@ void main() {
       await academic.addSection(gradeId: grade.id, name: 'ب');
 
       final after = await TimetableRepository(db).dailyGrid();
-      expect(after.rows.where((r) => r.label.startsWith('درجه رابعه')), hasLength(2));
+      expect(
+        after.rows.where((r) => r.label.startsWith('درجه رابعه')),
+        hasLength(2),
+      );
       expect(after.rows.any((r) => r.label == 'درجه رابعه — الف'), isTrue);
     });
   });

@@ -269,8 +269,8 @@ SELECT * FROM (
       WHEN 'student' THEN COALESCE((SELECT $sectionLabelSql FROM enrollments e
            JOIN sections sec ON sec.id = e.section_id
            JOIN grades g ON g.id = sec.grade_id
-           WHERE e.student_id = l.borrower_id AND e.is_active = 1 LIMIT 1), 'شاګرد')
-      WHEN 'teacher' THEN 'استاد' ELSE 'کارمند' END AS detail
+           WHERE e.student_id = l.borrower_id AND e.is_active = 1 LIMIT 1), ${trSql('شاګرد')})
+      WHEN 'teacher' THEN ${trSql('استاد')} ELSE ${trSql('کارمند')} END AS detail
   FROM library_loans l JOIN library_books b ON b.id = l.book_id
 ) x
 WHERE 1 = 1

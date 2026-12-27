@@ -511,8 +511,14 @@ class _StudentProfilePageState extends State<StudentProfilePage> {
                           ? '—'
                           : locale.serial(p.primaryGuardian!.phone!),
                     ),
-                    _Field(s.province, st.province ?? '—'),
-                    _Field(s.district, st.district ?? '—'),
+                    _Field(
+                      s.province,
+                      st.province == null ? '—' : placeName(st.province),
+                    ),
+                    _Field(
+                      s.district,
+                      st.district == null ? '—' : placeName(st.district),
+                    ),
                     _Field(s.village, st.village ?? '—'),
                     _Field(
                       s.residency,
@@ -723,6 +729,7 @@ class _StudentProfilePageState extends State<StudentProfilePage> {
                     icon: Icons.map_rounded,
                     value: _province,
                     options: provinceNames,
+                    labelOf: placeName,
                     onChanged: (v) => setState(() {
                       _province = v;
                       _district = null;
@@ -736,6 +743,7 @@ class _StudentProfilePageState extends State<StudentProfilePage> {
                     enabled: _province != null,
                     value: _district,
                     options: districtsOf(_province),
+                    labelOf: placeName,
                     onChanged: (v) => setState(() => _district = v),
                   ),
                 ),

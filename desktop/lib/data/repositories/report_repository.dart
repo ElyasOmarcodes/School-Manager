@@ -748,12 +748,12 @@ WHERE s.deleted_at IS NULL AND s.status = 'active'
     final rows = await db
         .customSelect(
           """
-SELECT 'استادان' AS dep, COUNT(*) AS headcount,
+SELECT ${trSql('استادان')} AS dep, COUNT(*) AS headcount,
        COALESCE(SUM(monthly_salary), 0) AS total,
        COALESCE(AVG(monthly_salary), 0) AS avg_salary
 FROM teachers WHERE deleted_at IS NULL AND status = 'active'
 UNION ALL
-SELECT COALESCE(department, 'بل'), COUNT(*),
+SELECT COALESCE(department, ${trSql('بل')}), COUNT(*),
        COALESCE(SUM(monthly_salary), 0),
        COALESCE(AVG(monthly_salary), 0)
 FROM staff_members WHERE deleted_at IS NULL AND status = 'active'

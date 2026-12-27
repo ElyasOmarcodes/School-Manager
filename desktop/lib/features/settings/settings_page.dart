@@ -557,9 +557,9 @@ class _SettingsPageState extends State<SettingsPage> {
             value: locale,
             color: AppColors.modSettings,
             options: [
-              (value: AppLocale.ps, label: tr('پښتو'), icon: null),
-              (value: AppLocale.fa, label: tr('دري'), icon: null),
-              (value: AppLocale.en, label: 'English', icon: null),
+              // هره ژبه په خپل نوم — چې کس يې په هره ژبه کې ومومي.
+              for (final l in AppLocale.values)
+                (value: l, label: l.label, icon: null),
             ],
             onChanged: scope.setLocale,
           ),
@@ -1364,7 +1364,7 @@ class _SettingsPageState extends State<SettingsPage> {
                   // مسیر تل له کیڼ څخه لوستل کېږي؛ نښه پکې نه ږدو، ځکه کارن
                   // يې کاپي کوي.
                   textDirection: TextDirection.ltr,
-                  textAlign: TextAlign.right,
+                  textAlign: TextAlign.end,
                   style: AppTheme.tabular(
                     TextStyle(fontSize: 12.5, color: p.inkSoft),
                   ),

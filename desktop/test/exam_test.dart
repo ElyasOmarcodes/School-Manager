@@ -86,8 +86,11 @@ void main() {
       exams.subjectsOf(examId, gradeId: gradeId);
 
   /// د یوه مضمون نمرې لیکي.
-  Future<void> mark(int subjectIndex, Map<String, double?> byName,
-      {Set<String> absent = const {}}) async {
+  Future<void> mark(
+    int subjectIndex,
+    Map<String, double?> byName, {
+    Set<String> absent = const {},
+  }) async {
     final subs = await examSubjects();
     await exams.saveMarks(
       examSubjectId: subs[subjectIndex].examSubject.id,
@@ -365,7 +368,9 @@ void main() {
     });
 
     test('ثبت او بېرته لوستل، نوی ډول هم', () async {
-      await db.into(db.schools).insert(SchoolsCompanion.insert(name: 'ازمایښت'));
+      await db
+          .into(db.schools)
+          .insert(SchoolsCompanion.insert(name: 'ازمایښت'));
       final s = await exams.scheme();
       final key = s.nextKey();
       await exams.saveScheme(
@@ -385,7 +390,9 @@ void main() {
     });
 
     test('بې نمرو ازموینه د طرحې سره بدلېږي؛ لیکل شوې نه', () async {
-      await db.into(db.schools).insert(SchoolsCompanion.insert(name: 'ازمایښت'));
+      await db
+          .into(db.schools)
+          .insert(SchoolsCompanion.insert(name: 'ازمایښت'));
       final fin = await exams.create(
         name: 'کلنۍ',
         examType: 'final',
@@ -406,8 +413,7 @@ void main() {
       await exams.saveScheme(
         s.copyWith(
           kinds: [
-            for (final k in s.kinds)
-              k.counts ? k.copyWith(fullMark: 50) : k,
+            for (final k in s.kinds) k.counts ? k.copyWith(fullMark: 50) : k,
           ],
         ),
       );
@@ -540,16 +546,12 @@ void main() {
 
     test('د نمرې شرط: پورته، ټیټ، مساوي، ترمنځ', () async {
       final math = subjectIds.first;
-      final b = await exams.board(
-        [mid],
-        filter: ResultFilter(subjectId: math),
-      );
+      final b = await exams.board([mid], filter: ResultFilter(subjectId: math));
       List<String> pick(MarkTest t) => [
-        for (final r in b
-            .filtered(
-              ResultFilter(subjectId: math, mark: t, sort: 'roll'),
-            )
-            .rows)
+        for (final r
+            in b
+                .filtered(ResultFilter(subjectId: math, mark: t, sort: 'roll'))
+                .rows)
           r.student.firstName,
       ];
       expect(pick(const MarkTest(MarkOp.atLeast, 20)), ['احمد', 'بلال']);
@@ -562,10 +564,7 @@ void main() {
 
     test('فلټر درجه نه بدلوي', () async {
       final b = await exams.board([mid, fin]);
-      final z = b
-          .filtered(const ResultFilter(outcome: 'failed'))
-          .rows
-          .single;
+      final z = b.filtered(const ResultFilter(outcome: 'failed')).rows.single;
       expect(z.rank, of(b, 'زرغونه').rank);
       expect(z.rank, 3);
     });
@@ -587,33 +586,34 @@ void main() {
       expect(a.result.outOf, 4);
     });
 
-    test('د ازموینې سمون: د لیکل شوې نمرې لاندې بشپړه نمره نه منل کېږي', () async {
-      final err = await exams.setSubjects(
-        examId: mid,
-        subjectsByGrade: {gradeId: subjectIds},
-        fullMark: 30,
-        passMark: 12,
-      );
-      expect(err, isNotNull);
-      expect((await exams.subjectsOf(mid)).first.examSubject.fullMark, 40);
-      expect(
-        await exams.setSubjects(
+    test(
+      'د ازموینې سمون: د لیکل شوې نمرې لاندې بشپړه نمره نه منل کېږي',
+      () async {
+        final err = await exams.setSubjects(
           examId: mid,
           subjectsByGrade: {gradeId: subjectIds},
-          fullMark: 50,
-          passMark: 20,
-        ),
-        isNull,
-      );
-      expect((await exams.subjectsOf(mid)).first.examSubject.fullMark, 50);
-    });
+          fullMark: 30,
+          passMark: 12,
+        );
+        expect(err, isNotNull);
+        expect((await exams.subjectsOf(mid)).first.examSubject.fullMark, 40);
+        expect(
+          await exams.setSubjects(
+            examId: mid,
+            subjectsByGrade: {gradeId: subjectIds},
+            fullMark: 50,
+            passMark: 20,
+          ),
+          isNull,
+        );
+        expect((await exams.subjectsOf(mid)).first.examSubject.fullMark, 50);
+      },
+    );
 
     test('د لیکل شویو نمرو مضمون نه لرې کېږي', () async {
       final err = await exams.setSubjects(
         examId: mid,
-        subjectsByGrade: {
-          gradeId: subjectIds.take(2).toList(),
-        },
+        subjectsByGrade: {gradeId: subjectIds.take(2).toList()},
         fullMark: 40,
         passMark: 16,
       );

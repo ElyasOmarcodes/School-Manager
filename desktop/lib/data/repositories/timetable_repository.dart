@@ -2,6 +2,7 @@ import 'package:drift/drift.dart';
 
 import '../../core/utils/clock.dart';
 import '../db/database.dart';
+import '../db/seed_names.dart' show slotName;
 import '../../core/l10n/tr.dart';
 
 /// د اونۍ هغه ورځې چې درس پکې کېږي.
@@ -346,7 +347,7 @@ class TimetableRepository {
           .into(db.timeSlots)
           .insert(
             TimeSlotsCompanion.insert(
-              name: tr('{0} ساعت', [i]),
+              name: slotName(i),
               startTime: fmt(minutes),
               endTime: fmt(minutes + lessonMinutes),
               sortOrder: Value(order++),
@@ -1216,7 +1217,7 @@ GROUP BY sub.id
               .into(db.timeSlots)
               .insert(
                 TimeSlotsCompanion.insert(
-                  name: tr('{0} ساعت', [i]),
+                  name: slotName(i),
                   startTime: fmt(minutes),
                   endTime: fmt(minutes + len),
                   sortOrder: Value(order++),

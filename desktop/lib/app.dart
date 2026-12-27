@@ -11,6 +11,7 @@ import 'core/theme/app_theme.dart';
 import 'core/utils/calendars.dart';
 import 'data/db/backup.dart';
 import 'data/db/database.dart';
+import 'data/db/seed_names.dart';
 import 'data/repositories/academic_repository.dart';
 import 'data/repositories/attendance_repository.dart';
 import 'data/repositories/attendance_session_repository.dart';
@@ -80,6 +81,7 @@ class _SchoolManagerAppState extends State<SchoolManagerApp> {
   @override
   void initState() {
     super.initState();
+    appLocale = _locale;
     _boot();
     _backupTimer = Timer.periodic(
       const Duration(hours: 1),
@@ -247,6 +249,8 @@ class _SchoolManagerAppState extends State<SchoolManagerApp> {
 
   /// سرور جوړوي (چالانول يې د `_boot` کار دی) او تلوالې کینډۍ کېږدي.
   Future<void> _prepareServer(AppDatabase db) async {
+    // لومړی د موجودو نومونو ژبه — که نه، تلواله به په دوو ژبو دوه ځله وي.
+    await SeedNames.sync(db, _locale);
     await MessageRepository(db).ensureDefaultTemplates();
     // مضمونونه او درسي ساعتونه — د مهالویش او ازموینو مخکې شرط.
     await AcademicRepository(db).seedDefaultSubjects();
@@ -276,6 +280,7 @@ class _SchoolManagerAppState extends State<SchoolManagerApp> {
           .insert(
             SchoolsCompanion.insert(
               name: r.schoolName,
+              namesLocale: Value(_locale.code),
               kind: Value(r.schoolKind),
               address: Value(r.address),
               phone: Value(r.phone),
@@ -305,6 +310,7 @@ class _SchoolManagerAppState extends State<SchoolManagerApp> {
     );
     final year = cal.parts(now).year;
     final madrasa = r.schoolKind == 'madrasa' || r.schoolKind == 'both';
+    await SeedNames.sync(db, _locale);
     await AcademicRepository(db).seedDefaults(
       yearLabel: '$year',
       startsOn: cal.toGregorian(year, 1, 1),
@@ -345,9 +351,18 @@ class _SchoolManagerAppState extends State<SchoolManagerApp> {
     });
   }
 
+  /// ژبه — سمدلاسه، بې له بیا پیلولو. تلواله نومونه (د فیس ډولونه،
+  /// مضامین…) او د کارتونو متن هم ورسره بدلېږي، ځکه چې چاپ او موبایل
+  /// يې نېغ له ډیټابیسه لولي.
   Future<void> _setLocale(AppLocale l) async {
+    if (l == _locale) return;
     final cfg = _config.copyWith(locale: l.code);
     await widget.store.save(cfg);
+    appLocale = l;
+    if (_db case final db?) {
+      await SeedNames.sync(db, l);
+      await CardRepository(db).ensureDefaultTemplates();
+    }
     if (!mounted) return;
     setState(() {
       _locale = l;

@@ -1107,7 +1107,7 @@ class _PayDialogState extends State<_PayDialog> {
             ),
             child: Row(
               children: [
-                cell(tr('بل'), r.invoice.amount),
+                cell(trAs('فیس', 'بل'), r.invoice.amount),
                 cell(tr('ورکړل شوي'), r.paid, color: AppColors.modHifz),
                 cell(tr('پاتې'), _due, color: AppColors.danger),
               ],

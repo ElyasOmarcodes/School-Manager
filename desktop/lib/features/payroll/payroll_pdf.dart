@@ -6,7 +6,7 @@ import 'package:printing/printing.dart';
 
 import '../../core/utils/calendars.dart';
 import '../../core/utils/numerals.dart';
-import '../../core/utils/pashto_words.dart';
+import '../../core/utils/money_words.dart';
 import '../../core/utils/pdf_kit.dart';
 import '../../data/db/database.dart';
 import '../../core/l10n/tr.dart';
@@ -72,7 +72,7 @@ Future<Uint8List> buildPayrollSheet({
       ),
       pw.SizedBox(height: 10),
       pw.Text(
-        tr('خالص ورکړه: {0} افغانۍ', [pashtoWords(sum((i) => i.netPay))]),
+        tr('خالص ورکړه: {0} افغانۍ', [moneyWords(sum((i) => i.netPay))]),
         style: const pw.TextStyle(fontSize: 10, color: pdfInk),
       ),
       pw.SizedBox(height: 34),
@@ -100,7 +100,7 @@ Future<Uint8List> buildPayslips({
       pw.Page(
         pageFormat: PdfPageFormat.a4,
         margin: const pw.EdgeInsets.all(12 * PdfPageFormat.mm),
-        textDirection: pw.TextDirection.rtl,
+        textDirection: pdfDirection,
         build: (_) => pw.Column(
           children: [
             for (var k = 0; k < 3; k++) ...[
@@ -207,7 +207,7 @@ pw.Widget _slip(PayrollItem i, String period, Letterhead head) {
         pw.SizedBox(height: 7),
         pw.Text(
           tr('{0} افغانۍ{1}', [
-            pashtoWords(i.netPay),
+            moneyWords(i.netPay),
             i.note == null ? '' : '  ·  ${pdfNum(i.note!)}',
           ]),
           style: const pw.TextStyle(fontSize: 9.5, color: pdfInk),

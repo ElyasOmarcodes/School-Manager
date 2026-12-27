@@ -195,7 +195,9 @@ class _LeaveCreatePageState extends State<LeaveCreatePage> {
         allLabel: tr('ټول ولایتونه'),
         icon: Icons.map_rounded,
         value: _filter.province,
-        options: [for (final x in provinceNames) (value: x, label: x)],
+        options: [
+          for (final x in provinceNames) (value: x, label: placeName(x)),
+        ],
         onChanged: (v) => _setFilter(
           v == null
               ? _filter.copyWith(clearProvince: true)
@@ -211,7 +213,8 @@ class _LeaveCreatePageState extends State<LeaveCreatePage> {
         enabled: _filter.province != null,
         value: _filter.district,
         options: [
-          for (final x in districtsOf(_filter.province)) (value: x, label: x),
+          for (final x in districtsOf(_filter.province))
+            (value: x, label: placeName(x)),
         ],
         onChanged: (v) => _setFilter(
           v == null

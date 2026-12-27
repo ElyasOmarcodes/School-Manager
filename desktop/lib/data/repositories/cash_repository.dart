@@ -80,7 +80,7 @@ class CashRepository {
   final AppDatabase db;
   CashRepository(this.db);
 
-  static List<(String, String)> get _seed => [
+  static List<(String, String)> get seed => [
     (tr('مرسته / خیرات'), 'in'),
     (tr('د دولت بودجه'), 'in'),
     (tr('د کتابونو پلور'), 'in'),
@@ -99,7 +99,7 @@ class CashRepository {
   Future<void> seedCategories() async {
     if ((await db.select(db.cashCategories).get()).isNotEmpty) return;
     var i = 0;
-    for (final (name, dir) in _seed) {
+    for (final (name, dir) in seed) {
       await db
           .into(db.cashCategories)
           .insert(
@@ -255,14 +255,15 @@ class CashRepository {
   }
 
   /// **د صندوق ګډ کتاب** — درې سرچینې، یو جدول، د نېټې له مخې.
-  static const _union = '''
+  static String get _union =>
+      '''
 SELECT 'entry' AS src, c.id AS sid, c.direction AS dir, c.amount AS amount,
        c.date AS d, cat.name AS cat, cat.id AS cat_id, c.party AS party,
        c.note AS note, c.voucher_no AS vno, c.fund AS fund, c.method AS method
 FROM cash_entries c JOIN cash_categories cat ON cat.id = c.category_id
 WHERE c.deleted_at IS NULL
 UNION ALL
-SELECT 'fee', p.id, 'in', p.amount, p.paid_on, 'فیس', NULL,
+SELECT 'fee', p.id, 'in', p.amount, p.paid_on, ${trSql('فیس')}, NULL,
        s.first_name || COALESCE(' ' || s.last_name, ''),
        t.name || ' ' || i.period, p.receipt_no, NULL, p.method
 FROM fee_payments p
@@ -270,7 +271,7 @@ JOIN fee_invoices i ON i.id = p.invoice_id
 JOIN fee_types t ON t.id = i.fee_type_id
 JOIN students s ON s.id = i.student_id
 UNION ALL
-SELECT 'payroll', pi.id, 'out', pi.net_pay, pi.paid_at, 'معاشات', NULL,
+SELECT 'payroll', pi.id, 'out', pi.net_pay, pi.paid_at, ${trSql('معاشات')}, NULL,
        pi.employee_name, r.period, NULL, NULL, 'cash'
 FROM payroll_items pi JOIN payroll_runs r ON r.id = pi.run_id
 WHERE pi.paid_at IS NOT NULL AND pi.net_pay > 0

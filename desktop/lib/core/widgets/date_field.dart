@@ -137,14 +137,7 @@ class _CalendarDialogState extends State<_CalendarDialog> {
     final l = S.of(context).locale;
     final cal = _cal;
     final today = _day(appNow());
-    final names = [
-      for (final m in switch (cal.system) {
-        CalendarSystem.jalali => jalaliMonths,
-        CalendarSystem.hijri => hijriMonths,
-        CalendarSystem.gregorian => gregorianMonths,
-      })
-        trIn(l, m),
-    ];
+    final names = monthNames(cal.system, l);
 
     return Dialog(
       backgroundColor: p.surface,
@@ -341,21 +334,13 @@ class _CalendarDialogState extends State<_CalendarDialog> {
     final count = cal.daysInMonth(_year!, _month!);
     // اونۍ له شنبې پیلېږي.
     final lead = (first.weekday + 1) % 7;
-    final heads = [
-      tr('ش'),
-      tr('ی'),
-      tr('د'),
-      tr('س'),
-      tr('چ'),
-      tr('پ'),
-      tr('ج'),
-    ];
+    final heads = weekdayLetters(l);
 
     return Column(
       children: [
         Row(
           children: [
-            for (final h in heads)
+            for (final (i, h) in heads.indexed)
               Expanded(
                 child: Center(
                   child: Text(
@@ -363,7 +348,7 @@ class _CalendarDialogState extends State<_CalendarDialog> {
                     style: TextStyle(
                       fontSize: 11.5,
                       fontWeight: FontWeight.w700,
-                      color: h == 'ج' ? AppColors.danger : p.faint,
+                      color: i == 6 ? AppColors.danger : p.faint,
                     ),
                   ),
                 ),

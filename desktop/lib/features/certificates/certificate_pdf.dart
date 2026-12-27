@@ -46,6 +46,8 @@ Future<Uint8List> buildCertificate({
           padding: const pw.EdgeInsets.only(bottom: 10),
           child: pw.Text(
             pdfNum(para.trim()),
+            // سند په خپله ژبه پاتې کېږي، که څه هم پروګرام بله ژبه شي.
+            textDirection: pdfTextDirection([para]),
             textAlign: award ? pw.TextAlign.center : pw.TextAlign.justify,
             style: pw.TextStyle(
               fontSize: award ? 15 : 13,
@@ -109,6 +111,7 @@ Future<Uint8List> buildCertificate({
       pw.SizedBox(height: award ? 14 : 26),
       pw.Text(
         cert.title,
+        textDirection: pdfTextDirection([cert.title]),
         textAlign: pw.TextAlign.center,
         style: pw.TextStyle(
           fontSize: award ? 28 : 21,
@@ -137,7 +140,7 @@ Future<Uint8List> buildCertificate({
     pw.Page(
       pageFormat: award ? PdfPageFormat.a4.landscape : PdfPageFormat.a4,
       margin: const pw.EdgeInsets.all(10 * PdfPageFormat.mm),
-      textDirection: pw.TextDirection.rtl,
+      textDirection: pdfDirection,
       build: (_) => pw.Stack(
         children: [
           pw.Positioned.fill(

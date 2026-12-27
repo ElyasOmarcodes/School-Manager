@@ -894,7 +894,7 @@ class _PaperEditorState extends State<PaperEditor> {
           options: [
             _chip(0, tr('په ځوابیه ورقه کې'), Icons.description_outlined),
             for (final n in _Q.linePresets.skip(1))
-              _chip(n, tr('{0} کرښې', [l.num(n)])),
+              _chip(n, trAs('ځواب', '{0} کرښې', [l.num(n)])),
             _chip(-1, tr('بله شمېره')),
           ],
           onChanged: (v) => _touch(() {
@@ -1375,7 +1375,7 @@ class _PaperQuestionView extends StatelessWidget {
                 ),
                 const SizedBox(width: 10),
                 Text(
-                  tr('{0} کرښې', [l.num(q.lines)]),
+                  trAs('ځواب', '{0} کرښې', [l.num(q.lines)]),
                   style: TextStyle(fontSize: 11.5, color: p.muted),
                 ),
               ],

@@ -137,7 +137,7 @@ class _AuditPageState extends State<AuditPage> with LiveReload<AuditPage> {
                           subtitle: cal.long(appNow()),
                           columns: [
                             tr('نېټه'),
-                            tr('ساعت'),
+                            trAs('وخت', 'ساعت'),
                             tr('چا'),
                             tr('څه'),
                             tr('پر چا / څه'),

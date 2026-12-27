@@ -19,8 +19,7 @@ const photoShortSide = 800;
 ({Uint8List bytes, String ext}) shrinkPhoto(Uint8List bytes, String ext) {
   try {
     final info = img.findDecoderForData(bytes)?.startDecode(bytes);
-    if (info == null ||
-        math.min(info.width, info.height) <= photoShortSide) {
+    if (info == null || math.min(info.width, info.height) <= photoShortSide) {
       return (bytes: bytes, ext: ext);
     }
     var full = img.decodeImage(bytes);

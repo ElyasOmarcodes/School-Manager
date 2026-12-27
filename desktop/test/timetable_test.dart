@@ -64,8 +64,7 @@ void main() {
 
   tearDown(() => db.close());
 
-  TimeSlot lesson(int index) =>
-      slots.where((s) => !s.isBreak).elementAt(index);
+  TimeSlot lesson(int index) => slots.where((s) => !s.isBreak).elementAt(index);
 
   // ═════════════════════════════════════════════════════════
 
@@ -362,9 +361,7 @@ void main() {
 
       final subjects = {for (final x in await academic.subjects()) x.id: x};
       final lessons = slots.where((x) => !x.isBreak).toList();
-      final index = {
-        for (var i = 0; i < lessons.length; i++) lessons[i].id: i,
-      };
+      final index = {for (var i = 0; i < lessons.length; i++) lessons[i].id: i};
 
       // د هرې سختۍ اوسط ځای — سخت باید تر منځني، منځنی تر اسانه
       // مخکې وي.
@@ -406,11 +403,12 @@ void main() {
       );
       final aAgain = await tt.arrange(daily: false, sectionId: section10a);
 
-      String sig(ArrangementPlan p) => (p.cells
-              .map((c) => '${c.dayOfWeek}/${c.slotId}/${c.subjectId}')
-              .toList()
-            ..sort())
-          .join('|');
+      String sig(ArrangementPlan p) =>
+          (p.cells
+                  .map((c) => '${c.dayOfWeek}/${c.slotId}/${c.subjectId}')
+                  .toList()
+                ..sort())
+              .join('|');
 
       // **هماغه بدیل تل هماغه ترتیب** — که نه، د › بیا ‹ وهل به
       // یو نوی ترتیب راوړی و، نه پخوانی.
@@ -447,16 +445,22 @@ void main() {
       // پکې ښکاره شوې وای.
       final plan = await tt.arrange(daily: true);
       final sections = await academic.sections();
-      final gradeOf = {
-        for (final x in sections) x.sectionId: x.gradeId,
-      };
+      final gradeOf = {for (final x in sections) x.sectionId: x.gradeId};
 
       for (final c in plan.cells) {
         if (c.subjectId == only10) {
-          expect(gradeOf[c.sectionId], g10.id, reason: 'قدوري بله درجه ته تللی');
+          expect(
+            gradeOf[c.sectionId],
+            g10.id,
+            reason: 'قدوري بله درجه ته تللی',
+          );
         }
         if (c.subjectId == only11) {
-          expect(gradeOf[c.sectionId], g11.id, reason: 'هدایه بله درجه ته تللې');
+          expect(
+            gradeOf[c.sectionId],
+            g11.id,
+            reason: 'هدایه بله درجه ته تللې',
+          );
         }
       }
       // او لږ تر لږه یو ځل خپلې درجې ته ورکړل شوی وي.
@@ -735,9 +739,7 @@ void _proposalTests() {
   tearDown(() => db.close());
 
   Future<void> seed() async {
-    await db
-        .into(db.schools)
-        .insert(SchoolsCompanion.insert(name: 'ازموینه'));
+    await db.into(db.schools).insert(SchoolsCompanion.insert(name: 'ازموینه'));
     await AcademicRepository(db).seedDefaults(
       yearLabel: '1405',
       startsOn: DateTime(2026),
@@ -788,11 +790,9 @@ void _proposalTests() {
       await seed();
       // درې کتابونه: یو سخت، یو منځنی، یو اسان.
       final subs = await AcademicRepository(db).subjects();
-      await (db.update(db.subjects)
-            ..where((s) => s.id.equals(subs[0].id)))
+      await (db.update(db.subjects)..where((s) => s.id.equals(subs[0].id)))
           .write(const SubjectsCompanion(difficulty: Value('hard')));
-      await (db.update(db.subjects)
-            ..where((s) => s.id.equals(subs.last.id)))
+      await (db.update(db.subjects)..where((s) => s.id.equals(subs.last.id)))
           .write(const SubjectsCompanion(difficulty: Value('easy')));
 
       final list = await TimetableRepository(db).proposals(daily: false);

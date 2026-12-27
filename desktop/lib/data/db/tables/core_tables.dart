@@ -13,6 +13,10 @@ class Schools extends Table {
   TextColumn get email => text().nullable()();
   TextColumn get logoPath => text().nullable()();
 
+  /// تلواله نومونه (د فیس ډولونه، مضامین…) په کومه ژبه ثبت دي —
+  /// `SeedNames` يې د ژبې له بدلون سره یوځای بدلوي.
+  TextColumn get namesLocale => text().withDefault(const Constant('ps'))();
+
   /// `school` | `madrasa` | `both` — د حفظ ماډل پرې فعالېږي.
   TextColumn get kind => text().withDefault(const Constant('school'))();
 
@@ -52,8 +56,7 @@ class Schools extends Table {
   IntColumn get periodMinutes => integer().withDefault(const Constant(45))();
 
   /// د څو ساعتونو وروسته تفریح راځي.
-  IntColumn get breakAfterPeriods =>
-      integer().withDefault(const Constant(4))();
+  IntColumn get breakAfterPeriods => integer().withDefault(const Constant(4))();
   IntColumn get breakMinutes => integer().withDefault(const Constant(15))();
 
   /// په ورځ کې څو تفریحې. که ۲ وي، دویمه يې د دویم بند په منځ کې ده.

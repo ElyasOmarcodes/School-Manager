@@ -365,7 +365,7 @@ class _KindCell extends StatelessWidget {
             foregroundColor: p.muted,
           ),
           icon: const Icon(Icons.add_rounded, size: 15),
-          label: Text(tr('ثبت'), style: const TextStyle(fontSize: 12)),
+          label: Text(trAs('سبق', 'ثبت'), style: const TextStyle(fontSize: 12)),
         ),
       );
     }

@@ -28,11 +28,7 @@ void main() {
 
   tearDown(() => db.close());
 
-  Future<Student> admit(
-    String no,
-    String name, {
-    String? fingerprint,
-  }) async {
+  Future<Student> admit(String no, String name, {String? fingerprint}) async {
     final id = await students.admit(
       student: StudentsCompanion.insert(
         admissionNo: no,
@@ -55,11 +51,7 @@ void main() {
     test('**هماغې خانې ته ځي چې د داخلې نمبر**', () async {
       await admit('1405-0001', 'احمد', fingerprint: 'FP-0001');
 
-      final r = await att.checkIn(
-        input: 'FP-0001',
-        now: today,
-        byUserId: 1,
-      );
+      final r = await att.checkIn(input: 'FP-0001', now: today, byUserId: 1);
       expect(r, isA<CheckInOk>());
       expect((r as CheckInOk).student.firstName, 'احمد');
 
@@ -74,21 +66,13 @@ void main() {
       await admit('1405-0001', 'لومړی');
       await admit('1405-0002', 'دویم', fingerprint: '1405-0001');
 
-      final r = await att.checkIn(
-        input: '1405-0001',
-        now: today,
-        byUserId: 1,
-      );
+      final r = await att.checkIn(input: '1405-0001', now: today, byUserId: 1);
       expect((r as CheckInOk).student.firstName, 'لومړی');
     });
 
     test('ناسمه نښه «ونه پېژندل شو» راګرځوي', () async {
       await admit('1405-0001', 'احمد', fingerprint: 'FP-0001');
-      final r = await att.checkIn(
-        input: 'FP-9999',
-        now: today,
-        byUserId: 1,
-      );
+      final r = await att.checkIn(input: 'FP-9999', now: today, byUserId: 1);
       expect(r, isA<CheckInUnknown>());
     });
 

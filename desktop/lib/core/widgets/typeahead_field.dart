@@ -23,6 +23,10 @@ class TypeAheadField extends StatefulWidget {
   final bool enabled;
   final String? hint;
 
+  /// د ښودنې نوم (لکه «Kabul» د «کابل» لپاره) — ارزښت هماغه اصلي پاتې
+  /// کېږي، او کارن يې په دواړو بڼو لیکلی شي.
+  final String Function(String value) labelOf;
+
   /// که تش وي، `null` راګرځوي — نه خالي متن. د ډیټابیس لپاره توپیر لري.
   const TypeAheadField({
     super.key,
@@ -33,7 +37,10 @@ class TypeAheadField extends StatefulWidget {
     this.icon,
     this.enabled = true,
     this.hint,
+    this.labelOf = _same,
   });
+
+  static String _same(String v) => v;
 
   @override
   State<TypeAheadField> createState() => _TypeAheadFieldState();
@@ -41,8 +48,21 @@ class TypeAheadField extends StatefulWidget {
 
 class _TypeAheadFieldState extends State<TypeAheadField> {
   late final TextEditingController _c = TextEditingController(
-    text: widget.value ?? '',
+    text: _shown(widget.value),
   );
+  String _shown(String? value) => value == null ? '' : widget.labelOf(value);
+
+  /// لیکل شوی متن بېرته اصلي ارزښت ته — یا ازاد متن، که په لیست کې نه وي.
+  String? _valueOf(String text) {
+    final t = text.trim();
+    if (t.isEmpty) return null;
+    if (widget.value != null && _shown(widget.value) == t) return widget.value;
+    for (final o in widget.options) {
+      if (widget.labelOf(o).toLowerCase() == t.toLowerCase()) return o;
+    }
+    return t;
+  }
+
   final _focus = FocusNode();
   final _link = LayerLink();
   OverlayEntry? _overlay;
@@ -58,7 +78,7 @@ class _TypeAheadFieldState extends State<TypeAheadField> {
         // د تمرکز له وتلو سره پټېږي — خو یوه شېبه وروسته، چې د
         // وړاندیز پر مخ کېکاږل ونه لوېږي.
         Future.delayed(AppMotion.fast, _hide);
-        widget.onChanged(_c.text.trim().isEmpty ? null : _c.text.trim());
+        widget.onChanged(_valueOf(_c.text));
       }
     });
   }
@@ -66,8 +86,8 @@ class _TypeAheadFieldState extends State<TypeAheadField> {
   @override
   void didUpdateWidget(TypeAheadField old) {
     super.didUpdateWidget(old);
-    if (widget.value != old.value && widget.value != _c.text) {
-      _c.text = widget.value ?? '';
+    if (widget.value != old.value && widget.value != _valueOf(_c.text)) {
+      _c.text = _shown(widget.value);
     }
   }
 
@@ -80,7 +100,7 @@ class _TypeAheadFieldState extends State<TypeAheadField> {
   }
 
   void _refresh(String q) {
-    _matches = suggestFrom(widget.options, q);
+    _matches = suggestFrom(widget.options, q, labelOf: widget.labelOf);
     if (_matches.isEmpty) {
       _hide();
     } else {
@@ -116,7 +136,7 @@ class _TypeAheadFieldState extends State<TypeAheadField> {
                     for (final m in _matches)
                       InkWell(
                         onTap: () {
-                          _c.text = m;
+                          _c.text = widget.labelOf(m);
                           widget.onChanged(m);
                           _hide();
                           _focus.unfocus();
@@ -127,7 +147,7 @@ class _TypeAheadFieldState extends State<TypeAheadField> {
                             vertical: 9,
                           ),
                           child: Text(
-                            m,
+                            widget.labelOf(m),
                             style: TextStyle(fontSize: 13, color: p.ink),
                           ),
                         ),

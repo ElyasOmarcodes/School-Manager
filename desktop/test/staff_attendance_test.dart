@@ -89,8 +89,9 @@ void main() {
     test('نوی استاد او کارمند پخپله QR کلید اخلي', () async {
       final t = await addTeacher('استاد احمد');
       final f = await addStaff('عبدالغفار');
-      final tr = await (db.select(db.teachers)..where((x) => x.id.equals(t)))
-          .getSingle();
+      final tr = await (db.select(
+        db.teachers,
+      )..where((x) => x.id.equals(t))).getSingle();
       final fr = await (db.select(
         db.staffMembers,
       )..where((x) => x.id.equals(f))).getSingle();
@@ -135,24 +136,32 @@ void main() {
     });
 
     test('بې‌کلي زاړه ریکارډونه د پیل پر مهال کلید اخلي (یو ځل)', () async {
-      await db.into(db.teachers).insert(
-        TeachersCompanion.insert(
-          employeeNo: 'T-0050',
-          fullName: 'زوړ استاد',
-          gender: 'male',
-        ),
-      );
-      await db.into(db.staffMembers).insert(
-        StaffMembersCompanion.insert(
-          employeeNo: 'S-0050',
-          fullName: 'زوړ کارمند',
-          gender: 'male',
-          jobTitle: 'ساتونکی',
-        ),
-      );
+      await db
+          .into(db.teachers)
+          .insert(
+            TeachersCompanion.insert(
+              employeeNo: 'T-0050',
+              fullName: 'زوړ استاد',
+              gender: 'male',
+            ),
+          );
+      await db
+          .into(db.staffMembers)
+          .insert(
+            StaffMembersCompanion.insert(
+              employeeNo: 'S-0050',
+              fullName: 'زوړ کارمند',
+              gender: 'male',
+              jobTitle: 'ساتونکی',
+            ),
+          );
       final cards = CardRepository(db);
       expect(await cards.backfillQrSecrets(), greaterThanOrEqualTo(2));
-      expect(await cards.backfillQrSecrets(), 0, reason: 'دویم ځل هېڅ نه بدلوي');
+      expect(
+        await cards.backfillQrSecrets(),
+        0,
+        reason: 'دویم ځل هېڅ نه بدلوي',
+      );
       final p = (await staff.findByInput('S-0050'))!;
       expect(p.qrSecret, isNotEmpty);
       final token = QrToken.encode(

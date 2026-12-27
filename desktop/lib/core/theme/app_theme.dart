@@ -58,9 +58,7 @@ class AppTheme {
           bodyLarge: base.bodyLarge?.copyWith(fontSize: 14, color: p.ink),
           bodyMedium: base.bodyMedium?.copyWith(height: 1.7, color: p.inkSoft),
           bodySmall: base.bodySmall?.copyWith(height: 1.6, color: p.muted),
-          labelSmall: base.labelSmall?.copyWith(
-            color: p.muted,
-          ),
+          labelSmall: base.labelSmall?.copyWith(color: p.muted),
         );
   }
 

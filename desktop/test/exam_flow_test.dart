@@ -43,13 +43,19 @@ void main() {
     AppDatabase db,
     String q, [
     List<int> args = const [],
-  ]) async => (await t.runAsync(
-    () async => (await db
-            .customSelect(q, variables: [for (final a in args) Variable(a)])
-            .get())
-        .map((r) => r.data.values.first)
-        .firstOrNull,
-  )) as T;
+  ]) async =>
+      (await t.runAsync(
+            () async =>
+                (await db
+                        .customSelect(
+                          q,
+                          variables: [for (final a in args) Variable(a)],
+                        )
+                        .get())
+                    .map((r) => r.data.values.first)
+                    .firstOrNull,
+          ))
+          as T;
 
   Finder field(int student) => find.byKey(ValueKey('mark-$student'));
 
@@ -153,19 +159,18 @@ void main() {
     await t.hit(find.text('ناکام'));
     expect(find.textContaining('ناکام ('), findsWidgets);
     expect(find.text('ممتاز'), findsOneWidget); // یوازې پورتنی کارت
-    expect(
-      find.text('${Numerals.toEastern('$n')} شاګردان'),
-      findsOneWidget,
-    );
+    expect(find.text('${Numerals.toEastern('$n')} شاګردان'), findsOneWidget);
   });
 
   flow('د نمرې فلټر: ۳۰ او پورته — په یوه مضمون کې', '/exams', (t, db) async {
     await into(t, [mid, cls, 'وګوره', 'پرمختللي فلټرونه']);
     expect(find.text('۱۸ شاګردان'), findsOneWidget);
-    await t.hit(find.descendant(
-      of: find.byType(MarkTestField),
-      matching: find.text('هره نمره'),
-    ));
+    await t.hit(
+      find.descendant(
+        of: find.byType(MarkTestField),
+        matching: find.text('هره نمره'),
+      ),
+    );
     await t.hit(find.textContaining('پورته').last);
     await t.enterText(
       find.descendant(

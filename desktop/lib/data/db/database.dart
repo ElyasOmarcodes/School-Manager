@@ -1,3 +1,4 @@
+import '../../core/data/afghanistan.dart';
 import 'dart:io';
 
 import 'package:drift/drift.dart';
@@ -181,7 +182,7 @@ class AppDatabase extends _$AppDatabase {
   int get schemaVersion => version;
 
   /// د سکیما نسخه — د بیک‌اپ د کتنې لپاره هم، پرته له پرانیستلو.
-  static const version = 14;
+  static const version = 15;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -362,6 +363,20 @@ class AppDatabase extends _$AppDatabase {
       // شاګردانو سره ۳۲ ثانیې نیولې.
       if (from < 14) {
         await customStatement('DROP INDEX IF EXISTS ix_att_session');
+      }
+
+      // ── ۱۴ → ۱۵: د تلوالو نومونو ژبه ───────────────────────
+      if (from < 15) {
+        await m.addColumn(schools, schools.namesLocale);
+        // د ولسوالیو پخوانۍ ناسمې املاوې — که نه، د فلټر په لیست کې یوه
+        // ولسوالي دوه ځله راځي.
+        for (final MapEntry(key: old, value: name)
+            in renamedDistricts.entries) {
+          await customStatement(
+            'UPDATE students SET district = ? WHERE district = ?',
+            [name, old],
+          );
+        }
       }
       await _createIndexes();
     },

@@ -1395,9 +1395,7 @@ class _ClassGridState extends State<_ClassGrid> {
         const SizedBox(height: 14),
         FilterBar(
           searchController: _search,
-          searchHint: tr('د {0} نوم…', [
-            widget.madrasa ? tr('درجې') : tr('ټولګي'),
-          ]),
+          searchHint: widget.madrasa ? tr('د درجې نوم…') : tr('د ټولګي نوم…'),
           searchWidth: 240,
           onSearchChanged: (_) => setState(() {}),
           primary: [

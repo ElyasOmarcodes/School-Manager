@@ -60,6 +60,38 @@ const List<String> jalaliMonths = [
   'حوت',
 ];
 
+/// «قوس» د میاشتې نوم هم دی او لیندۍ (قوسین) هم؛ «جدي» میاشت هم او
+/// «سخت» هم — نو په ژباړه کې خپلې کیلي لري.
+String jalaliMonthName(int month, AppLocale locale) {
+  final name = jalaliMonths[month - 1];
+  if (locale == AppLocale.ps) return name;
+  return trIn(locale, switch (month) {
+    9 => 'د قوس میاشت',
+    10 => 'د جدي میاشت',
+    _ => name,
+  });
+}
+
+/// د یوه کلیز دوولس میاشتې په ټاکلې ژبه.
+List<String> monthNames(CalendarSystem system, AppLocale locale) =>
+    switch (system) {
+      CalendarSystem.jalali => [
+        for (var m = 1; m <= 12; m++) jalaliMonthName(m, locale),
+      ],
+      CalendarSystem.hijri => [for (final m in hijriMonths) trIn(locale, m)],
+      CalendarSystem.gregorian => [
+        for (final m in gregorianMonths) trIn(locale, m),
+      ],
+    };
+
+/// د کلیز د سرلیک لنډې بڼې، له شنبې پیل. جلا جدول دی، ځکه چې «ج» او
+/// «د» په سوالیه پاڼه کې د ځواب توري هم دي.
+List<String> weekdayLetters(AppLocale locale) => switch (locale) {
+  AppLocale.en => const ['Sa', 'Su', 'Mo', 'Tu', 'We', 'Th', 'Fr'],
+  AppLocale.ar => const ['س', 'ح', 'ن', 'ث', 'ر', 'خ', 'ج'],
+  _ => const ['ش', 'ی', 'د', 'س', 'چ', 'پ', 'ج'],
+};
+
 const List<String> hijriMonths = [
   'محرم',
   'صفر',
@@ -132,7 +164,7 @@ class AppCalendar {
           year: j.year,
           month: j.month,
           day: j.day,
-          monthName: trIn(locale, jalaliMonths[j.month - 1]),
+          monthName: jalaliMonthName(j.month, locale),
         );
       case CalendarSystem.hijri:
         final h = HijriCalendar.fromDate(g);
@@ -302,7 +334,9 @@ String periodLabel(String period, AppLocale locale) {
     CalendarSystem.hijri => hijriMonths,
     CalendarSystem.gregorian => gregorianMonths,
   };
-  return '${trIn(locale, names[x.month - 1])} ${locale.num(x.year)}';
+  final name = names[x.month - 1];
+  return '${names == jalaliMonths ? jalaliMonthName(x.month, locale) : trIn(locale, name)} '
+      '${locale.num(x.year)}';
 }
 
 /// د دورې لومړۍ او وروستۍ ورځ (میلادي نېټې).

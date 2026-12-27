@@ -2,7 +2,6 @@ import 'package:drift/drift.dart';
 
 import 'academic_tables.dart';
 import 'core_tables.dart';
-import '../../../core/l10n/tr.dart';
 
 // ═══════════════════════════════════════════════════════════
 //  نسخه ۱۲ — د ادارې پاتې ژوند
@@ -322,7 +321,7 @@ class InventoryItems extends Table {
 
   /// «فرنیچر»، «قرطاسیه»، «خواړه»، «برقي وسایل».
   TextColumn get category => text().nullable()();
-  TextColumn get unit => text().withDefault(Constant(tr('دانه')))();
+  TextColumn get unit => text().withDefault(const Constant('دانه'))();
   TextColumn get location => text().nullable()();
 
   /// تر دې چې کم شي، ډاشبورډ خبر ورکوي.

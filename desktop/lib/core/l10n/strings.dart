@@ -29,9 +29,9 @@ class S {
 
   // ── عمومي ───────────────────────────────────────────────
   String get appName => tr('د ښوونځي مدیریت');
-  String get next => tr('بل');
+  String get next => trAs('ګام', 'بل');
   String get back => tr('شاته');
-  String get finish => tr('پای');
+  String get finish => trAs('ګام', 'پای');
   String get save => tr('ثبت');
   String get cancel => tr('لغوه');
   String get browse => tr('وګوره…');

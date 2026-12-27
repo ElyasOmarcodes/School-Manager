@@ -240,7 +240,7 @@ class StaffRepository {
     final rows = await db
         .customSelect(
           """
-SELECT COALESCE(department, 'بل') AS dep,
+SELECT COALESCE(department, ${trSql('بل')}) AS dep,
        COUNT(*) AS headcount,
        COALESCE(SUM(monthly_salary), 0) AS total
 FROM staff_members

@@ -51,11 +51,8 @@ void main() {
         byUserName: 'admin',
       );
 
-  LiveAttendance make(DateTime now) => LiveAttendance(
-    sessions: sessions,
-    attendance: att,
-    clock: () => now,
-  );
+  LiveAttendance make(DateTime now) =>
+      LiveAttendance(sessions: sessions, attendance: att, clock: () => now);
 
   // ═══════════════════════════════════════════════════════
   group('د ژوندیو ناستو پېژندل', () {
@@ -181,11 +178,7 @@ void main() {
   group('د شالید سکین', () {
     test('**سکین هغې ناستې ته ځي چې شاګرد يې هدف دی**', () async {
       final dayId = await admit('1405-0001', 'نهاري', residency: 'day');
-      final boardId = await admit(
-        '1405-0002',
-        'لیلیه',
-        residency: 'boarding',
-      );
+      final boardId = await admit('1405-0002', 'لیلیه', residency: 'boarding');
 
       // دوه ناستې یو وخت روانې — یوه یوازې د لیلیه، بله یوازې د نهاري.
       final boarding = await sessions.create(

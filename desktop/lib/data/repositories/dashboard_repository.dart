@@ -569,7 +569,7 @@ GROUP BY s.id HAVING c >= 3 ORDER BY c DESC, name LIMIT 50
       today: summary,
       holiday: holiday?.name,
       isWeekend: isWeekend,
-      feesThisMonth: cash.incomeBy['فیس'] ?? 0,
+      feesThisMonth: cash.incomeBy[tr('فیس')] ?? 0,
       feesPayable: inv.data['due'] as int? ?? 0,
       feesCollected: inv.data['got'] as int? ?? 0,
       cashIn: cash.income,

@@ -422,8 +422,11 @@ class PagerBar extends StatelessWidget {
     return Row(
       children: [
         Text(
-          '${locale.num(from)}–${locale.num(to)} '
-          '${locale == AppLocale.en ? 'of' : tr('له')} ${locale.grouped(total)}',
+          tr('{0}–{1} له {2}', [
+            locale.num(from),
+            locale.num(to),
+            locale.grouped(total),
+          ]),
           style: TextStyle(fontSize: 12.5, color: p.muted),
         ),
         const Spacer(),

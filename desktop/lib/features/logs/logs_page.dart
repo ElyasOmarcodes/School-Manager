@@ -251,8 +251,8 @@ class _LogsPageState extends State<LogsPage> with LiveReload<LogsPage> {
                 ),
                 TableColumn(
                   title: '',
-                  width: 150,
-                  align: Alignment.centerLeft,
+                  width: 204,
+                  align: AlignmentDirectional.centerEnd,
                   cell: (_, r) => Row(
                     mainAxisAlignment: MainAxisAlignment.end,
                     children: [

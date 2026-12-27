@@ -492,7 +492,8 @@ class _AppShellState extends State<AppShell> with LiveReload<AppShell> {
                     ),
                     child: KeyedSubtree(
                       key: ValueKey(
-                        '$_route/$_openStudentId/${_openSession?.id}',
+                        '${appLocale.code}$_route/$_openStudentId/'
+                        '${_openSession?.id}',
                       ),
                       child: _buildPage(),
                     ),

@@ -115,7 +115,7 @@ class _CashPageState extends State<CashPage> with LiveReload<CashPage> {
         tr('نوعه'),
         tr('له چا / چا ته'),
         tr('یادونه'),
-        tr('سند'),
+        trAs('صندوق', 'سند'),
         tr('راغلې'),
         tr('تللې'),
       ],

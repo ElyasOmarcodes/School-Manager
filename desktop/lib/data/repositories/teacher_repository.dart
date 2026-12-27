@@ -3,6 +3,7 @@ import 'package:drift/drift.dart';
 import '../../core/utils/clock.dart';
 import '../../core/utils/qr_token.dart';
 import '../../core/utils/calendars.dart';
+import '../../core/l10n/tr.dart';
 import '../db/database.dart';
 import 'student_repository.dart' show Paged;
 
@@ -30,8 +31,7 @@ class HomeroomSection {
     required this.students,
   });
 
-  String get label =>
-      sectionLabel(gradeName, sectionName);
+  String get label => sectionLabel(gradeName, sectionName);
 }
 
 /// یو مضمون چې دا استاد يې ورکوي، په یوه ټولګي کې.
@@ -250,7 +250,7 @@ class TeacherRepository {
           '''
 SELECT t.*,
   COALESCE((
-    SELECT GROUP_CONCAT($sectionLabelSql, '، ')
+    SELECT GROUP_CONCAT($sectionLabelSql, ${trSql('، ')})
     FROM sections sec
     JOIN grades g ON g.id = sec.grade_id
     WHERE sec.head_teacher_id = t.id AND ${currentYearSql('sec')}

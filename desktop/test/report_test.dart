@@ -104,9 +104,7 @@ void main() {
         await attendance.markRoster(
           sectionId: sectionId,
           date: DateTime(2026, 5, d),
-          statusByStudentId: {
-            byName['کریم']!: d <= 5 ? 'present' : 'leave',
-          },
+          statusByStudentId: {byName['کریم']!: d <= 5 ? 'present' : 'leave'},
           byUserId: 1,
         );
       }
@@ -177,8 +175,9 @@ void main() {
     test('په ټولګیو ویشل شوی، له سلنې سره', () async {
       final fees = FeeRepository(db);
       await fees.seedDefaultTypes();
-      final monthly = (await fees.types())
-          .firstWhere((t) => t.name == 'میاشتنی فیس');
+      final monthly = (await fees.types()).firstWhere(
+        (t) => t.name == 'میاشتنی فیس',
+      );
 
       await fees.generate(
         feeTypeId: monthly.id,
@@ -203,8 +202,9 @@ void main() {
     test('تخفیف د ورکړې وړ اندازه کموي', () async {
       final fees = FeeRepository(db);
       await fees.seedDefaultTypes();
-      final monthly = (await fees.types())
-          .firstWhere((t) => t.name == 'میاشتنی فیس');
+      final monthly = (await fees.types()).firstWhere(
+        (t) => t.name == 'میاشتنی فیس',
+      );
 
       await fees.generate(
         feeTypeId: monthly.id,
@@ -378,21 +378,17 @@ void main() {
           ),
         );
 
-    Future<void> markStaffPerson(
-      String kind,
-      int id,
-      int day,
-      String status,
-    ) => db
-        .into(db.staffAttendances)
-        .insert(
-          StaffAttendancesCompanion.insert(
-            personKind: kind,
-            personId: id,
-            date: DateTime(2026, 5, day),
-            status: status,
-          ),
-        );
+    Future<void> markStaffPerson(String kind, int id, int day, String status) =>
+        db
+            .into(db.staffAttendances)
+            .insert(
+              StaffAttendancesCompanion.insert(
+                personKind: kind,
+                personId: id,
+                date: DateTime(2026, 5, day),
+                status: status,
+              ),
+            );
 
     test('**د کچې کړکۍ** — ورځ، اونۍ، میاشت', () {
       // سه‌شنبه، ۱۲ می ۲۰۲۶.
@@ -555,10 +551,7 @@ void main() {
 
       // ترتیب د SQLite د بایټونو له مخې دی، نه د پښتو الفبا — نو
       // یوازې محتوا ازمویو، نه ترتیب.
-      expect(
-        (await reports.reportTags('staff')).toSet(),
-        {'مالي', 'پاکوالی'},
-      );
+      expect((await reports.reportTags('staff')).toSet(), {'مالي', 'پاکوالی'});
 
       final all = await reports.peopleReport(
         forRange('staff', ReportRange.month, month),
@@ -701,11 +694,7 @@ void main() {
 
     test('یو رپوټ سیده CSV ته اوړي', () async {
       final t = await reports.enrollment();
-      final csv = Csv.build(
-        columns: t.columns,
-        rows: t.rows,
-        totals: t.totals,
-      );
+      final csv = Csv.build(columns: t.columns, rows: t.rows, totals: t.totals);
       // سرلیک + یوه کرښه + مجموعه.
       expect(csv.trimRight().split('\r\n'), hasLength(t.rows.length + 2));
       expect(csv, contains('ټولګی'));

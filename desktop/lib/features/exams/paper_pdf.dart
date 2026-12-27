@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 
+import '../../core/utils/numerals.dart';
 import '../../core/utils/pdf_kit.dart';
 import '../../data/repositories/paper_repository.dart';
 import '../../core/l10n/tr.dart';
@@ -200,7 +201,7 @@ pw.MultiPage _paper(PaperRow row, Letterhead head, int? total) {
       ),
       child: pw.Row(
         children: [
-          pw.Text(
+          _label(
             tr('{0} برخه — {1}', [
               i < paperOrdinals.length ? paperOrdinals[i] : pdfNum(i + 1),
               s.type.label,
@@ -209,12 +210,12 @@ pw.MultiPage _paper(PaperRow row, Letterhead head, int? total) {
           ),
           pw.SizedBox(width: 10),
           pw.Expanded(
-            child: pw.Text(
+            child: _label(
               sectionHint(s),
               style: pw.TextStyle(fontSize: size - 2, color: pdfMuted),
             ),
           ),
-          pw.Text(
+          _label(
             pdfNum(marksLabel(s.questions.fold<int>(0, (a, q) => a + q.marks))),
             style: pw.TextStyle(
               fontSize: size - 1.5,
@@ -226,24 +227,32 @@ pw.MultiPage _paper(PaperRow row, Letterhead head, int? total) {
     ),
   );
 
+  // **چوکاټ د پروګرام په لوري، پوښتنې په خپل لوري.** د انګلیسي مضمون
+  // پوښتنې په پښتو پروګرام کې هم له کیڼه پیلېږي، او برعکس.
+  final direction = pdfTextDirection([for (final q in doc.questions) q.text]);
+  List<pw.Widget> parts(int i, PaperQuestion q) => [
+    for (final w in _question(i, q, base))
+      pw.Directionality(textDirection: direction, child: w),
+  ];
+
   final body = <pw.Widget>[];
   final sections = paperSections(doc.questions);
   for (final (k, s) in sections.indexed) {
     if (k > 0 && doc.options.sections) body.add(pw.SizedBox(height: 5));
     for (final (i, q) in s.questions.indexed) {
-      final parts = _question(s.first + i, q, base);
+      final pieces = parts(s.first + i, q);
       // سرلیک هېڅکله یوازې د پاڼې په پای کې نه پاتې کېږي.
       if (i == 0 && doc.options.sections) {
         body
           ..add(
             pw.Column(
               crossAxisAlignment: pw.CrossAxisAlignment.stretch,
-              children: [heading(k, s), parts.first],
+              children: [heading(k, s), pieces.first],
             ),
           )
-          ..addAll(parts.skip(1));
+          ..addAll(pieces.skip(1));
       } else {
-        body.addAll(parts);
+        body.addAll(pieces);
       }
     }
   }
@@ -252,7 +261,7 @@ pw.MultiPage _paper(PaperRow row, Letterhead head, int? total) {
     pageFormat: PdfPageFormat.a4,
     margin: _margin,
     maxPages: 200,
-    textDirection: pw.TextDirection.rtl,
+    textDirection: pdfDirection,
     header: (c) => c.pageNumber == 1
         ? pw.SizedBox()
         : pw.Padding(
@@ -277,13 +286,13 @@ pw.MultiPage _paper(PaperRow row, Letterhead head, int? total) {
       child: pw.Row(
         mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
         children: [
-          pw.Text(
+          _label(
             c.pageNumber < (total ?? c.pagesCount)
                 ? tr('بل مخ ته واړوئ')
                 : tr('بریالي اوسئ!'),
             style: const pw.TextStyle(fontSize: 9, color: pdfMuted),
           ),
-          pw.Text(
+          _label(
             tr('مخ {0} له {1}', [
               pdfNum(c.pageNumber),
               pdfNum(total ?? c.pagesCount),
@@ -324,14 +333,14 @@ pw.MultiPage _paper(PaperRow row, Letterhead head, int? total) {
         [
           _info(tr('نوم'), null, flex: 4),
           _info(tr('د پلار نوم'), null, flex: 4),
-          _info(tr('نمبر'), null, flex: 2),
+          _info(trAs('لنډ', 'نمبر'), null, flex: 2),
           _info(tr('اخیستې نمرې'), null, flex: 3),
         ],
       ]),
       if ((p.instructions ?? '').isNotEmpty)
         pw.Padding(
           padding: const pw.EdgeInsets.only(top: 9),
-          child: pw.Text(
+          child: _label(
             tr('لارښوونه: {0}', [pdfNum(p.instructions!)]),
             style: const pw.TextStyle(fontSize: 10.5, color: pdfMuted),
           ),
@@ -342,11 +351,21 @@ pw.MultiPage _paper(PaperRow row, Letterhead head, int? total) {
   );
 }
 
+/// د پاڼې خپل متن (سرلیک، لارښوونه، «15 marks»). پوښتنې کېدای شي پښتو وي
+/// او پروګرام انګلیسي — نو هر متن د خپلو تورو په لوري لیکل کېږي.
+pw.Widget _label(String text, {pw.TextStyle? style}) =>
+    pw.Text(text, style: style, textDirection: pdfTextDirection([text]));
+
+/// شمېرې د متن په ژبه: په انګلیسي پوښتنه کې «2 + 3»، نه «۲ + ۳».
+String _digits(String text, pw.TextDirection direction) =>
+    direction == pw.TextDirection.ltr ? Numerals.toLatin(text) : pdfNum(text);
+
 /// یوه پوښتنه — **څو ټوټې**، نه یو کلک بکس: شل کرښې ځواب باید بلې پاڼې
 /// ته تېر شي، نه دا چې سند ونه جوړېږي.
 List<pw.Widget> _question(int i, PaperQuestion q, pw.TextStyle base) {
   final size = base.fontSize!;
-  final text = pdfNum(q.printed);
+  final direction = pdfTextDirection([q.text]);
+  final text = _digits(q.printed, direction);
   final number = pw.SizedBox(
     width: size * 2.1,
     child: pw.Text(
@@ -355,8 +374,8 @@ List<pw.Widget> _question(int i, PaperQuestion q, pw.TextStyle base) {
     ),
   );
   final marks = pw.Padding(
-    padding: const pw.EdgeInsets.only(right: 10),
-    child: pw.Text(
+    padding: const pw.EdgeInsetsDirectional.only(start: 10),
+    child: _label(
       '(${pdfNum(marksLabel(q.marks))})',
       style: pw.TextStyle(fontSize: size - 2.5, color: pdfMuted),
     ),
@@ -370,7 +389,6 @@ List<pw.Widget> _question(int i, PaperQuestion q, pw.TextStyle base) {
       for (final t in paras)
         pw.Paragraph(
           text: t,
-          textAlign: pw.TextAlign.right,
           margin: const pw.EdgeInsets.only(bottom: 4),
           style: base,
         ),
@@ -391,14 +409,19 @@ List<pw.Widget> _question(int i, PaperQuestion q, pw.TextStyle base) {
             crossAxisAlignment: pw.CrossAxisAlignment.start,
             children: [
               number,
-              pw.Expanded(child: pw.Text(text, style: base)),
+              pw.Expanded(
+                child: pw.Text(text, style: base, textDirection: direction),
+              ),
               if (q.type == QuestionType.truefalse) _tf(q.style, size),
               marks,
             ],
           ),
           if (q.type == QuestionType.choice)
             pw.Padding(
-              padding: pw.EdgeInsets.only(right: size * 2.1, top: size * 0.55),
+              padding: pw.EdgeInsetsDirectional.only(
+                start: size * 2.1,
+                top: size * 0.55,
+              ),
               child: _options(q, size),
             ),
         ],
@@ -416,7 +439,7 @@ pw.Widget _tf(MarkStyle style, double size) {
   pw.Widget square(String t) => pw.Row(
     mainAxisSize: pw.MainAxisSize.min,
     children: [
-      pw.Text(t, style: pw.TextStyle(fontSize: size - 1)),
+      _label(t, style: pw.TextStyle(fontSize: size - 1)),
       pw.SizedBox(width: 5),
       pw.Container(
         width: size + 1,
@@ -429,7 +452,7 @@ pw.Widget _tf(MarkStyle style, double size) {
     ],
   );
   return pw.Padding(
-    padding: const pw.EdgeInsets.only(right: 12),
+    padding: const pw.EdgeInsetsDirectional.only(start: 12),
     child: switch (style) {
       MarkStyle.bracket => pw.CustomPaint(
         size: PdfPoint(size * 3.4, size * 1.55),
@@ -492,7 +515,8 @@ pw.Widget _options(PaperQuestion q, double size) {
       pw.SizedBox(width: 6),
       pw.Expanded(
         child: pw.Text(
-          pdfNum(o.$2),
+          _digits(o.$2, pdfTextDirection([o.$2])),
+          textDirection: pdfTextDirection([o.$2]),
           style: pw.TextStyle(fontSize: size - 0.5, lineSpacing: size * 0.25),
         ),
       ),
@@ -525,7 +549,7 @@ pw.Page _sheet(PaperRow row, Letterhead head, int i, int total) {
   return pw.Page(
     pageFormat: PdfPageFormat.a4,
     margin: _margin,
-    textDirection: pw.TextDirection.rtl,
+    textDirection: pdfDirection,
     build: (_) => pw.Column(
       crossAxisAlignment: pw.CrossAxisAlignment.stretch,
       children: [
@@ -544,7 +568,7 @@ pw.Page _sheet(PaperRow row, Letterhead head, int i, int total) {
           [
             _info(tr('نوم'), null, flex: 4),
             _info(tr('د پلار نوم'), null, flex: 4),
-            _info(tr('نمبر'), null, flex: 2),
+            _info(trAs('لنډ', 'نمبر'), null, flex: 2),
           ],
           if (first)
             [
@@ -583,7 +607,7 @@ pw.Page _sheet(PaperRow row, Letterhead head, int i, int total) {
               pdfNum(row.paper.title),
               style: const pw.TextStyle(fontSize: 9, color: pdfMuted),
             ),
-            pw.Text(
+            _label(
               tr('پاڼه {0}{1}', [
                 pdfNum(i + 1),
                 total > 1 ? tr(' له {0}', [pdfNum(total)]) : '',
@@ -610,7 +634,7 @@ pw.MultiPage _key(PaperRow row, Letterhead head) {
   return pw.MultiPage(
     pageFormat: PdfPageFormat.a4,
     margin: _margin,
-    textDirection: pw.TextDirection.rtl,
+    textDirection: pdfDirection,
     header: (_) => pdfHeader(
       schoolName: head.name,
       title: tr('د ځوابونو کیلي — {0}', [pdfNum(row.paper.title)]),
@@ -619,7 +643,7 @@ pw.MultiPage _key(PaperRow row, Letterhead head) {
     build: (_) => [
       pdfTable(
         columns: [
-          tr('نمبر'),
+          trAs('لنډ', 'نمبر'),
           tr('ډول'),
           tr('پوښتنه'),
           tr('سم ځواب'),

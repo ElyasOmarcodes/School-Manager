@@ -195,7 +195,7 @@ class AppDialog extends StatelessWidget {
                   const Spacer(),
                   TextButton(
                     onPressed: () => Navigator.of(context).pop(),
-                    child: Text(viewOnly ? tr('وتړه') : tr('لغوه')),
+                    child: Text(viewOnly ? trAs('کړکۍ', 'وتړه') : tr('لغوه')),
                   ),
                   if (!viewOnly) const SizedBox(width: 10),
                   if (!viewOnly)

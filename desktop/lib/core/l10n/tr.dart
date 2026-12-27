@@ -22,6 +22,16 @@ AppLocale appLocale = AppLocale.ps;
 String tr(String ps, [List<Object?> args = const []]) =>
     trIn(appLocale, ps, args);
 
+/// هغه کلیمه چې په پښتو کې دوه معناوې لري: «کرښې» د جدول هم دي (rows)
+/// او د ځواب هم (lines). کیلي يې `معنا¦متن` ده؛ پښتو نه بدلېږي.
+String trAs(String sense, String ps, [List<Object?> args = const []]) =>
+    appLocale == AppLocale.ps
+    ? trIn(AppLocale.ps, ps, args)
+    : trIn(appLocale, '$sense¦$ps', args);
+
+/// د SQL دننه یو ثابت متن: `SELECT ${trSql('فیس')} AS cat`.
+String trSql(String ps) => "'${tr(ps).replaceAll("'", "''")}'";
+
 /// په ټاکلې ژبه — د موبایل اپ کارن خپله ژبه لري، نه د کمپیوټر.
 String trIn(AppLocale locale, String ps, [List<Object?> args = const []]) {
   final text = switch (locale) {

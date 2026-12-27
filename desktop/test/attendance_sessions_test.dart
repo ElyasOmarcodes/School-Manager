@@ -25,9 +25,7 @@ void main() {
     students = StudentRepository(db);
     academic = AcademicRepository(db);
 
-    await db
-        .into(db.schools)
-        .insert(SchoolsCompanion.insert(name: 'ازموینه'));
+    await db.into(db.schools).insert(SchoolsCompanion.insert(name: 'ازموینه'));
     await academic.seedDefaults(
       yearLabel: '1405',
       startsOn: DateTime(2026),
@@ -184,10 +182,7 @@ void main() {
       final id = await sessions.create(name: 'شپه', target: 'boarding');
       final s = await sessions.byId(id);
 
-      expect(
-        await sessions.isTargeted(session: s, studentId: boardId),
-        isTrue,
-      );
+      expect(await sessions.isTargeted(session: s, studentId: boardId), isTrue);
       expect(await sessions.isTargeted(session: s, studentId: dayId), isFalse);
       // د ورځې عمومي حاضري هر څوک مني.
       expect(
@@ -221,14 +216,8 @@ void main() {
 
       final rows = await db.select(db.attendances).get();
       expect(rows, hasLength(2), reason: 'دوه بېلې ناستې، دوه بېل ریکارډونه');
-      expect(
-        rows.firstWhere((r) => r.sessionId == 0).status,
-        'present',
-      );
-      expect(
-        rows.firstWhere((r) => r.sessionId == night).status,
-        'absent',
-      );
+      expect(rows.firstWhere((r) => r.sessionId == 0).status, 'present');
+      expect(rows.firstWhere((r) => r.sessionId == night).status, 'absent');
     });
 
     test('په یوه ناسته کې دویم ثبت زوړ سموي، نه چې نوی جوړ کړي', () async {

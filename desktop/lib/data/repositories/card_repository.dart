@@ -154,9 +154,7 @@ WHERE deleted_at IS NULL AND status = 'active'
   ${q.isEmpty ? '' : "AND hit(full_name || ' ' || employee_no, ?)"}
 ORDER BY full_name
 ''',
-            variables: [
-              if (q.isNotEmpty) Variable<String>(q),
-            ],
+            variables: [if (q.isNotEmpty) Variable<String>(q)],
             readsFrom: {db.teachers, db.staffMembers},
           )
           .get();

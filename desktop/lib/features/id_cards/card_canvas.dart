@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
 import '../../core/utils/photo_image.dart';
+import '../../core/l10n/script.dart';
 import '../../core/l10n/strings.dart';
 import '../../core/utils/calendars.dart';
 import '../../core/utils/numerals.dart';
@@ -118,6 +119,10 @@ bool cardFileExists(String? path) =>
 String cardFontFamily(CardField f) =>
     f.font == 'naskh' ? 'NotoNaskhArabic' : 'Vazirmatn';
 
+/// د کارت چوکاټ RTL دی، خو انګلیسي متن پکې له کیڼه لوستل کېږي.
+TextDirection cardTextDirection(String text) =>
+    readsRtl([text]) == false ? TextDirection.ltr : TextDirection.rtl;
+
 /// **د متن هغه اندازه چې په خپله خانه کې بشپړه ځایېږي.**
 ///
 /// که متن لنډ وي، د ډیزاین اندازه؛ که اوږد وي، ورو کوچنۍ کېږي — نو
@@ -145,7 +150,7 @@ double fitCardText(
           letterSpacing: 0,
         ),
       ),
-      textDirection: TextDirection.rtl,
+      textDirection: cardTextDirection(text),
       maxLines: lines,
     )..layout(maxWidth: lines == 1 ? double.infinity : width);
     final over = lines == 1
@@ -383,6 +388,8 @@ class CardCanvas extends StatelessWidget {
                   width: lw,
                   child: Text(
                     f.label!,
+                    textDirection: cardTextDirection(f.label!),
+                    textAlign: TextAlign.right,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: style.copyWith(
@@ -394,6 +401,8 @@ class CardCanvas extends StatelessWidget {
                 Expanded(
                   child: Text(
                     value.isEmpty ? '—' : value,
+                    textDirection: cardTextDirection(value),
+                    textAlign: TextAlign.right,
                     maxLines: f.maxLines,
                     overflow: TextOverflow.ellipsis,
                     style: style,
@@ -457,9 +466,10 @@ class CardCanvas extends StatelessWidget {
           textScaler: TextScaler.noScaling,
           textAlign: switch (align ?? f.align) {
             'center' => TextAlign.center,
-            'end' => TextAlign.end,
-            _ => TextAlign.start,
+            'end' => TextAlign.left,
+            _ => TextAlign.right,
           },
+          textDirection: cardTextDirection(text),
           style: TextStyle(
             fontFamily: cardFontFamily(f),
             fontFamilyFallback: const ['Vazirmatn', 'NotoNaskhArabic'],
@@ -522,6 +532,7 @@ class CardCanvas extends StatelessWidget {
           fit: BoxFit.none,
           child: Text(
             text,
+            textDirection: cardTextDirection(text),
             maxLines: 1,
             softWrap: false,
             overflow: TextOverflow.visible,
@@ -713,6 +724,7 @@ class CardCanvas extends StatelessWidget {
             SizedBox(height: 0.006 * h),
             Text(
               f.text ?? tr('لاسلیک'),
+              textDirection: cardTextDirection(f.text ?? tr('لاسلیک')),
               textAlign: TextAlign.center,
               maxLines: 1,
               style: style,
@@ -725,12 +737,13 @@ class CardCanvas extends StatelessWidget {
         if (text.isEmpty) return const SizedBox.shrink();
         final align = switch (f.align) {
           'center' => TextAlign.center,
-          'end' => TextAlign.end,
-          _ => TextAlign.start,
+          'end' => TextAlign.left,
+          _ => TextAlign.right,
         };
         if (f.fits) return _fitBox(f, text, bw, f.h * h, h);
         final label = Text(
           text,
+          textDirection: cardTextDirection(text),
           maxLines: f.maxLines,
           overflow: TextOverflow.ellipsis,
           textAlign: align,
@@ -755,6 +768,7 @@ class CardCanvas extends StatelessWidget {
             ),
             child: Text(
               text,
+              textDirection: cardTextDirection(text),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: _style(f, h),

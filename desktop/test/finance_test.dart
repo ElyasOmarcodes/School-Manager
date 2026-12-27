@@ -66,19 +66,18 @@ void main() {
 
   tearDown(() => db.close());
 
-  Future<InvoiceRunResult> generate({String period = '1405-05'}) => fees.generate(
-    feeTypeId: monthlyFeeId,
-    period: period,
-    dueDate: DateTime(2026, 5, 20),
-    academicYearId: yearId,
-    byUserId: 1,
-  );
+  Future<InvoiceRunResult> generate({String period = '1405-05'}) =>
+      fees.generate(
+        feeTypeId: monthlyFeeId,
+        period: period,
+        dueDate: DateTime(2026, 5, 20),
+        academicYearId: yearId,
+        byUserId: 1,
+      );
 
   Future<InvoiceRow> invoiceOf(String name, {String period = '1405-05'}) async {
     final page = await fees.list(period: period);
-    return page.items.firstWhere(
-      (r) => r.student.firstName == name,
-    );
+    return page.items.firstWhere((r) => r.student.firstName == name);
   }
 
   // ═════════════════════════════════════════════════════════
@@ -235,10 +234,7 @@ void main() {
       await generate(period: '1405-06');
 
       expect((await invoiceOf('احمد')).invoice.amount, 500);
-      expect(
-        (await invoiceOf('احمد', period: '1405-06')).invoice.amount,
-        700,
-      );
+      expect((await invoiceOf('احمد', period: '1405-06')).invoice.amount, 700);
       expect((await fees.types()).map((t) => t.name), contains('د میاشتې فیس'));
     });
 
@@ -269,10 +265,7 @@ void main() {
       final all = await fees.ofStudent(studentByName['احمد']!);
       expect(all, hasLength(2));
       expect(all.map((x) => x.feeName).toSet(), {'میاشتنی فیس'});
-      expect(
-        all.firstWhere((x) => x.invoice.period == '1405-05').paid,
-        150,
-      );
+      expect(all.firstWhere((x) => x.invoice.period == '1405-05').paid, 150);
     });
   });
 
@@ -392,22 +385,24 @@ void main() {
         absentDays: 2,
       );
 
-      final after = (await payroll.items(runId))
-          .firstWhere((i) => i.id == item.id);
+      final after = (await payroll.items(
+        runId,
+      )).firstWhere((i) => i.id == item.id);
       expect(after.netPay, after.baseSalary + 2000 - 500 - 1000);
     });
 
     test('کسرونه خالص معاش تر صفر ښکته نه کوي', () async {
       await seedEmployees();
       final runId = await payroll.createRun(period: '1405-05', byUserId: 1);
-      final item = (await payroll.items(runId)).firstWhere(
-        (i) => i.employeeName == 'نور محمد',
-      );
+      final item = (await payroll.items(
+        runId,
+      )).firstWhere((i) => i.employeeName == 'نور محمد');
 
       await payroll.updateItem(itemId: item.id, deductions: 999999);
 
-      final after = (await payroll.items(runId))
-          .firstWhere((i) => i.id == item.id);
+      final after = (await payroll.items(
+        runId,
+      )).firstWhere((i) => i.id == item.id);
       expect(after.netPay, 0);
     });
 
@@ -421,8 +416,9 @@ void main() {
           .write(const TeachersCompanion(monthlySalary: Value(25000)));
 
       // تېره میاشت باید هماغه زړه اندازه وښيي.
-      final item = (await payroll.items(runId))
-          .firstWhere((i) => i.employeeKind == 'teacher');
+      final item = (await payroll.items(
+        runId,
+      )).firstWhere((i) => i.employeeKind == 'teacher');
       expect(item.baseSalary, 20000);
     });
 
@@ -681,7 +677,10 @@ void main() {
     });
 
     test('خراب JSON کارن له سیسټمه نه بندوي', () {
-      final p = Permissions(role: 'teacher', explicit: Permissions.decode('{['));
+      final p = Permissions(
+        role: 'teacher',
+        explicit: Permissions.decode('{['),
+      );
       expect(p.can('attendance', Perm.view), isTrue);
     });
 

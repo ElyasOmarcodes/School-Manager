@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:school_manager/core/config/app_config.dart';
 import 'package:school_manager/core/l10n/strings.dart';
+import 'package:school_manager/core/l10n/tr.dart';
 import 'package:school_manager/core/utils/calendars.dart';
 import 'package:school_manager/data/db/database.dart';
 import 'package:school_manager/features/auth/auth_service.dart';
@@ -1326,6 +1327,8 @@ void main() {
   });
 
   testWidgets('06 — ډاشبورډ په انګلیسي (LTR)', (tester) async {
+    appLocale = AppLocale.en;
+    addTearDown(() => appLocale = AppLocale.ps);
     final db = await _shellDb();
     await shoot(
       tester,

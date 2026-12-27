@@ -253,9 +253,7 @@ void main() {
       );
       await addTeacher('بې‌معاشه');
 
-      final asc = await repo.list(
-        filter: const TeacherFilter(sort: 'salary'),
-      );
+      final asc = await repo.list(filter: const TeacherFilter(sort: 'salary'));
       expect(asc.items.map((r) => r.teacher.fullName), [
         'ټیټ',
         'لوړ',

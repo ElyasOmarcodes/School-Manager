@@ -142,7 +142,7 @@ String renderTemplate(String body, Map<String, String> vars) {
         return key == 'date' || key == 'count' ? Numerals.local(value) : value;
         // «د {school}» + «د دارالعلوم…» = «د د دارالعلوم…» — یو «د» بس دی.
       })
-      .replaceAllMapped(RegExp(r'(^|\s)د د '), (m) => tr('{0}د ', [m[1]]));
+      .replaceAllMapped(RegExp(r'(^|\s)د د '), (m) => '${m[1]}د ');
 }
 
 /// هغه کینډۍ چې هر ښوونځی ورته اړتیا لري.

@@ -5,11 +5,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pdf/pdf.dart';
+import 'package:school_manager/core/l10n/strings.dart';
 import 'package:school_manager/core/widgets/form_kit.dart';
 import 'package:school_manager/core/widgets/panel.dart';
 import 'package:school_manager/features/exams/exam_filters.dart';
 
 import 'support/demo.dart';
+import 'support/pages.dart';
 import 'support/printer.dart';
 
 /// **هره د چاپ تڼۍ، په رښتیا کېکاږل شوې.**
@@ -17,7 +19,10 @@ import 'support/printer.dart';
 /// چاپګر نشته، نو `PrintingPlatform` د هغه پر ځای PDF نیسي. ازموینه
 /// ګوري چې تڼۍ سند جوړوي، پاڼې يې سمې اندازې دي، او فونټ پکې دی.
 /// د سترګو کتنې لپاره: `--dart-define=PDF_OUT=/path` — بیا `pdftoppm`.
+///
+/// `--dart-define=PDF_LANG=en` (یا ar، fa) هماغه تڼۍ په بله ژبه کېکاږي.
 const _out = String.fromEnvironment('PDF_OUT');
+const _lang = String.fromEnvironment('PDF_LANG', defaultValue: 'ps');
 
 /// د هرې پاڼې اندازه، په ملي‌متر.
 List<(int, int)> _pages(Uint8List pdf) => [
@@ -32,10 +37,15 @@ List<(int, int)> _pages(Uint8List pdf) => [
 
 const _a4 = (210, 297);
 const _a4Wide = (297, 210);
+const _a3Wide = (420, 297);
 
 void main() {
   late FakePrinter printer;
-  setUpAll(prepareDemo);
+  final locale = AppLocale.values.firstWhere((l) => l.code == _lang);
+  setUpAll(() async {
+    await prepareDemo();
+    if (locale != AppLocale.ps) await translateDemo(locale);
+  });
   tearDownAll(disposeDemo);
   setUp(() => printer = FakePrinter.install());
 
@@ -63,23 +73,27 @@ void main() {
     if (_out.isNotEmpty) File('$_out/$name.pdf').writeAsBytesSync(pdf);
     final got = _pages(pdf);
     expect(got, isNotEmpty);
-    expect(got.toSet(), {size});
+    // د پاڼې اندازه د ستنو له پلنوالي ټاکل کېږي؛ په نورو ژبو کې سرلیکونه
+    // اوږده یا لنډ وي، نو هلته یوازې دا مهمه ده چې معیاري پاڼه وي.
+    locale == AppLocale.ps
+        ? expect(got.toSet(), {size})
+        : expect(got.toSet().difference({_a4, _a4Wide, _a3Wide}), isEmpty);
     if (pages != null) expect(got.length, pages);
     expect(t.takeException(), isNull);
   });
 
   Future<void> press(WidgetTester t, String label) =>
-      t.hit(find.text(label).first);
+      t.hit(find.text(ui(label)).first);
   Future<void> menu(WidgetTester t, String item) async {
     await t.hit(find.byType(RowMenu));
-    await t.hit(find.text(item));
+    await t.hit(find.text(ui(item)));
   }
 
   /// ازموینې › ازموینه › ټولګی › مضمون.
   Future<void> into(WidgetTester t, List<String> path) async {
     await t.rest(4);
     for (final x in path) {
-      await t.hit(find.text(x));
+      await t.hit(find.text(ui(x)));
     }
   }
 
@@ -109,16 +123,16 @@ void main() {
       n,
       '/exams/papers',
       (t) async {
-        await t.hit(find.text('چاپ').at(1)); // «د نحوې لومړۍ ازموینه»
+        await t.hit(find.text(ui('چاپ')).at(1)); // «د نحوې لومړۍ ازموینه»
         for (final x in taps) {
-          await t.hit(find.text(x));
+          await t.hit(find.text(ui(x)));
         }
         final go = find.descendant(
           of: find.byType(AppDialog),
           matching: find.byType(FilledButton),
         );
         for (var i = 0; i < 200; i++) {
-          if (find.text('چاپ يې کړه').evaluate().isNotEmpty &&
+          if (find.text(ui('چاپ يې کړه')).evaluate().isNotEmpty &&
               t.widget<FilledButton>(go).onPressed != null) {
             break;
           }
@@ -185,14 +199,14 @@ void main() {
   // څلورنیم‌میاشتنۍ + کلنۍ = ۱۰۰.
   Future<void> yearClass(WidgetTester t) async {
     await t.rest(6);
-    await t.hit(find.text('ټولې درجې'));
-    await t.hit(find.text(cls).last);
+    await t.hit(find.text(ui('ټولې درجې')));
+    await t.hit(find.text(ui(cls)).last);
   }
 
   doc('year', '/exams/results', (t) async {
     await yearClass(t);
     await export(t, list);
-  }, size: (420, 297));
+  }, size: _a3Wide);
   doc(
     'year-cards',
     '/exams/results',
@@ -205,7 +219,7 @@ void main() {
   );
   doc('leaders', '/exams/results', (t) async {
     await t.rest(6);
-    await t.hit(find.text('لومړي نمرې'));
+    await t.hit(find.text(ui('لومړي نمرې')));
     await export(t, list);
   }, size: _a4);
   doc(
@@ -217,7 +231,7 @@ void main() {
       await t.hit(
         find.descendant(
           of: find.byType(SegmentedChoice<String>),
-          matching: find.text('ازموینې'),
+          matching: find.text(ui('ازموینې')),
         ),
       );
       await t.rest(4);

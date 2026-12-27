@@ -202,11 +202,7 @@ void main() {
       expect(fieldWidth(boxUnset, 100), 20);
 
       // متن چې پلنوالی ونه لري — تر کیڼې څنډې پورې.
-      const textUnset = CardField(
-        kind: CardFieldKind.fullName,
-        x: 0.2,
-        y: 0.1,
-      );
+      const textUnset = CardField(kind: CardFieldKind.fullName, x: 0.2, y: 0.1);
       expect(fieldWidth(textUnset, 100), closeTo(76, 0.001));
 
       // متن چې پلنوالی ولري — هماغه، نو د QR پر سر نه راځي.
@@ -305,7 +301,8 @@ void main() {
   // ═══════════════════════════════════════════════════════
   group('کینډۍ ذخیره', () {
     // ── تلوالې کینډۍ: زړې لرې، نوې ځای پر ځای ───────────────
-    Future<List<CardTemplate>> live(String audience) => cards.templates(audience);
+    Future<List<CardTemplate>> live(String audience) =>
+        cards.templates(audience);
 
     test('تش ډیټابیس: د هرې ډلې درې تیارې، او لومړۍ یې فعاله', () async {
       await cards.ensureDefaultTemplates();
@@ -370,12 +367,18 @@ void main() {
     test('تلواله کینډۍ تل تازه کېږي — که بدله شوې وي', () async {
       await cards.ensureDefaultTemplates();
       final t = (await live('staff')).first;
-      await (db.update(db.cardTemplates)..where((x) => x.id.equals(t.id)))
-          .write(CardTemplatesCompanion(layoutJson: Value(const CardLayout().encode())));
+      await (db.update(
+        db.cardTemplates,
+      )..where((x) => x.id.equals(t.id))).write(
+        CardTemplatesCompanion(layoutJson: Value(const CardLayout().encode())),
+      );
       await cards.ensureDefaultTemplates();
       final again = (await live('staff')).first;
       expect(again.id, t.id, reason: 'همغه کرښه، نوې نه');
-      expect(again.layoutJson, builtInCardTemplates('staff').first.layout.encode());
+      expect(
+        again.layoutJson,
+        builtInCardTemplates('staff').first.layout.encode(),
+      );
     });
 
     test('زوړ نصب: پخوانۍ تیاره پاتې، نوې روښانه یو ځل پخپله فعاله', () async {
@@ -398,7 +401,9 @@ void main() {
       expect((await live('student')).map((t) => t.name), contains(old.name));
 
       // کارن بېرته پخوانۍ ټاکي — بل ځل پرانیستل يې نه بدلوي.
-      final back = (await live('student')).firstWhere((t) => t.name == old.name);
+      final back = (await live(
+        'student',
+      )).firstWhere((t) => t.name == old.name);
       await cards.activate(back.id, 'student');
       await cards.ensureDefaultTemplates();
       expect((await cards.active('student'))!.id, back.id);

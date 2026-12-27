@@ -358,10 +358,7 @@ void main() {
       reason: 'هېڅ نه دي بدل شوي',
     );
     await File(p.join(photos.path, '1405-0002.jpg')).writeAsBytes([4]);
-    expect(
-      await DatabaseBackup.syncPhotos(from: work.path, to: backupDir),
-      1,
-    );
+    expect(await DatabaseBackup.syncPhotos(from: work.path, to: backupDir), 1);
 
     // کمپیوټر خراب شو: انځورونه ورک دي ← له بیک‌اپه راځي.
     await db.close();

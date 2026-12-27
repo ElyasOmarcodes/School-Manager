@@ -6,7 +6,7 @@ import 'package:printing/printing.dart';
 
 import '../../core/utils/calendars.dart';
 import '../../core/utils/numerals.dart';
-import '../../core/utils/pashto_words.dart';
+import '../../core/utils/money_words.dart';
 import '../../core/utils/pdf_kit.dart';
 import '../../data/repositories/cash_repository.dart';
 import '../../core/l10n/tr.dart';
@@ -43,7 +43,7 @@ Future<Uint8List> buildVoucher({
     pw.Page(
       pageFormat: PdfPageFormat.a4,
       margin: const pw.EdgeInsets.all(14 * PdfPageFormat.mm),
-      textDirection: pw.TextDirection.rtl,
+      textDirection: pdfDirection,
       build: (_) => pw.Column(
         children: [
           pw.Expanded(child: _half(row, head, tr('د مشتري کاپي'))),
@@ -101,7 +101,7 @@ pw.Widget _half(LedgerRow r, Letterhead head, String copy) {
           children: [
             pw.Expanded(
               child: pw.Align(
-                alignment: pw.Alignment.centerRight,
+                alignment: pw.AlignmentDirectional.centerStart,
                 child: pdfLetterhead(head, size: 14),
               ),
             ),
@@ -154,7 +154,7 @@ pw.Widget _half(LedgerRow r, Letterhead head, String copy) {
               pw.SizedBox(width: 18),
               pw.Expanded(
                 child: pw.Text(
-                  tr('{0} افغانۍ', [pashtoWords(r.amount)]),
+                  tr('{0} افغانۍ', [moneyWords(r.amount)]),
                   style: const pw.TextStyle(fontSize: 10.5, color: pdfInk),
                 ),
               ),

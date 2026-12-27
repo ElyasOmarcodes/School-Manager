@@ -83,6 +83,18 @@ class $SchoolsTable extends Schools with TableInfo<$SchoolsTable, School> {
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _namesLocaleMeta = const VerificationMeta(
+    'namesLocale',
+  );
+  @override
+  late final GeneratedColumn<String> namesLocale = GeneratedColumn<String>(
+    'names_locale',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('ps'),
+  );
   static const VerificationMeta _kindMeta = const VerificationMeta('kind');
   @override
   late final GeneratedColumn<String> kind = GeneratedColumn<String>(
@@ -312,6 +324,7 @@ class $SchoolsTable extends Schools with TableInfo<$SchoolsTable, School> {
     phone,
     email,
     logoPath,
+    namesLocale,
     kind,
     dayStart,
     dayEnd,
@@ -383,6 +396,15 @@ class $SchoolsTable extends Schools with TableInfo<$SchoolsTable, School> {
       context.handle(
         _logoPathMeta,
         logoPath.isAcceptableOrUnknown(data['logo_path']!, _logoPathMeta),
+      );
+    }
+    if (data.containsKey('names_locale')) {
+      context.handle(
+        _namesLocaleMeta,
+        namesLocale.isAcceptableOrUnknown(
+          data['names_locale']!,
+          _namesLocaleMeta,
+        ),
       );
     }
     if (data.containsKey('kind')) {
@@ -581,6 +603,10 @@ class $SchoolsTable extends Schools with TableInfo<$SchoolsTable, School> {
         DriftSqlType.string,
         data['${effectivePrefix}logo_path'],
       ),
+      namesLocale: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}names_locale'],
+      )!,
       kind: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}kind'],
@@ -675,6 +701,10 @@ class School extends DataClass implements Insertable<School> {
   final String? email;
   final String? logoPath;
 
+  /// تلواله نومونه (د فیس ډولونه، مضامین…) په کومه ژبه ثبت دي —
+  /// `SeedNames` يې د ژبې له بدلون سره یوځای بدلوي.
+  final String namesLocale;
+
   /// `school` | `madrasa` | `both` — د حفظ ماډل پرې فعالېږي.
   final String kind;
 
@@ -747,6 +777,7 @@ class School extends DataClass implements Insertable<School> {
     this.phone,
     this.email,
     this.logoPath,
+    required this.namesLocale,
     required this.kind,
     required this.dayStart,
     required this.dayEnd,
@@ -787,6 +818,7 @@ class School extends DataClass implements Insertable<School> {
     if (!nullToAbsent || logoPath != null) {
       map['logo_path'] = Variable<String>(logoPath);
     }
+    map['names_locale'] = Variable<String>(namesLocale);
     map['kind'] = Variable<String>(kind);
     map['day_start'] = Variable<String>(dayStart);
     map['day_end'] = Variable<String>(dayEnd);
@@ -834,6 +866,7 @@ class School extends DataClass implements Insertable<School> {
       logoPath: logoPath == null && nullToAbsent
           ? const Value.absent()
           : Value(logoPath),
+      namesLocale: Value(namesLocale),
       kind: Value(kind),
       dayStart: Value(dayStart),
       dayEnd: Value(dayEnd),
@@ -875,6 +908,7 @@ class School extends DataClass implements Insertable<School> {
       phone: serializer.fromJson<String?>(json['phone']),
       email: serializer.fromJson<String?>(json['email']),
       logoPath: serializer.fromJson<String?>(json['logoPath']),
+      namesLocale: serializer.fromJson<String>(json['namesLocale']),
       kind: serializer.fromJson<String>(json['kind']),
       dayStart: serializer.fromJson<String>(json['dayStart']),
       dayEnd: serializer.fromJson<String>(json['dayEnd']),
@@ -907,6 +941,7 @@ class School extends DataClass implements Insertable<School> {
       'phone': serializer.toJson<String?>(phone),
       'email': serializer.toJson<String?>(email),
       'logoPath': serializer.toJson<String?>(logoPath),
+      'namesLocale': serializer.toJson<String>(namesLocale),
       'kind': serializer.toJson<String>(kind),
       'dayStart': serializer.toJson<String>(dayStart),
       'dayEnd': serializer.toJson<String>(dayEnd),
@@ -937,6 +972,7 @@ class School extends DataClass implements Insertable<School> {
     Value<String?> phone = const Value.absent(),
     Value<String?> email = const Value.absent(),
     Value<String?> logoPath = const Value.absent(),
+    String? namesLocale,
     String? kind,
     String? dayStart,
     String? dayEnd,
@@ -964,6 +1000,7 @@ class School extends DataClass implements Insertable<School> {
     phone: phone.present ? phone.value : this.phone,
     email: email.present ? email.value : this.email,
     logoPath: logoPath.present ? logoPath.value : this.logoPath,
+    namesLocale: namesLocale ?? this.namesLocale,
     kind: kind ?? this.kind,
     dayStart: dayStart ?? this.dayStart,
     dayEnd: dayEnd ?? this.dayEnd,
@@ -999,6 +1036,9 @@ class School extends DataClass implements Insertable<School> {
       phone: data.phone.present ? data.phone.value : this.phone,
       email: data.email.present ? data.email.value : this.email,
       logoPath: data.logoPath.present ? data.logoPath.value : this.logoPath,
+      namesLocale: data.namesLocale.present
+          ? data.namesLocale.value
+          : this.namesLocale,
       kind: data.kind.present ? data.kind.value : this.kind,
       dayStart: data.dayStart.present ? data.dayStart.value : this.dayStart,
       dayEnd: data.dayEnd.present ? data.dayEnd.value : this.dayEnd,
@@ -1061,6 +1101,7 @@ class School extends DataClass implements Insertable<School> {
           ..write('phone: $phone, ')
           ..write('email: $email, ')
           ..write('logoPath: $logoPath, ')
+          ..write('namesLocale: $namesLocale, ')
           ..write('kind: $kind, ')
           ..write('dayStart: $dayStart, ')
           ..write('dayEnd: $dayEnd, ')
@@ -1093,6 +1134,7 @@ class School extends DataClass implements Insertable<School> {
     phone,
     email,
     logoPath,
+    namesLocale,
     kind,
     dayStart,
     dayEnd,
@@ -1124,6 +1166,7 @@ class School extends DataClass implements Insertable<School> {
           other.phone == this.phone &&
           other.email == this.email &&
           other.logoPath == this.logoPath &&
+          other.namesLocale == this.namesLocale &&
           other.kind == this.kind &&
           other.dayStart == this.dayStart &&
           other.dayEnd == this.dayEnd &&
@@ -1153,6 +1196,7 @@ class SchoolsCompanion extends UpdateCompanion<School> {
   final Value<String?> phone;
   final Value<String?> email;
   final Value<String?> logoPath;
+  final Value<String> namesLocale;
   final Value<String> kind;
   final Value<String> dayStart;
   final Value<String> dayEnd;
@@ -1180,6 +1224,7 @@ class SchoolsCompanion extends UpdateCompanion<School> {
     this.phone = const Value.absent(),
     this.email = const Value.absent(),
     this.logoPath = const Value.absent(),
+    this.namesLocale = const Value.absent(),
     this.kind = const Value.absent(),
     this.dayStart = const Value.absent(),
     this.dayEnd = const Value.absent(),
@@ -1208,6 +1253,7 @@ class SchoolsCompanion extends UpdateCompanion<School> {
     this.phone = const Value.absent(),
     this.email = const Value.absent(),
     this.logoPath = const Value.absent(),
+    this.namesLocale = const Value.absent(),
     this.kind = const Value.absent(),
     this.dayStart = const Value.absent(),
     this.dayEnd = const Value.absent(),
@@ -1236,6 +1282,7 @@ class SchoolsCompanion extends UpdateCompanion<School> {
     Expression<String>? phone,
     Expression<String>? email,
     Expression<String>? logoPath,
+    Expression<String>? namesLocale,
     Expression<String>? kind,
     Expression<String>? dayStart,
     Expression<String>? dayEnd,
@@ -1264,6 +1311,7 @@ class SchoolsCompanion extends UpdateCompanion<School> {
       if (phone != null) 'phone': phone,
       if (email != null) 'email': email,
       if (logoPath != null) 'logo_path': logoPath,
+      if (namesLocale != null) 'names_locale': namesLocale,
       if (kind != null) 'kind': kind,
       if (dayStart != null) 'day_start': dayStart,
       if (dayEnd != null) 'day_end': dayEnd,
@@ -1295,6 +1343,7 @@ class SchoolsCompanion extends UpdateCompanion<School> {
     Value<String?>? phone,
     Value<String?>? email,
     Value<String?>? logoPath,
+    Value<String>? namesLocale,
     Value<String>? kind,
     Value<String>? dayStart,
     Value<String>? dayEnd,
@@ -1323,6 +1372,7 @@ class SchoolsCompanion extends UpdateCompanion<School> {
       phone: phone ?? this.phone,
       email: email ?? this.email,
       logoPath: logoPath ?? this.logoPath,
+      namesLocale: namesLocale ?? this.namesLocale,
       kind: kind ?? this.kind,
       dayStart: dayStart ?? this.dayStart,
       dayEnd: dayEnd ?? this.dayEnd,
@@ -1368,6 +1418,9 @@ class SchoolsCompanion extends UpdateCompanion<School> {
     }
     if (logoPath.present) {
       map['logo_path'] = Variable<String>(logoPath.value);
+    }
+    if (namesLocale.present) {
+      map['names_locale'] = Variable<String>(namesLocale.value);
     }
     if (kind.present) {
       map['kind'] = Variable<String>(kind.value);
@@ -1439,6 +1492,7 @@ class SchoolsCompanion extends UpdateCompanion<School> {
           ..write('phone: $phone, ')
           ..write('email: $email, ')
           ..write('logoPath: $logoPath, ')
+          ..write('namesLocale: $namesLocale, ')
           ..write('kind: $kind, ')
           ..write('dayStart: $dayStart, ')
           ..write('dayEnd: $dayEnd, ')
@@ -32876,6 +32930,7 @@ typedef $$SchoolsTableCreateCompanionBuilder =
       Value<String?> phone,
       Value<String?> email,
       Value<String?> logoPath,
+      Value<String> namesLocale,
       Value<String> kind,
       Value<String> dayStart,
       Value<String> dayEnd,
@@ -32905,6 +32960,7 @@ typedef $$SchoolsTableUpdateCompanionBuilder =
       Value<String?> phone,
       Value<String?> email,
       Value<String?> logoPath,
+      Value<String> namesLocale,
       Value<String> kind,
       Value<String> dayStart,
       Value<String> dayEnd,
@@ -32967,6 +33023,11 @@ class $$SchoolsTableFilterComposer
 
   ColumnFilters<String> get logoPath => $composableBuilder(
     column: $table.logoPath,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get namesLocale => $composableBuilder(
+    column: $table.namesLocale,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -33110,6 +33171,11 @@ class $$SchoolsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get namesLocale => $composableBuilder(
+    column: $table.namesLocale,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get kind => $composableBuilder(
     column: $table.kind,
     builder: (column) => ColumnOrderings(column),
@@ -33236,6 +33302,11 @@ class $$SchoolsTableAnnotationComposer
   GeneratedColumn<String> get logoPath =>
       $composableBuilder(column: $table.logoPath, builder: (column) => column);
 
+  GeneratedColumn<String> get namesLocale => $composableBuilder(
+    column: $table.namesLocale,
+    builder: (column) => column,
+  );
+
   GeneratedColumn<String> get kind =>
       $composableBuilder(column: $table.kind, builder: (column) => column);
 
@@ -33359,6 +33430,7 @@ class $$SchoolsTableTableManager
                 Value<String?> phone = const Value.absent(),
                 Value<String?> email = const Value.absent(),
                 Value<String?> logoPath = const Value.absent(),
+                Value<String> namesLocale = const Value.absent(),
                 Value<String> kind = const Value.absent(),
                 Value<String> dayStart = const Value.absent(),
                 Value<String> dayEnd = const Value.absent(),
@@ -33386,6 +33458,7 @@ class $$SchoolsTableTableManager
                 phone: phone,
                 email: email,
                 logoPath: logoPath,
+                namesLocale: namesLocale,
                 kind: kind,
                 dayStart: dayStart,
                 dayEnd: dayEnd,
@@ -33415,6 +33488,7 @@ class $$SchoolsTableTableManager
                 Value<String?> phone = const Value.absent(),
                 Value<String?> email = const Value.absent(),
                 Value<String?> logoPath = const Value.absent(),
+                Value<String> namesLocale = const Value.absent(),
                 Value<String> kind = const Value.absent(),
                 Value<String> dayStart = const Value.absent(),
                 Value<String> dayEnd = const Value.absent(),
@@ -33442,6 +33516,7 @@ class $$SchoolsTableTableManager
                 phone: phone,
                 email: email,
                 logoPath: logoPath,
+                namesLocale: namesLocale,
                 kind: kind,
                 dayStart: dayStart,
                 dayEnd: dayEnd,

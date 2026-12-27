@@ -444,7 +444,7 @@ class _ExamFormDialogState extends State<ExamFormDialog> {
     final subs = _all[g.id]!;
     final set = _picked[g.id]!;
     return Padding(
-      padding: const EdgeInsets.only(bottom: 10, left: 6),
+      padding: const EdgeInsetsDirectional.only(bottom: 10, end: 6),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

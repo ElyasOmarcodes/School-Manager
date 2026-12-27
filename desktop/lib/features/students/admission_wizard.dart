@@ -349,6 +349,7 @@ class _AdmissionWizardState extends State<AdmissionWizard> {
             icon: Icons.map_rounded,
             value: _province,
             options: provinceNames,
+            labelOf: placeName,
             // د ولایت بدلون ولسوالۍ پاکوي — که نه، د کندهار
             // ولسوالۍ به د هرات سره پاتې وه.
             onChanged: (v) => setState(() {
@@ -363,6 +364,7 @@ class _AdmissionWizardState extends State<AdmissionWizard> {
             hint: _province == null ? tr('لومړی ولایت وټاکئ') : null,
             value: _district,
             options: districtsOf(_province),
+            labelOf: placeName,
             onChanged: (v) => setState(() => _district = v),
           ),
         ),
@@ -524,7 +526,7 @@ class _AdmissionWizardState extends State<AdmissionWizard> {
             },
           ),
           right: _Choice(
-            label: tr('اړیکه'),
+            label: tr('خپلوي'),
             value: _relation,
             options: {
               'father': tr('پلار'),
@@ -664,7 +666,7 @@ class _AdmissionWizardState extends State<AdmissionWizard> {
           title: tr('سرپرست'),
           rows: {
             tr('نوم'): _guardianName.text.trim(),
-            tr('اړیکه'): switch (_relation) {
+            tr('خپلوي'): switch (_relation) {
               'father' => tr('پلار'),
               'mother' => tr('مور'),
               'brother' => tr('ورور'),
@@ -685,8 +687,8 @@ class _AdmissionWizardState extends State<AdmissionWizard> {
         _ReviewGroup(
           title: tr('سکونت'),
           rows: {
-            s.province: _province ?? '—',
-            s.district: _district ?? '—',
+            s.province: _province == null ? '—' : placeName(_province),
+            s.district: _district == null ? '—' : placeName(_district),
             s.village: _village.text.trim().isEmpty
                 ? '—'
                 : _village.text.trim(),

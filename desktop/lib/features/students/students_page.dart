@@ -217,7 +217,10 @@ class _StudentsPageState extends State<StudentsPage>
                 allLabel: tr('ټول ولایتونه'),
                 icon: Icons.map_rounded,
                 value: _filter.province,
-                options: [for (final x in provinceNames) (value: x, label: x)],
+                options: [
+                  for (final x in provinceNames)
+                    (value: x, label: placeName(x)),
+                ],
                 onChanged: (v) => _setFilter(
                   v == null
                       ? _filter.copyWith(clearProvince: true)
@@ -235,7 +238,7 @@ class _StudentsPageState extends State<StudentsPage>
                 value: _filter.district,
                 options: [
                   for (final x in districtsOf(_filter.province))
-                    (value: x, label: x),
+                    (value: x, label: placeName(x)),
                 ],
                 onChanged: (v) => _setFilter(
                   v == null

@@ -170,7 +170,7 @@ class _QuestionPapersPageState extends State<QuestionPapersPage>
               onRowTap: canEdit ? (r) => setState(() => _editing = r) : null,
               columns: [
                 TableColumn(
-                  title: tr('پاڼه'),
+                  title: trAs('ازموینه', 'پاڼه'),
                   flex: 4,
                   cell: (_, r) => TwoLine(l.num(r.paper.title), r.examName),
                 ),
@@ -218,7 +218,7 @@ class _QuestionPapersPageState extends State<QuestionPapersPage>
                   width: 90,
                   cell: (_, r) => StatusChip(
                     label: r.paper.status == 'ready'
-                        ? tr('تیاره')
+                        ? trAs('پاڼه', 'تیاره')
                         : tr('مسوده'),
                     color: r.paper.status == 'ready'
                         ? AppColors.success

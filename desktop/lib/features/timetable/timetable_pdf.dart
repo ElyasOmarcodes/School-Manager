@@ -143,7 +143,7 @@ Future<Uint8List> _document({
     pw.MultiPage(
       pageFormat: format,
       margin: const pw.EdgeInsets.all(12 * PdfPageFormat.mm),
-      textDirection: pw.TextDirection.rtl,
+      textDirection: pdfDirection,
       header: (c) => c.pageNumber == 1
           ? pdfHeader(schoolName: schoolName, title: title, subtitle: subtitle)
           : pw.SizedBox(height: 6),

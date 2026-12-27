@@ -2,13 +2,14 @@ import 'dart:math' as math;
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:flutter/services.dart' show rootBundle;
+import 'package:flutter/services.dart' show TextDirection, rootBundle;
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 
 import '../../data/db/database.dart' show AppDatabase;
 import 'numerals.dart';
-import '../../core/l10n/tr.dart';
+import '../l10n/script.dart';
+import '../l10n/tr.dart';
 
 /// ═══════════════════════════════════════════════════════════
 ///  **د PDF ګډه بنسټ — چې هر صادرات یو شان او بشپړ وي.**
@@ -120,7 +121,7 @@ List<double> _widest(
   ];
 }
 
-/// **له ښي لوري جدول.**
+/// **له ښي لوري جدول** (په انګلیسي کې پخپله کیڼ لور ته پاتې کېږي).
 ///
 /// د `pdf` کتابتون جدول تل لومړۍ ستنه **کیڼ** لوري ته ږدي، حتی که
 /// پاڼه RTL وي — نو د پښتو هر لیست به سرچپه چاپېده: «نوم» کیڼ لور ته
@@ -132,9 +133,12 @@ pw.Table pdfRtlTable({
   pw.TableBorder? border,
 }) {
   final n = widths.length;
+  final rtl = pdfIsRtl;
   return pw.Table(
     border: border,
-    columnWidths: {for (final e in widths.entries) n - 1 - e.key: e.value},
+    columnWidths: {
+      for (final e in widths.entries) rtl ? n - 1 - e.key : e.key: e.value,
+    },
     defaultVerticalAlignment: pw.TableCellVerticalAlignment.middle,
     children: [
       for (final r in rows)
@@ -142,7 +146,7 @@ pw.Table pdfRtlTable({
           repeat: r.repeat,
           decoration: r.decoration,
           verticalAlignment: r.verticalAlignment,
-          children: r.children.reversed.toList(),
+          children: rtl ? r.children.reversed.toList() : r.children,
         ),
     ],
   );
@@ -163,7 +167,9 @@ Map<int, pw.TableColumnWidth> autoWidths({
   final n = columns.length;
   final widest = _widest(columns, rows, sample: sample);
   for (var c = 0; c < n; c++) {
-    widest[c] *= weights?[c] ?? 1;
+    // د خانې دوه څنډې (۸ پواینټه) شاوخوا دوه توري نیسي — که ونه شمېرل
+    // شي، نرۍ ستنې يې بایلي او «25,100» په دوو کرښو کې ماتېږي.
+    widest[c] = widest[c] * (weights?[c] ?? 1) + 2;
   }
 
   final total = widest.fold<double>(0, (a, b) => a + b);
@@ -197,7 +203,7 @@ pw.Widget pdfTable({
       padding: const pw.EdgeInsets.symmetric(horizontal: 4, vertical: 4.5),
       child: pw.Text(
         text,
-        textAlign: numeric ? pw.TextAlign.center : pw.TextAlign.right,
+        textAlign: numeric ? pw.TextAlign.center : pw.TextAlign.start,
         // **`softWrap` هغه څه دي چې پرېدنه بندوي.**
         softWrap: true,
         style: pw.TextStyle(
@@ -336,7 +342,7 @@ Future<Uint8List> buildPdfDocument({
     pw.MultiPage(
       pageFormat: format,
       margin: const pw.EdgeInsets.all(14 * PdfPageFormat.mm),
-      textDirection: pw.TextDirection.rtl,
+      textDirection: pdfDirection,
       header: (c) => c.pageNumber == 1
           ? pdfHeader(schoolName: schoolName, title: title, subtitle: subtitle)
           : pw.SizedBox(height: 6),
@@ -383,6 +389,21 @@ class Letterhead {
   }
 }
 
+/// **د پاڼې لوری د ژبې له مخې** — انګلیسي کیڼ لور ته، نورې ښي لور ته.
+bool get pdfIsRtl => appLocale.direction == TextDirection.rtl;
+
+pw.TextDirection get pdfDirection =>
+    pdfIsRtl ? pw.TextDirection.rtl : pw.TextDirection.ltr;
+
+/// د لیکل شوي متن لوری، د تورو له مخې — د استاد انګلیسي پوښتنه په پښتو
+/// پاڼه کې هم له کیڼ لوري پیلېږي. بې تورو متن د پاڼې لوری اخلي.
+pw.TextDirection pdfTextDirection(Iterable<String> texts) =>
+    switch (readsRtl(texts)) {
+      null => pdfDirection,
+      true => pw.TextDirection.rtl,
+      false => pw.TextDirection.ltr,
+    };
+
 String pdfNum(Object v) => Numerals.local('$v');
 String pdfDays(int n) => appLocale.days(n);
 
@@ -396,7 +417,7 @@ pw.Widget pdfLetterhead(
   children: [
     if (h.logo != null)
       pw.Padding(
-        padding: const pw.EdgeInsets.only(left: 12),
+        padding: const pw.EdgeInsetsDirectional.only(end: 12),
         child: pw.SizedBox(
           width: size * 2.6,
           height: size * 2.6,

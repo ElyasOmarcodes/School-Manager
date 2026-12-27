@@ -69,6 +69,8 @@ dev_dependencies:
     sdk: flutter
   # د PDF د پښتو شکل‌ورکولو ازموینه (test/pdf_pashto_test.dart) يې مستقیم کاروي.
   flutter_lints: ^4.0.0
+  # د ژباړو ازموینه (test/l10n_test.dart) د کوډ هر `tr(…)` پرې مومي.
+  analyzer: any
   drift_dev: ^2.20.0
   build_runner: ^2.4.12
 

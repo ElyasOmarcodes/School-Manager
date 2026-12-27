@@ -190,7 +190,8 @@ void main() {
       await mark(bad, [20, null, 10]);
 
       final plan = {
-        for (final r in await YearRepository(db).promotionPlan()) r.studentId: r,
+        for (final r in await YearRepository(db).promotionPlan())
+          r.studentId: r,
       };
       expect(plan[good]!.suggested, YearOutcome.promoted);
       expect(plan[good]!.percent, closeTo(80, 0.01));
@@ -259,10 +260,7 @@ void main() {
       // مهالویش لېږدېدلی — نه کاپي؛ نو ټکر نشته.
       expect(await TimetableRepository(db).conflicts(), isEmpty);
       final entry = await db.select(db.timetableEntries).getSingle();
-      expect(
-        (await secs()).map((s) => s.sectionId),
-        contains(entry.sectionId),
-      );
+      expect((await secs()).map((s) => s.sectionId), contains(entry.sectionId));
 
       final hist = await years.history(up);
       expect(hist.first.year, '1406');
@@ -484,7 +482,11 @@ void main() {
         academicYearId: (await academic.currentYear())!.id,
       );
       final inv = (await fees.list()).items.single.invoice;
-      await fees.pay(invoiceId: inv.id, amount: 300, now: today.add(const Duration(hours: 17)));
+      await fees.pay(
+        invoiceId: inv.id,
+        amount: 300,
+        now: today.add(const Duration(hours: 17)),
+      );
 
       // یو معاش.
       await teacher('استاد');
@@ -504,7 +506,11 @@ void main() {
       expect(rows, hasLength(4));
       expect(rows.where((r) => r.editable), hasLength(2));
       expect(
-        (await cash.ledger(from: today, to: today, query: 'احمد')).single.source,
+        (await cash.ledger(
+          from: today,
+          to: today,
+          query: 'احمد',
+        )).single.source,
         'fee',
       );
       expect((await cash.byId(id))!.voucherNo, 'V-000001');
@@ -576,7 +582,10 @@ void main() {
       expect(late.first.daysLate(later), 6);
       expect(late.map((l) => l.borrower), containsAll(['احمد', 'استاد']));
       expect(
-        (await lib.loans(borrowerKind: 'student', borrowerId: a)).single.borrowerDetail,
+        (await lib.loans(
+          borrowerKind: 'student',
+          borrowerId: a,
+        )).single.borrowerDetail,
         'لسم — الف',
       );
 
@@ -611,7 +620,10 @@ void main() {
 
       expect(await h.assign(studentId: a, roomId: r1, by: by), isNull);
       expect(await h.assign(studentId: b, roomId: r1, by: by), contains('ډکه'));
-      expect(await h.assign(studentId: b, roomId: r2, bedNo: 2, by: by), isNull);
+      expect(
+        await h.assign(studentId: b, roomId: r2, bedNo: 2, by: by),
+        isNull,
+      );
       expect((await stu(b)).residency, 'boarding', reason: 'همغږي');
       expect(
         await h.assign(studentId: a, roomId: r2, bedNo: 2, by: by),
@@ -669,7 +681,10 @@ void main() {
       expect(one.serialNo, 'C-1405-0001');
       expect(two.serialNo, 'C-1405-0002');
       await c.voidCertificate(two.id, by: by);
-      expect((await c.list(kind: CertificateKind.transfer)).single.isVoid, isTrue);
+      expect(
+        (await c.list(kind: CertificateKind.transfer)).single.isVoid,
+        isTrue,
+      );
       expect((await c.list(query: '۰۰۰۱')).single.cert.id, one.id);
     });
   });
@@ -720,26 +735,54 @@ void main() {
       final other = await teacher('بل', spec: 'تاریخ');
       final s = await secs();
       // یکشنبه (weekday ۷): غیرحاضر دوه درسونه لري.
-      await tt.setEntry(sectionId: s[0].sectionId, dayOfWeek: 7, slotId: slots[0].id, subjectId: math, teacherId: gone);
-      await tt.setEntry(sectionId: s[0].sectionId, dayOfWeek: 7, slotId: slots[1].id, subjectId: math, teacherId: gone);
-      await tt.setEntry(sectionId: s[1].sectionId, dayOfWeek: 7, slotId: slots[0].id, subjectId: phy, teacherId: busy);
+      await tt.setEntry(
+        sectionId: s[0].sectionId,
+        dayOfWeek: 7,
+        slotId: slots[0].id,
+        subjectId: math,
+        teacherId: gone,
+      );
+      await tt.setEntry(
+        sectionId: s[0].sectionId,
+        dayOfWeek: 7,
+        slotId: slots[1].id,
+        subjectId: math,
+        teacherId: gone,
+      );
+      await tt.setEntry(
+        sectionId: s[1].sectionId,
+        dayOfWeek: 7,
+        slotId: slots[0].id,
+        subjectId: phy,
+        teacherId: busy,
+      );
       // د دوشنبې درس نه شمېرل کېږي.
-      await tt.setEntry(sectionId: s[1].sectionId, dayOfWeek: 1, slotId: slots[0].id, subjectId: math, teacherId: gone);
+      await tt.setEntry(
+        sectionId: s[1].sectionId,
+        dayOfWeek: 1,
+        slotId: slots[0].id,
+        subjectId: math,
+        teacherId: gone,
+      );
 
       final subs = SubstitutionRepository(db);
       expect(await subs.dayPlan(today), isEmpty, reason: 'هېڅوک غیرحاضر نه دی');
 
-      await db.into(db.staffAttendances).insert(
-        StaffAttendancesCompanion.insert(
-          personKind: 'teacher',
-          personId: gone,
-          date: today,
-          status: 'absent',
-        ),
-      );
+      await db
+          .into(db.staffAttendances)
+          .insert(
+            StaffAttendancesCompanion.insert(
+              personKind: 'teacher',
+              personId: gone,
+              date: today,
+              status: 'absent',
+            ),
+          );
       var plan = (await subs.dayPlan(today)).single;
       expect(plan.lessons, hasLength(2));
-      final first = plan.lessons.first.candidates.map((c) => c.teacherId).toList();
+      final first = plan.lessons.first.candidates
+          .map((c) => c.teacherId)
+          .toList();
       expect(first, isNot(contains(busy)), reason: 'په همدې ساعت بوخت دی');
       expect(first, isNot(contains(gone)));
       expect(first.first, same);
@@ -794,7 +837,11 @@ void main() {
     test('پېښې د مودې له مخې', () async {
       final e = EventRepository(db);
       final id = await e.save(title: 'د والدینو غونډه', date: today, by: by);
-      await e.save(title: 'تېره', date: today.subtract(const Duration(days: 3)), by: by);
+      await e.save(
+        title: 'تېره',
+        date: today.subtract(const Duration(days: 3)),
+        by: by,
+      );
       expect((await e.upcoming(today)).single.title, 'د والدینو غونډه');
       await e.save(id: id, title: 'بدله شوه', date: today, by: by);
       expect((await e.between(today, today)).single.title, 'بدله شوه');
@@ -820,19 +867,27 @@ void main() {
       final a = await admit('احمد');
       final b = await admit('بلال');
       final h = HealthRepository(db);
-      expect((await h.check()).issues.where((i) => i.severity == 'error'), isEmpty);
+      expect(
+        (await h.check()).issues.where((i) => i.severity == 'error'),
+        isEmpty,
+      );
 
       final s = (await secs())[1];
       final year = (await academic.currentYear())!.id;
-      await db.into(db.enrollments).insert(
-        EnrollmentsCompanion.insert(
-          studentId: a,
-          sectionId: s.sectionId,
-          academicYearId: year,
-        ),
-      );
+      await db
+          .into(db.enrollments)
+          .insert(
+            EnrollmentsCompanion.insert(
+              studentId: a,
+              sectionId: s.sectionId,
+              academicYearId: year,
+            ),
+          );
       await (db.update(db.students)..where((x) => x.id.equals(b))).write(
-        const StudentsCompanion(status: Value('graduated'), qrSecret: Value(null)),
+        const StudentsCompanion(
+          status: Value('graduated'),
+          qrSecret: Value(null),
+        ),
       );
       final fees = FeeRepository(db);
       await fees.seedDefaultTypes();
@@ -846,7 +901,10 @@ void main() {
 
       var r = await h.check();
       final keys = r.issues.map((i) => i.key).toSet();
-      expect(keys, containsAll(['multi_enrol', 'ghost_enrol', 'invoice_status', 'no_qr']));
+      expect(
+        keys,
+        containsAll(['multi_enrol', 'ghost_enrol', 'invoice_status', 'no_qr']),
+      );
       expect(r.healthy, isFalse);
       expect(r.rows, greaterThan(10));
       for (final i in r.issues.where((i) => i.fixable)) {
@@ -854,10 +912,15 @@ void main() {
       }
       r = await h.check();
       expect(r.issues.where((i) => i.fixable), isEmpty);
-      expect((await students.profile(a))!.sectionId, s.sectionId, reason: 'وروستی پاتې شو');
+      expect(
+        (await students.profile(a))!.sectionId,
+        s.sectionId,
+        reason: 'وروستی پاتې شو',
+      );
       expect((await fees.list()).items.first.invoice.status, 'unpaid');
-      final audit = await (db.select(db.auditLogs)
-            ..where((x) => x.action.equals('repair'))).get();
+      final audit = await (db.select(
+        db.auditLogs,
+      )..where((x) => x.action.equals('repair'))).get();
       expect(audit.length, greaterThanOrEqualTo(4));
     });
   });
@@ -872,7 +935,10 @@ void main() {
       expect(d.tasks, isEmpty, reason: 'تش ښوونځي ته کار نه ښیو');
       expect(d.week, hasLength(6));
       // پنجشنبه او جمعه نه راځي.
-      expect(d.week.every((b) => b.date.weekday != 4 && b.date.weekday != 5), isTrue);
+      expect(
+        d.week.every((b) => b.date.weekday != 4 && b.date.weekday != 5),
+        isTrue,
+      );
     });
 
     test('کارونه، فیس او اونۍ له ریښتینې ډیټا', () async {
@@ -883,8 +949,9 @@ void main() {
       expect(d.tasks.first.key, 'attendance');
       expect(d.tasks.map((t) => t.key), contains('backup'));
 
-      Future<void> att(int s, DateTime day, String st) =>
-          db.into(db.attendances).insert(
+      Future<void> att(int s, DateTime day, String st) => db
+          .into(db.attendances)
+          .insert(
             AttendancesCompanion.insert(studentId: s, date: day, status: st),
           );
       for (final off in [0, 1, 7]) {
@@ -903,7 +970,13 @@ void main() {
       final inv = (await fees.list()).items.first.invoice;
       await fees.pay(invoiceId: inv.id, amount: 500, now: today);
       await LogRepository(db).add(
-        studentId: a, kind: LogKind.violation, level: 2, detail: 'x', date: today, by: by);
+        studentId: a,
+        kind: LogKind.violation,
+        level: 2,
+        detail: 'x',
+        date: today,
+        by: by,
+      );
 
       d = await repo.load(now: today, lastBackup: today);
       final keys = d.tasks.map((t) => t.key).toList();
@@ -919,16 +992,28 @@ void main() {
       expect(d.balance, 500);
 
       // بنده برخه کار نه ښیي.
-      d = await repo.load(now: today, lastBackup: today, disabled: {'behaviour'});
+      d = await repo.load(
+        now: today,
+        lastBackup: today,
+        disabled: {'behaviour'},
+      );
       expect(d.tasks.map((t) => t.key), isNot(contains('behaviour')));
     });
 
     test('د رخصتۍ په ورځ «حاضري واخلئ» نه وايي', () async {
       await admit('احمد');
-      await db.into(db.holidays).insert(
-        HolidaysCompanion.insert(name: 'اختر', fromDate: today, toDate: today),
-      );
-      final d = await DashboardRepository(db).load(now: today, lastBackup: today);
+      await db
+          .into(db.holidays)
+          .insert(
+            HolidaysCompanion.insert(
+              name: 'اختر',
+              fromDate: today,
+              toDate: today,
+            ),
+          );
+      final d = await DashboardRepository(
+        db,
+      ).load(now: today, lastBackup: today);
       expect(d.holiday, 'اختر');
       expect(d.tasks, isEmpty);
       expect(d.upcoming.single.kind, 'holiday');
@@ -941,7 +1026,9 @@ void main() {
       final dir = Directory.systemTemp.createTempSync('mig');
       final file = '${dir.path}/old.db';
       final fresh = AppDatabase.atPath(file);
-      await fresh.into(fresh.schools).insert(SchoolsCompanion.insert(name: 'زوړ'));
+      await fresh
+          .into(fresh.schools)
+          .insert(SchoolsCompanion.insert(name: 'زوړ'));
       await AcademicRepository(fresh).seedDefaults(
         yearLabel: '1405',
         startsOn: DateTime(2026, 3, 21),
@@ -972,15 +1059,27 @@ void main() {
       final r = raw.sqlite3.open(file);
       r.execute('PRAGMA foreign_keys = OFF');
       for (final t in [
-        'substitutions', 'inventory_moves', 'inventory_items', 'calendar_events',
-        'question_papers', 'certificates', 'hostel_stays', 'hostel_rooms',
-        'library_loans', 'library_books', 'cash_entries', 'cash_categories',
-        'student_logs', 'hifz_records', 'hifz_profiles',
+        'substitutions',
+        'inventory_moves',
+        'inventory_items',
+        'calendar_events',
+        'question_papers',
+        'certificates',
+        'hostel_stays',
+        'hostel_rooms',
+        'library_loans',
+        'library_books',
+        'cash_entries',
+        'cash_categories',
+        'student_logs',
+        'hifz_records',
+        'hifz_profiles',
       ]) {
         r.execute('DROP TABLE $t');
       }
       r.execute('ALTER TABLE schools DROP COLUMN disabled_modules');
       r.execute('ALTER TABLE schools DROP COLUMN exam_scheme_json');
+      r.execute('ALTER TABLE schools DROP COLUMN names_locale');
       r.execute('ALTER TABLE academic_years DROP COLUMN closed_at');
       r.execute('ALTER TABLE enrollments DROP COLUMN outcome');
       // هغه زیانمن index چې نسخه ۱۴ يې لرې کوي.
@@ -999,7 +1098,7 @@ void main() {
       final v = await up
           .customSelect('PRAGMA user_version', variables: const <Variable>[])
           .getSingle();
-      expect(v.data.values.first, 14);
+      expect(v.data.values.first, AppDatabase.version);
       expect(
         await up
             .customSelect(
@@ -1014,7 +1113,12 @@ void main() {
           for (final e in await up.select(up.exams).get())
             e.name: e.weightPercent,
         },
-        {'midterm-100': 40, 'final-100': 60, 'monthly-100': 0, 'midterm-25': 25},
+        {
+          'midterm-100': 40,
+          'final-100': 60,
+          'monthly-100': 0,
+          'midterm-25': 25,
+        },
       );
       expect((await ExamRepository(up).scheme()).yearTotal, 100);
       // بیک‌اپ کاپي.

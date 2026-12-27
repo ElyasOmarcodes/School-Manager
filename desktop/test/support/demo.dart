@@ -7,7 +7,10 @@ import 'package:school_manager/core/l10n/strings.dart';
 import 'package:school_manager/core/theme/app_theme.dart';
 import 'package:school_manager/core/utils/calendars.dart';
 import 'package:school_manager/core/utils/clock.dart';
+import 'package:school_manager/core/l10n/tr.dart';
 import 'package:school_manager/data/db/database.dart';
+import 'package:school_manager/data/db/seed_names.dart';
+import 'package:school_manager/data/repositories/card_repository.dart';
 import 'package:school_manager/data/repositories/academic_repository.dart';
 import 'package:school_manager/data/repositories/attendance_repository.dart';
 import 'package:school_manager/data/repositories/attendance_session_repository.dart';
@@ -84,10 +87,24 @@ void disposeDemo() {
   _master.parent.deleteSync(recursive: true);
 }
 
+/// د ډیمو کاپي چې تلواله نومونه يې په [locale] دي — لکه کله چې کارن په
+/// تنظیماتو کې ژبه بدله کړي.
+Future<void> translateDemo(AppLocale locale) async {
+  final db = AppDatabase.atPath(_master.path);
+  appLocale = locale;
+  await SeedNames.sync(db, locale);
+  await CardRepository(db).ensureDefaultTemplates();
+  await db.customStatement('PRAGMA wal_checkpoint(TRUNCATE)');
+  await db.close();
+}
+
 int _n = 0;
+AppDatabase openDemoFile() => AppDatabase.atPath(
+  _master.copySync('${_master.parent.path}/${_n++}.db').path,
+);
+
 AppDatabase openDemo() {
-  final f = _master.copySync('${_master.parent.path}/${_n++}.db');
-  final db = AppDatabase.atPath(f.path);
+  final db = openDemoFile();
   addTearDown(db.close);
   return db;
 }
@@ -196,12 +213,13 @@ Future<AppDatabase> openRoute(
   });
   await tester.pumpWidget(
     LocaleScope(
-      locale: AppLocale.ps,
+      locale: appLocale,
       setLocale: (_) {},
       child: MaterialApp(
+        debugShowCheckedModeBanner: false,
         theme: AppTheme.build(Brightness.light),
         builder: (_, child) =>
-            Directionality(textDirection: TextDirection.rtl, child: child!),
+            Directionality(textDirection: appLocale.direction, child: child!),
         home: demoShell(d, route, session: session),
       ),
     ),

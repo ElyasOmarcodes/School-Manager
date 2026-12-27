@@ -559,7 +559,7 @@ class _MoveDialogState extends State<_MoveDialog> {
           '${widget.row.item.name} — ${count
               ? tr('له سره شمېرل')
               : out
-              ? tr('وتل')
+              ? trAs('ګدام', 'وتل')
               : tr('راتلل')}',
       hint: tr('اوس په ګدام کې: {0} {1}', [
         l.grouped(widget.row.quantity),

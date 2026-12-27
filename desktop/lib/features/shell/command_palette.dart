@@ -91,7 +91,7 @@ List<(String, IconData, String, String, String)> get _actions => [
     '/fees',
     Icons.payments_rounded,
     tr('فیس اخیستل'),
-    tr('د شاګرد نوم ومومئ او «ورکړه» کېکاږئ'),
+    tr('د شاګرد نوم ومومئ او «تادیه» کېکاږئ'),
     tr('پیسې بل رسید تادیه'),
   ),
   (
