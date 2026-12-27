@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:school_manager/core/widgets/form_kit.dart';
 import 'package:school_manager/core/widgets/panel.dart';
+import 'package:school_manager/widgets/data_table_view.dart';
 
 import 'support/demo.dart';
 
@@ -149,5 +150,56 @@ void main() {
   act('p54-settings', '/settings', (t) => t.rest());
   act('p55-school', '/settings/school', (t) => t.rest());
   act('p56-debtors', '/fees/debtors', (t) => t.rest());
+  // ── د نویو پاڼو هره کړکۍ ──────────────────────────────────
+  Future<void> press(WidgetTester t, String label) =>
+      t.hit(find.text(label).first);
+  Future<void> menu(WidgetTester t, String item) async {
+    await t.hit(find.byType(RowMenu).first);
+    await t.hit(find.text(item).last);
+  }
+
+  act('p60-hifz-record', '/hifz', (t) => press(t, 'ثبت'));
+  act('p61-hifz-enroll', '/hifz', (t) => press(t, 'شاګردان زیات کړئ'));
+  act('p62-log-new', '/students/logs', (t) => press(t, 'نوی یادښت'));
+  act('p63-cash-in', '/cash', (t) => press(t, 'عاید'));
+  act('p64-cash-out', '/cash', (t) => press(t, 'لګښت'));
+  act('p65-certificate', '/students/certificates', (t) => press(t, 'نوی سند'));
+  act('p66-room', '/hostel', (t) => press(t, 'نوې خونه'));
+  act('p67-assign', '/hostel', (t) => press(t, 'شاګرد ځای پر ځای کړه'));
+  act('p68-book', '/library', (t) => press(t, 'نوی کتاب'));
+  act('p69-loan', '/library', (t) => press(t, 'امانت ورکول'));
+  act('p70-item', '/inventory', (t) => press(t, 'نوی توکی'));
+  act('p71-count', '/inventory', (t) => menu(t, 'له سره شمېرل'));
+  act('p72-item-history', '/inventory', (t) => menu(t, 'تاریخچه'));
+  act('p73-year-edit', '/classes/years', (t) => press(t, 'سمول'));
+  act('p74-rollover', '/classes/years', (t) async {
+    await press(t, 'کال تړل او ارتقا');
+    await t.rest(8);
+  });
+  act('p75-paper-new', '/exams/papers', (t) async {
+    await press(t, 'نوې پاڼه');
+    await t.rest(6);
+  });
+  act('p76-payroll-new', '/payroll', (t) => press(t, 'د میاشتې لیست جوړ کړه'));
+  act('p77-fee-history', '/fees', (t) => menu(t, 'تادیې او رسیدونه'));
+  act('p78-fee-type-new', '/fees', (t) async {
+    await press(t, 'د فیس ډولونه');
+    await press(t, 'نوی ډول');
+  });
+  act(
+    'p79-staff-edit',
+    '/staff',
+    (t) => t.hit(find.byIcon(Icons.edit_rounded).first),
+  );
+  act('p80-teacher-new', '/teachers', (t) => press(t, 'نوی استاد'));
+  act('p81-staff-delete', '/staff', (t) async {
+    await t.hit(find.byIcon(Icons.delete_outline_rounded).first);
+  });
+  act('p82-leave-filters', '/leave', (t) => press(t, 'پرمختللي فلټرونه'));
+  act('p83-cards-back', '/id-cards', (t) => press(t, 'شا'));
+  act('p84-hifz-profile', '/hifz', (t) async {
+    await t.hit(find.byType(AvatarCell).first);
+    await t.rest(8);
+  });
   act('p28-row-menu', '/fees', (t) => t.hit(find.byType(RowMenu)));
 }

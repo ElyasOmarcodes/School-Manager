@@ -1,4 +1,7 @@
 
+import 'package:drift/drift.dart';
+
+import '../../core/utils/numerals.dart';
 import '../../core/utils/clock.dart';
 import '../db/database.dart';
 import 'actor.dart';
@@ -172,6 +175,19 @@ SELECT COUNT(*) AS c FROM (
               'AND e.is_active = 1) > sec.capacity',
         ),
         (
+          'eastern_digits',
+          'تلیفونونه په ختیځو شمېرو',
+          'پیغام لېږل او لټون لاتیني شمېرې غواړي؛ دا ثبتونه پکې نه موندل '
+              'کېږي. سمون: یوازې د شمېرو بڼه بدلېږي — ښودنه هماغسې پاتې کېږي.',
+          'warn',
+          true,
+          "SELECT (SELECT COUNT(*) FROM students WHERE phone GLOB '*[۰-۹٠-٩]*')"
+              " + (SELECT COUNT(*) FROM guardians WHERE phone GLOB '*[۰-۹٠-٩]*')"
+              " + (SELECT COUNT(*) FROM teachers WHERE phone GLOB '*[۰-۹٠-٩]*')"
+              " + (SELECT COUNT(*) FROM staff_members WHERE phone GLOB '*[۰-۹٠-٩]*')"
+              ' AS c',
+        ),
+        (
           'no_phone',
           'والدین بې‌له تلیفونه',
           'که شاګرد غیرحاضر شي، دې کورنیو ته پیغام نه شي تلی.',
@@ -302,6 +318,29 @@ SELECT COUNT(*) AS c FROM (
             "('resigned','terminated'))",
             updates: {db.timetableEntries},
           );
+        case 'eastern_digits':
+          for (final (table, info) in <(String, TableInfo)>[
+            ('students', db.students),
+            ('guardians', db.guardians),
+            ('teachers', db.teachers),
+            ('staff_members', db.staffMembers),
+          ]) {
+            final rows = await db
+                .customSelect(
+                  "SELECT id, phone FROM $table WHERE phone GLOB '*[۰-۹٠-٩]*'",
+                )
+                .get();
+            for (final r in rows) {
+              await db.customUpdate(
+                'UPDATE $table SET phone = ? WHERE id = ?',
+                variables: [
+                  Variable<String>(Numerals.stored(r.read<String>('phone'))!),
+                  Variable<int>(r.read<int>('id')),
+                ],
+                updates: {info},
+              );
+            }
+          }
         case 'no_qr':
           await CardRepository(db).backfillQrSecrets();
         default:

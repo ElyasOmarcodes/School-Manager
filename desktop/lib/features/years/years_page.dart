@@ -298,7 +298,9 @@ class _YearDialog extends StatefulWidget {
 }
 
 class _YearDialogState extends State<_YearDialog> {
-  late final _label = TextEditingController(text: widget.year.label);
+  late final _label = TextEditingController(
+    text: Numerals.toEastern(widget.year.label),
+  );
   late DateTime _from = widget.year.startsOn;
   late DateTime _to = widget.year.endsOn;
   String? _error;

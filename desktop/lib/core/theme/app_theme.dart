@@ -41,10 +41,14 @@ class AppTheme {
             fontWeight: FontWeight.w700,
             color: p.ink,
           ),
+          // `titleMedium` د ډراپ‌ډاون لیک دی او `bodyLarge` د متن ډګر —
+          // دواړه یو شان، چې په یوه فورمه کې څنګ تر څنګ توپیر ونه لري.
           titleMedium: base.titleMedium?.copyWith(
-            fontWeight: FontWeight.w600,
+            fontSize: 14,
+            fontWeight: FontWeight.w500,
             color: p.ink,
           ),
+          bodyLarge: base.bodyLarge?.copyWith(fontSize: 14, color: p.ink),
           bodyMedium: base.bodyMedium?.copyWith(height: 1.7, color: p.inkSoft),
           bodySmall: base.bodySmall?.copyWith(height: 1.6, color: p.muted),
           labelSmall: base.labelSmall?.copyWith(

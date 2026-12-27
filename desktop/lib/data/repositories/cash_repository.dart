@@ -1,5 +1,6 @@
 import 'package:drift/drift.dart';
 
+import '../../core/utils/numerals.dart';
 import '../../core/utils/clock.dart';
 import '../db/database.dart';
 import 'actor.dart';
@@ -178,7 +179,7 @@ class CashRepository {
               amount: amount,
               date: dateOnly(date),
               party: Value(_blank(party)),
-              partyPhone: Value(_blank(partyPhone)),
+              partyPhone: Value(Numerals.stored(partyPhone)),
               method: Value(method),
               fund: Value(isIn ? fund : null),
               voucherNo: voucher,
@@ -223,7 +224,7 @@ class CashRepository {
         amount: Value(amount),
         date: Value(dateOnly(date)),
         party: Value(_blank(party)),
-        partyPhone: Value(_blank(partyPhone)),
+        partyPhone: Value(Numerals.stored(partyPhone)),
         method: Value(method),
         fund: Value(fund),
         note: Value(_blank(note)),

@@ -1070,7 +1070,9 @@ class _GradeDialogState extends State<_GradeDialog> {
   late final _name = TextEditingController(
     text: widget.existing?.grade.name ?? '',
   );
-  late final _cap = TextEditingController(text: '${widget.initialCapacity}');
+  late final _cap = TextEditingController(
+    text: Numerals.toEastern('${widget.initialCapacity}'),
+  );
 
   late bool _split = (widget.existing?.sections.length ?? 0) > 1;
   late int _partCount = (widget.existing?.sections.length ?? 2).clamp(2, 6);
@@ -1321,7 +1323,9 @@ class _SectionDialog extends StatefulWidget {
 
 class _SectionDialogState extends State<_SectionDialog> {
   late final _name = TextEditingController(text: widget.initialName);
-  late final _cap = TextEditingController(text: '${widget.initialCapacity}');
+  late final _cap = TextEditingController(
+    text: Numerals.toEastern('${widget.initialCapacity}'),
+  );
   String? _error;
 
   @override

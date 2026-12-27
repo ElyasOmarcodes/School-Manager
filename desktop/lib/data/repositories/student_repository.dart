@@ -682,7 +682,11 @@ ORDER BY sg.is_primary DESC, gu.id
           fullName: Value(fullName),
           relation: Value(relation),
           phone: Value(phone),
-          occupation: Value(occupation),
+          // ونه ویل شول = مه يې بدلوه. پخوا د پروفایل هر ثبت د پلار دنده
+          // پاکوله، ځکه پروفایل يې نه ښیي.
+          occupation: occupation == null
+              ? const Value.absent()
+              : Value(occupation),
         ),
       );
     });

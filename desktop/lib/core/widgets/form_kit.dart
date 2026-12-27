@@ -65,6 +65,9 @@ class AppDialog extends StatelessWidget {
   final List<Widget> extraActions;
   final String? error;
 
+  /// یوازې د کتلو کړکۍ (تاریخچه…) — «ثبت» نشته، یوازې «وتړه».
+  final bool viewOnly;
+
   const AppDialog({
     super.key,
     required this.icon,
@@ -78,6 +81,7 @@ class AppDialog extends StatelessWidget {
     this.busy = false,
     this.extraActions = const [],
     this.error,
+    this.viewOnly = false,
   });
 
   @override
@@ -190,19 +194,20 @@ class AppDialog extends StatelessWidget {
                   const Spacer(),
                   TextButton(
                     onPressed: () => Navigator.of(context).pop(),
-                    child: const Text('لغوه'),
+                    child: Text(viewOnly ? 'وتړه' : 'لغوه'),
                   ),
-                  const SizedBox(width: 10),
-                  FilledButton(
-                    onPressed: busy ? null : onSave,
-                    child: busy
-                        ? const SizedBox(
-                            width: 16,
-                            height: 16,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : Text(saveLabel),
-                  ),
+                  if (!viewOnly) const SizedBox(width: 10),
+                  if (!viewOnly)
+                    FilledButton(
+                      onPressed: busy ? null : onSave,
+                      child: busy
+                          ? const SizedBox(
+                              width: 16,
+                              height: 16,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : Text(saveLabel),
+                    ),
                 ],
               ),
             ),

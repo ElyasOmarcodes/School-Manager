@@ -263,6 +263,45 @@ void main() {
     );
   });
 
+  test('ختیځ تلیفونونه موندل کېږي او په یوه کېکاږنه سمېږي', () async {
+    final db = openDemo();
+    final health = HealthRepository(db);
+    bool found(HealthReport r) =>
+        r.issues.any((i) => i.key == 'eastern_digits');
+    expect(found(await health.check()), isFalse);
+    await db.customStatement(
+      "UPDATE guardians SET phone = '۰۷۰۰۱۲۳۴۵۶' WHERE id = 1",
+    );
+    expect(found(await health.check()), isTrue);
+    await health.fix('eastern_digits', by: const Actor(1, 'admin'));
+    expect(found(await health.check()), isFalse);
+    final g = await (db.select(
+      db.guardians,
+    )..where((x) => x.id.equals(1))).getSingle();
+    expect(g.phone, '0700123456');
+  });
+
+  test('د پروفایل ثبت د پلار دنده نه پاکوي', () async {
+    final db = openDemo();
+    final link = (await db.select(db.studentGuardians).get()).firstWhere(
+      (x) => x.isPrimary,
+    );
+    await db.customStatement(
+      "UPDATE guardians SET occupation = 'بزګر' WHERE id = ${link.guardianId}",
+    );
+    await StudentRepository(db).upsertPrimaryGuardian(
+      studentId: link.studentId,
+      fullName: 'نوی نوم',
+      relation: 'father',
+      phone: '0700000000',
+    );
+    final g = await (db.select(
+      db.guardians,
+    )..where((x) => x.id.equals(link.guardianId))).getSingle();
+    expect(g.fullName, 'نوی نوم');
+    expect(g.occupation, 'بزګر');
+  });
+
   test('تعلیق شوی شاګرد په نوې حاضري کې نه راځي', () async {
     final db = openDemo();
     final att = AttendanceRepository(db);

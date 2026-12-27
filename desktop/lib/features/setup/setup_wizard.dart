@@ -233,7 +233,7 @@ class _SetupWizardState extends State<SetupWizard> {
         schoolName: _schoolName.text.trim(),
         schoolKind: _kind,
         address: _address.text.trim().isEmpty ? null : _address.text.trim(),
-        phone: _phone.text.trim().isEmpty ? null : _phone.text.trim(),
+        phone: Numerals.stored(_phone.text),
         calendar: _calendar,
         dayStart: _dayStart,
         dayEnd: _dayEnd,

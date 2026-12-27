@@ -593,7 +593,7 @@ class _SubjectDialogState extends State<_SubjectDialog> {
     text: widget.existing == null ? '' : subjectTitle(widget.existing!),
   );
   late final _pages = TextEditingController(
-    text: widget.existing?.pages == null ? '' : '${widget.existing!.pages}',
+    text: Numerals.toEastern('${widget.existing?.pages ?? ''}'),
   );
   int? _teacherId;
   late final _code = TextEditingController(text: widget.existing?.code ?? '');

@@ -400,10 +400,10 @@ class ExamFormDialog extends StatefulWidget {
 class _ExamFormDialogState extends State<ExamFormDialog> {
   late final _name = TextEditingController(text: widget.existing?.name ?? '');
   late final _weight = TextEditingController(
-    text: '${widget.existing?.weightPercent ?? 100}',
+    text: Numerals.toEastern('${widget.existing?.weightPercent ?? 100}'),
   );
-  late final _full = TextEditingController(text: '100');
-  late final _pass = TextEditingController(text: '40');
+  late final _full = TextEditingController(text: '۱۰۰');
+  late final _pass = TextEditingController(text: '۴۰');
 
   late String _type = widget.existing?.examType ?? 'midterm';
   late int _term = widget.existing?.term ?? 1;

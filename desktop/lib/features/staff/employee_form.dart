@@ -80,7 +80,9 @@ class _EmployeeFormState extends State<EmployeeForm> {
 
   late final _name = TextEditingController(text: _t?.fullName ?? _s?.fullName);
   late final _father = TextEditingController(text: _t?.fatherName);
-  late final _phone = TextEditingController(text: _t?.phone ?? _s?.phone);
+  late final _phone = TextEditingController(
+    text: Numerals.toEastern(_t?.phone ?? _s?.phone ?? ''),
+  );
   late final _email = TextEditingController(text: _t?.email);
   late final _address = TextEditingController(text: _t?.address);
   late final _spec = TextEditingController(
@@ -88,7 +90,7 @@ class _EmployeeFormState extends State<EmployeeForm> {
   );
   late final _qual = TextEditingController(text: _t?.qualification);
   late final _salary = TextEditingController(
-    text: (_t?.monthlySalary ?? _s?.monthlySalary)?.toString(),
+    text: Numerals.toEastern('${_t?.monthlySalary ?? _s?.monthlySalary ?? ''}'),
   );
   late String _gender = _t?.gender ?? _s?.gender ?? 'male';
   late String _status = _t?.status ?? _s?.status ?? 'active';
@@ -144,9 +146,7 @@ class _EmployeeFormState extends State<EmployeeForm> {
       _error = null;
     });
     // شمېرې تل لاتیني ساتل کېږي.
-    final phone = _phone.text.trim().isEmpty
-        ? null
-        : Numerals.toLatin(_phone.text.trim());
+    final phone = Numerals.stored(_phone.text);
     final salary = parseInt(_salary.text);
 
     if (_isTeacher) {
@@ -206,7 +206,7 @@ class _EmployeeFormState extends State<EmployeeForm> {
     );
     final phone = LabeledField(
       label: 'تلیفون',
-      child: TextBox(controller: _phone, number: true, hint: '07…'),
+      child: TextBox(controller: _phone, number: true, hint: '۰۷…'),
     );
     final hired = LabeledField(
       label: 'د دندې پیل',

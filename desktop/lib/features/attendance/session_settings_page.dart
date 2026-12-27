@@ -260,10 +260,10 @@ class _SessionFormDialogState extends State<SessionFormDialog> {
       .whereType<int>()
       .toSet();
   late final _late = TextEditingController(
-    text: widget.existing?.lateAfterMinutes?.toString() ?? '',
+    text: Numerals.toEastern('${widget.existing?.lateAfterMinutes ?? ''}'),
   );
   late final _absent = TextEditingController(
-    text: widget.existing?.absentAfterMinutes?.toString() ?? '',
+    text: Numerals.toEastern('${widget.existing?.absentAfterMinutes ?? ''}'),
   );
   bool _busy = false;
 

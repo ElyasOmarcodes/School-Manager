@@ -257,10 +257,8 @@ class _StudentProfilePageState extends State<StudentProfilePage> {
         gender: Value(_gender),
         residency: Value(_residency),
         birthDate: Value(_birth),
-        phone: Value(_phone.text.trim().isEmpty ? null : _phone.text.trim()),
-        nationalId: Value(
-          _nationalId.text.trim().isEmpty ? null : _nationalId.text.trim(),
-        ),
+        phone: Value(Numerals.stored(_phone.text)),
+        nationalId: Value(Numerals.stored(_nationalId.text)),
         province: Value(_province),
         district: Value(_district),
         village: Value(
@@ -278,9 +276,7 @@ class _StudentProfilePageState extends State<StudentProfilePage> {
         studentId: p.student.id,
         fullName: _guardianName.text.trim(),
         relation: p.primaryGuardian?.relation ?? 'father',
-        phone: _guardianPhone.text.trim().isEmpty
-            ? null
-            : _guardianPhone.text.trim(),
+        phone: Numerals.stored(_guardianPhone.text),
       );
     }
 

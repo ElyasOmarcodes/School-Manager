@@ -629,6 +629,7 @@ class _HistoryDialog extends StatelessWidget {
     return AppDialog(
       icon: Icons.history_rounded,
       color: AppColors.modInventory,
+      viewOnly: true,
       title: 'د ${row.item.name} تاریخچه',
       hint: 'اوس: ${l.grouped(row.quantity)} ${row.item.unit}',
       width: 560,

@@ -29,6 +29,13 @@ class Numerals {
     return buffer.toString();
   }
 
+  /// د تلیفون، نمبر او نورو کوډونو د ساتلو بڼه: لاتیني شمېرې، بې څنډو
+  /// فاصلو؛ تش = `null`. **هر ځای چې نمبر ډیټابیس ته ځي، همدا.**
+  static String? stored(String? input) {
+    final t = input?.trim() ?? '';
+    return t.isEmpty ? null : toLatin(t);
+  }
+
   /// ختیځې شمېرې بېرته لاتینو ته — د لټون د خانې لپاره، چې کارن
   /// د آی‌ډي نمبر په هره بڼه ولیکلی شي.
   static String toLatin(String input) {

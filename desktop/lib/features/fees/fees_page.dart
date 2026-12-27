@@ -1196,6 +1196,7 @@ class _HistoryDialogState extends State<_HistoryDialog> {
     return AppDialog(
       icon: Icons.receipt_long_rounded,
       color: AppColors.modFees,
+      viewOnly: true,
       title: 'تادیې — ${_full(r.student)}',
       hint:
           '${r.feeName} · ${periodLabel(r.invoice.period, l)}'
