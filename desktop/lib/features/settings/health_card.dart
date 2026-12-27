@@ -18,11 +18,15 @@ class HealthCard extends StatefulWidget {
   final Actor by;
   final bool canFix;
 
+  /// د ډیټابیس شاوخوا: ډیسک، نېټه، پوښۍ ([SafetyCheck]).
+  final Future<List<HealthIssue>> Function()? around;
+
   const HealthCard({
     super.key,
     required this.db,
     required this.by,
     this.canFix = true,
+    this.around,
   });
 
   @override
@@ -48,6 +52,9 @@ class _HealthCardState extends State<HealthCard> {
       _report = r;
       _busy = false;
     });
+    // ډیسک ښايي ورو ځواب ورکړي — پاتې پایله دې ورته انتظار نه کوي.
+    final more = await widget.around?.call() ?? const [];
+    if (mounted && more.isNotEmpty) setState(() => _report = r.plus(more));
   }
 
   Future<void> _fix(List<HealthIssue> issues) async {
@@ -188,7 +195,7 @@ class _HealthCardState extends State<HealthCard> {
                       ),
                     ),
                     const SizedBox(width: 8),
-                    Pill(color: c, text: l.num(i.count)),
+                    if (i.count > 0) Pill(color: c, text: l.num(i.count)),
                   ],
                 ),
                 const SizedBox(height: 2),

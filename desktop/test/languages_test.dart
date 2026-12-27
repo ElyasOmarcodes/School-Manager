@@ -37,16 +37,22 @@ void main() {
       });
       tearDownAll(() => appLocale = AppLocale.ps);
 
-      registerPages((name, route, {brightness = Brightness.light, act}) {
-        if (brightness == Brightness.dark) return; // رنګ له ژبې خپلواک دی
-        testWidgets('$name — $route', (t) async {
+      void check(
+        String name,
+        Future<void> Function(WidgetTester) open,
+        Future<void> Function(WidgetTester)? act,
+      ) {
+        testWidgets(name, (t) async {
           debugDisableShadows = false;
           try {
-            await openRoute(t, route);
+            await open(t);
             await act?.call(t);
             if (shots != null) {
               await t.runAsync(
-                () => _save(t, '$shots/${locale.code}-$name.png'),
+                () => _save(
+                  t,
+                  '$shots/${locale.code}-${name.split(' ').first}.png',
+                ),
               );
             }
           } finally {
@@ -55,6 +61,16 @@ void main() {
           final left = _leftovers(t, locale, dataWords);
           expect(left, isEmpty, reason: left.join('\n'));
         });
+      }
+
+      // تیاره بڼه له ژبې خپلواکه ده.
+      registerPages((name, route, {brightness = Brightness.light, act}) {
+        if (brightness == Brightness.dark) return;
+        check('$name — $route', (t) => openRoute(t, route), act);
+      });
+      registerScreens((name, build, {brightness = Brightness.light, act}) {
+        if (brightness == Brightness.dark) return;
+        check(name, (t) => openScreen(t, build()), act);
       });
     });
   }

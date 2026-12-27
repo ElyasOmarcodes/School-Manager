@@ -4,10 +4,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:school_manager/core/config/app_config.dart';
 import 'package:school_manager/core/l10n/strings.dart';
+import 'package:school_manager/core/platform/system_bridge.dart';
 import 'package:school_manager/core/theme/app_theme.dart';
 import 'package:school_manager/core/utils/calendars.dart';
 import 'package:school_manager/core/utils/clock.dart';
 import 'package:school_manager/core/l10n/tr.dart';
+import 'package:school_manager/data/db/backup.dart';
 import 'package:school_manager/data/db/database.dart';
 import 'package:school_manager/data/db/seed_names.dart';
 import 'package:school_manager/data/repositories/card_repository.dart';
@@ -98,6 +100,16 @@ Future<void> translateDemo(AppLocale locale) async {
   await db.close();
 }
 
+/// دوه بیک‌اپونه، لکه پر USB.
+Directory demoBackups() {
+  final dir = Directory('${_master.parent.path}/usb')..createSync();
+  for (final stamp in ['20260510-081500', '20260509-081000']) {
+    final f = File('${dir.path}/${DatabaseBackup.prefix}$stamp.db');
+    if (!f.existsSync()) _master.copySync(f.path);
+  }
+  return dir;
+}
+
 int _n = 0;
 AppDatabase openDemoFile() => AppDatabase.atPath(
   _master.copySync('${_master.parent.path}/${_n++}.db').path,
@@ -110,6 +122,21 @@ AppDatabase openDemo() {
 }
 
 /// ټول چوکاټ — سایډبار، پورتنۍ کرښه، او ټاکل شوې پاڼه.
+/// ویندوز په ازموینه کې: ډیسک روغ، نښه نشته. [drive] د خطر ازمویلو لپاره.
+SystemBridge fakeWindows({Map<String, Object?>? drive, bool autostart = true}) {
+  final messenger =
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+  messenger.setMockMethodCallHandler(
+    SystemBridge.channel,
+    (call) async => switch (call.method) {
+      'drive' => drive ?? {'root': 'D:\\', 'type': 3, 'free': 80 << 30},
+      'autostart' => autostart,
+      _ => true,
+    },
+  );
+  return SystemBridge(supported: true);
+}
+
 Widget demoShell(
   AppDatabase db,
   String route, {
@@ -140,9 +167,11 @@ Widget demoShell(
   server: LocalServer(
     ApiDeps.of(db, schoolName: () => 'د دارالعلوم نور مدرسه'),
   ),
+  system: fakeWindows(),
   config: const AppConfig(
     databasePath: r'D:\Madrasa\school.db',
     setupComplete: true,
+    onClose: CloseAction.background,
   ),
   lanLookup: (port) async => [
     LanEndpoint(interfaceName: 'Wi-Fi', address: '192.168.1.20', port: port),
@@ -205,6 +234,12 @@ Future<AppDatabase> openRoute(
   AppDatabase? db,
 }) async {
   final d = db ?? openDemo();
+  await openScreen(tester, demoShell(d, route, session: session));
+  return d;
+}
+
+/// بې له چوکاټه پاڼې: ننوتل، لومړني تنظیمات، د ژغورلو پاڼه…
+Future<void> openScreen(WidgetTester tester, Widget screen) async {
   await tester.binding.setSurfaceSize(windowSize);
   tester.view.devicePixelRatio = 1;
   addTearDown(() {
@@ -220,10 +255,9 @@ Future<AppDatabase> openRoute(
         theme: AppTheme.build(Brightness.light),
         builder: (_, child) =>
             Directionality(textDirection: appLocale.direction, child: child!),
-        home: demoShell(d, route, session: session),
+        home: screen,
       ),
     ),
   );
   await tester.rest(8);
-  return d;
 }

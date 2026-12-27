@@ -76,6 +76,61 @@ void main() {
     expect(students.first.firstName, 'احمد');
   });
 
+  test('بیک‌اپ یو بشپړ فایل دی — پر USB هېڅ اضافي فایل نه پاتې کېږي', () async {
+    final r = await DatabaseBackup.create(
+      db: db,
+      databasePath: dbPath,
+      targetDir: backupDir,
+    );
+    final path = (r as BackupOk).file.path;
+    // کتل (لکه د لیست یا بېرته راوستلو پر مهال) هم څه نه پرېږدي.
+    expect(DatabaseFile.peek(path)?.hasSchool, isTrue);
+    expect(Directory(backupDir).listSync().map((e) => p.basename(e.path)), [
+      p.basename(path),
+    ]);
+  });
+
+  test('د لیکلو پر مهال بیک‌اپ: کاپي د یوې شېبې بشپړ عکس دی', () async {
+    // لکه یو موبایل چې د بیک‌اپ پر مهال حاضري لېږي.
+    var stop = false;
+    final writer = () async {
+      for (var i = 0; !stop; i++) {
+        await db.transaction(() async {
+          for (var k = 0; k < 40; k++) {
+            await db
+                .into(db.students)
+                .insert(
+                  StudentsCompanion.insert(
+                    admissionNo: 'W-$i-$k',
+                    firstName: 'شاګرد ' * 20,
+                    fatherName: 'پلار',
+                    gender: 'male',
+                  ),
+                );
+          }
+        });
+        // که نه، لیکونکی event loop ته هېڅ وار نه پرېږدي.
+        await Future<void>.delayed(const Duration(milliseconds: 1));
+      }
+    }();
+    for (var n = 0; n < 5; n++) {
+      final r = await DatabaseBackup.create(
+        db: db,
+        databasePath: dbPath,
+        targetDir: backupDir,
+        now: DateTime(2026, 5, 1, 8, n),
+      );
+      expect(r, isA<BackupOk>());
+      final copy = sqlite3.open((r as BackupOk).file.path);
+      final count = copy.select('SELECT COUNT(*) c FROM students').first['c'];
+      copy.dispose();
+      // نیمه ډله (transaction) هېڅکله نه راځي.
+      expect((count as int) % 40, 0);
+    }
+    stop = true;
+    await writer;
+  });
+
   test('د ښوونځي نوم هم په بیک‌اپ کې دی', () async {
     final r = await DatabaseBackup.create(
       db: db,

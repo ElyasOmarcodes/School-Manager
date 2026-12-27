@@ -165,6 +165,7 @@ class DashboardRepository {
 
     /// وروستی بیک‌اپ — د فایلونو له پوښۍ راځي، نه له ډیټابیسه.
     DateTime? lastBackup,
+    List<HealthIssue> risks = const [],
   }) async {
     final today = dateOnly(now);
     final school = await db.select(db.schools).getSingleOrNull();
@@ -444,6 +445,19 @@ GROUP BY s.id HAVING c >= 3 ORDER BY c DESC, name LIMIT 50
           count: n('cards'),
           route: '/id-cards',
           priority: 'info',
+        ),
+      );
+    }
+    // ── کمپیوټر پخپله: غلطه نېټه، ډک ډیسک، ډیټابیس پر USB… ────
+    for (final r in risks) {
+      tasks.add(
+        DashTask(
+          key: 'safety',
+          title: r.title,
+          detail: r.detail,
+          count: 0,
+          route: '/settings/database',
+          priority: r.severity == 'error' ? 'high' : 'info',
         ),
       );
     }

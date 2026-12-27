@@ -2,9 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:school_manager/core/l10n/strings.dart';
 import 'package:school_manager/core/l10n/tr.dart';
+import 'package:school_manager/core/platform/close_dialog.dart';
 import 'package:school_manager/core/utils/numerals.dart';
 import 'package:school_manager/core/widgets/form_kit.dart';
 import 'package:school_manager/core/widgets/panel.dart';
+import 'package:school_manager/features/setup/closing_page.dart';
+import 'package:school_manager/features/setup/recovery_page.dart';
 import 'package:school_manager/widgets/data_table_view.dart';
 
 import 'demo.dart';
@@ -17,6 +20,64 @@ typedef PageShot =
       Brightness brightness,
       Future<void> Function(WidgetTester)? act,
     });
+
+typedef ScreenShot =
+    void Function(
+      String name,
+      Widget Function() build, {
+      Brightness brightness,
+      Future<void> Function(WidgetTester)? act,
+    });
+
+/// **هغه پاڼې چې له چوکاټه بهر دي.**
+void registerScreens(ScreenShot screen) {
+  // ── ډیټابیس نشته یا خراب دی ──────────────────────────────
+  Widget recovery(DatabaseTrouble trouble) => RecoveryPage(
+    databasePath: r'E:\Madrasa\school.db',
+    backupPath: demoBackups().path,
+    trouble: trouble,
+    onRetry: () {},
+    onRestore: (_) {},
+    onOpen: (_) {},
+    onRepair: () async => false,
+    onStartOver: () {},
+  );
+  Future<void> list(WidgetTester t) async {
+    final row = find.text(ui('بېرته يې راوړه'));
+    for (var i = 0; i < 80 && row.evaluate().isEmpty; i++) {
+      await t.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 25)),
+      );
+      await t.pump(const Duration(milliseconds: 20));
+    }
+    await t.rest(2);
+  }
+
+  screen('s01-missing', () => recovery(DatabaseTrouble.missing), act: list);
+  screen(
+    's02-damaged',
+    () => recovery(DatabaseTrouble.damaged),
+    act: (t) async {
+      await list(t);
+      await t.hit(find.text(ui('پخپله يې سم کړه')));
+    },
+  );
+  screen('s03-closing', () => const ClosingPage());
+
+  // ── د کړکۍ × ─────────────────────────────────────────────
+  screen(
+    's04-close-dialog',
+    () => Builder(
+      builder: (context) => Scaffold(
+        body: TextButton(
+          onPressed: () => askHowToClose(context),
+          child: const Text('×'),
+        ),
+      ),
+    ),
+    act: (t) => t.hit(find.text('×')),
+  );
+}
 
 /// د پردې متن په روانه ژبه — چې همدا کلیکونه په څلورو ژبو کار وکړي.
 String ui(String ps) {
@@ -109,7 +170,15 @@ void registerPages(PageShot page) {
   act('p19-event-dialog', '/attendance/holidays', (t) async {
     await t.hit(find.text(ui('د والدینو او استادانو غونډه')).last);
   });
-  act('p29-database-health', '/settings/database', (t) => t.rest(8));
+  act('p29-database-health', '/settings/database', (t) async {
+    fakeWindows(drive: {'root': 'D:', 'type': 2, 'free': 640 << 20});
+    await t.hit(find.text(ui('بیا وګوره')));
+    await t.rest(8);
+  });
+  act('p85-windows', '/settings', (t) async {
+    await t.ensureVisible(find.text(ui('کله چې کړکۍ وتړئ')));
+    await t.rest();
+  });
 
   // ── د شاګرد دوسیه: هر ټب ─────────────────────────────────
   Future<void> openStudent(WidgetTester t) async {

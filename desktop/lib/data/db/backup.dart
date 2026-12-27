@@ -1,8 +1,9 @@
 import 'dart:io';
+import 'dart:isolate';
 
 import 'package:drift/drift.dart' show Variable;
 import 'package:path/path.dart' as p;
-import 'package:sqlite3/sqlite3.dart' show sqlite3;
+import 'package:sqlite3/sqlite3.dart' show OpenMode, SqliteException, sqlite3;
 
 import 'database.dart';
 import '../../core/l10n/tr.dart';
@@ -63,12 +64,11 @@ class RestoreFailed extends RestoreResult {
 /// **دا ولې یوه ساده فایل کاپي نه ده؟**
 ///
 /// ډیټابیس **WAL** حالت کاروي — نو وروستي بدلونونه ښايي لا هم په
-/// `school.db-wal` کې وي، نه په `school.db` کې. که یوازې اصلي فایل
-/// کاپي شي، د نن ورځې حاضري به پکې نه وه — او څوک به پرې نه پوهېده
-/// ترڅو چې ورته اړتیا پیدا شي.
+/// `school.db-wal` کې وي، نه په `school.db` کې. او که د کاپي په منځ کې
+/// یو موبایل حاضري ولېږي، د کاپي یوه برخه زړه او بله نوې وي: خراب فایل.
 ///
-/// نو مخکې له کاپي کولو `wal_checkpoint(TRUNCATE)` ځغلوو، چې ټول
-/// بدلونونه اصلي فایل ته ولېږدېږي.
+/// نو کاپي SQLite پخپله اخلي (`VACUUM INTO`): د یوې شېبې بشپړ عکس، په
+/// **یوه** فایل کې — بې `-wal` او `-shm`، چې پر USB هېڅ شی پاتې نشي.
 class DatabaseBackup {
   const DatabaseBackup._();
 
@@ -89,26 +89,24 @@ class DatabaseBackup {
         return BackupFailed(tr('د ډیټابیس فایل ونه موندل شو.'));
       }
 
-      // **تر ټولو مهم ګام.** پرته له دې، وروستي بدلونونه له
-      // بیک‌اپ څخه بهر پاتې کېږي.
-      await db.customStatement('PRAGMA wal_checkpoint(TRUNCATE)');
-
       final dir = Directory(targetDir);
       if (!await dir.exists()) await dir.create(recursive: true);
 
       final target = p.join(dir.path, '$prefix${_stamp(at)}.db');
 
-      await source.copy(target);
-
-      // **کاپي پخپله بس نه ده.** یوه نیمګړې کاپي (ډیسک ډک شو،
-      // USB وایستل شو) به یو خراب فایل پرېښود چې مدیر به يې
-      // بیک‌اپ ګاڼه. نو دلته يې ازمویو.
-      if (!DatabaseFile.isValidSqlite(target)) {
-        await File(target).delete();
+      // **نیمګړې کاپي** (ډیسک ډک شو، USB وایستل شو) باید د بیک‌اپ نوم ونه
+      // لري: لومړی بل نوم، کتنه، او یوازې بیا اصلي نوم. په جلا isolate
+      // کې، چې پرده ونه درېږي.
+      final part = File('$target.part');
+      if (await part.exists()) await part.delete();
+      final whole = await Isolate.run(() => _snapshot(databasePath, part.path));
+      if (!whole) {
+        if (await part.exists()) await part.delete();
         return BackupFailed(
           tr('کاپي نیمګړې وه — ښايي ځای نه وي یا ډرایو وایستل شوی.'),
         );
       }
+      await part.rename(target);
 
       await syncPhotos(from: p.dirname(databasePath), to: dir.path);
 
@@ -120,6 +118,22 @@ class DatabaseBackup {
       );
     } on Object catch (e) {
       return BackupFailed('$e');
+    }
+  }
+
+  /// `false` = کاپي نه ده بشپړه. خراب ډیټابیس هم دلته ناکامېږي — ښه ده:
+  /// که نه، ۳۰ خرابې کاپي به ۳۰ روغې وباسي.
+  static bool _snapshot(String from, String to) {
+    try {
+      final d = sqlite3.open(from, mode: OpenMode.readOnly);
+      try {
+        d.execute("VACUUM INTO '${to.replaceAll("'", "''")}'");
+      } finally {
+        d.dispose();
+      }
+      return DatabaseFile.isValidSqlite(to);
+    } on SqliteException {
+      return false;
     }
   }
 
@@ -160,6 +174,10 @@ class DatabaseBackup {
     for (final f in all.skip(keep)) {
       try {
         await File(f.path).delete();
+        for (final ext in const ['-wal', '-shm']) {
+          final extra = File('${f.path}$ext');
+          if (await extra.exists()) await extra.delete();
+        }
         removed++;
       } on FileSystemException {
         // یو قفل شوی فایل نباید پاکول ودروي.
@@ -347,6 +365,73 @@ class DatabaseBackup {
       }
     }
     return changed;
+  }
+
+  /// **مخکې له دې چې نوې نسخه زوړ ډیټابیس بدل کړي، یوه کاپي.** که د بدلون
+  /// په منځ کې برېښنا لاړه شي، یا نوې نسخه ونه منل شي، زوړ فایل شته.
+  /// `null` = بدلون ته اړتیا نشته.
+  static Future<String?> beforeUpgrade(String databasePath) async {
+    final peek = DatabaseFile.peek(databasePath);
+    if (peek == null ||
+        peek.version == 0 ||
+        peek.version >= AppDatabase.version) {
+      return null;
+    }
+    final target = p.join(
+      p.dirname(databasePath),
+      'school-before-upgrade-v${peek.version}.db',
+    );
+    if (File(target).existsSync()) return target;
+    _checkpoint(databasePath);
+    await File(databasePath).copy(target);
+    return target;
+  }
+
+  /// **خراب فایل د سمولو هڅه.** خراب اصل د `…-damaged-…` په نوم پاتې کېږي.
+  /// `true` = هر څه بېرته روغ دي.
+  ///
+  /// ډېر ځله یوازې یو index خراب وي (برېښنا د لیکلو پر مهال تللې) او پخپله
+  /// معلومات روغ دي — دلته يې نوی فایل ته لېږدوو. که هر ثبت ونه لوستل
+  /// شي، نیم فایل نه منو: بیک‌اپ غوره دی.
+  static Future<bool> repair(String databasePath, {DateTime? now}) async {
+    final source = File(databasePath);
+    if (!await source.exists()) return false;
+    final fresh = File('$databasePath.repaired');
+    if (await fresh.exists()) await fresh.delete();
+    try {
+      final d = sqlite3.open(databasePath);
+      try {
+        try {
+          d.execute('REINDEX');
+        } on SqliteException {
+          // د VACUUM پر مهال indexونه بیا هم له سره جوړېږي.
+        }
+        d.execute("VACUUM INTO '${fresh.path.replaceAll("'", "''")}'");
+      } finally {
+        d.dispose();
+      }
+      if (!DatabaseFile.isValidSqlite(fresh.path) ||
+          problemOf(fresh.path) != null) {
+        if (await fresh.exists()) await fresh.delete();
+        return false;
+      }
+      final base = p.basenameWithoutExtension(databasePath);
+      await source.rename(
+        p.join(
+          p.dirname(databasePath),
+          '$base-damaged-${_stamp(now ?? DateTime.now())}.db',
+        ),
+      );
+      for (final ext in const ['-wal', '-shm']) {
+        final f = File('$databasePath$ext');
+        if (await f.exists()) await f.delete();
+      }
+      await fresh.rename(databasePath);
+      return true;
+    } on Object {
+      if (await fresh.exists()) await fresh.delete();
+      return false;
+    }
   }
 
   static void _checkpoint(String path) {

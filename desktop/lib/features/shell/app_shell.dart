@@ -9,6 +9,7 @@ import '../../core/utils/photo_store.dart';
 import '../../core/utils/numerals.dart';
 import '../../core/utils/clock.dart';
 import '../../core/config/app_config.dart';
+import '../../core/platform/system_bridge.dart';
 import '../../core/l10n/strings.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/config/modules.dart';
@@ -109,6 +110,9 @@ class AppShell extends StatefulWidget {
   final LocalServer? server;
   final AppDatabase? db;
   final AppConfig? config;
+
+  /// د ویندوز برخه (نښه، خبرتیا…) — په تنظیماتو کې ښکاري.
+  final SystemBridge? system;
   final ValueChanged<AppConfig>? onConfigChanged;
 
   /// د ازموینې لپاره — ریښتینې شبکه نه لټوي.
@@ -162,6 +166,7 @@ class AppShell extends StatefulWidget {
     this.server,
     this.db,
     this.config,
+    this.system,
     this.onConfigChanged,
     this.lanLookup,
     this.onSchoolChanged,
@@ -674,6 +679,8 @@ class _AppShellState extends State<AppShell> with LiveReload<AppShell> {
         canView: widget.session.canView,
         showSetup: widget.session.isAdmin,
         backupPath: widget.config?.backupPath,
+        databasePath: widget.config?.databasePath,
+        system: widget.system,
         clock: widget.clock,
         onOpen: _openLink,
       );
@@ -1030,6 +1037,7 @@ class _AppShellState extends State<AppShell> with LiveReload<AppShell> {
         lanLookup: widget.lanLookup,
         session: widget.session,
         config: widget.config!,
+        system: widget.system,
         onConfigChanged: widget.onConfigChanged ?? (_) {},
         schoolName: widget.schoolName,
         academic: academic,

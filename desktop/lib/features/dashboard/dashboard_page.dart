@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../core/utils/clock.dart';
@@ -10,7 +12,10 @@ import '../../core/utils/numerals.dart';
 import '../../core/widgets/form_kit.dart';
 import '../../core/widgets/live_reload.dart';
 import '../../core/widgets/panel.dart';
+import '../../core/platform/system_bridge.dart';
 import '../../data/db/backup.dart';
+import '../../data/db/safety.dart';
+import '../../data/repositories/health_repository.dart';
 import '../../data/db/database.dart';
 import '../../data/repositories/dashboard_repository.dart';
 import '../../widgets/data_table_view.dart';
@@ -45,6 +50,10 @@ class LiveDashboard extends StatefulWidget {
   final Set<String> disabled;
   final bool Function(String module) canView;
   final String? backupPath;
+
+  /// د ډیټابیس ځای — د کمپیوټر خطرونه (ډک ډیسک، غلطه نېټه…) پرې ګورو.
+  final String? databasePath;
+  final SystemBridge? system;
   final ValueChanged<DashboardLink> onOpen;
 
   /// د پیل ګامونه یوازې مدیر ته — نور يې نه شي سمولی.
@@ -61,6 +70,8 @@ class LiveDashboard extends StatefulWidget {
     required this.canView,
     required this.onOpen,
     this.backupPath,
+    this.databasePath,
+    this.system,
     this.showSetup = false,
     this.clock = appNow,
   });
@@ -73,6 +84,8 @@ class _LiveDashboardState extends State<LiveDashboard>
     with LiveReload<LiveDashboard> {
   late final _repo = DashboardRepository(widget.db);
   DashboardData? _data;
+  List<HealthIssue> _risks = const [];
+  DateTime? _risksAt;
 
   @override
   void initState() {
@@ -98,11 +111,35 @@ class _LiveDashboardState extends State<LiveDashboard>
       if (list.isNotEmpty) last = list.first.takenAt;
     }
     final d = await _repo.load(
+      risks: _risks,
       now: widget.clock(),
       disabled: widget.disabled,
       lastBackup: last,
     );
-    if (mounted) setState(() => _data = d);
+    if (!mounted) return;
+    setState(() => _data = d);
+    unawaited(_checkComputer());
+  }
+
+  /// ډیسک، نېټه، پوښۍ — وروسته له دې چې پاڼه ښکاره شي، او په لسو دقیقو کې
+  /// یو ځل: ورو ډرایو باید ډاشبورډ ونه دروي.
+  Future<void> _checkComputer() async {
+    final path = widget.databasePath, last = _risksAt;
+    if (path == null ||
+        last != null && DateTime.now().difference(last).inMinutes < 10) {
+      return;
+    }
+    _risksAt = DateTime.now();
+    final found = await SafetyCheck.run(
+      db: widget.db,
+      databasePath: path,
+      backupPath: widget.backupPath,
+      system: widget.system,
+      now: widget.clock(),
+    );
+    if (!mounted || found.isEmpty && _risks.isEmpty) return;
+    _risks = found;
+    await _load();
   }
 
   @override
@@ -657,6 +694,7 @@ typedef _Open = void Function(String route, {String? status, int? studentId});
   'inventory' => (Icons.inventory_2_rounded, AppColors.modInventory),
   'cards' => (Icons.qr_code_2_rounded, AppColors.modIdCards),
   'backup' => (Icons.save_rounded, AppColors.warning),
+  'safety' => (Icons.shield_rounded, AppColors.danger),
   _ => (Icons.task_alt_rounded, AppColors.primary),
 };
 

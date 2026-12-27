@@ -108,6 +108,24 @@ class LocalServer {
     return server.port;
   }
 
+  /// دروازه لا ځواب ورکوي؟ (د خوب یا د شبکې له بدلېدو وروسته.)
+  Future<bool> isAlive() async {
+    final port = this.port;
+    if (port == null) return false;
+    final client = HttpClient()..connectionTimeout = const Duration(seconds: 2);
+    try {
+      final request = await client.get('127.0.0.1', port, '/api/ping');
+      final response = await request.close().timeout(
+        const Duration(seconds: 3),
+      );
+      return response.statusCode == HttpStatus.ok;
+    } on Object {
+      return false;
+    } finally {
+      client.close(force: true);
+    }
+  }
+
   Future<void> stop() async {
     final s = _http;
     _http = null;

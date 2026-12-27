@@ -47,6 +47,14 @@ class HealthReport {
     required this.at,
   });
   bool get healthy => fileOk && issues.every((i) => i.severity == 'info');
+
+  HealthReport plus(List<HealthIssue> more) => HealthReport(
+    fileOk: fileOk,
+    issues: [...more, ...issues],
+    tables: tables,
+    rows: rows,
+    at: at,
+  );
 }
 
 /// **د ډیټابیس روغتیا — د ټولو برخو همغږي.**

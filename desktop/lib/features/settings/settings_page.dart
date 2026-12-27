@@ -9,6 +9,7 @@ import '../../core/utils/photo_image.dart';
 import '../../core/widgets/form_kit.dart';
 import '../../core/utils/calendars.dart';
 import '../../core/config/app_config.dart';
+import '../../core/platform/system_bridge.dart';
 import '../../core/l10n/strings.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_motion.dart';
@@ -16,6 +17,7 @@ import '../../core/theme/app_theme.dart';
 import '../../core/utils/numerals.dart';
 import '../../core/utils/photo_store.dart';
 import '../../data/db/backup.dart';
+import '../../data/db/safety.dart';
 import '../../data/db/database.dart';
 import 'health_card.dart';
 import '../../core/widgets/panel.dart';
@@ -37,6 +39,9 @@ class SettingsPage extends StatefulWidget {
   final Session session;
   final AppConfig config;
   final ValueChanged<AppConfig> onConfigChanged;
+
+  /// `null` یا ناملاتړ (لینکس) = د ویندوز کارت نه ښکاري.
+  final SystemBridge? system;
   final String schoolName;
 
   /// کومه برخه ښکاري: `general` | `school` | `database` | `network`.
@@ -74,6 +79,7 @@ class SettingsPage extends StatefulWidget {
     required this.session,
     required this.config,
     required this.onConfigChanged,
+    this.system,
     required this.schoolName,
     this.section = 'network',
     this.academic,
@@ -96,6 +102,7 @@ class _SettingsPageState extends State<SettingsPage> {
   List<Guardian> _guardians = const [];
   List<BackupFile> _backups = const [];
   bool _loading = true;
+  bool _autostart = false;
   bool _busy = false;
 
   School? _school;
@@ -147,8 +154,10 @@ class _SettingsPageState extends State<SettingsPage> {
         ? const <BackupFile>[]
         : await DatabaseBackup.list(widget.config.backupPath!);
     final school = await widget.academic?.school();
+    final autostart = await widget.system?.autostart() ?? false;
 
     if (!mounted) return;
+    _autostart = autostart;
     if (school != null) {
       _school = school;
       _schoolNameCtrl.text = school.name;
@@ -609,6 +618,10 @@ class _SettingsPageState extends State<SettingsPage> {
                 widget.onConfigChanged(widget.config.copyWith(calendar: v)),
           ),
         ),
+        if (widget.system?.supported ?? false) ...[
+          const SizedBox(height: 14),
+          _buildWindows(p),
+        ],
         const SizedBox(height: 14),
         _Card(
           title: tr('کارن'),
@@ -624,6 +637,60 @@ class _SettingsPageState extends State<SettingsPage> {
           ),
         ),
       ],
+    );
+  }
+
+  /// د کړکۍ ×، خبرتیا، او له ویندوز سره پیل.
+  Widget _buildWindows(AppPalette p) {
+    final c = widget.config;
+    return _Card(
+      title: tr('کله چې کړکۍ وتړئ'),
+      hint: tr(
+        'که پروګرام شا ته پاتې شي، موبایلونو ته خبرتیاوې رسېږي او بیک‌اپ اخیستل کېږي. د ساعت تر څنګ نښه يې هر وخت بېرته پرانیزي.',
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SegmentedChoice<CloseAction>(
+            value: c.onClose,
+            color: AppColors.modSettings,
+            options: [
+              (
+                value: CloseAction.background,
+                label: tr('شا ته کار کوي'),
+                icon: Icons.mark_chat_unread_rounded,
+              ),
+              (
+                value: CloseAction.exit,
+                label: tr('بشپړ بندېږي'),
+                icon: Icons.power_off_rounded,
+              ),
+              (
+                value: CloseAction.ask,
+                label: tr('هر ځل پوښتنه'),
+                icon: Icons.help_outline_rounded,
+              ),
+            ],
+            onChanged: (v) => widget.onConfigChanged(c.copyWith(onClose: v)),
+          ),
+          const SizedBox(height: 10),
+          _Toggle(
+            label: tr('د بندېدو پر مهال د ویندوز خبرتیا ښکاره کړه'),
+            value: c.closeNotice,
+            onChanged: (v) =>
+                widget.onConfigChanged(c.copyWith(closeNotice: v)),
+          ),
+          _Toggle(
+            label: tr('کله چې کمپیوټر چالان شي، پروګرام دې هم پیل شي'),
+            value: _autostart,
+            onChanged: (v) async {
+              await widget.system!.setAutostart(v);
+              final now = await widget.system!.autostart();
+              if (mounted) setState(() => _autostart = now);
+            },
+          ),
+        ],
+      ),
     );
   }
 
@@ -1349,6 +1416,12 @@ class _SettingsPageState extends State<SettingsPage> {
           db: widget.db,
           by: widget.session.actor,
           canFix: widget.session.permissions.can('settings', Perm.edit),
+          around: () => SafetyCheck.run(
+            db: widget.db,
+            databasePath: widget.config.databasePath,
+            backupPath: widget.config.backupPath,
+            system: widget.system,
+          ),
         ),
         const SizedBox(height: 14),
         _Card(
@@ -1684,6 +1757,36 @@ class _Card extends StatelessWidget {
       ),
     );
   }
+}
+
+class _Toggle extends StatelessWidget {
+  final String label;
+  final bool value;
+  final ValueChanged<bool> onChanged;
+  const _Toggle({
+    required this.label,
+    required this.value,
+    required this.onChanged,
+  });
+
+  @override
+  Widget build(BuildContext context) => InkWell(
+    onTap: () => onChanged(!value),
+    child: Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              label,
+              style: TextStyle(fontSize: 13, color: context.palette.inkSoft),
+            ),
+          ),
+          Switch(value: value, onChanged: onChanged),
+        ],
+      ),
+    ),
+  );
 }
 
 class _KeyValue extends StatelessWidget {

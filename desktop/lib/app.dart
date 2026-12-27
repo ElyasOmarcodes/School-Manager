@@ -1,14 +1,24 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:drift/drift.dart' show Value;
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
 
 import 'core/config/app_config.dart';
+import 'core/platform/app_window.dart';
+import 'core/platform/background_mode.dart';
+import 'core/platform/crash_log.dart';
+import 'core/platform/system_bridge.dart';
 import 'core/widgets/paper_press.dart';
 import 'core/l10n/strings.dart';
 import 'core/theme/app_colors.dart';
 import 'core/theme/app_theme.dart';
 import 'core/utils/calendars.dart';
+import 'core/utils/clock.dart';
 import 'data/db/backup.dart';
 import 'data/db/database.dart';
 import 'data/db/seed_names.dart';
@@ -36,21 +46,38 @@ import 'server/api_router.dart';
 import 'server/local_server.dart';
 import 'features/auth/auth_service.dart';
 import 'features/auth/login_page.dart';
+import 'features/setup/closing_page.dart';
+import 'features/setup/recovery_page.dart';
 import 'features/setup/setup_wizard.dart';
 import 'features/shell/app_shell.dart';
 import 'core/l10n/tr.dart';
 
-/// د پروګرام درې حالته: ویزارډ ← ننوتل ← چوکاټ.
-enum _Stage { loading, setup, login, ready }
+/// د پروګرام حالتونه: ویزارډ ← ننوتل ← چوکاټ. `recovery` = ډیټابیس نشته یا
+/// خراب دی؛ `closing` = وروستی بیک‌اپ اخیستل کېږي.
+enum _Stage { loading, setup, recovery, login, ready, closing }
 
 class SchoolManagerApp extends StatefulWidget {
   final ConfigStore store;
   final AppConfig initialConfig;
 
+  /// `null` = کړکۍ نه اداره کوو (ازموینې).
+  final AppWindow? window;
+  final SystemBridge? system;
+
+  /// له ویندوز سره پیل شوی — کړکۍ نه ښکاره کېږي، یوازې نښه.
+  final bool startHidden;
+
+  /// تېر ځل پروګرام سم نه و بند شوی (برېښنا تللې).
+  final bool wasCut;
+
   const SchoolManagerApp({
     super.key,
     required this.store,
     required this.initialConfig,
+    this.window,
+    this.system,
+    this.startHidden = false,
+    this.wasCut = false,
   });
 
   @override
@@ -76,22 +103,66 @@ class _SchoolManagerAppState extends State<SchoolManagerApp> {
 
   /// کمپیوټر ښايي څو ورځې بند نه شي — نو نوې ورځ د ساعت له مخې نیسو.
   Timer? _backupTimer;
+  Timer? _dayTimer;
   final _messenger = GlobalKey<ScaffoldMessengerState>();
+  final _navigator = GlobalKey<NavigatorState>();
+
+  late final SystemBridge _system = widget.system ?? SystemBridge();
+  BackgroundMode? _background;
+  DatabaseTrouble _trouble = DatabaseTrouble.missing;
+
+  /// په دې شمېر پاڼې له سره جوړېږي — کله چې نېټه واوړي.
+  int _epoch = 0;
+  DateTime _day = DateUtils.dateOnly(appNow());
+  DateTime _lastInput = appNow();
 
   @override
   void initState() {
     super.initState();
     appLocale = _locale;
-    _boot();
+    _boot(first: true);
     _backupTimer = Timer.periodic(
       const Duration(hours: 1),
       (_) => unawaited(_dailyBackup()),
     );
+    _dayTimer = Timer.periodic(const Duration(minutes: 1), (_) => _checkDay());
+    GestureBinding.instance.pointerRouter.addGlobalRoute(_onPointer);
+    HardwareKeyboard.instance.addHandler(_onKey);
+    if (widget.window case final window?) {
+      _background = BackgroundMode(
+        window: window,
+        system: _system,
+        navigator: _navigator,
+        config: () => _config,
+        saveConfig: _saveConfig,
+        backupNow: _backupFromTray,
+        shutdown: _shutdown,
+        onReturn: _onReturn,
+        onResumed: () => unawaited(_onResumed()),
+        onEnding: _onEnding,
+      )..start(startHidden: widget.startHidden);
+    }
+  }
+
+  void _onPointer(PointerEvent _) => _lastInput = appNow();
+
+  bool _onKey(KeyEvent _) {
+    _lastInput = appNow();
+    return false;
+  }
+
+  Future<void> _saveConfig(AppConfig cfg) async {
+    await widget.store.save(cfg);
+    if (mounted) setState(() => _config = cfg);
   }
 
   @override
   void dispose() {
+    GestureBinding.instance.pointerRouter.removeGlobalRoute(_onPointer);
+    HardwareKeyboard.instance.removeHandler(_onKey);
+    _background?.dispose();
     _backupTimer?.cancel();
+    _dayTimer?.cancel();
     _server?.stop();
     _db?.close();
     super.dispose();
@@ -103,27 +174,175 @@ class _SchoolManagerAppState extends State<SchoolManagerApp> {
     _ => ThemeMode.system,
   };
 
-  /// پیل: که تنظیمات بشپړ وي او ډیټابیس شتون ولري، ننوتلو ته ځو.
-  /// که ډیټابیس نه وي (مثلاً USB ایستل شوی)، بېرته ویزارډ ته.
-  Future<void> _boot() async {
+  /// پیل: که تنظیمات بشپړ وي او ډیټابیس روغ وي، ننوتلو ته ځو. که ډیټابیس
+  /// نه وي (USB ایستل شوی) یا خراب وي، د ژغورلو پاڼې ته — هېڅکله بېرته
+  /// «نوی ښوونځی» ته، ځکه مدیر به ګومان کاوه چې هر څه ورک شول.
+  Future<void> _boot({bool first = false}) async {
     final path = _config.databasePath;
-
     if (!_config.setupComplete || path == null) {
       setState(() => _stage = _Stage.setup);
       return;
     }
-
     if (!DatabaseFile.isValidSqlite(path)) {
-      // مسیر ورک دی — کارن باید بیا وټاکي، خو تنظیمات نه ورکېږي.
-      setState(() => _stage = _Stage.setup);
+      setState(() {
+        _trouble = File(path).existsSync()
+            ? DatabaseTrouble.damaged
+            : DatabaseTrouble.missing;
+        _stage = _Stage.recovery;
+      });
       return;
     }
-
-    await _openDatabase(path);
+    try {
+      await _openDatabase(path);
+    } on Object catch (e, st) {
+      CrashLog.current?.write('open database: $e', st);
+      final db = _db;
+      _db = null;
+      await db?.close();
+      if (!mounted) return;
+      setState(() {
+        _trouble = DatabaseTrouble.damaged;
+        _stage = _Stage.recovery;
+      });
+      return;
+    }
     await _resumeServer();
     if (!mounted) return;
     setState(() => _stage = _Stage.login);
     unawaited(_dailyBackup());
+    if (first && widget.wasCut) {
+      _tell(
+        tr(
+          'تېر ځل پروګرام ناڅاپي بند شوی و (ښايي برېښنا تللې وه). ډیټابیس وکتل شو — روغ دی.',
+        ),
+        AppColors.success,
+      );
+    }
+  }
+
+  void _tell(String text, Color color) {
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => _messenger.currentState?.showSnackBar(
+        SnackBar(
+          behavior: SnackBarBehavior.floating,
+          width: 560,
+          duration: const Duration(seconds: 7),
+          backgroundColor: color,
+          content: Text(text),
+        ),
+      ),
+    );
+  }
+
+  /// د ژغورلو پاڼې هر کار: [fix] ستونزه راګرځوي، یا `null` که سم شو.
+  Future<bool> _recover(Future<String?> Function() fix) async {
+    final problem = await fix();
+    if (!mounted) return false;
+    if (problem != null) {
+      if (problem.isNotEmpty) _tell(problem, AppColors.danger);
+      return false;
+    }
+    setState(() => _stage = _Stage.loading);
+    await _boot();
+    if (_stage == _Stage.login) {
+      _tell(tr('ډیټابیس بېرته روغ دی — ننوځئ.'), AppColors.success);
+    }
+    return true;
+  }
+
+  Future<String?> _recoverFromBackup(String backup) async {
+    var target = _config.databasePath!;
+    if (!Directory(p.dirname(target)).existsSync()) {
+      // زوړ ډرایو نشته — د دې کمپیوټر خپلې پوښۍ ته.
+      final docs = await getApplicationDocumentsDirectory();
+      final dir = Directory(p.join(docs.path, 'School Manager'));
+      await dir.create(recursive: true);
+      target = p.join(dir.path, DatabaseFile.fileName);
+    }
+    final r = await DatabaseBackup.restore(
+      backupPath: backup,
+      databasePath: target,
+    );
+    if (r is RestoreFailed) return r.reason;
+    await _saveConfig(_config.copyWith(databasePath: target));
+    return null;
+  }
+
+  // ── بندول، شا ته کار، خوب ───────────────────────────────
+
+  /// وروستی کار: د نن بیک‌اپ، بیا سرور او ډیټابیس سم تړل.
+  Future<void> _shutdown() async {
+    if (mounted) setState(() => _stage = _Stage.closing);
+    // چې پاڼې پوښتنې پرېږدي؛ پټه کړکۍ نوی چوکاټ نه رسموي، نو نه یې انتظار.
+    await Future<void>.delayed(const Duration(milliseconds: 250));
+    try {
+      await _dailyBackup().timeout(const Duration(seconds: 30));
+    } on TimeoutException {
+      // USB ورو دی: بندېدل دې پرې نه درېږي؛ سبا به بیا هڅه کېږي.
+    }
+    final session = _session;
+    if (session != null) await _auth?.signOut(session);
+    _session = null;
+    await _server?.stop();
+    _server = null;
+    final db = _db;
+    _db = null;
+    await db?.close();
+    widget.store.endSync();
+  }
+
+  /// ویندوز بندېږي: څو ثانیې وخت لرو. هر ثبت لا دمخه پر ډیسک دی.
+  void _onEnding() {
+    widget.store.endSync();
+    unawaited(_server?.stop());
+    unawaited(_db?.close());
+  }
+
+  /// کمپیوټر له خوبه پاڅېد: شبکه ښايي بله وي او سرور مړ.
+  Future<void> _onResumed() async {
+    if (_config.serverOn && !(await _server?.isAlive() ?? true)) {
+      await _server?.stop();
+      await _resumeServer();
+    }
+    _checkDay();
+    unawaited(_dailyBackup());
+  }
+
+  /// لس دقیقې پټ پاتې شوی = ښايي بل څوک مخې ته ناست وي.
+  static const _lockAfter = Duration(minutes: 10);
+
+  void _onReturn(Duration away) {
+    if (away >= _lockAfter && _stage == _Stage.ready) unawaited(_signOut());
+    _checkDay();
+  }
+
+  /// پروګرام څو ورځې نه بندېږي؛ «نن» باید ورسره واوړي — خو نه د چا د
+  /// کار په منځ کې.
+  void _checkDay() {
+    final now = appNow();
+    final today = DateUtils.dateOnly(now);
+    if (today == _day) return;
+    final idle = now.difference(_lastInput) > _lockAfter;
+    if (!idle && !(_background?.hidden ?? false)) return;
+    setState(() {
+      _day = today;
+      _epoch++;
+    });
+    unawaited(_dailyBackup());
+  }
+
+  Future<String> _backupFromTray() async {
+    final db = _db, path = _config.databasePath, dir = _config.backupPath;
+    if (db == null || path == null) return tr('ډیټابیس لا نه دی پرانیستل شوی.');
+    if (dir == null) return tr('لومړی د بیک‌اپ ځای وټاکئ.');
+    final r = await DatabaseBackup.create(
+      db: db,
+      databasePath: path,
+      targetDir: dir,
+    );
+    if (r is BackupFailed) return tr('بیک‌اپ ونه شو: {0}', [r.reason]);
+    await DatabaseBackup.prune(dir);
+    return tr('بیک‌اپ واخیستل شو — ټول معلومات خوندي دي.');
   }
 
   Future<void> _resumeServer() async {
@@ -164,6 +383,8 @@ class _SchoolManagerAppState extends State<SchoolManagerApp> {
     final old = _config.databasePath!;
     final by = _session;
     setState(() => _stage = _Stage.loading);
+    // که کمپیوټر همدا شېبه بندېږي، ویندوز دې د فایل بدلېدو ته انتظار وکړي.
+    await _system.busy(tr('ډیټابیس بدلېږي — یوه شېبه'));
     await WidgetsBinding.instance.endOfFrame;
     // هغه پوښتنې چې لا روانې دي، پای ته ورسېږي.
     await Future<void>.delayed(const Duration(milliseconds: 250));
@@ -218,6 +439,7 @@ class _SchoolManagerAppState extends State<SchoolManagerApp> {
             ),
           );
     }
+    await _system.busy(null);
     await _resumeServer();
     if (!mounted) return;
     setState(() => _stage = _Stage.login);
@@ -239,6 +461,8 @@ class _SchoolManagerAppState extends State<SchoolManagerApp> {
   }
 
   Future<void> _openDatabase(String path) async {
+    // نوې نسخه جدولونه بدلوي — مخکې يې یوه کاپي.
+    await DatabaseBackup.beforeUpgrade(path);
     final db = _db = AppDatabase.atPath(path);
     final school = await db.select(db.schools).getSingleOrNull();
     _auth = AuthService(db);
@@ -368,6 +592,7 @@ class _SchoolManagerAppState extends State<SchoolManagerApp> {
       _locale = l;
       _config = cfg;
     });
+    await _background?.refresh();
   }
 
   Future<void> _setTheme(ThemeMode m) async {
@@ -408,6 +633,7 @@ class _SchoolManagerAppState extends State<SchoolManagerApp> {
       child: MaterialApp(
         title: 'School Manager',
         scaffoldMessengerKey: _messenger,
+        navigatorKey: _navigator,
         debugShowCheckedModeBanner: false,
         theme: AppTheme.build(Brightness.light),
         darkTheme: AppTheme.build(Brightness.dark),
@@ -441,12 +667,32 @@ class _SchoolManagerAppState extends State<SchoolManagerApp> {
       onLocaleChanged: _setLocale,
       onComplete: _completeSetup,
     ),
+    _Stage.closing => const ClosingPage(),
+    _Stage.recovery => RecoveryPage(
+      key: ValueKey(_trouble),
+      databasePath: _config.databasePath!,
+      backupPath: _config.backupPath,
+      trouble: _trouble,
+      onRetry: () => _recover(() async => null),
+      onRepair: () => _recover(
+        () async =>
+            await DatabaseBackup.repair(_config.databasePath!) ? null : '',
+      ),
+      onRestore: (b) => _recover(() => _recoverFromBackup(b)),
+      onOpen: (f) => _recover(() async {
+        await _saveConfig(_config.copyWith(databasePath: f));
+        return null;
+      }),
+      onStartOver: () => setState(() => _stage = _Stage.setup),
+    ),
     _Stage.login => LoginPage(
       auth: _auth!,
       schoolName: _schoolName,
       onSignedIn: _onSignedIn,
     ),
     _Stage.ready => AppShell(
+      key: ValueKey(_epoch),
+      system: _system,
       session: _session!,
       schoolName: _schoolName,
       studentRepo: StudentRepository(_db!),

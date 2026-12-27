@@ -1,35 +1,35 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
-import 'package:window_manager/window_manager.dart';
 
 import 'app.dart';
 import 'core/config/app_config.dart';
+import 'core/platform/app_window.dart';
+import 'core/platform/crash_log.dart';
 
-Future<void> main() async {
+Future<void> main(List<String> args) async {
   WidgetsFlutterBinding.ensureInitialized();
-
-  // د ډیسکټاپ وینډو تنظیم — چې د یوه ریښتیني سافټویر په څېر
-  // پرانیستل شي، نه د یوې کوچنۍ ازمویښتي کړکۍ.
-  if (Platform.isWindows || Platform.isLinux || Platform.isMacOS) {
-    await windowManager.ensureInitialized();
-    const opts = WindowOptions(
-      size: Size(1440, 900),
-      minimumSize: Size(1100, 700),
-      center: true,
-      title: 'School Manager',
-      titleBarStyle: TitleBarStyle.normal,
-    );
-    await windowManager.waitUntilReadyToShow(opts, () async {
-      await windowManager.show();
-      await windowManager.focus();
-    });
-  }
 
   // تنظیمات مخکې له UI لوستل کېږي — چې پوه شو ویزارډ ښکاره کړو
   // که مستقیم ننوتلو ته ولاړ شو.
   final store = ConfigStore();
+  CrashLog.install(await store.directory());
   final config = await store.load();
+  final cut = await store.begin();
 
-  runApp(SchoolManagerApp(store: store, initialConfig: config));
+  // له ویندوز سره پیل شوی: یوازې نښه، کړکۍ نه.
+  final hidden = args.contains('--hidden') && config.setupComplete;
+
+  final desktop = Platform.isWindows || Platform.isLinux || Platform.isMacOS;
+  final window = desktop ? await DesktopWindow.open(hidden: hidden) : null;
+
+  runApp(
+    SchoolManagerApp(
+      store: store,
+      initialConfig: config,
+      window: window,
+      startHidden: hidden,
+      wasCut: cut,
+    ),
+  );
 }

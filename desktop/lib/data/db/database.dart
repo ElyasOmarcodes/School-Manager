@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:drift/drift.dart';
 import 'package:drift/native.dart';
+import 'package:path/path.dart' as p;
 import 'package:sqlite3/sqlite3.dart';
 
 import '../../core/utils/text_search.dart';
@@ -149,8 +150,9 @@ class AppDatabase extends _$AppDatabase {
         setup: (raw) {
           raw.execute('PRAGMA journal_mode = WAL;');
           raw.execute('PRAGMA foreign_keys = ON;');
-          // د ډیسک لیکل لږ ځله — د حاضرۍ د ډله‌ییز ثبت لپاره ګړندی.
-          raw.execute('PRAGMA synchronous = NORMAL;');
+          // هر ثبت سمدلاسه پر ډیسک. `NORMAL` لږ ګړندی دی، خو برېښنا چې
+          // ولاړه شي وروستي ثبتونه بیایي — او دلته برېښنا ډېره ځي.
+          raw.execute('PRAGMA synchronous = FULL;');
           // ۶۴MB کیش — د زرګونو کرښو د جدولونو لپاره.
           raw.execute('PRAGMA cache_size = -64000;');
           raw.execute('PRAGMA busy_timeout = 5000;');
@@ -628,7 +630,7 @@ class DatabaseFile {
   static DatabasePeek? peek(String path) {
     if (!isValidSqlite(path)) return null;
     try {
-      final db = sqlite3.open(path, mode: OpenMode.readOnly);
+      final db = _look(path);
       try {
         String? text(ResultSet r, String col) {
           if (r.isEmpty) return null;
@@ -686,13 +688,24 @@ class DatabaseFile {
     }
   }
 
+  /// یوازې د لوستلو لپاره. SQLite د WAL فایل په کتلو کې هم تر څنګ `-wal` او
+  /// `-shm` جوړوي؛ که هېڅ نا‌لېږدول شوی بدلون نه وي، `immutable` يې مخه
+  /// نیسي — د مدیر د USB پوښۍ پاکه پاتې کېږي.
+  static Database _look(String path) => File('$path-wal').existsSync()
+      ? sqlite3.open(path, mode: OpenMode.readOnly)
+      : sqlite3.open(
+          '${Uri.file(p.absolute(path))}?immutable=1',
+          uri: true,
+          mode: OpenMode.readOnly,
+        );
+
   /// ازمويي چې دا فایل ریښتیا یو SQLite ډیټابیس دی —
   /// چې کارن تېروتنې سره کوم بل فایل ونه ټاکي.
   static bool isValidSqlite(String path) {
     final f = File(path);
     if (!f.existsSync()) return false;
     try {
-      final db = sqlite3.open(path, mode: OpenMode.readOnly);
+      final db = _look(path);
       try {
         final r = db.select('PRAGMA integrity_check');
         return r.isNotEmpty &&
