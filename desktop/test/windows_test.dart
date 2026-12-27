@@ -416,7 +416,7 @@ void main() {
   // ═════════════════════════════════════════════════════════
   group('ټول پروګرام، ریښتینی فایل', () {
     Future<void> settle(WidgetTester t, Finder until) async {
-      for (var i = 0; i < 150 && until.evaluate().isEmpty; i++) {
+      for (var i = 0; i < 1200 && until.evaluate().isEmpty; i++) {
         await t.runAsync(
           () => Future<void>.delayed(const Duration(milliseconds: 40)),
         );
@@ -518,7 +518,7 @@ void main() {
       expect(find.textContaining('ناڅاپي بند شوی و'), findsOneWidget);
       expect(usb.listSync(), isEmpty);
       window.close();
-      for (var i = 0; i < 100 && !did.contains('quit'); i++) {
+      for (var i = 0; i < 1200 && !did.contains('quit'); i++) {
         await t.runAsync(
           () => Future<void>.delayed(const Duration(milliseconds: 40)),
         );

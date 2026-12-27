@@ -6,30 +6,48 @@ import 'package:path/path.dart' as p;
 
 import '../../core/config/app_config.dart';
 import '../../core/l10n/strings.dart';
-import '../../core/utils/numerals.dart';
+import '../../core/l10n/tr.dart';
+import '../../core/platform/system_bridge.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_motion.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/utils/numerals.dart';
 import '../../data/db/database.dart';
-import '../../core/l10n/tr.dart';
+import '../auth/login_page.dart' show SchoolMark;
+import '../auth/recovery_dialog.dart';
+import '../welcome/welcome_frame.dart';
+import 'places.dart';
 
-/// د لومړي ران ویزارډ.
+/// د لومړي ران پاڼې: معرفي ← ځای ← ښوونځی ← مدیر ← چمتو.
 ///
-/// څلور ګامونه: ژبه ← د ډیټابیس ځای ← د ښوونځي پېژندنه ← د مدیر حساب.
-/// د هر ګام تر بشپړېدو مخکې «بل» بند وي — چې کارن نیمګړی مخې ته ولاړ نه شي.
+/// **هر ګام دمخه ډک دی.** ځای پخپله وړاندې کېږي، ساعتونه عادي دي — یو
+/// غیر فني کس يې یوازې له نوم او پاسورډ سره بشپړولی شي.
 class SetupWizard extends StatefulWidget {
   final AppConfig config;
-  final void Function(AppLocale) onLocaleChanged;
 
-  /// کله چې ویزارډ بشپړ شي — د ډیټابیس مسیر او د ښوونځي معلومات راګرځوي.
-  final Future<void> Function(SetupResult) onComplete;
+  /// ډیټابیس، ښوونځی او مدیر جوړوي. د ژغورنې کوډ راګرځوي (که نوی مدیر
+  /// جوړ شوی وي) — کارن يې باید په همدې پاڼه کې وویني.
+  final Future<String?> Function(SetupResult) onComplete;
+
+  /// کارن کوډ ولیده — د ننوتلو پاڼې ته.
+  final VoidCallback onDone;
+
+  /// د ډیټابیس وړاندیز شوی ځای.
+  final Future<SetupPlaces?> Function() places;
+  final ThemeMode? themeMode;
+  final ValueChanged<ThemeMode>? onThemeChanged;
 
   const SetupWizard({
     super.key,
     required this.config,
-    required this.onLocaleChanged,
     required this.onComplete,
+    required this.onDone,
+    this.places = _places,
+    this.themeMode,
+    this.onThemeChanged,
   });
+
+  static Future<SetupPlaces?> _places() => SetupPlaces.suggest(SystemBridge());
 
   @override
   State<SetupWizard> createState() => _SetupWizardState();
@@ -37,6 +55,7 @@ class SetupWizard extends StatefulWidget {
 
 class SetupResult {
   final String databasePath;
+  final String? backupPath;
   final bool openedExisting;
   final String schoolName;
   final String schoolKind;
@@ -52,6 +71,7 @@ class SetupResult {
 
   const SetupResult({
     required this.databasePath,
+    required this.backupPath,
     required this.openedExisting,
     required this.schoolName,
     required this.schoolKind,
@@ -67,12 +87,14 @@ class SetupResult {
   });
 }
 
-class _SetupWizardState extends State<SetupWizard> {
-  int _step = 0;
-  static const int _lastStep = 3;
+enum _Step { intro, place, school, admin, done }
 
-  // ── ګام ۱: ډیټابیس ──────────────────────────────────────
+class _SetupWizardState extends State<SetupWizard> {
+  _Step _step = _Step.intro;
+
+  // ── ځای ─────────────────────────────────────────────────
   String? _folder;
+  String? _backup;
   int? _freeBytes;
   String? _pathError;
   bool _openExisting = false;
@@ -85,9 +107,13 @@ class _SetupWizardState extends State<SetupWizard> {
   /// **موجود ډیټابیس چې کاروونکي ولري، د مدیر ګام نه غواړي.**
   bool get _skipAdmin => _openExisting && (_peek?.hasUsers ?? false);
 
-  int get _lastStepNow => _skipAdmin ? 2 : _lastStep;
+  List<_Step> get _steps => [
+    _Step.place,
+    _Step.school,
+    if (!_skipAdmin) _Step.admin,
+  ];
 
-  // ── ګام ۲: ښوونځی ───────────────────────────────────────
+  // ── ښوونځی ──────────────────────────────────────────────
   final _schoolName = TextEditingController();
   final _address = TextEditingController();
   final _phone = TextEditingController();
@@ -97,18 +123,20 @@ class _SetupWizardState extends State<SetupWizard> {
   String _dayEnd = '12:30';
   int _lateAfter = 15;
 
-  // ── ګام ۳: مدیر ─────────────────────────────────────────
+  // ── مدیر ────────────────────────────────────────────────
   final _adminName = TextEditingController();
   final _adminUser = TextEditingController(text: 'admin');
   final _adminPass = TextEditingController();
   final _adminPass2 = TextEditingController();
-  String? _adminError;
   bool _submitting = false;
+  String? _failure;
+  String? _recoveryCode;
 
   @override
   void initState() {
     super.initState();
     _calendar = widget.config.calendar;
+    _suggest();
   }
 
   @override
@@ -129,60 +157,55 @@ class _SetupWizardState extends State<SetupWizard> {
 
   // ═════════════════════════════════════════════════════════
 
-  Future<void> _pickFolder() async {
-    final dir = await getDirectoryPath();
-    if (dir == null) return;
-
+  Future<void> _suggest() async {
+    final s = await widget.places();
+    if (s == null || !mounted || _folder != null || _existingFile != null) {
+      return;
+    }
+    _backup = s.backup;
+    if (_openIfThere(s.folder)) return;
     setState(() {
-      _checking = true;
-      _pathError = null;
-    });
-
-    final check = await PathCheck.inspect(dir);
-    if (!mounted) return;
-
-    setState(() {
-      _checking = false;
-      if (check.ok) {
-        _folder = dir;
-        _freeBytes = check.freeBytes;
-        _pathError = null;
-      } else {
-        _folder = null;
-        _pathError = check.errorKey;
-      }
+      _folder = s.folder;
+      _freeBytes = s.free;
     });
   }
 
-  Future<void> _pickExistingFile() async {
-    const group = XTypeGroup(
-      label: 'SQLite',
-      extensions: ['db', 'sqlite', 'sqlite3'],
-    );
-    final file = await openFile(acceptedTypeGroups: const [group]);
-    if (file == null) return;
-
-    // مهم: ازمويي چې دا ریښتیا یو SQLite ډیټابیس دی —
-    // چې کارن تېروتنې سره کوم بل فایل ونه ټاکي.
-    if (!DatabaseFile.isValidSqlite(file.path)) {
-      if (!mounted) return;
-      setState(() {
-        _existingFile = null;
-        _pathError = 'notASqliteFile';
-      });
-      return;
+  /// که دلته لا یو ډیټابیس شته، **هماغه پرانیستل کېږي**: پروګرام ښايي بیا
+  /// نصب شوی وي، او د ښوونځي ټول کال پکې دی.
+  bool _openIfThere(String dir) {
+    final file = p.join(dir, DatabaseFile.fileName);
+    if (!File(file).existsSync() || !DatabaseFile.isValidSqlite(file)) {
+      return false;
     }
+    _useFile(file);
+    return true;
+  }
 
-    // **ډیټابیس پخپله پوهېږي چې د چا دی.** نو له هغه يې اخلو، نه
-    // له کارنه — یو ځل لیکل شوی معلومات باید دوه ځله ونه غوښتل شي.
-    final peek = DatabaseFile.peek(file.path);
-
+  /// نوی ډیټابیس دې دلته جوړ شي.
+  Future<void> _useFolder(String dir) async {
+    if (_openIfThere(dir)) return;
+    setState(() => _checking = true);
+    final check = await SetupPlaces.inspect(dir);
+    if (!mounted) return;
     setState(() {
-      _existingFile = file.path;
-      _folder = p.dirname(file.path);
+      _checking = false;
+      _folder = check.ok ? dir : null;
+      _freeBytes = check.ok ? check.freeBytes : null;
+      _pathError = check.ok ? null : check.errorKey;
+    });
+  }
+
+  void _useFile(String path) {
+    // **ډیټابیس پخپله پوهېږي چې د چا دی.** نو له هغه يې اخلو، نه له کارنه.
+    final peek = DatabaseFile.peek(path);
+    if (!mounted) return;
+    setState(() {
+      _checking = false;
+      _openExisting = true;
+      _existingFile = path;
       _pathError = null;
       _peek = peek;
-
+      _backup ??= SetupPlaces.backupBeside(p.dirname(path));
       if (peek != null && peek.hasSchool) {
         _schoolName.text = peek.schoolName!;
         _kind = peek.schoolKind ?? _kind;
@@ -196,179 +219,298 @@ class _SetupWizardState extends State<SetupWizard> {
     });
   }
 
-  bool get _stepValid => switch (_step) {
-    0 => _openExisting ? _existingFile != null : _folder != null,
-    1 => _schoolName.text.trim().isNotEmpty,
-    2 => _validateAdmin() == null,
+  Future<void> _pickFolder() async {
+    final dir = await getDirectoryPath();
+    if (dir == null || !mounted) return;
+    _backup = SetupPlaces.backupBeside(dir);
+    await _useFolder(dir);
+  }
+
+  Future<void> _pickBackup() async {
+    final dir = await getDirectoryPath();
+    if (dir != null && mounted) setState(() => _backup = dir);
+  }
+
+  Future<void> _pickExistingFile() async {
+    const group = XTypeGroup(
+      label: 'SQLite',
+      extensions: ['db', 'sqlite', 'sqlite3'],
+    );
+    final file = await openFile(acceptedTypeGroups: const [group]);
+    if (file == null || !mounted) return;
+    // مهم: ازمويي چې دا ریښتیا یو SQLite ډیټابیس دی —
+    // چې کارن تېروتنې سره کوم بل فایل ونه ټاکي.
+    if (!DatabaseFile.isValidSqlite(file.path)) {
+      setState(() {
+        _existingFile = null;
+        _pathError = 'notASqliteFile';
+      });
+      return;
+    }
+    _useFile(file.path);
+  }
+
+  static final _clock = RegExp(r'^([01]?\d|2[0-3]):[0-5]\d$');
+
+  /// د دې ګام ستونزه؛ `null` = مخته تلای شو.
+  bool get _valid => switch (_step) {
+    _Step.place => _openExisting ? _existingFile != null : _folder != null,
+    _Step.school =>
+      _schoolName.text.trim().isNotEmpty &&
+          _clock.hasMatch(_dayStart) &&
+          _clock.hasMatch(_dayEnd),
+    _Step.admin =>
+      _adminName.text.trim().isNotEmpty &&
+          _adminUser.text.trim().length >= 3 &&
+          _adminPass.text.length >= 8 &&
+          _adminPass.text == _adminPass2.text,
     _ => true,
   };
 
-  String? _validateAdmin() {
-    // موجود کاروونکي شته — نوی مدیر نه جوړېږي، نو هېڅ ازموینه هم
-    // نشته.
-    if (_skipAdmin) return null;
-    final s = S.of(context);
-    if (_adminName.text.trim().isEmpty) return s.fieldRequired;
-    if (_adminUser.text.trim().length < 3) return s.fieldRequired;
-    if (_adminPass.text.length < 8) return s.passwordTooShort;
-    if (_adminPass.text != _adminPass2.text) return s.passwordMismatch;
-    return null;
+  void _next() {
+    final i = _steps.indexOf(_step);
+    if (i == _steps.length - 1) {
+      _finish();
+    } else {
+      setState(() => _step = _steps[i + 1]);
+    }
+  }
+
+  void _back() {
+    final i = _steps.indexOf(_step);
+    setState(() => _step = i == 0 ? _Step.intro : _steps[i - 1]);
   }
 
   Future<void> _finish() async {
-    final err = _validateAdmin();
-    if (err != null) {
-      setState(() => _adminError = err);
-      return;
+    setState(() {
+      _submitting = true;
+      _failure = null;
+    });
+    try {
+      final code = await widget.onComplete(
+        SetupResult(
+          databasePath: _openExisting
+              ? _existingFile!
+              : p.join(_folder!, DatabaseFile.fileName),
+          backupPath: _backup,
+          openedExisting: _openExisting,
+          schoolName: _schoolName.text.trim(),
+          schoolKind: _kind,
+          address: _address.text.trim().isEmpty ? null : _address.text.trim(),
+          phone: Numerals.stored(_phone.text),
+          calendar: _calendar,
+          dayStart: _dayStart,
+          dayEnd: _dayEnd,
+          lateAfterMinutes: _lateAfter,
+          adminFullName: _adminName.text.trim(),
+          adminUsername: _adminUser.text.trim(),
+          adminPassword: _adminPass.text,
+        ),
+      );
+      if (!mounted) return;
+      if (code == null) {
+        widget.onDone();
+      } else {
+        setState(() {
+          _submitting = false;
+          _recoveryCode = code;
+          _step = _Step.done;
+        });
+      }
+    } on Object catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _submitting = false;
+        _failure = tr('ډیټابیس جوړ نه شو: {0}', [e]);
+      });
     }
-    setState(() => _submitting = true);
-
-    final dbPath = _openExisting
-        ? _existingFile!
-        : p.join(_folder!, DatabaseFile.fileName);
-
-    await widget.onComplete(
-      SetupResult(
-        databasePath: dbPath,
-        openedExisting: _openExisting,
-        schoolName: _schoolName.text.trim(),
-        schoolKind: _kind,
-        address: _address.text.trim().isEmpty ? null : _address.text.trim(),
-        phone: Numerals.stored(_phone.text),
-        calendar: _calendar,
-        dayStart: _dayStart,
-        dayEnd: _dayEnd,
-        lateAfterMinutes: _lateAfter,
-        adminFullName: _adminName.text.trim(),
-        adminUsername: _adminUser.text.trim(),
-        adminPassword: _adminPass.text,
-      ),
-    );
-
-    if (mounted) setState(() => _submitting = false);
   }
 
   // ═════════════════════════════════════════════════════════
 
   @override
   Widget build(BuildContext context) {
-    final pal = context.palette;
-
-    return Scaffold(
-      backgroundColor: pal.ground,
-      body: Row(
+    final middle = _step != _Step.intro && _step != _Step.done;
+    return WelcomeFrame(
+      themeMode: widget.themeMode,
+      onThemeChanged: widget.onThemeChanged,
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const _WizardSidebar(),
-          Expanded(
-            child: Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 620),
-                child: Padding(
-                  padding: const EdgeInsets.all(40),
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      _StepDots(current: _step, total: _lastStepNow + 1),
-                      const SizedBox(height: 28),
-                      Flexible(
-                        child: SingleChildScrollView(
-                          child: AnimatedSwitcher(
-                            duration: AppMotion.normal,
-                            switchInCurve: AppMotion.standard,
-                            transitionBuilder: (child, anim) => FadeTransition(
-                              opacity: anim,
-                              child: SlideTransition(
-                                position: Tween(
-                                  begin: const Offset(0.04, 0),
-                                  end: Offset.zero,
-                                ).animate(anim),
-                                child: child,
-                              ),
-                            ),
-                            child: KeyedSubtree(
-                              key: ValueKey(_step),
-                              child: _buildStep(),
-                            ),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 28),
-                      _buildButtons(),
-                    ],
-                  ),
+          if (middle) ...[
+            const SizedBox(height: 14),
+            _StepRail(steps: _steps, current: _step),
+            const SizedBox(height: 26),
+          ],
+          Flexible(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.symmetric(vertical: 6),
+              child: AnimatedSwitcher(
+                duration: AppMotion.normal,
+                switchInCurve: AppMotion.standard,
+                child: KeyedSubtree(
+                  key: ValueKey(_step),
+                  child: switch (_step) {
+                    _Step.intro => _intro(),
+                    _Step.place => _place(),
+                    _Step.school => _school(),
+                    _Step.admin => _admin(),
+                    _Step.done => _done(),
+                  },
                 ),
               ),
             ),
           ),
+          if (_failure != null) ...[
+            const SizedBox(height: 14),
+            _Banner(
+              color: AppColors.danger,
+              icon: Icons.error_outline_rounded,
+              text: _failure!,
+            ),
+          ],
+          if (middle) ...[const SizedBox(height: 22), _buttons()],
         ],
       ),
     );
   }
 
-  Widget _buildStep() => switch (_step) {
-    0 => _dbStep(),
-    1 => _schoolStep(),
-    2 when !_skipAdmin => _adminStep(),
-    _ => _doneStep(),
-  };
-
-  Widget _buildButtons() {
+  Widget _buttons() {
     final s = S.of(context);
-    if (_step > _lastStepNow) return const SizedBox.shrink();
-
+    final last = _step == _steps.last;
     return Row(
       children: [
-        if (_step > 0)
-          OutlinedButton(
-            onPressed: _submitting ? null : () => setState(() => _step--),
-            child: Text(s.back),
-          ),
+        TextButton(onPressed: _submitting ? null : _back, child: Text(s.back)),
         const Spacer(),
-        FilledButton(
-          onPressed: (!_stepValid || _submitting)
-              ? null
-              : () {
-                  if (_step >= _lastStepNow - 1) {
-                    _finish();
-                  } else {
-                    setState(() => _step++);
-                  }
-                },
-          child: _submitting
-              ? const SizedBox(
-                  width: 18,
-                  height: 18,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2,
-                    color: Colors.white,
+        SizedBox(
+          height: 46,
+          child: FilledButton(
+            onPressed: _valid && !_submitting ? _next : null,
+            child: _submitting
+                ? const SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: Colors.white,
+                    ),
+                  )
+                : Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    child: Text(last ? s.finish : s.next),
                   ),
-                )
-              : Text(_step >= _lastStepNow - 1 ? s.finish : s.next),
+          ),
         ),
       ],
     );
   }
 
-  // ── ګام ۰: ډیټابیس ──────────────────────────────────────
+  // ── معرفي ───────────────────────────────────────────────
 
-  Widget _dbStep() {
-    final s = S.of(context);
+  Widget _intro() {
     final pal = context.palette;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        const SchoolMark(size: 62),
+        const SizedBox(height: 26),
+        Text(
+          S.of(context).welcome,
+          style: TextStyle(
+            fontSize: 32,
+            fontWeight: FontWeight.w800,
+            height: 1.35,
+            color: pal.ink,
+          ),
+        ),
+        const SizedBox(height: 8),
+        Text(
+          tr('د ښوونځي او مدرسې ټول کارونه په یوه پروګرام کې — بې انټرنټه هم.'),
+          style: TextStyle(fontSize: 15, height: 1.8, color: pal.inkSoft),
+        ),
+        const SizedBox(height: 24),
+        for (final (icon, text) in [
+          (
+            Icons.timer_outlined,
+            tr('درې لنډ ګامونه: ځای، ښوونځی، ستاسو حساب.'),
+          ),
+          (
+            Icons.shield_outlined,
+            tr('معلومات ستاسو په خپل کمپیوټر کې پاتې کېږي.'),
+          ),
+          (
+            Icons.menu_book_outlined,
+            tr('ټولګي، مضامین او فیسونه لا دمخه چمتو دي — یوازې سم يې کړئ.'),
+          ),
+        ])
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 6),
+            child: Row(
+              children: [
+                Icon(icon, size: 19, color: AppColors.primary),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    text,
+                    style: TextStyle(fontSize: 13.5, color: pal.inkSoft),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        const SizedBox(height: 30),
+        Wrap(
+          spacing: 12,
+          runSpacing: 10,
+          children: [
+            SizedBox(
+              height: 50,
+              child: FilledButton.icon(
+                onPressed: () => setState(() => _step = _Step.place),
+                icon: const Icon(Icons.rocket_launch_rounded, size: 18),
+                label: Text(tr('راځئ پیل يې کړو')),
+              ),
+            ),
+            SizedBox(
+              height: 50,
+              child: OutlinedButton(
+                onPressed: () => setState(() {
+                  _openExisting = true;
+                  _step = _Step.place;
+                }),
+                child: Text(tr('موجود ډیټابیس لرم')),
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
 
+  // ── ځای ─────────────────────────────────────────────────
+
+  Widget _place() {
+    final s = S.of(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: [
-        _StepHeader(title: s.stepDatabase, subtitle: s.stepDatabaseSub),
-        const SizedBox(height: 22),
+        _StepHeader(
+          title: tr('معلومات چېرته وساتل شي؟'),
+          subtitle: tr(
+            'ټول ښوونځی په یوه فایل کې دی. یو ښه ځای مو درته ټاکلی — که نه پوهېږئ، همداسې يې پرېږدئ.',
+          ),
+        ),
+        const SizedBox(height: 20),
         Row(
           children: [
             Expanded(
               child: _ChoiceTile(
                 selected: !_openExisting,
-                icon: Icons.create_new_folder_rounded,
-                label: s.createNew,
+                icon: Icons.auto_awesome_rounded,
+                label: tr('نوی پیل'),
                 color: AppColors.primary,
                 onTap: () => setState(() {
                   _openExisting = false;
@@ -391,25 +533,8 @@ class _SetupWizardState extends State<SetupWizard> {
             ),
           ],
         ),
-        const SizedBox(height: 18),
-        // د پلنوالي محدودول: مور Column د `stretch` سره ده، نو پرته
-        // له دې تڼۍ ټوله کرښه نیسي او نااخته ښکاري.
-        Align(
-          alignment: AlignmentDirectional.centerStart,
-          child: OutlinedButton.icon(
-            onPressed: _checking
-                ? null
-                : (_openExisting ? _pickExistingFile : _pickFolder),
-            icon: _checking
-                ? const SizedBox(
-                    width: 15,
-                    height: 15,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : const Icon(Icons.drive_folder_upload_rounded, size: 18),
-            label: Text(s.browse),
-          ),
-        ),
+        const SizedBox(height: 16),
+        if (_openExisting) ..._existing() else ..._fresh(),
         if (_pathError != null) ...[
           const SizedBox(height: 12),
           _Banner(
@@ -420,172 +545,188 @@ class _SetupWizardState extends State<SetupWizard> {
                 : s.errorFor(_pathError!),
           ),
         ],
-        if (_folder != null) ...[
-          const SizedBox(height: 14),
-          Container(
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              color: AppColors.success.withValues(alpha: 0.08),
-              borderRadius: BorderRadius.circular(AppTheme.radiusSm),
-              border: Border.all(
-                color: AppColors.success.withValues(alpha: 0.3),
-              ),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    const Icon(
-                      Icons.check_circle_rounded,
-                      size: 16,
-                      color: AppColors.success,
-                    ),
-                    const SizedBox(width: 8),
-                    Text(
-                      _openExisting ? s.openExisting : s.selectedFolder,
-                      style: const TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.success,
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 7),
-                Directionality(
-                  textDirection: TextDirection.ltr,
-                  child: Text(
-                    _openExisting
-                        ? _existingFile!
-                        : p.join(_folder!, DatabaseFile.fileName),
-                    style: TextStyle(
-                      fontSize: 11.5,
-                      fontFamily: 'monospace',
-                      color: pal.inkSoft,
-                    ),
-                  ),
-                ),
-                // **هغه څه چې ډیټابیس پخپله راوویل.**
-                //
-                // کارن باید وویني چې پروګرام يې ولوستل — پرته له
-                // دې به يې فکر کاوه چې فیلډونه پخپله ډک شوي دي او
-                // ښايي غلط وي.
-                if (_openExisting && _peek != null) ...[
-                  const SizedBox(height: 9),
-                  Container(
-                    height: 1,
-                    color: AppColors.success.withValues(alpha: 0.22),
-                  ),
-                  const SizedBox(height: 9),
-                  Text(
-                    tr('له ډیټابیسه ولوستل شول:'),
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w700,
-                      color: pal.muted,
-                    ),
-                  ),
-                  const SizedBox(height: 5),
+      ],
+    );
+  }
+
+  List<Widget> _fresh() => [
+    _PathCard(
+      icon: Icons.storage_rounded,
+      color: AppColors.primary,
+      title: tr('د معلوماتو ځای'),
+      path: _folder,
+      note: _freeBytes == null
+          ? null
+          : '${S.of(context).freeSpace}: ${_formatBytes(_freeBytes!)}',
+      busy: _checking,
+      action: tr('بل ځای'),
+      onAction: _pickFolder,
+    ),
+    const SizedBox(height: 10),
+    _backupCard(),
+  ];
+
+  Widget _backupCard() => _PathCard(
+    icon: Icons.inventory_2_rounded,
+    color: AppColors.success,
+    title: tr('ورځنی بیک‌اپ'),
+    path: _backup,
+    note: tr('هره ورځ یو ځل، پخپله. که USB لرئ، هغه وټاکئ.'),
+    busy: false,
+    action: tr('بل ځای'),
+    onAction: _pickBackup,
+  );
+
+  List<Widget> _existing() {
+    final s = S.of(context);
+    final pal = context.palette;
+    final peek = _peek;
+    if (_existingFile == null) {
+      return [
+        _PathCard(
+          icon: Icons.folder_open_rounded,
+          color: AppColors.info,
+          title: tr('د ډیټابیس فایل'),
+          path: null,
+          note: tr('معمولاً «school.db» نومېږي.'),
+          busy: false,
+          action: s.browse,
+          onAction: _pickExistingFile,
+        ),
+      ];
+    }
+    return [
+      _PathCard(
+        icon: Icons.check_circle_rounded,
+        color: AppColors.success,
+        title: tr('ډیټابیس وموندل شو'),
+        path: _existingFile,
+        busy: false,
+        action: s.browse,
+        onAction: _pickExistingFile,
+        // **هغه څه چې ډیټابیس پخپله راوویل** — کارن باید وویني چې سم
+        // فایل يې ټاکلی.
+        child: peek == null
+            ? null
+            : Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
                   Wrap(
                     spacing: 8,
                     runSpacing: 6,
                     children: [
-                      if (_peek!.hasSchool)
+                      if (peek.hasSchool)
                         _PeekChip(
                           icon: Icons.account_balance_rounded,
-                          text: _peek!.schoolName!,
+                          text: peek.schoolName!,
                         ),
                       _PeekChip(
                         icon: Icons.category_rounded,
-                        text: _peek!.schoolKind == 'madrasa'
+                        text: peek.schoolKind == 'madrasa'
                             ? tr('مدرسه')
                             : tr('ښوونځی'),
                       ),
-                      if (_peek!.studentCount > 0)
+                      if (peek.studentCount > 0)
                         _PeekChip(
                           icon: Icons.school_rounded,
                           text: tr('{0} شاګردان', [
-                            s.locale.num(_peek!.studentCount),
+                            s.locale.num(peek.studentCount),
                           ]),
                         ),
-                      if (_peek!.hasUsers)
+                      if (peek.hasUsers)
                         _PeekChip(
                           icon: Icons.people_alt_rounded,
                           text: tr('{0} کاروونکي', [
-                            s.locale.num(_peek!.userCount),
+                            s.locale.num(peek.userCount),
                           ]),
                         ),
                     ],
                   ),
-                  if (_peek!.hasUsers) ...[
-                    const SizedBox(height: 8),
+                  if (peek.hasUsers) ...[
+                    const SizedBox(height: 9),
                     Text(
                       tr(
-                        'د مدیر ګام پرېښودل کېږي — له خپل پخواني نوم او پټ‌نوم سره ننوځئ{0}.',
+                        'د مدیر ګام پرېښودل کېږي — له خپل پخواني نوم او پاسورډ سره ننوځئ{0}.',
                         [
-                          _peek!.adminUsername == null
+                          peek.adminUsername == null
                               ? ''
-                              : ' '
-                                    '(«${_peek!.adminUsername}»)',
+                              : ' («${peek.adminUsername}»)',
                         ],
                       ),
                       style: TextStyle(fontSize: 11.5, color: pal.inkSoft),
                     ),
                   ],
                 ],
-                if (_freeBytes != null) ...[
-                  const SizedBox(height: 5),
-                  Text(
-                    '${s.freeSpace}: ${_formatBytes(_freeBytes!)}',
-                    style: TextStyle(fontSize: 11, color: pal.muted),
-                  ),
-                ],
-              ],
-            ),
-          ),
-        ],
-      ],
-    );
+              ),
+      ),
+      const SizedBox(height: 10),
+      _backupCard(),
+    ];
   }
 
-  // ── ګام ۱: ښوونځی ───────────────────────────────────────
+  // ── ښوونځی ──────────────────────────────────────────────
 
-  Widget _schoolStep() {
+  Widget _school() {
     final s = S.of(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: [
-        _StepHeader(title: s.stepSchool, subtitle: ''),
+        _StepHeader(
+          title: s.stepSchool,
+          subtitle: tr('دا نوم پر کارتونو، رسیدونو او رپوټونو چاپېږي.'),
+        ),
         const SizedBox(height: 20),
         TextField(
           controller: _schoolName,
+          autofocus: true,
           onChanged: (_) => setState(() {}),
-          decoration: InputDecoration(labelText: s.schoolName),
+          decoration: InputDecoration(
+            labelText: tr('د ښوونځي یا مدرسې نوم'),
+            prefixIcon: const Icon(Icons.account_balance_rounded, size: 19),
+          ),
+        ),
+        const SizedBox(height: 14),
+        Row(
+          children: [
+            for (final (i, (k, icon, label)) in [
+              ('school', Icons.school_rounded, s.kindSchool),
+              ('madrasa', Icons.auto_stories_rounded, s.kindMadrasa),
+              ('both', Icons.join_full_rounded, s.kindBoth),
+            ].indexed) ...[
+              if (i > 0) const SizedBox(width: 10),
+              Expanded(
+                child: _ChoiceTile(
+                  selected: _kind == k,
+                  icon: icon,
+                  label: label,
+                  color: AppColors.primary,
+                  onTap: () => setState(() => _kind = k),
+                ),
+              ),
+            ],
+          ],
         ),
         const SizedBox(height: 14),
         Row(
           children: [
             Expanded(
               child: _Dropdown<String>(
-                label: s.schoolKind,
-                value: _kind,
+                label: tr('کلیز'),
+                value: _calendar,
                 items: {
-                  'school': s.kindSchool,
-                  'madrasa': s.kindMadrasa,
-                  'both': s.kindBoth,
+                  'jalali': tr('هجري شمسي'),
+                  'hijri': tr('هجري قمري'),
+                  'gregorian': tr('میلادي'),
                 },
-                onChanged: (v) => setState(() => _kind = v),
+                onChanged: (v) => setState(() => _calendar = v),
               ),
             ),
             const SizedBox(width: 12),
             Expanded(
-              child: _Dropdown<String>(
-                label: s.calendar,
-                value: _calendar,
-                items: {'jalali': s.calJalali, 'gregorian': s.calGregorian},
-                onChanged: (v) => setState(() => _calendar = v),
+              child: TextField(
+                controller: _phone,
+                decoration: InputDecoration(labelText: s.phone),
               ),
             ),
           ],
@@ -596,12 +737,8 @@ class _SetupWizardState extends State<SetupWizard> {
           decoration: InputDecoration(labelText: s.address),
         ),
         const SizedBox(height: 14),
-        TextField(
-          controller: _phone,
-          decoration: InputDecoration(labelText: s.phone),
-        ),
-        const SizedBox(height: 14),
         Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Expanded(
               child: _TimeField(
@@ -621,14 +758,18 @@ class _SetupWizardState extends State<SetupWizard> {
             const SizedBox(width: 12),
             Expanded(
               child: _Dropdown<int>(
-                label: s.lateAfter,
+                label: tr('ناوخته'),
                 value: _lateAfter,
                 items: {
-                  5: tr('۵'),
-                  10: tr('۱۰'),
-                  15: tr('۱۵'),
-                  20: tr('۲۰'),
-                  30: tr('۳۰'),
+                  for (final m in {
+                    5,
+                    10,
+                    15,
+                    20,
+                    30,
+                    _lateAfter,
+                  }.toList()..sort())
+                    m: tr('{0} دقیقې', [s.locale.num(m)]),
                 },
                 onChanged: (v) => setState(() => _lateAfter = v),
               ),
@@ -639,73 +780,118 @@ class _SetupWizardState extends State<SetupWizard> {
     );
   }
 
-  // ── ګام ۲: مدیر ─────────────────────────────────────────
+  // ── مدیر ────────────────────────────────────────────────
 
-  Widget _adminStep() {
+  Widget _admin() {
+    final s = S.of(context);
+    void changed(String _) => setState(() {});
+    final short = _adminPass.text.isNotEmpty && _adminPass.text.length < 8;
+    final other =
+        _adminPass2.text.isNotEmpty && _adminPass2.text != _adminPass.text;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        _StepHeader(
+          title: s.stepAdmin,
+          subtitle: tr(
+            'له دې حساب سره هره ورځ ننوځئ. د استادانو حسابونه وروسته جوړولی شئ.',
+          ),
+        ),
+        const SizedBox(height: 20),
+        TextField(
+          controller: _adminName,
+          autofocus: true,
+          onChanged: changed,
+          decoration: InputDecoration(
+            labelText: s.fullName,
+            prefixIcon: const Icon(Icons.badge_outlined, size: 19),
+          ),
+        ),
+        const SizedBox(height: 14),
+        TextField(
+          controller: _adminUser,
+          onChanged: changed,
+          decoration: InputDecoration(
+            labelText: s.username,
+            prefixIcon: const Icon(Icons.person_outline_rounded, size: 19),
+          ),
+        ),
+        const SizedBox(height: 14),
+        PasswordBox(
+          controller: _adminPass,
+          label: s.password,
+          newPassword: true,
+          onChanged: changed,
+        ),
+        const SizedBox(height: 14),
+        PasswordBox(
+          controller: _adminPass2,
+          label: s.passwordAgain,
+          newPassword: true,
+          onChanged: changed,
+          onSubmitted: () => _valid ? _next() : null,
+        ),
+        const SizedBox(height: 12),
+        Row(
+          children: [
+            for (final (ok, bad, text) in [
+              (_adminPass.text.length >= 8, short, tr('لږ تر لږه ۸ توري')),
+              (
+                _adminPass.text.isNotEmpty &&
+                    _adminPass.text == _adminPass2.text,
+                other,
+                tr('دواړه یو شان'),
+              ),
+            ])
+              Padding(
+                padding: const EdgeInsetsDirectional.only(end: 18),
+                child: _Rule(text: text, ok: ok, bad: bad),
+              ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  // ── چمتو ────────────────────────────────────────────────
+
+  Widget _done() {
     final s = S.of(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: [
-        _StepHeader(title: s.stepAdmin, subtitle: ''),
-        const SizedBox(height: 20),
-        TextField(
-          controller: _adminName,
-          onChanged: (_) => setState(() => _adminError = null),
-          decoration: InputDecoration(labelText: s.fullName),
-        ),
-        const SizedBox(height: 14),
-        TextField(
-          controller: _adminUser,
-          onChanged: (_) => setState(() => _adminError = null),
-          decoration: InputDecoration(labelText: s.username),
-        ),
-        const SizedBox(height: 14),
-        TextField(
-          controller: _adminPass,
-          obscureText: true,
-          onChanged: (_) => setState(() => _adminError = null),
-          decoration: InputDecoration(labelText: s.password),
-        ),
-        const SizedBox(height: 14),
-        TextField(
-          controller: _adminPass2,
-          obscureText: true,
-          onChanged: (_) => setState(() => _adminError = null),
-          onSubmitted: (_) => _stepValid ? _finish() : null,
-          decoration: InputDecoration(labelText: s.passwordAgain),
-        ),
-        if (_adminError != null) ...[
-          const SizedBox(height: 14),
-          _Banner(
-            color: AppColors.danger,
-            icon: Icons.error_outline_rounded,
-            text: _adminError!,
+        const Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: Icon(
+            Icons.check_circle_rounded,
+            size: 58,
+            color: AppColors.success,
           ),
-        ],
-      ],
-    );
-  }
-
-  Widget _doneStep() {
-    final s = S.of(context);
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        const Icon(
-          Icons.check_circle_rounded,
-          size: 62,
-          color: AppColors.success,
         ),
-        const SizedBox(height: 18),
+        const SizedBox(height: 16),
         _StepHeader(title: s.setupDone, subtitle: s.setupDoneSub),
+        const SizedBox(height: 22),
+        RecoveryCodeBox(
+          code: _recoveryCode!,
+          schoolName: _schoolName.text.trim(),
+        ),
+        const SizedBox(height: 24),
+        SizedBox(
+          height: 50,
+          child: FilledButton(
+            onPressed: widget.onDone,
+            child: Text(tr('کوډ مې وساته — ننوتلو ته')),
+          ),
+        ),
       ],
     );
   }
 }
 
 // ═══════════════════════════════════════════════════════════
-//  د ویزارډ کوچني ټوټې
+//  کوچنۍ ټوټې
 // ═══════════════════════════════════════════════════════════
 
 String _formatBytes(int b) {
@@ -716,90 +902,66 @@ String _formatBytes(int b) {
     v /= 1024;
     i++;
   }
-  return '${v.toStringAsFixed(1)} ${units[i]}';
+  return ltrText('${appLocale.num(v.toStringAsFixed(0))} ${units[i]}');
 }
 
-class _WizardSidebar extends StatelessWidget {
-  const _WizardSidebar();
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: 250,
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          colors: AppColors.gradIndigo,
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-        ),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(32),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Container(
-              width: 54,
-              height: 54,
-              decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: 0.2),
-                borderRadius: BorderRadius.circular(15),
-              ),
-              child: const Icon(
-                Icons.auto_stories_rounded,
-                color: Colors.white,
-                size: 28,
-              ),
-            ),
-            const SizedBox(height: 22),
-            Text(
-              S.of(context).welcome,
-              style: const TextStyle(
-                color: Colors.white,
-                fontSize: 24,
-                fontWeight: FontWeight.w800,
-              ),
-            ),
-            const SizedBox(height: 10),
-            Text(
-              S.of(context).welcomeSub,
-              style: TextStyle(
-                color: Colors.white.withValues(alpha: 0.82),
-                fontSize: 13,
-                height: 1.8,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _StepDots extends StatelessWidget {
-  final int current;
-  final int total;
-  const _StepDots({required this.current, required this.total});
+/// د ګامونو کرښه: چېرته یاست، او څو پاتې دي.
+class _StepRail extends StatelessWidget {
+  final List<_Step> steps;
+  final _Step current;
+  const _StepRail({required this.steps, required this.current});
 
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
+    final at = steps.indexOf(current);
+    String label(_Step s) => switch (s) {
+      _Step.place => tr('ځای'),
+      _Step.school => tr('ښوونځی'),
+      _ => tr('مدیر'),
+    };
     return Row(
       children: [
-        for (var i = 0; i < total; i++) ...[
-          Expanded(
-            child: AnimatedContainer(
-              duration: AppMotion.normal,
-              curve: AppMotion.standard,
-              height: 4,
-              decoration: BoxDecoration(
-                color: i <= current ? AppColors.primary : p.line,
-                borderRadius: BorderRadius.circular(2),
+        for (var i = 0; i < steps.length; i++) ...[
+          if (i > 0)
+            Expanded(
+              child: AnimatedContainer(
+                duration: AppMotion.normal,
+                height: 2,
+                margin: const EdgeInsets.symmetric(horizontal: 10),
+                color: i <= at ? AppColors.primary : p.line,
               ),
             ),
+          AnimatedContainer(
+            duration: AppMotion.normal,
+            width: 28,
+            height: 28,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: i <= at ? AppColors.primary : p.surfaceAlt,
+              shape: BoxShape.circle,
+            ),
+            child: i < at
+                ? const Icon(Icons.check_rounded, size: 16, color: Colors.white)
+                : Text(
+                    appLocale.num(i + 1),
+                    style: TextStyle(
+                      fontSize: 13,
+                      height: 1.2,
+                      fontWeight: FontWeight.w800,
+                      color: i == at ? Colors.white : p.muted,
+                    ),
+                  ),
           ),
-          if (i < total - 1) const SizedBox(width: 6),
+          const SizedBox(width: 9),
+          Text(
+            label(steps[i]),
+            style: TextStyle(
+              fontSize: 12.5,
+              fontWeight: i == at ? FontWeight.w800 : FontWeight.w500,
+              color: i == at ? p.ink : p.muted,
+            ),
+          ),
         ],
       ],
     );
@@ -826,14 +988,109 @@ class _StepHeader extends StatelessWidget {
             color: p.ink,
           ),
         ),
-        if (subtitle.isNotEmpty) ...[
-          const SizedBox(height: 8),
-          Text(
-            subtitle,
-            style: TextStyle(fontSize: 13.5, color: p.muted, height: 1.8),
-          ),
-        ],
+        const SizedBox(height: 6),
+        Text(
+          subtitle,
+          style: TextStyle(fontSize: 13.5, color: p.muted, height: 1.8),
+        ),
       ],
+    );
+  }
+}
+
+/// یو ځای پر ډیسک: څه دی، چېرته دی، او د بدلولو تڼۍ.
+class _PathCard extends StatelessWidget {
+  final IconData icon;
+  final Color color;
+  final String title;
+  final String? path;
+  final String? note;
+  final bool busy;
+  final String action;
+  final VoidCallback onAction;
+  final Widget? child;
+
+  const _PathCard({
+    required this.icon,
+    required this.color,
+    required this.title,
+    required this.path,
+    required this.busy,
+    required this.action,
+    required this.onAction,
+    this.note,
+    this.child,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    return Container(
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+      decoration: BoxDecoration(
+        color: p.surface,
+        borderRadius: BorderRadius.circular(AppTheme.radius),
+        border: Border.all(color: p.line),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 38,
+                height: 38,
+                decoration: BoxDecoration(
+                  color: color.withValues(alpha: 0.11),
+                  borderRadius: BorderRadius.circular(11),
+                ),
+                child: Icon(icon, size: 19, color: color),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                        color: p.ink,
+                      ),
+                    ),
+                    if (path != null)
+                      Text(
+                        ltrText(path!),
+                        style: TextStyle(fontSize: 12, color: p.inkSoft),
+                      ),
+                    if (note != null)
+                      Text(
+                        note!,
+                        style: TextStyle(fontSize: 11.5, color: p.muted),
+                      ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              if (busy)
+                const SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              else
+                TextButton(onPressed: onAction, child: Text(action)),
+            ],
+          ),
+          if (child != null) ...[
+            const SizedBox(height: 10),
+            Divider(height: 1, color: p.line),
+            const SizedBox(height: 10),
+            child!,
+          ],
+        ],
+      ),
     );
   }
 }
@@ -856,37 +1113,70 @@ class _ChoiceTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    return GestureDetector(
-      onTap: onTap,
-      child: AnimatedContainer(
-        duration: AppMotion.fast,
-        curve: AppMotion.standard,
-        padding: const EdgeInsets.symmetric(vertical: 18, horizontal: 14),
-        decoration: BoxDecoration(
-          color: selected ? color.withValues(alpha: 0.09) : p.surface,
-          borderRadius: BorderRadius.circular(AppTheme.radius),
-          border: Border.all(
-            color: selected ? color : p.line,
-            width: selected ? 1.7 : 1,
+    return Semantics(
+      button: true,
+      selected: selected,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(AppTheme.radius),
+        child: AnimatedContainer(
+          duration: AppMotion.fast,
+          curve: AppMotion.standard,
+          padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 12),
+          decoration: BoxDecoration(
+            color: selected ? color.withValues(alpha: 0.09) : p.surface,
+            borderRadius: BorderRadius.circular(AppTheme.radius),
+            border: Border.all(
+              color: selected ? color : p.line,
+              width: selected ? 1.7 : 1,
+            ),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, size: 23, color: selected ? color : p.muted),
+              const SizedBox(height: 7),
+              Text(
+                label,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                  color: selected ? color : p.inkSoft,
+                ),
+              ),
+            ],
           ),
         ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, size: 25, color: selected ? color : p.muted),
-            const SizedBox(height: 9),
-            Text(
-              label,
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 12.5,
-                fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                color: selected ? color : p.inkSoft,
-              ),
-            ),
-          ],
-        ),
       ),
+    );
+  }
+}
+
+class _Rule extends StatelessWidget {
+  final String text;
+  final bool ok;
+  final bool bad;
+  const _Rule({required this.text, required this.ok, required this.bad});
+
+  @override
+  Widget build(BuildContext context) {
+    final color = ok
+        ? AppColors.success
+        : bad
+        ? AppColors.warning
+        : context.palette.muted;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(
+          ok ? Icons.check_circle_rounded : Icons.circle_outlined,
+          size: 15,
+          color: color,
+        ),
+        const SizedBox(width: 6),
+        Text(text, style: TextStyle(fontSize: 12, color: color)),
+      ],
     );
   }
 }
@@ -936,6 +1226,7 @@ class _Dropdown<T> extends StatelessWidget {
   Widget build(BuildContext context) {
     return DropdownButtonFormField<T>(
       initialValue: value,
+      isExpanded: true,
       decoration: InputDecoration(labelText: label),
       items: [
         for (final e in items.entries)
@@ -946,6 +1237,7 @@ class _Dropdown<T> extends StatelessWidget {
   }
 }
 
+/// ساعت — له ټاکونکي، نه لیکل: «7.5» یا «۷ بجې» باید هېڅ ثبت نشي.
 class _TimeField extends StatelessWidget {
   final String label;
   final String value;
@@ -957,34 +1249,41 @@ class _TimeField extends StatelessWidget {
     required this.onChanged,
   });
 
+  Future<void> _pick(BuildContext context) async {
+    final parts = value.split(':');
+    final t = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay(
+        hour: int.tryParse(parts.first) ?? 7,
+        minute: int.tryParse(parts.last) ?? 30,
+      ),
+      builder: (context, child) => MediaQuery(
+        data: MediaQuery.of(context).copyWith(alwaysUse24HourFormat: true),
+        child: child!,
+      ),
+    );
+    if (t == null) return;
+    String two(int n) => n.toString().padLeft(2, '0');
+    onChanged('${two(t.hour)}:${two(t.minute)}');
+  }
+
   @override
   Widget build(BuildContext context) {
-    return TextFormField(
-      initialValue: value,
-      decoration: InputDecoration(labelText: label, hintText: 'HH:mm'),
-      onChanged: onChanged,
+    return InkWell(
+      borderRadius: BorderRadius.circular(AppTheme.radiusSm),
+      onTap: () => _pick(context),
+      child: InputDecorator(
+        decoration: InputDecoration(
+          labelText: label,
+          suffixIcon: const Icon(Icons.schedule_rounded, size: 17),
+        ),
+        child: Text(
+          appLocale.serial(value),
+          style: TextStyle(fontSize: 14, color: context.palette.ink),
+        ),
+      ),
     );
   }
-}
-
-/// د ډیټابیس د فایل کاپي — د تنظیماتو د «مسیر بدل کړه» لپاره هم کارېږي.
-///
-/// ترتیب مهم دی: لومړی checkpoint، بیا کاپي، بیا د بشپړتیا کتنه.
-/// که پر منځ کې څه خراب شي، زوړ فایل خپل ځای کې روغ پاتې کېږي.
-Future<String> copyDatabase({
-  required String fromPath,
-  required String toDir,
-}) async {
-  final target = p.join(toDir, DatabaseFile.fileName);
-  if (p.equals(fromPath, target)) return target;
-
-  await File(fromPath).copy(target);
-
-  if (!DatabaseFile.isValidSqlite(target)) {
-    await File(target).delete();
-    throw FileSystemException(tr('د کاپي شوي ډیټابیس بشپړتیا سمه نه ده'));
-  }
-  return target;
 }
 
 /// یوه وړه نښه — هغه څه چې له موجود ډیټابیسه ولوستل شول.

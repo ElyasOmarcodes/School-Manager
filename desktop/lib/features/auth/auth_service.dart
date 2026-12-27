@@ -4,6 +4,7 @@ import '../../core/utils/password.dart';
 import '../../data/db/database.dart';
 import '../../data/repositories/actor.dart';
 import '../../data/repositories/user_repository.dart';
+import 'recovery_code.dart';
 
 /// د ننوتلې غونډې (session) معلومات.
 class Session {
@@ -130,6 +131,72 @@ class AuthService {
         permissions: Permissions.of(user),
       ),
     );
+  }
+
+  // ── هېر شوی پاسورډ ──────────────────────────────────────
+
+  /// نوی د ژغورنې کوډ. پخوانی باطلېږي؛ دا متن **یوازې همدا یو ځل** شته،
+  /// ډیټابیس يې یوازې hash ساتي.
+  Future<String> newRecoveryCode({int? byId, String? byName}) async {
+    final code = RecoveryCode.create();
+    final salt = Password.newSalt();
+    await db
+        .update(db.schools)
+        .write(
+          SchoolsCompanion(
+            recoveryHash: Value(
+              Password.hash(password: RecoveryCode.plain(code), salt: salt),
+            ),
+            recoverySalt: Value(salt),
+            recoverySetAt: Value(DateTime.now()),
+          ),
+        );
+    await db
+        .into(db.auditLogs)
+        .insert(
+          AuditLogsCompanion.insert(
+            action: 'update',
+            entity: 'recovery_code',
+            userId: Value(byId),
+            userName: Value(byName),
+          ),
+        );
+    return code;
+  }
+
+  /// کله جوړ شوی؟ `null` = لا نشته.
+  Future<DateTime?> recoverySetAt() async =>
+      (await db.select(db.schools).getSingleOrNull())?.recoverySetAt;
+
+  Future<List<AppUser>> admins() =>
+      (db.select(db.appUsers)
+            ..where((u) => u.role.equals('admin') & u.isActive.equals(true))
+            ..orderBy([(u) => OrderingTerm(expression: u.id)]))
+          .get();
+
+  /// له کوډ سره نوی پاسورډ. `false` = کوډ سم نه دی.
+  Future<bool> recover({
+    required String code,
+    required AppUser admin,
+    required String newPassword,
+  }) async {
+    final school = await db.select(db.schools).getSingleOrNull();
+    final hash = school?.recoveryHash, salt = school?.recoverySalt;
+    if (hash == null || salt == null) return false;
+    if (!Password.verify(
+      password: RecoveryCode.plain(code),
+      salt: salt,
+      expectedHash: hash,
+    )) {
+      return false;
+    }
+    await UserRepository(db).resetPassword(
+      userId: admin.id,
+      newPassword: newPassword,
+      byUserId: admin.id,
+      byUserName: admin.fullName,
+    );
+    return true;
   }
 
   Future<void> signOut(Session s) async {

@@ -5,12 +5,7 @@ const setupCatalog = <String, (String, String, String)>{
     'This file is not an SQLite database.',
     'هذا الملف ليس قاعدة بيانات SQLite.',
   ),
-  'له ډیټابیسه ولوستل شول:': (
-    'از دیتابیس خوانده شد:',
-    'Read from the database:',
-    'قُرئ من قاعدة البيانات:',
-  ),
-  'د مدیر ګام پرېښودل کېږي — له خپل پخواني نوم او پټ‌نوم سره ننوځئ{0}.': (
+  'د مدیر ګام پرېښودل کېږي — له خپل پخواني نوم او پاسورډ سره ننوځئ{0}.': (
     'گام مدیر رد می‌شود — با نام و رمز پیشین خود وارد شوید{0}.',
     'The administrator step is skipped — sign in with your old username and password{0}.',
     'تُتخطى خطوة المدير — ادخل باسمك وكلمة مرورك السابقين{0}.',
@@ -20,9 +15,4 @@ const setupCatalog = <String, (String, String, String)>{
   '۱۵': ('۱۵', '15', '١٥'),
   '۲۰': ('۲۰', '20', '٢٠'),
   '۳۰': ('۳۰', '30', '٣٠'),
-  'د کاپي شوي ډیټابیس بشپړتیا سمه نه ده': (
-    'سلامت دیتابیس کاپی‌شده درست نیست',
-    'The copied database failed the integrity check',
-    'قاعدة البيانات المنسوخة غير سليمة',
-  ),
 };

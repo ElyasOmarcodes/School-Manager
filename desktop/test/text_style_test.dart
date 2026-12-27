@@ -44,7 +44,11 @@ void main() {
   }
 
   test('په کوډ کې واټن یوازې د لاتیني کوډونو لپاره', () {
-    const allowed = {'attendance_page.dart', 'settings_page.dart'};
+    const allowed = {
+      'attendance_page.dart',
+      'settings_page.dart',
+      'recovery_dialog.dart',
+    };
     final found = {
       for (final f in Directory('lib').listSync(recursive: true))
         if (f is File &&

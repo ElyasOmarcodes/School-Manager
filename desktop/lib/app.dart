@@ -47,6 +47,7 @@ import 'server/local_server.dart';
 import 'features/auth/auth_service.dart';
 import 'features/auth/login_page.dart';
 import 'features/setup/closing_page.dart';
+import 'features/setup/places.dart';
 import 'features/setup/recovery_page.dart';
 import 'features/setup/setup_wizard.dart';
 import 'features/shell/app_shell.dart';
@@ -64,6 +65,9 @@ class SchoolManagerApp extends StatefulWidget {
   final AppWindow? window;
   final SystemBridge? system;
 
+  /// د نوي ډیټابیس وړاندیز شوی ځای (`null` = له ویندوزه پوښتو).
+  final Future<SetupPlaces?> Function()? places;
+
   /// له ویندوز سره پیل شوی — کړکۍ نه ښکاره کېږي، یوازې نښه.
   final bool startHidden;
 
@@ -76,6 +80,7 @@ class SchoolManagerApp extends StatefulWidget {
     required this.initialConfig,
     this.window,
     this.system,
+    this.places,
     this.startHidden = false,
     this.wasCut = false,
   });
@@ -93,6 +98,7 @@ class _SchoolManagerAppState extends State<SchoolManagerApp> {
   AuthService? _auth;
   Session? _session;
   String _schoolName = '';
+  String? _logoPath;
 
   /// د ښوونځي محلي سرور — د موبایل اپ لپاره.
   ///
@@ -468,6 +474,7 @@ class _SchoolManagerAppState extends State<SchoolManagerApp> {
     _auth = AuthService(db);
     _schoolName = school?.name ?? '';
     await DatabaseBackup.relinkPhotos(db, path);
+    _logoPath = (await db.select(db.schools).getSingleOrNull())?.logoPath;
     await _prepareServer(db);
   }
 
@@ -492,8 +499,11 @@ class _SchoolManagerAppState extends State<SchoolManagerApp> {
     _server = LocalServer(ApiDeps.of(db, schoolName: () => _schoolName));
   }
 
-  /// د ویزارډ پای — ډیټابیس جوړوي، ښوونځی ثبتوي، مدیر جوړوي.
-  Future<void> _completeSetup(SetupResult r) async {
+  /// د ویزارډ پای — ډیټابیس جوړوي، ښوونځی ثبتوي، مدیر جوړوي. د ژغورنې کوډ
+  /// راګرځوي؛ `null` = موجود ډیټابیس و، کاروونکي يې شته.
+  Future<String?> _completeSetup(SetupResult r) async {
+    await Directory(p.dirname(r.databasePath)).create(recursive: true);
+    if (r.openedExisting) await DatabaseBackup.beforeUpgrade(r.databasePath);
     final db = AppDatabase.atPath(r.databasePath);
     // لومړی لوستل، چې migrations وځغلي او جدولونه جوړ شي.
     var school = await db.select(db.schools).getSingleOrNull();
@@ -545,6 +555,7 @@ class _SchoolManagerAppState extends State<SchoolManagerApp> {
     final auth = AuthService(db);
     // که موجود ډیټابیس پرانیستل شوی وي، مدیر لا شته — دوه ځله يې نه جوړوو.
     final existing = await db.select(db.appUsers).get();
+    String? code;
     if (existing.isEmpty) {
       await auth.createUser(
         username: r.adminUsername,
@@ -552,27 +563,45 @@ class _SchoolManagerAppState extends State<SchoolManagerApp> {
         password: r.adminPassword,
         role: 'admin',
       );
+      code = await auth.newRecoveryCode(byName: r.adminFullName);
+    }
+
+    // ورځنی بیک‌اپ له لومړۍ ورځې. که پوښۍ جوړه نشي (USB ایستل شوی)،
+    // ډاشبورډ يې خبرداری ورکوي.
+    var backup = r.backupPath;
+    try {
+      if (backup != null) await Directory(backup).create(recursive: true);
+    } on FileSystemException {
+      backup = null;
     }
 
     final cfg = _config.copyWith(
       databasePath: r.databasePath,
+      backupPath: backup,
       calendar: r.calendar,
       locale: _locale.code,
       setupComplete: true,
+      lastUser: existing.isEmpty
+          ? r.adminUsername
+          : (existing.where((u) => u.role == 'admin').firstOrNull ??
+                    existing.first)
+                .username,
     );
     await widget.store.save(cfg);
 
     _schoolName = school?.name ?? r.schoolName;
     await DatabaseBackup.relinkPhotos(db, r.databasePath);
+    _logoPath = (await db.select(db.schools).getSingleOrNull())?.logoPath;
     await _prepareServer(db);
 
-    if (!mounted) return;
-    setState(() {
-      _config = cfg;
-      _db = db;
-      _auth = auth;
-      _stage = _Stage.login;
-    });
+    if (mounted) {
+      setState(() {
+        _config = cfg;
+        _db = db;
+        _auth = auth;
+      });
+    }
+    return code;
   }
 
   /// ژبه — سمدلاسه، بې له بیا پیلولو. تلواله نومونه (د فیس ډولونه،
@@ -609,10 +638,13 @@ class _SchoolManagerAppState extends State<SchoolManagerApp> {
   }
 
   void _onSignedIn(Session s) {
+    final cfg = _config.copyWith(lastUser: s.username);
     setState(() {
+      _config = cfg;
       _session = s;
       _stage = _Stage.ready;
     });
+    unawaited(widget.store.save(cfg));
   }
 
   Future<void> _signOut() async {
@@ -664,8 +696,11 @@ class _SchoolManagerAppState extends State<SchoolManagerApp> {
     ),
     _Stage.setup => SetupWizard(
       config: _config,
-      onLocaleChanged: _setLocale,
+      places: widget.places ?? () => SetupPlaces.suggest(_system),
       onComplete: _completeSetup,
+      onDone: () => setState(() => _stage = _Stage.login),
+      themeMode: _themeMode,
+      onThemeChanged: _setTheme,
     ),
     _Stage.closing => const ClosingPage(),
     _Stage.recovery => RecoveryPage(
@@ -688,7 +723,11 @@ class _SchoolManagerAppState extends State<SchoolManagerApp> {
     _Stage.login => LoginPage(
       auth: _auth!,
       schoolName: _schoolName,
+      logoPath: _logoPath,
+      lastUser: _config.lastUser,
       onSignedIn: _onSignedIn,
+      themeMode: _themeMode,
+      onThemeChanged: _setTheme,
     ),
     _Stage.ready => AppShell(
       key: ValueKey(_epoch),
@@ -715,7 +754,10 @@ class _SchoolManagerAppState extends State<SchoolManagerApp> {
       onSchoolChanged: () async {
         final school = await _db!.select(_db!.schools).getSingleOrNull();
         if (!mounted) return;
-        setState(() => _schoolName = school?.name ?? _schoolName);
+        setState(() {
+          _schoolName = school?.name ?? _schoolName;
+          _logoPath = school?.logoPath;
+        });
       },
       server: _server,
       db: _db,

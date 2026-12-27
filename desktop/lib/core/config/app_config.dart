@@ -56,6 +56,9 @@ class AppConfig {
   /// د بندېدو پر مهال د ویندوز خبرتیا.
   final bool closeNotice;
 
+  /// وروستی کارن‌نوم — د ننوتلو په پاڼه کې دمخه ډک وي.
+  final String? lastUser;
+
   const AppConfig({
     this.databasePath,
     this.backupPath,
@@ -66,6 +69,7 @@ class AppConfig {
     this.serverOn = false,
     this.onClose = CloseAction.ask,
     this.closeNotice = true,
+    this.lastUser,
   });
 
   AppConfig copyWith({
@@ -78,6 +82,7 @@ class AppConfig {
     bool? serverOn,
     CloseAction? onClose,
     bool? closeNotice,
+    String? lastUser,
   }) {
     return AppConfig(
       databasePath: databasePath ?? this.databasePath,
@@ -89,6 +94,7 @@ class AppConfig {
       serverOn: serverOn ?? this.serverOn,
       onClose: onClose ?? this.onClose,
       closeNotice: closeNotice ?? this.closeNotice,
+      lastUser: lastUser ?? this.lastUser,
     );
   }
 
@@ -102,6 +108,7 @@ class AppConfig {
     'serverOn': serverOn,
     'onClose': onClose.name,
     'closeNotice': closeNotice,
+    'lastUser': lastUser,
   };
 
   factory AppConfig.fromJson(Map<String, dynamic> j) => AppConfig(
@@ -114,6 +121,7 @@ class AppConfig {
     serverOn: j['serverOn'] as bool? ?? false,
     onClose: CloseAction.values.asNameMap()[j['onClose']] ?? CloseAction.ask,
     closeNotice: j['closeNotice'] as bool? ?? true,
+    lastUser: j['lastUser'] as String?,
   );
 }
 

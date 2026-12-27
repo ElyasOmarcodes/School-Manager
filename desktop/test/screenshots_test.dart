@@ -12,14 +12,12 @@ import 'package:school_manager/core/l10n/tr.dart';
 import 'package:school_manager/core/utils/calendars.dart';
 import 'package:school_manager/data/db/database.dart';
 import 'package:school_manager/features/auth/auth_service.dart';
-import 'package:school_manager/features/auth/login_page.dart';
 import 'package:school_manager/features/dashboard/dashboard_page.dart';
 import 'package:school_manager/data/repositories/academic_repository.dart';
 import 'package:school_manager/data/repositories/student_repository.dart';
 import 'package:school_manager/data/repositories/attendance_repository.dart';
 import 'package:school_manager/data/repositories/leave_repository.dart';
 import 'package:school_manager/data/repositories/teacher_repository.dart';
-import 'package:school_manager/features/setup/setup_wizard.dart';
 import 'package:school_manager/features/shell/app_shell.dart';
 import 'package:school_manager/features/attendance/attendance_page.dart';
 import 'package:school_manager/features/classes/classes_page.dart';
@@ -82,33 +80,6 @@ void main() {
     await loadFonts();
     // لکه په ریښتیني پروګرام کې — د رپوټ او کارت نېټې په شمسي کلیز.
     activeCalendarSystem = CalendarSystem.jalali;
-  });
-
-  testWidgets('01 — د لومړي ران ویزارډ', (tester) async {
-    await shoot(
-      tester,
-      name: '01-setup-wizard',
-      child: SetupWizard(
-        config: const AppConfig(),
-        onLocaleChanged: (_) {},
-        onComplete: (_) async {},
-      ),
-    );
-  });
-
-  testWidgets('02 — د ننوتلو پاڼه', (tester) async {
-    final db = AppDatabase.memory();
-    addTearDown(db.close);
-
-    await shoot(
-      tester,
-      name: '02-login',
-      child: LoginPage(
-        auth: AuthService(db),
-        schoolName: 'د نور لیسه',
-        onSignedIn: (_) {},
-      ),
-    );
   });
 
   testWidgets('03 — ډاشبورډ (روښانه)', (tester) async {

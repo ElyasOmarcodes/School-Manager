@@ -17,6 +17,12 @@ class Schools extends Table {
   /// `SeedNames` يې د ژبې له بدلون سره یوځای بدلوي.
   TextColumn get namesLocale => text().withDefault(const Constant('ps'))();
 
+  /// **د ژغورنې کوډ** (یوازې hash): که مدیر خپل پاسورډ هېر کړي، د دې کوډ په
+  /// وسیله نوی ټاکي. پرته له دې به یو هېر شوی پاسورډ ټول ډیټابیس بند کړی و.
+  TextColumn get recoveryHash => text().nullable()();
+  TextColumn get recoverySalt => text().nullable()();
+  DateTimeColumn get recoverySetAt => dateTime().nullable()();
+
   /// `school` | `madrasa` | `both` — د حفظ ماډل پرې فعالېږي.
   TextColumn get kind => text().withDefault(const Constant('school'))();
 

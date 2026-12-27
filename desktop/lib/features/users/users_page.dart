@@ -11,6 +11,7 @@ import '../../data/db/database.dart';
 import '../../data/repositories/user_repository.dart';
 import '../../widgets/data_table_view.dart';
 import '../auth/auth_service.dart';
+import '../auth/recovery_dialog.dart';
 import '../../core/l10n/tr.dart';
 
 /// د کاروونکو پاڼه — حسابونه، رولونه او اجازې.
@@ -207,6 +208,14 @@ class _UsersPageState extends State<UsersPage> with LiveReload<UsersPage> {
     _toast(tr('پاسورډ بدل شو.'), AppColors.success);
   }
 
+  /// د هېر شوي پاسورډ کوډ — نوی جوړول پخوانی باطلوي، نو لومړی پوښتنه.
+  Future<void> _recoveryCode() => showRecoveryCode(
+    context,
+    AuthService(widget.users.db),
+    byId: widget.session.userId,
+    byName: widget.session.username,
+  );
+
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
@@ -234,7 +243,17 @@ class _UsersPageState extends State<UsersPage> with LiveReload<UsersPage> {
                   ),
                 ),
                 const SizedBox(width: 10),
-                if (_isAdmin)
+                if (_isAdmin) ...[
+                  OutlinedButton.icon(
+                    onPressed: _recoveryCode,
+                    icon: const Icon(Icons.lock_reset_rounded, size: 17),
+                    label: Text(tr('د ژغورنې کوډ')),
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size(0, 42),
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
                   FilledButton.icon(
                     onPressed: _create,
                     icon: const Icon(Icons.person_add_rounded, size: 18),
@@ -250,6 +269,7 @@ class _UsersPageState extends State<UsersPage> with LiveReload<UsersPage> {
                       ),
                     ),
                   ),
+                ],
               ],
             ),
           ),

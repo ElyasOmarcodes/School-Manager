@@ -184,7 +184,7 @@ class AppDatabase extends _$AppDatabase {
   int get schemaVersion => version;
 
   /// د سکیما نسخه — د بیک‌اپ د کتنې لپاره هم، پرته له پرانیستلو.
-  static const version = 15;
+  static const version = 16;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -379,6 +379,13 @@ class AppDatabase extends _$AppDatabase {
             [name, old],
           );
         }
+      }
+
+      // ── ۱۵ → ۱۶: د ژغورنې کوډ ──────────────────────────────
+      if (from < 16) {
+        await m.addColumn(schools, schools.recoveryHash);
+        await m.addColumn(schools, schools.recoverySalt);
+        await m.addColumn(schools, schools.recoverySetAt);
       }
       await _createIndexes();
     },

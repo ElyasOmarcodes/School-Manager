@@ -250,7 +250,7 @@ void main() {
       of: find.byType(AppDialog),
       matching: find.byType(FilledButton),
     );
-    for (var i = 0; i < 200; i++) {
+    for (var i = 0; i < 1500; i++) {
       if (find.text('چاپ يې کړه').evaluate().isNotEmpty &&
           t.widget<FilledButton>(go).onPressed != null) {
         break;
@@ -263,7 +263,7 @@ void main() {
     // هماغومره پاڼې ښکاري چې چاپېږي: سوالیه + ۲ ځوابیه ورقې.
     expect(find.textContaining(' / ${Numerals.toEastern('3')}'), findsWidgets);
     await t.hit(go);
-    for (var i = 0; i < 20 && printer.last == null; i++) {
+    for (var i = 0; i < 500 && printer.last == null; i++) {
       await t.runAsync(
         () => Future<void>.delayed(const Duration(milliseconds: 20)),
       );

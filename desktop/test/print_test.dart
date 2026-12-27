@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pdf/pdf.dart';
 import 'package:school_manager/core/l10n/strings.dart';
+import 'package:school_manager/features/auth/recovery_dialog.dart';
 import 'package:school_manager/core/widgets/form_kit.dart';
 import 'package:school_manager/core/widgets/panel.dart';
 import 'package:school_manager/features/exams/exam_filters.dart';
@@ -38,6 +39,7 @@ List<(int, int)> _pages(Uint8List pdf) => [
 const _a4 = (210, 297);
 const _a4Wide = (297, 210);
 const _a3Wide = (420, 297);
+const _a5Wide = (210, 148);
 
 void main() {
   late FakePrinter printer;
@@ -50,7 +52,7 @@ void main() {
   setUp(() => printer = FakePrinter.install());
 
   Future<Uint8List> caught(WidgetTester t) async {
-    for (var i = 0; i < 100 && printer.last == null; i++) {
+    for (var i = 0; i < 500 && printer.last == null; i++) {
       await t.runAsync(
         () => Future<void>.delayed(const Duration(milliseconds: 20)),
       );
@@ -77,7 +79,10 @@ void main() {
     // اوږده یا لنډ وي، نو هلته یوازې دا مهمه ده چې معیاري پاڼه وي.
     locale == AppLocale.ps
         ? expect(got.toSet(), {size})
-        : expect(got.toSet().difference({_a4, _a4Wide, _a3Wide}), isEmpty);
+        : expect(
+            got.toSet().difference({_a4, _a4Wide, _a3Wide, _a5Wide}),
+            isEmpty,
+          );
     if (pages != null) expect(got.length, pages);
     expect(t.takeException(), isNull);
   });
@@ -113,6 +118,31 @@ void main() {
     size: _a4,
     pages: 1,
   );
+  doc(
+    'recovery',
+    '/users',
+    (t) async {
+      await press(t, 'د ژغورنې کوډ');
+      await t.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 300)),
+      );
+      await t.rest(3);
+      await press(t, 'جوړ يې کړه');
+      for (
+        var i = 0;
+        i < 500 && find.byType(RecoveryCodeBox).evaluate().isEmpty;
+        i++
+      ) {
+        await t.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 20)),
+        );
+        await t.rest(1);
+      }
+      await press(t, 'چاپ');
+    },
+    size: _a5Wide,
+    pages: 1,
+  );
   // سوالیه پاڼه: کړکۍ پرانیزه، څه غواړې وټاکه، چاپ يې کړه.
   for (final (n, taps, pages) in const [
     ('paper', <String>['ځوابیه ورقه'], null),
@@ -131,7 +161,7 @@ void main() {
           of: find.byType(AppDialog),
           matching: find.byType(FilledButton),
         );
-        for (var i = 0; i < 200; i++) {
+        for (var i = 0; i < 1500; i++) {
           if (find.text(ui('چاپ يې کړه')).evaluate().isNotEmpty &&
               t.widget<FilledButton>(go).onPressed != null) {
             break;

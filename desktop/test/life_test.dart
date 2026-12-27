@@ -1080,6 +1080,9 @@ void main() {
       r.execute('ALTER TABLE schools DROP COLUMN disabled_modules');
       r.execute('ALTER TABLE schools DROP COLUMN exam_scheme_json');
       r.execute('ALTER TABLE schools DROP COLUMN names_locale');
+      for (final c in ['recovery_hash', 'recovery_salt', 'recovery_set_at']) {
+        r.execute('ALTER TABLE schools DROP COLUMN $c');
+      }
       r.execute('ALTER TABLE academic_years DROP COLUMN closed_at');
       r.execute('ALTER TABLE enrollments DROP COLUMN outcome');
       // هغه زیانمن index چې نسخه ۱۴ يې لرې کوي.

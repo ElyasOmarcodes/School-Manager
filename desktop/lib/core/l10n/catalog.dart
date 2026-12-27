@@ -14,6 +14,7 @@ import 'catalog/settings.dart';
 import 'catalog/setup.dart';
 import 'catalog/shell.dart';
 import 'catalog/timetable.dart';
+import 'catalog/welcome.dart';
 import 'catalog/windows.dart';
 
 /// ټولې ژباړې: پښتو متن ← (دري، انګلیسي، عربي).
@@ -35,6 +36,7 @@ const catalog = <String, (String, String, String)>{
   ...servicesCatalog,
   ...settingsCatalog,
   ...setupCatalog,
+  ...welcomeCatalog,
   ...windowsCatalog,
   ...shellCatalog,
   ...timetableCatalog,

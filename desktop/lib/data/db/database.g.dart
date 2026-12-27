@@ -95,6 +95,40 @@ class $SchoolsTable extends Schools with TableInfo<$SchoolsTable, School> {
     requiredDuringInsert: false,
     defaultValue: const Constant('ps'),
   );
+  static const VerificationMeta _recoveryHashMeta = const VerificationMeta(
+    'recoveryHash',
+  );
+  @override
+  late final GeneratedColumn<String> recoveryHash = GeneratedColumn<String>(
+    'recovery_hash',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _recoverySaltMeta = const VerificationMeta(
+    'recoverySalt',
+  );
+  @override
+  late final GeneratedColumn<String> recoverySalt = GeneratedColumn<String>(
+    'recovery_salt',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _recoverySetAtMeta = const VerificationMeta(
+    'recoverySetAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> recoverySetAt =
+      GeneratedColumn<DateTime>(
+        'recovery_set_at',
+        aliasedName,
+        true,
+        type: DriftSqlType.dateTime,
+        requiredDuringInsert: false,
+      );
   static const VerificationMeta _kindMeta = const VerificationMeta('kind');
   @override
   late final GeneratedColumn<String> kind = GeneratedColumn<String>(
@@ -325,6 +359,9 @@ class $SchoolsTable extends Schools with TableInfo<$SchoolsTable, School> {
     email,
     logoPath,
     namesLocale,
+    recoveryHash,
+    recoverySalt,
+    recoverySetAt,
     kind,
     dayStart,
     dayEnd,
@@ -404,6 +441,33 @@ class $SchoolsTable extends Schools with TableInfo<$SchoolsTable, School> {
         namesLocale.isAcceptableOrUnknown(
           data['names_locale']!,
           _namesLocaleMeta,
+        ),
+      );
+    }
+    if (data.containsKey('recovery_hash')) {
+      context.handle(
+        _recoveryHashMeta,
+        recoveryHash.isAcceptableOrUnknown(
+          data['recovery_hash']!,
+          _recoveryHashMeta,
+        ),
+      );
+    }
+    if (data.containsKey('recovery_salt')) {
+      context.handle(
+        _recoverySaltMeta,
+        recoverySalt.isAcceptableOrUnknown(
+          data['recovery_salt']!,
+          _recoverySaltMeta,
+        ),
+      );
+    }
+    if (data.containsKey('recovery_set_at')) {
+      context.handle(
+        _recoverySetAtMeta,
+        recoverySetAt.isAcceptableOrUnknown(
+          data['recovery_set_at']!,
+          _recoverySetAtMeta,
         ),
       );
     }
@@ -607,6 +671,18 @@ class $SchoolsTable extends Schools with TableInfo<$SchoolsTable, School> {
         DriftSqlType.string,
         data['${effectivePrefix}names_locale'],
       )!,
+      recoveryHash: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}recovery_hash'],
+      ),
+      recoverySalt: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}recovery_salt'],
+      ),
+      recoverySetAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}recovery_set_at'],
+      ),
       kind: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}kind'],
@@ -705,6 +781,12 @@ class School extends DataClass implements Insertable<School> {
   /// `SeedNames` يې د ژبې له بدلون سره یوځای بدلوي.
   final String namesLocale;
 
+  /// **د ژغورنې کوډ** (یوازې hash): که مدیر خپل پاسورډ هېر کړي، د دې کوډ په
+  /// وسیله نوی ټاکي. پرته له دې به یو هېر شوی پاسورډ ټول ډیټابیس بند کړی و.
+  final String? recoveryHash;
+  final String? recoverySalt;
+  final DateTime? recoverySetAt;
+
   /// `school` | `madrasa` | `both` — د حفظ ماډل پرې فعالېږي.
   final String kind;
 
@@ -778,6 +860,9 @@ class School extends DataClass implements Insertable<School> {
     this.email,
     this.logoPath,
     required this.namesLocale,
+    this.recoveryHash,
+    this.recoverySalt,
+    this.recoverySetAt,
     required this.kind,
     required this.dayStart,
     required this.dayEnd,
@@ -819,6 +904,15 @@ class School extends DataClass implements Insertable<School> {
       map['logo_path'] = Variable<String>(logoPath);
     }
     map['names_locale'] = Variable<String>(namesLocale);
+    if (!nullToAbsent || recoveryHash != null) {
+      map['recovery_hash'] = Variable<String>(recoveryHash);
+    }
+    if (!nullToAbsent || recoverySalt != null) {
+      map['recovery_salt'] = Variable<String>(recoverySalt);
+    }
+    if (!nullToAbsent || recoverySetAt != null) {
+      map['recovery_set_at'] = Variable<DateTime>(recoverySetAt);
+    }
     map['kind'] = Variable<String>(kind);
     map['day_start'] = Variable<String>(dayStart);
     map['day_end'] = Variable<String>(dayEnd);
@@ -867,6 +961,15 @@ class School extends DataClass implements Insertable<School> {
           ? const Value.absent()
           : Value(logoPath),
       namesLocale: Value(namesLocale),
+      recoveryHash: recoveryHash == null && nullToAbsent
+          ? const Value.absent()
+          : Value(recoveryHash),
+      recoverySalt: recoverySalt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(recoverySalt),
+      recoverySetAt: recoverySetAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(recoverySetAt),
       kind: Value(kind),
       dayStart: Value(dayStart),
       dayEnd: Value(dayEnd),
@@ -909,6 +1012,9 @@ class School extends DataClass implements Insertable<School> {
       email: serializer.fromJson<String?>(json['email']),
       logoPath: serializer.fromJson<String?>(json['logoPath']),
       namesLocale: serializer.fromJson<String>(json['namesLocale']),
+      recoveryHash: serializer.fromJson<String?>(json['recoveryHash']),
+      recoverySalt: serializer.fromJson<String?>(json['recoverySalt']),
+      recoverySetAt: serializer.fromJson<DateTime?>(json['recoverySetAt']),
       kind: serializer.fromJson<String>(json['kind']),
       dayStart: serializer.fromJson<String>(json['dayStart']),
       dayEnd: serializer.fromJson<String>(json['dayEnd']),
@@ -942,6 +1048,9 @@ class School extends DataClass implements Insertable<School> {
       'email': serializer.toJson<String?>(email),
       'logoPath': serializer.toJson<String?>(logoPath),
       'namesLocale': serializer.toJson<String>(namesLocale),
+      'recoveryHash': serializer.toJson<String?>(recoveryHash),
+      'recoverySalt': serializer.toJson<String?>(recoverySalt),
+      'recoverySetAt': serializer.toJson<DateTime?>(recoverySetAt),
       'kind': serializer.toJson<String>(kind),
       'dayStart': serializer.toJson<String>(dayStart),
       'dayEnd': serializer.toJson<String>(dayEnd),
@@ -973,6 +1082,9 @@ class School extends DataClass implements Insertable<School> {
     Value<String?> email = const Value.absent(),
     Value<String?> logoPath = const Value.absent(),
     String? namesLocale,
+    Value<String?> recoveryHash = const Value.absent(),
+    Value<String?> recoverySalt = const Value.absent(),
+    Value<DateTime?> recoverySetAt = const Value.absent(),
     String? kind,
     String? dayStart,
     String? dayEnd,
@@ -1001,6 +1113,11 @@ class School extends DataClass implements Insertable<School> {
     email: email.present ? email.value : this.email,
     logoPath: logoPath.present ? logoPath.value : this.logoPath,
     namesLocale: namesLocale ?? this.namesLocale,
+    recoveryHash: recoveryHash.present ? recoveryHash.value : this.recoveryHash,
+    recoverySalt: recoverySalt.present ? recoverySalt.value : this.recoverySalt,
+    recoverySetAt: recoverySetAt.present
+        ? recoverySetAt.value
+        : this.recoverySetAt,
     kind: kind ?? this.kind,
     dayStart: dayStart ?? this.dayStart,
     dayEnd: dayEnd ?? this.dayEnd,
@@ -1039,6 +1156,15 @@ class School extends DataClass implements Insertable<School> {
       namesLocale: data.namesLocale.present
           ? data.namesLocale.value
           : this.namesLocale,
+      recoveryHash: data.recoveryHash.present
+          ? data.recoveryHash.value
+          : this.recoveryHash,
+      recoverySalt: data.recoverySalt.present
+          ? data.recoverySalt.value
+          : this.recoverySalt,
+      recoverySetAt: data.recoverySetAt.present
+          ? data.recoverySetAt.value
+          : this.recoverySetAt,
       kind: data.kind.present ? data.kind.value : this.kind,
       dayStart: data.dayStart.present ? data.dayStart.value : this.dayStart,
       dayEnd: data.dayEnd.present ? data.dayEnd.value : this.dayEnd,
@@ -1102,6 +1228,9 @@ class School extends DataClass implements Insertable<School> {
           ..write('email: $email, ')
           ..write('logoPath: $logoPath, ')
           ..write('namesLocale: $namesLocale, ')
+          ..write('recoveryHash: $recoveryHash, ')
+          ..write('recoverySalt: $recoverySalt, ')
+          ..write('recoverySetAt: $recoverySetAt, ')
           ..write('kind: $kind, ')
           ..write('dayStart: $dayStart, ')
           ..write('dayEnd: $dayEnd, ')
@@ -1135,6 +1264,9 @@ class School extends DataClass implements Insertable<School> {
     email,
     logoPath,
     namesLocale,
+    recoveryHash,
+    recoverySalt,
+    recoverySetAt,
     kind,
     dayStart,
     dayEnd,
@@ -1167,6 +1299,9 @@ class School extends DataClass implements Insertable<School> {
           other.email == this.email &&
           other.logoPath == this.logoPath &&
           other.namesLocale == this.namesLocale &&
+          other.recoveryHash == this.recoveryHash &&
+          other.recoverySalt == this.recoverySalt &&
+          other.recoverySetAt == this.recoverySetAt &&
           other.kind == this.kind &&
           other.dayStart == this.dayStart &&
           other.dayEnd == this.dayEnd &&
@@ -1197,6 +1332,9 @@ class SchoolsCompanion extends UpdateCompanion<School> {
   final Value<String?> email;
   final Value<String?> logoPath;
   final Value<String> namesLocale;
+  final Value<String?> recoveryHash;
+  final Value<String?> recoverySalt;
+  final Value<DateTime?> recoverySetAt;
   final Value<String> kind;
   final Value<String> dayStart;
   final Value<String> dayEnd;
@@ -1225,6 +1363,9 @@ class SchoolsCompanion extends UpdateCompanion<School> {
     this.email = const Value.absent(),
     this.logoPath = const Value.absent(),
     this.namesLocale = const Value.absent(),
+    this.recoveryHash = const Value.absent(),
+    this.recoverySalt = const Value.absent(),
+    this.recoverySetAt = const Value.absent(),
     this.kind = const Value.absent(),
     this.dayStart = const Value.absent(),
     this.dayEnd = const Value.absent(),
@@ -1254,6 +1395,9 @@ class SchoolsCompanion extends UpdateCompanion<School> {
     this.email = const Value.absent(),
     this.logoPath = const Value.absent(),
     this.namesLocale = const Value.absent(),
+    this.recoveryHash = const Value.absent(),
+    this.recoverySalt = const Value.absent(),
+    this.recoverySetAt = const Value.absent(),
     this.kind = const Value.absent(),
     this.dayStart = const Value.absent(),
     this.dayEnd = const Value.absent(),
@@ -1283,6 +1427,9 @@ class SchoolsCompanion extends UpdateCompanion<School> {
     Expression<String>? email,
     Expression<String>? logoPath,
     Expression<String>? namesLocale,
+    Expression<String>? recoveryHash,
+    Expression<String>? recoverySalt,
+    Expression<DateTime>? recoverySetAt,
     Expression<String>? kind,
     Expression<String>? dayStart,
     Expression<String>? dayEnd,
@@ -1312,6 +1459,9 @@ class SchoolsCompanion extends UpdateCompanion<School> {
       if (email != null) 'email': email,
       if (logoPath != null) 'logo_path': logoPath,
       if (namesLocale != null) 'names_locale': namesLocale,
+      if (recoveryHash != null) 'recovery_hash': recoveryHash,
+      if (recoverySalt != null) 'recovery_salt': recoverySalt,
+      if (recoverySetAt != null) 'recovery_set_at': recoverySetAt,
       if (kind != null) 'kind': kind,
       if (dayStart != null) 'day_start': dayStart,
       if (dayEnd != null) 'day_end': dayEnd,
@@ -1344,6 +1494,9 @@ class SchoolsCompanion extends UpdateCompanion<School> {
     Value<String?>? email,
     Value<String?>? logoPath,
     Value<String>? namesLocale,
+    Value<String?>? recoveryHash,
+    Value<String?>? recoverySalt,
+    Value<DateTime?>? recoverySetAt,
     Value<String>? kind,
     Value<String>? dayStart,
     Value<String>? dayEnd,
@@ -1373,6 +1526,9 @@ class SchoolsCompanion extends UpdateCompanion<School> {
       email: email ?? this.email,
       logoPath: logoPath ?? this.logoPath,
       namesLocale: namesLocale ?? this.namesLocale,
+      recoveryHash: recoveryHash ?? this.recoveryHash,
+      recoverySalt: recoverySalt ?? this.recoverySalt,
+      recoverySetAt: recoverySetAt ?? this.recoverySetAt,
       kind: kind ?? this.kind,
       dayStart: dayStart ?? this.dayStart,
       dayEnd: dayEnd ?? this.dayEnd,
@@ -1421,6 +1577,15 @@ class SchoolsCompanion extends UpdateCompanion<School> {
     }
     if (namesLocale.present) {
       map['names_locale'] = Variable<String>(namesLocale.value);
+    }
+    if (recoveryHash.present) {
+      map['recovery_hash'] = Variable<String>(recoveryHash.value);
+    }
+    if (recoverySalt.present) {
+      map['recovery_salt'] = Variable<String>(recoverySalt.value);
+    }
+    if (recoverySetAt.present) {
+      map['recovery_set_at'] = Variable<DateTime>(recoverySetAt.value);
     }
     if (kind.present) {
       map['kind'] = Variable<String>(kind.value);
@@ -1493,6 +1658,9 @@ class SchoolsCompanion extends UpdateCompanion<School> {
           ..write('email: $email, ')
           ..write('logoPath: $logoPath, ')
           ..write('namesLocale: $namesLocale, ')
+          ..write('recoveryHash: $recoveryHash, ')
+          ..write('recoverySalt: $recoverySalt, ')
+          ..write('recoverySetAt: $recoverySetAt, ')
           ..write('kind: $kind, ')
           ..write('dayStart: $dayStart, ')
           ..write('dayEnd: $dayEnd, ')
@@ -32931,6 +33099,9 @@ typedef $$SchoolsTableCreateCompanionBuilder =
       Value<String?> email,
       Value<String?> logoPath,
       Value<String> namesLocale,
+      Value<String?> recoveryHash,
+      Value<String?> recoverySalt,
+      Value<DateTime?> recoverySetAt,
       Value<String> kind,
       Value<String> dayStart,
       Value<String> dayEnd,
@@ -32961,6 +33132,9 @@ typedef $$SchoolsTableUpdateCompanionBuilder =
       Value<String?> email,
       Value<String?> logoPath,
       Value<String> namesLocale,
+      Value<String?> recoveryHash,
+      Value<String?> recoverySalt,
+      Value<DateTime?> recoverySetAt,
       Value<String> kind,
       Value<String> dayStart,
       Value<String> dayEnd,
@@ -33028,6 +33202,21 @@ class $$SchoolsTableFilterComposer
 
   ColumnFilters<String> get namesLocale => $composableBuilder(
     column: $table.namesLocale,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get recoveryHash => $composableBuilder(
+    column: $table.recoveryHash,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get recoverySalt => $composableBuilder(
+    column: $table.recoverySalt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get recoverySetAt => $composableBuilder(
+    column: $table.recoverySetAt,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -33176,6 +33365,21 @@ class $$SchoolsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get recoveryHash => $composableBuilder(
+    column: $table.recoveryHash,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get recoverySalt => $composableBuilder(
+    column: $table.recoverySalt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get recoverySetAt => $composableBuilder(
+    column: $table.recoverySetAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get kind => $composableBuilder(
     column: $table.kind,
     builder: (column) => ColumnOrderings(column),
@@ -33307,6 +33511,21 @@ class $$SchoolsTableAnnotationComposer
     builder: (column) => column,
   );
 
+  GeneratedColumn<String> get recoveryHash => $composableBuilder(
+    column: $table.recoveryHash,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get recoverySalt => $composableBuilder(
+    column: $table.recoverySalt,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get recoverySetAt => $composableBuilder(
+    column: $table.recoverySetAt,
+    builder: (column) => column,
+  );
+
   GeneratedColumn<String> get kind =>
       $composableBuilder(column: $table.kind, builder: (column) => column);
 
@@ -33431,6 +33650,9 @@ class $$SchoolsTableTableManager
                 Value<String?> email = const Value.absent(),
                 Value<String?> logoPath = const Value.absent(),
                 Value<String> namesLocale = const Value.absent(),
+                Value<String?> recoveryHash = const Value.absent(),
+                Value<String?> recoverySalt = const Value.absent(),
+                Value<DateTime?> recoverySetAt = const Value.absent(),
                 Value<String> kind = const Value.absent(),
                 Value<String> dayStart = const Value.absent(),
                 Value<String> dayEnd = const Value.absent(),
@@ -33459,6 +33681,9 @@ class $$SchoolsTableTableManager
                 email: email,
                 logoPath: logoPath,
                 namesLocale: namesLocale,
+                recoveryHash: recoveryHash,
+                recoverySalt: recoverySalt,
+                recoverySetAt: recoverySetAt,
                 kind: kind,
                 dayStart: dayStart,
                 dayEnd: dayEnd,
@@ -33489,6 +33714,9 @@ class $$SchoolsTableTableManager
                 Value<String?> email = const Value.absent(),
                 Value<String?> logoPath = const Value.absent(),
                 Value<String> namesLocale = const Value.absent(),
+                Value<String?> recoveryHash = const Value.absent(),
+                Value<String?> recoverySalt = const Value.absent(),
+                Value<DateTime?> recoverySetAt = const Value.absent(),
                 Value<String> kind = const Value.absent(),
                 Value<String> dayStart = const Value.absent(),
                 Value<String> dayEnd = const Value.absent(),
@@ -33517,6 +33745,9 @@ class $$SchoolsTableTableManager
                 email: email,
                 logoPath: logoPath,
                 namesLocale: namesLocale,
+                recoveryHash: recoveryHash,
+                recoverySalt: recoverySalt,
+                recoverySetAt: recoverySetAt,
                 kind: kind,
                 dayStart: dayStart,
                 dayEnd: dayEnd,
