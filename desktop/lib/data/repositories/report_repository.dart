@@ -1,5 +1,6 @@
 import 'package:drift/drift.dart';
 
+import '../../core/l10n/strings.dart' show AppLocale;
 import '../../core/utils/clock.dart';
 import '../../core/utils/calendars.dart';
 import '../db/database.dart';
@@ -22,6 +23,9 @@ class ReportTable {
   /// د پورتنیو کارتونو شمېرې.
   final List<({String label, String value, bool warn})> highlights;
 
+  /// هغه ستنې چې پیسې دي — په ښودنه کې «۲۵,۱۰۰»، په CSV کې «25100».
+  final Set<int> money;
+
   const ReportTable({
     required this.title,
     required this.subtitle,
@@ -29,6 +33,7 @@ class ReportTable {
     required this.rows,
     this.totals = const [],
     this.highlights = const [],
+    this.money = const {},
   });
 
   bool get isEmpty => rows.isEmpty;
@@ -453,7 +458,10 @@ ORDER BY g.level, sec.name
 
     return ReportTable(
       title: ReportKind.fees.label,
-      subtitle: period == null ? 'ټولې دورې' : 'دوره $period',
+      subtitle: period == null
+          ? 'ټولې دورې'
+          : periodLabel(period, AppLocale.ps),
+      money: const {2, 3, 4, 5},
       columns: const [
         'ټولګی',
         'شاګردان',
@@ -774,6 +782,7 @@ GROUP BY department
       title: ReportKind.staff.label,
       subtitle: 'میاشتنی — د ${_iso(dateOnly(clock()))} حالت',
       columns: const ['څانګه', 'کارکوونکي', 'میاشتنی معاش', 'اوسط'],
+      money: const {2, 3},
       rows: out,
       totals: [
         'ټول',

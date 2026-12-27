@@ -22,18 +22,23 @@ class PdfUnicodeCmap extends PdfObjectStream {
   /// Create a Unicode character map object
   PdfUnicodeCmap(PdfDocument pdfDocument, this.protect) : super(pdfDocument);
 
-  /// List of characters
-  final cmap = <int>[0];
+  /// The glyphs the document draws, and the text each one stands for
+  final glyphs = <int, String>{0: ''};
+
+  /// Records that a glyph is drawn. The first text wins: a map has room for
+  /// one only.
+  void use(int glyph, String text) {
+    final known = glyphs[glyph];
+    if (known == null || known.isEmpty) {
+      glyphs[glyph] = text;
+    }
+  }
 
   /// Protects the text from being "seen" by the PDF reader.
   final bool protect;
 
   @override
   void prepare() {
-    if (protect) {
-      cmap.fillRange(1, cmap.length, 0x20);
-    }
-
     buf.putString(
       '/CIDInit/ProcSet\nfindresource begin\n'
       '12 dict begin\n'
@@ -47,19 +52,26 @@ class PdfUnicodeCmap extends PdfObjectStream {
       '/CMapType 2 def\n'
       '1 begincodespacerange\n'
       '<0000> <FFFF>\n'
-      'endcodespacerange\n'
-      '${cmap.length} beginbfchar\n',
+      'endcodespacerange\n',
     );
 
-    for (var key = 0; key < cmap.length; key++) {
-      final value = cmap[key];
-      buf.putString(
-        '<${key.toRadixString(16).toUpperCase().padLeft(4, '0')}> <${value.toRadixString(16).toUpperCase().padLeft(4, '0')}>\n',
-      );
+    String hex(int v) => v.toRadixString(16).toUpperCase().padLeft(4, '0');
+    final entries = [
+      for (final e in glyphs.entries)
+        if (e.value.isNotEmpty) (e.key, protect ? ' ' : e.value),
+    ]..sort((a, b) => a.$1.compareTo(b.$1));
+
+    // The format allows 100 entries in one block.
+    for (var i = 0; i < entries.length; i += 100) {
+      final block = entries.skip(i).take(100);
+      buf.putString('${block.length} beginbfchar\n');
+      for (final (glyph, text) in block) {
+        buf.putString('<${hex(glyph)}> <${text.codeUnits.map(hex).join()}>\n');
+      }
+      buf.putString('endbfchar\n');
     }
 
     buf.putString(
-      'endbfchar\n'
       'endcmap\n'
       'CMapName currentdict /CMap defineresource pop\n'
       'end\n'

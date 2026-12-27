@@ -25,7 +25,7 @@ class CardPdf {
 
   static Future<pw.Font> _font(String weight) async {
     final data = await rootBundle.load(
-      'assets/fonts/Vazirmatn-Pdf-$weight.ttf',
+      'assets/fonts/Vazirmatn-$weight.ttf',
     );
     return pw.Font.ttf(data);
   }

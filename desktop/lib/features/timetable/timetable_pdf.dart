@@ -53,7 +53,7 @@ Future<Uint8List> buildWeeklyTimetablePdf({
     rows.add([
       '${locale.num(slot.name)}\n'
           '${locale.num(slot.startTime)}–${locale.num(slot.endTime)}',
-      for (final d in grid.days) _cellText(grid.at(d, slot.id)),
+      for (final d in grid.days) _cellText(grid.at(d, slot.id), locale),
     ]);
   }
 
@@ -88,7 +88,7 @@ Future<Uint8List> buildDailyTimetablePdf({
       [
         row.label,
         for (final slot in teaching)
-          slot.isBreak ? '—' : _cellText(grid.at(row.sectionId, slot.id)),
+          slot.isBreak ? '—' : _cellText(grid.at(row.sectionId, slot.id), locale),
       ],
   ];
 
@@ -103,12 +103,12 @@ Future<Uint8List> buildDailyTimetablePdf({
 }
 
 /// د خانې متن — کتاب، بیا استاد، بیا کوټه.
-String _cellText(TimetableCell? c) {
+String _cellText(TimetableCell? c, AppLocale locale) {
   if (c == null) return '';
   final lines = <String>[c.title];
   if (c.teacherName != null) lines.add(c.teacherName!);
   if (c.entry.room != null) lines.add(c.entry.room!);
-  return lines.join('\n');
+  return locale.num(lines.join('\n'));
 }
 
 Future<Uint8List> _document({
@@ -146,11 +146,10 @@ Future<Uint8List> _document({
           : pw.SizedBox(height: 6),
       footer: (c) => pdfFooter(c, schoolName),
       build: (c) => [
-        pw.Table(
+        pdfRtlTable(
           border: pw.TableBorder.all(color: pdfLine, width: 0.45),
-          columnWidths: share,
-          defaultVerticalAlignment: pw.TableCellVerticalAlignment.middle,
-          children: [
+          widths: share,
+          rows: [
             pw.TableRow(
               repeat: true,
               decoration: const pw.BoxDecoration(color: pdfHeadBg),

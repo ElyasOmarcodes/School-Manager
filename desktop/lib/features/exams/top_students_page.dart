@@ -11,6 +11,7 @@ import '../../core/widgets/panel.dart';
 import '../../data/db/database.dart';
 import '../../data/repositories/academic_repository.dart';
 import '../../data/repositories/exam_repository.dart';
+import '../../data/repositories/report_repository.dart' show ReportTable;
 import 'exam_filters.dart';
 
 /// **ممتاز شاګردان — پنځه د ښوونځي، درې د هر ټولګي.**
@@ -25,6 +26,7 @@ class TopStudentsPage extends StatefulWidget {
   final AcademicRepository academic;
   final VoidCallback onBack;
   final void Function(String csv, String name)? onExport;
+  final Future<void> Function(ReportTable)? onPrint;
 
   /// څو کسان — د ښوونځي په کچه او د ټولګي په کچه.
   final int overallLimit;
@@ -37,6 +39,7 @@ class TopStudentsPage extends StatefulWidget {
     required this.academic,
     required this.onBack,
     this.onExport,
+    this.onPrint,
     this.overallLimit = 5,
     this.perGradeLimit = 3,
   });
@@ -85,50 +88,43 @@ class _TopStudentsPageState extends State<TopStudentsPage>
   String _gradeName(int id) =>
       _grades.where((g) => g.id == id).firstOrNull?.name ?? '—';
 
-  void _exportCsv() {
-    final rows = <List<String>>[
-      for (final t in _overall)
-        [
-          'ټول ښوونځی',
-          t.position.toString(),
-          t.student.admissionNo,
-          t.fullName,
-          t.student.fatherName,
-          t.className,
-          t.obtained.toStringAsFixed(1),
-          t.full.toString(),
-          '${t.percent.toStringAsFixed(1)}%',
-        ],
+  ReportTable _table() => ReportTable(
+    title: 'ممتاز شاګردان — ${widget.exam.name}',
+    subtitle: 'د ټول ښوونځي او د هر ټولګي لومړي',
+    columns: const [
+      'کچه',
+      'ځای',
+      'د داخلې نمبر',
+      'نوم',
+      'د پلار نوم',
+      'ټولګی',
+      'ترلاسه',
+      'مجموعه',
+      'سلنه',
+    ],
+    rows: [
+      for (final t in _overall) _line('ټول ښوونځی', t),
       for (final e in _perGrade.entries)
-        for (final t in e.value)
-          [
-            _gradeName(e.key),
-            t.position.toString(),
-            t.student.admissionNo,
-            t.fullName,
-            t.student.fatherName,
-            t.className,
-            t.obtained.toStringAsFixed(1),
-            t.full.toString(),
-            '${t.percent.toStringAsFixed(1)}%',
-          ],
-    ];
+        for (final t in e.value) _line(_gradeName(e.key), t),
+    ],
+  );
 
+  static List<String> _line(String level, TopStudent t) => [
+    level,
+    t.position.toString(),
+    t.student.admissionNo,
+    t.fullName,
+    t.student.fatherName,
+    t.className,
+    t.obtained.toStringAsFixed(1),
+    t.full.toString(),
+    '${t.percent.toStringAsFixed(1)}%',
+  ];
+
+  void _exportCsv() {
+    final t = _table();
     widget.onExport?.call(
-      Csv.build(
-        columns: const [
-          'کچه',
-          'ځای',
-          'د داخلې نمبر',
-          'نوم',
-          'د پلار نوم',
-          'ټولګی',
-          'ترلاسه',
-          'مجموعه',
-          'سلنه',
-        ],
-        rows: rows,
-      ),
+      Csv.build(columns: t.columns, rows: t.rows),
       '${widget.exam.name}-ممتازین.csv',
     );
   }
@@ -178,7 +174,12 @@ class _TopStudentsPageState extends State<TopStudentsPage>
                 ],
               ),
               const Spacer(),
-              ExportButton(onCsv: hasAny ? _exportCsv : null),
+              ExportButton(
+                onCsv: hasAny ? _exportCsv : null,
+                onPrint: hasAny && widget.onPrint != null
+                    ? () => widget.onPrint!(_table())
+                    : null,
+              ),
             ],
           ),
         ),

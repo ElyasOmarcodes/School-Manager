@@ -1,10 +1,11 @@
 import 'dart:typed_data';
 
-import 'package:flutter/services.dart' show rootBundle;
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 
+import '../../core/utils/calendars.dart';
+import '../../core/utils/pdf_kit.dart';
 import '../../data/db/database.dart';
 import '../../data/repositories/exam_repository.dart';
 
@@ -14,49 +15,39 @@ import '../../data/repositories/exam_repository.dart';
 /// پلار په لاس کې پاتې کېږي. که دوه په یوه پاڼه وای، هغه به يې
 /// پرې کولو ته اړ و — او د یوه بل کور د ماشوم نمرې به يې لیدلې.
 Future<void> printReportCards({
-  required List<StudentResult> results,
+  required ExamRepository exams,
   required Exam exam,
-  required String schoolName,
-  required String className,
+  required List<int> studentIds,
 }) async {
+  final year = await (exams.db.select(
+    exams.db.academicYears,
+  )..where((y) => y.id.equals(exam.academicYearId))).getSingleOrNull();
   final bytes = await buildReportCards(
-    results: results,
+    cards: await exams.reportCards(examId: exam.id, studentIds: studentIds),
     exam: exam,
-    schoolName: schoolName,
-    className: className,
+    head: await Letterhead.of(exams.db),
+    yearLabel: year?.label ?? '',
   );
   await Printing.layoutPdf(onLayout: (_) async => bytes);
 }
 
 Future<Uint8List> buildReportCards({
-  required List<StudentResult> results,
+  required List<ReportCard> cards,
   required Exam exam,
-  required String schoolName,
-  required String className,
+  required Letterhead head,
+  required String yearLabel,
 }) async {
-  final regular = pw.Font.ttf(
-    await rootBundle.load('assets/fonts/Vazirmatn-Pdf-Regular.ttf'),
-  );
-  final bold = pw.Font.ttf(
-    await rootBundle.load('assets/fonts/Vazirmatn-Pdf-Bold.ttf'),
-  );
-
-  final doc = pw.Document(
-    theme: pw.ThemeData.withFont(base: regular, bold: bold),
-  );
-
-  for (final r in results) {
+  final doc = pw.Document(theme: await pdfTheme());
+  for (final c in cards) {
     doc.addPage(
       pw.Page(
         pageFormat: PdfPageFormat.a4,
-        margin: const pw.EdgeInsets.all(16 * PdfPageFormat.mm),
+        margin: const pw.EdgeInsets.all(14 * PdfPageFormat.mm),
         textDirection: pw.TextDirection.rtl,
-        build: (context) =>
-            _card(r, exam: exam, schoolName: schoolName, className: className),
+        build: (_) => _card(c, exam: exam, head: head, yearLabel: yearLabel),
       ),
     );
   }
-
   return doc.save();
 }
 
@@ -68,11 +59,12 @@ const PdfColor _ok = PdfColor.fromInt(0xFF10B981);
 const PdfColor _bad = PdfColor.fromInt(0xFFF43F5E);
 
 pw.Widget _card(
-  StudentResult r, {
+  ReportCard card, {
   required Exam exam,
-  required String schoolName,
-  required String className,
+  required Letterhead head,
+  required String yearLabel,
 }) {
+  final r = card.result;
   // نیمګړې پایله نه شنه ده او نه سره — د مور/پلار لاس ته یوه پاڼه چې
   // «ناکام» پرې لیکلي وي، پداسې حال کې چې نمرې لا نه دي ثبت، ظلم دی.
   final tone = !r.isComplete
@@ -80,44 +72,44 @@ pw.Widget _card(
       : r.passedAll
       ? _ok
       : _bad;
+  final tint = !r.isComplete
+      ? const PdfColor.fromInt(0xFFF1F3F8)
+      : r.passedAll
+      ? const PdfColor.fromInt(0xFFE7F8F1)
+      : const PdfColor.fromInt(0xFFFEECEF);
+  // ډېر مضامین = لږ ټیټې کرښې، چې لاسلیکونه له پاڼې ونه وځي.
+  final pad = r.subjects.length > 14 ? 4.0 : 7.0;
   return pw.Column(
     crossAxisAlignment: pw.CrossAxisAlignment.stretch,
     children: [
       // ── سرلیک ──────────────────────────────────────────
+      pdfLetterhead(head, color: _brand, size: 19),
+      pw.SizedBox(height: 12),
       pw.Container(
-        padding: const pw.EdgeInsets.only(bottom: 12),
-        decoration: const pw.BoxDecoration(
-          border: pw.Border(bottom: pw.BorderSide(color: _brand, width: 2)),
+        padding: const pw.EdgeInsets.symmetric(vertical: 9, horizontal: 14),
+        decoration: pw.BoxDecoration(
+          color: const PdfColor.fromInt(0xFFF0EFFD),
+          borderRadius: pw.BorderRadius.circular(8),
         ),
-        child: pw.Column(
-          crossAxisAlignment: pw.CrossAxisAlignment.center,
+        child: pw.Row(
+          mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
           children: [
             pw.Text(
-              schoolName,
-              style: const pw.TextStyle(
-                fontSize: 20,
-                fontWeight: pw.FontWeight.bold,
-                color: _ink,
-              ),
-            ),
-            pw.SizedBox(height: 4),
-            pw.Text(
-              'د زده‌کړې کارنامه',
-              style: const pw.TextStyle(fontSize: 12, color: _muted),
-            ),
-            pw.SizedBox(height: 2),
-            pw.Text(
-              exam.name,
+              'د زده‌کړې کارنامه — ${exam.name}',
               style: const pw.TextStyle(
                 fontSize: 13,
                 fontWeight: pw.FontWeight.bold,
                 color: _brand,
               ),
             ),
+            pw.Text(
+              'درسي کال ${pdfNum(yearLabel)}  ·  ${pdfNum(calendarDate(exam.endsOn))}',
+              style: const pw.TextStyle(fontSize: 10, color: _muted),
+            ),
           ],
         ),
       ),
-      pw.SizedBox(height: 16),
+      pw.SizedBox(height: 14),
 
       // ── د شاګرد پېژندنه ────────────────────────────────
       pw.Row(
@@ -130,23 +122,23 @@ pw.Widget _card(
             ].join(' '),
           ),
           _field('د پلار نوم', r.student.fatherName),
-          _field('ټولګی', className),
-          _field('د داخلې نمبر', r.student.admissionNo),
+          _field('ټولګی', card.className),
+          _field('د داخلې نمبر', pdfNum(r.student.admissionNo)),
         ],
       ),
       pw.SizedBox(height: 18),
 
       // ── د مضمونونو جدول ────────────────────────────────
-      pw.Table(
+      pdfRtlTable(
         border: pw.TableBorder.all(color: _line, width: 0.6),
-        columnWidths: const {
+        widths: const {
           0: pw.FlexColumnWidth(3),
           1: pw.FlexColumnWidth(1.2),
           2: pw.FlexColumnWidth(1.2),
           3: pw.FlexColumnWidth(1.2),
           4: pw.FlexColumnWidth(1.4),
         },
-        children: [
+        rows: [
           pw.TableRow(
             decoration: const pw.BoxDecoration(
               color: PdfColor.fromInt(0xFFF1F3F9),
@@ -162,9 +154,15 @@ pw.Widget _card(
           for (final s in r.subjects)
             pw.TableRow(
               children: [
-                _td(s.subjectName, align: pw.TextAlign.right),
-                _td('${s.fullMark}'),
                 _td(
+                  pad: pad,
+                  s.subjectName,
+                  align: pw.TextAlign.right,
+                  bold: true,
+                ),
+                _td(pad: pad, pdfNum(s.fullMark)),
+                _td(
+                  pad: pad,
                   s.isAbsent
                       ? 'غیرحاضر'
                       : s.obtained == null
@@ -173,11 +171,13 @@ pw.Widget _card(
                   color: s.isAbsent ? _bad : _ink,
                 ),
                 _td(
+                  pad: pad,
                   s.isAbsent || s.obtained == null
                       ? '—'
-                      : '${s.percent.round()}٪',
+                      : '${pdfNum(s.percent.round())}٪',
                 ),
                 _td(
+                  pad: pad,
                   !s.isEntered
                       ? 'لا نشته'
                       : s.passed
@@ -199,10 +199,22 @@ pw.Widget _card(
       // ── لنډیز ──────────────────────────────────────────
       pw.Row(
         children: [
-          _summary('مجموعه', '${_fmt(r.obtainedTotal)} / ${r.enteredFull}'),
-          _summary('سلنه', '${r.percent.round()}٪'),
-          _summary('درجه', '${r.band.letter} — ${r.band.label}'),
-          _summary('مقام', '${r.rank} له ${r.outOf} څخه'),
+          _summary(
+            'مجموعه',
+            '${_fmt(r.obtainedTotal)} له ${pdfNum(r.enteredFull)}',
+          ),
+          _summary('سلنه', '${pdfNum(r.percent.round())}٪'),
+          _summary('درجه', r.hasMarks ? r.band.label : '—'),
+          _summary(
+            'مقام',
+            r.rank == 0 ? '—' : '${pdfNum(r.rank)}م له ${pdfNum(r.outOf)}',
+          ),
+          _summary(
+            'حاضري',
+            card.marked == 0
+                ? '—'
+                : '${pdfNum((card.present * 100 / card.marked).round())}٪',
+          ),
         ],
       ),
       pw.SizedBox(height: 14),
@@ -211,7 +223,7 @@ pw.Widget _card(
         width: double.infinity,
         padding: const pw.EdgeInsets.symmetric(vertical: 11, horizontal: 16),
         decoration: pw.BoxDecoration(
-          color: tone.shade(0.9),
+          color: tint,
           borderRadius: pw.BorderRadius.circular(8),
         ),
         child: pw.Text(
@@ -219,7 +231,7 @@ pw.Widget _card(
               ? 'پایله: لا نیمګړې ده — ټولې نمرې نه دي ثبت شوې'
               : r.passedAll
               ? 'پایله: کامیاب'
-              : 'پایله: په ${r.failed.length} مضمون کې ناکام — '
+              : 'پایله: په ${pdfNum(r.failed.length)} مضمون کې ناکام — '
                     '${r.failed.map((f) => f.subjectName).join('، ')}',
           textAlign: pw.TextAlign.center,
           style: pw.TextStyle(
@@ -230,15 +242,42 @@ pw.Widget _card(
         ),
       ),
 
+      if (card.marked > 0) ...[
+        pw.SizedBox(height: 10),
+        pw.Text(
+          'د کال حاضري: ${pdfNum(card.present)} ورځې حاضر، '
+          '${pdfNum(card.absent)} غیرحاضر، ${pdfNum(card.leave)} رخصت.',
+          style: const pw.TextStyle(fontSize: 10, color: _muted),
+        ),
+      ],
+
+      // ── د استاد خبره — په لاس لیکل کېږي ───────────────
+      pw.SizedBox(height: 16),
+      pw.Text(
+        'د سرپرست استاد نظر او لارښوونه:',
+        style: const pw.TextStyle(
+          fontSize: 10,
+          fontWeight: pw.FontWeight.bold,
+          color: _ink,
+        ),
+      ),
+      for (var i = 0; i < 2; i++)
+        pw.Container(
+          height: 24,
+          decoration: const pw.BoxDecoration(
+            border: pw.Border(bottom: pw.BorderSide(color: _line, width: 0.8)),
+          ),
+        ),
+
       pw.Spacer(),
 
       // ── لاسلیکونه ──────────────────────────────────────
       pw.Row(
         mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
         children: [
-          _signature('د ټولګي مشر'),
-          _signature('د ښوونځي مدیر'),
-          _signature('د والدینو لاسلیک'),
+          pdfSign('د سرپرست استاد لاسلیک'),
+          pdfSign('د مدیر لاسلیک او مهر'),
+          pdfSign('د والدینو لاسلیک'),
         ],
       ),
     ],
@@ -278,11 +317,12 @@ pw.Widget _th(String text) => pw.Padding(
 
 pw.Widget _td(
   String text, {
+  required double pad,
   PdfColor color = _ink,
   bool bold = false,
   pw.TextAlign align = pw.TextAlign.center,
 }) => pw.Padding(
-  padding: const pw.EdgeInsets.symmetric(vertical: 7, horizontal: 8),
+  padding: pw.EdgeInsets.symmetric(vertical: pad, horizontal: 8),
   child: pw.Text(
     text,
     textAlign: align,
@@ -319,13 +359,5 @@ pw.Widget _summary(String label, String value) => pw.Expanded(
   ),
 );
 
-pw.Widget _signature(String label) => pw.Column(
-  children: [
-    pw.Container(width: 120, height: 0.8, color: _line),
-    pw.SizedBox(height: 5),
-    pw.Text(label, style: const pw.TextStyle(fontSize: 9, color: _muted)),
-  ],
-);
-
 String _fmt(double v) =>
-    v == v.roundToDouble() ? v.round().toString() : v.toStringAsFixed(1);
+    pdfNum(v == v.roundToDouble() ? v.round() : v.toStringAsFixed(1));

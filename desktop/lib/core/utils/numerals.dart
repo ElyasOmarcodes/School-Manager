@@ -83,3 +83,10 @@ extension NumeralsX on AppLocale {
   /// د «۰۰۱۲-۱۴۰۵» په بڼه ښکاري. د لوري نښې يې سموي.
   String serial(Object value) => '\u200E${num(value)}\u200E';
 }
+
+/// «د دارالعلوم نور مدرسه» ← همداسې؛ «نور لېسه» ← «د نور لېسه».
+///
+/// د ادارو نومونه اکثره پخپله «د …» دي — نو «د + نوم» به «د د
+/// دارالعلوم» لیکلی، او پر رسمي سند دا ښکاره تېروتنه ده.
+String ownerForm(String name) =>
+    name.trimLeft().startsWith('د ') ? name.trimLeft() : 'د $name';

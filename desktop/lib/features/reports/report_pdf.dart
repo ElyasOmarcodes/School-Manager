@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import 'package:printing/printing.dart';
 
+import '../../core/l10n/strings.dart' show AppLocale;
 import '../../core/utils/numerals.dart';
 import '../../core/utils/pdf_kit.dart';
 import '../../data/repositories/report_repository.dart';
@@ -29,21 +30,28 @@ Future<Uint8List> buildReportPdf({
   //
   // **شمېرې ختیځې — لکه په پرده کې.** ډیټا لاتیني ده (د لټون او CSV
   // لپاره)، خو چاپ ښودنه ده: «۱۴۰۵/۰۲/۳۱»، نه «1405/02/31».
-  String e(String v) => Numerals.toEastern(v);
+  String e(String v) => Numerals.toEastern(v).replaceAll('%', '٪');
+  // پیسې د زرګونو په بېلوونکي — «۲۵,۱۰۰»، لکه پر پرده.
+  List<String> show(List<String> r) => [
+    for (final (i, v) in r.indexed)
+      table.money.contains(i) && int.tryParse(v) != null
+          ? AppLocale.ps.grouped(int.parse(v))
+          : e(v),
+  ];
   return buildPdfDocument(
     schoolName: schoolName,
     title: table.title,
     subtitle: e(table.subtitle),
-    format: pageFor(table.columns.length),
+    format: pageFor(table.columns, table.rows),
     body: (c) => [
       pdfTable(
         columns: table.columns,
         rows: [
-          for (final r in table.rows) [for (final v in r) e(v)],
+          for (final r in table.rows) show(r),
         ],
         totals: table.totals.isEmpty
             ? null
-            : [for (final v in table.totals) e(v)],
+            : show(table.totals),
         // لومړۍ ستنه معمولاً نوم دی — ورته لږ ډېر ځای.
         weights: const {0: 1.6},
         numericColumns: [for (var i = 1; i < table.columns.length; i++) i],

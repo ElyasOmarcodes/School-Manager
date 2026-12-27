@@ -182,16 +182,31 @@ class _ExamFilterBarState extends State<ExamFilterBar> {
   }
 }
 
-/// د اکسپورټ تڼۍ — CSV او چاپ.
+/// د اکسپورټ تڼۍ — چاپ، کارنامې، او CSV.
 ///
-/// **ولې دواړه؟** CSV هغه وخت پکار دی چې پایلې ایکسل ته ولاړې شي
-/// (د معارف ریاست ته لېږل)؛ چاپ هغه وخت چې پر دیوال ونښلوي.
+/// **ولې درې؟** لیست هغه وخت چاپېږي چې پر دیوال ونښلوي؛ کارنامه هر
+/// کور ته جلا ځي؛ CSV هغه وخت چې پایلې ایکسل ته ولاړې شي (د معارف
+/// ریاست ته لېږل). (PDF فایل د چاپ له کړکۍ راځي.)
 class ExportButton extends StatelessWidget {
   final VoidCallback? onCsv;
   final VoidCallback? onPrint;
-  final VoidCallback? onPdf;
 
-  const ExportButton({super.key, this.onCsv, this.onPrint, this.onPdf});
+  /// د هر شاګرد کارنامه، هره پر خپله پاڼه.
+  final VoidCallback? onCards;
+
+  const ExportButton({super.key, this.onCsv, this.onPrint, this.onCards});
+
+  static PopupMenuItem<String> _item(String key, IconData icon, String label) =>
+      PopupMenuItem(
+        value: key,
+        child: Row(
+          children: [
+            Icon(icon, size: 17),
+            const SizedBox(width: 10),
+            Text(label),
+          ],
+        ),
+      );
 
   @override
   Widget build(BuildContext context) {
@@ -200,45 +215,23 @@ class ExportButton extends StatelessWidget {
 
     return PopupMenuButton<String>(
       tooltip: '',
+      enabled: onCsv != null || onPrint != null || onCards != null,
       onSelected: (v) => switch (v) {
         'csv' => onCsv?.call(),
-        'pdf' => onPdf?.call(),
+        'cards' => onCards?.call(),
         _ => onPrint?.call(),
       },
       itemBuilder: (_) => [
-        if (onCsv != null)
-          const PopupMenuItem(
-            value: 'csv',
-            child: Row(
-              children: [
-                Icon(Icons.table_view_rounded, size: 17),
-                SizedBox(width: 10),
-                Text('CSV — ایکسل ته'),
-              ],
-            ),
-          ),
-        if (onPdf != null)
-          const PopupMenuItem(
-            value: 'pdf',
-            child: Row(
-              children: [
-                Icon(Icons.picture_as_pdf_rounded, size: 17),
-                SizedBox(width: 10),
-                Text('PDF فایل'),
-              ],
-            ),
-          ),
         if (onPrint != null)
-          const PopupMenuItem(
-            value: 'print',
-            child: Row(
-              children: [
-                Icon(Icons.print_rounded, size: 17),
-                SizedBox(width: 10),
-                Text('چاپ'),
-              ],
-            ),
+          _item('print', Icons.print_rounded, 'دا لیست چاپ کړه'),
+        if (onCards != null)
+          _item(
+            'cards',
+            Icons.assignment_ind_rounded,
+            'د هر شاګرد کارنامه چاپ کړه',
           ),
+        if (onCsv != null)
+          _item('csv', Icons.table_view_rounded, 'CSV — ایکسل ته'),
       ],
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 12),
@@ -290,3 +283,7 @@ Color outcomeColor(ExamOutcome o) => switch (o) {
   ExamOutcome.passed => AppColors.success,
   ExamOutcome.failed => AppColors.danger,
 };
+
+/// د CSV او چاپ لپاره خامه نمره — «36» نه «36.0»؛ «36.5» هماغسې.
+String rawMark(double v) =>
+    v == v.roundToDouble() ? '${v.round()}' : v.toStringAsFixed(1);

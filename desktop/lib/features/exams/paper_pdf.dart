@@ -164,20 +164,22 @@ Future<Uint8List> buildPaper({
         ),
       ),
       build: (_) => [
-        pw.Text(
-          'بسم الله الرحمن الرحیم',
-          textAlign: pw.TextAlign.center,
-          style: const pw.TextStyle(fontSize: 11, color: pdfMuted),
+        pw.Center(
+          child: pw.Text(
+            'بسم الله الرحمن الرحیم',
+            style: const pw.TextStyle(fontSize: 11, color: pdfMuted),
+          ),
         ),
         pw.SizedBox(height: 6),
         pdfLetterhead(head, size: 17),
         pw.SizedBox(height: 8),
-        pw.Text(
-          p.title,
-          textAlign: pw.TextAlign.center,
-          style: const pw.TextStyle(
-            fontSize: 14,
-            fontWeight: pw.FontWeight.bold,
+        pw.Center(
+          child: pw.Text(
+            pdfNum(p.title),
+            style: const pw.TextStyle(
+              fontSize: 14,
+              fontWeight: pw.FontWeight.bold,
+            ),
           ),
         ),
         pw.SizedBox(height: 10),

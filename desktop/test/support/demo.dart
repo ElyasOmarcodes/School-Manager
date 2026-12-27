@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:school_manager/core/config/app_config.dart';
 import 'package:school_manager/core/l10n/strings.dart';
+import 'package:school_manager/core/theme/app_theme.dart';
 import 'package:school_manager/core/utils/calendars.dart';
 import 'package:school_manager/core/utils/clock.dart';
 import 'package:school_manager/data/db/database.dart';
@@ -170,4 +171,34 @@ extension DemoTester on WidgetTester {
     await tap(f.first);
     await rest();
   }
+}
+
+/// یوه پاڼه پرانیزي — پرته له عکسه (د چاپ او منطق ازموینو لپاره).
+Future<AppDatabase> openRoute(
+  WidgetTester tester,
+  String route, {
+  Session? session,
+  AppDatabase? db,
+}) async {
+  final d = db ?? openDemo();
+  await tester.binding.setSurfaceSize(windowSize);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(() {
+    tester.view.resetDevicePixelRatio();
+    return tester.binding.setSurfaceSize(null);
+  });
+  await tester.pumpWidget(
+    LocaleScope(
+      locale: AppLocale.ps,
+      setLocale: (_) {},
+      child: MaterialApp(
+        theme: AppTheme.build(Brightness.light),
+        builder: (_, child) =>
+            Directionality(textDirection: TextDirection.rtl, child: child!),
+        home: demoShell(d, route, session: session),
+      ),
+    ),
+  );
+  await tester.rest(8);
+  return d;
 }

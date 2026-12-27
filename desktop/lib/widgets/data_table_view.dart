@@ -122,7 +122,6 @@ class _HeaderRow<T> extends StatelessWidget {
                 style: TextStyle(
                   fontSize: 11.5,
                   fontWeight: FontWeight.w700,
-                  letterSpacing: 0.2,
                   color: p.muted,
                 ),
               ),

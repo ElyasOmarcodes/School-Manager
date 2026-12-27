@@ -132,7 +132,8 @@ String renderTemplate(String body, Map<String, String> vars) {
     if (value == null) return m.group(0)!;
     // پیغام پښتو متن دی — نېټه او شمېر يې هم په ختیځو شمېرو.
     return key == 'date' || key == 'count' ? Numerals.toEastern(value) : value;
-  });
+    // «د {school}» + «د دارالعلوم…» = «د د دارالعلوم…» — یو «د» بس دی.
+  }).replaceAllMapped(RegExp(r'(^|\s)د د '), (m) => '${m[1]}د ');
 }
 
 /// هغه کینډۍ چې هر ښوونځی ورته اړتیا لري.

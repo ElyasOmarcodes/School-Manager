@@ -67,7 +67,6 @@ dev_dependencies:
   integration_test:
     sdk: flutter
   # د PDF د پښتو شکل‌ورکولو ازموینه (test/pdf_pashto_test.dart) يې مستقیم کاروي.
-  bidi: ^2.0.13
   flutter_lints: ^4.0.0
   drift_dev: ^2.20.0
   build_runner: ^2.4.12
@@ -88,18 +87,19 @@ flutter:
           weight: 600
         - asset: assets/fonts/Vazirmatn-Bold.ttf
           weight: 700
-    # یوازې د PDF لپاره — د پښتو ګډېدونکې بڼې لري (tool/make_pdf_fonts.py).
-    - family: VazirmatnPdf
+    # نسخ — د عربي متن، د سوالیه پاڼو او د «ﷺ» په شان نښو لپاره (OFL).
+    - family: NotoNaskhArabic
       fonts:
-        - asset: assets/fonts/Vazirmatn-Pdf-Regular.ttf
+        - asset: assets/fonts/NotoNaskhArabic-Regular.ttf
           weight: 400
-        - asset: assets/fonts/Vazirmatn-Pdf-Bold.ttf
+        - asset: assets/fonts/NotoNaskhArabic-Bold.ttf
           weight: 700
 
-# **د pdf یوه وصله شوې نسخه** — د پښتو تورو (ټ ځ څ ښ ګ ڼ ډ ړ ږ ۍ) د
-# شکل‌ورکولو لپاره. وګورئ: third_party/pdf/README.md
+# **د pdf یوه وصله شوې نسخه** — پښتو په ریښتیني OpenType شکل‌ورکولو (GSUB/GPOS،
+# د payv کتابتون) لیکي، نه په زړو «presentation forms». وګورئ:
+# third_party/pdf/README.md
 dependency_overrides:
   pdf:
     path: third_party/pdf
-  bidi:
-    path: third_party/bidi
+  payv:
+    path: third_party/payv

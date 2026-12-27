@@ -7,11 +7,14 @@ import '../../core/theme/app_motion.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/csv.dart';
 import '../../core/utils/numerals.dart';
+import '../../core/widgets/form_kit.dart';
 import '../../core/widgets/panel.dart';
 import '../../data/db/database.dart';
 import '../../data/repositories/academic_repository.dart';
 import '../../data/repositories/exam_repository.dart';
+import '../../data/repositories/report_repository.dart' show ReportTable;
 import 'exam_filters.dart';
+import 'report_card.dart';
 
 /// **د پایلو پاڼه — دوه بېلې پوښتنې، یو جدول.**
 ///
@@ -28,6 +31,7 @@ class ResultsPage extends StatefulWidget {
   final VoidCallback onBack;
   final VoidCallback? onTopStudents;
   final void Function(String csv, String name)? onExport;
+  final Future<void> Function(ReportTable)? onPrint;
 
   const ResultsPage({
     super.key,
@@ -37,6 +41,7 @@ class ResultsPage extends StatefulWidget {
     required this.onBack,
     this.onTopStudents,
     this.onExport,
+    this.onPrint,
   });
 
   @override
@@ -114,9 +119,17 @@ class _ResultsPageState extends State<ResultsPage>
         : _rows.first.subjects.map((s) => s.subjectName).toList();
   }
 
-  void _exportCsv() {
+  /// پر پرده لیست — هماغه ستنې، هماغه ترتیب؛ د چاپ او CSV لپاره یو شان.
+  ReportTable _table() {
     final cols = _subjectColumns;
-    final csv = Csv.build(
+    final grade = _grades.where((g) => g.id == _filter.gradeId).firstOrNull;
+    return ReportTable(
+      title: 'د ازموینې پایلې — ${widget.exam.name}',
+      subtitle: [
+        grade?.name ?? 'ټول ټولګي',
+        if (_filter.subjectId != null && cols.isNotEmpty) cols.first,
+        '${_rows.length} شاګردان',
+      ].join(' · '),
       columns: [
         'درجه',
         'د داخلې نمبر',
@@ -142,15 +155,47 @@ class _ResultsPageState extends State<ResultsPage>
                     .where((s) => s.subjectName == name)
                     .firstOrNull;
                 if (sub == null) return '';
-                return sub.isAbsent ? 'غ' : (sub.obtained?.toString() ?? '');
+                return sub.isAbsent
+                    ? 'غ'
+                    : sub.obtained == null
+                    ? '—'
+                    : rawMark(sub.obtained!);
               }(),
-            r.obtained.toString(),
-            '${r.percent.toStringAsFixed(1)}%',
+            r.hasMarks ? rawMark(r.obtained) : '—',
+            r.hasMarks ? '${r.percent.toStringAsFixed(1)}%' : '—',
             outcomeLabel(r.outcome),
           ],
       ],
     );
-    widget.onExport?.call(csv, '${widget.exam.name}-پایلې.csv');
+  }
+
+  /// هغه څوک چې هېڅ نمره نه لري، کارنامه يې تشه پاڼه ده — نه چاپېږي.
+  Future<void> _printCards() async {
+    final ids = [
+      for (final r in _rows)
+        if (r.hasMarks) r.student.id,
+    ];
+    if (ids.isEmpty) {
+      showToast(
+        context,
+        'لا د هېچا نمره نه ده ثبت شوې.',
+        color: AppColors.warning,
+      );
+      return;
+    }
+    await printReportCards(
+      exams: widget.exams,
+      exam: widget.exam,
+      studentIds: ids,
+    );
+  }
+
+  void _exportCsv() {
+    final t = _table();
+    widget.onExport?.call(
+      Csv.build(columns: t.columns, rows: t.rows),
+      '${widget.exam.name}-پایلې.csv',
+    );
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
@@ -247,7 +292,15 @@ class _ResultsPageState extends State<ResultsPage>
           allowAll: true,
           showSortAndOutcome: true,
           countLabel: '${locale.num(_rows.length)} شاګردان',
-          trailing: [ExportButton(onCsv: _exportCsv)],
+          trailing: [
+            ExportButton(
+              onCsv: _rows.isEmpty ? null : _exportCsv,
+              onPrint: _rows.isEmpty || widget.onPrint == null
+                  ? null
+                  : () => widget.onPrint!(_table()),
+              onCards: _rows.isEmpty ? null : _printCards,
+            ),
+          ],
           onChanged: (f) {
             final gradeChanged = f.gradeId != _filter.gradeId;
             setState(() => _filter = f);
@@ -355,7 +408,6 @@ class _Head extends StatelessWidget {
     final style = TextStyle(
       fontSize: 10.5,
       fontWeight: FontWeight.w700,
-      letterSpacing: 0.3,
       color: p.faint,
     );
 

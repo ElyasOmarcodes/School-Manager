@@ -119,6 +119,30 @@ extension MPaletteX on BuildContext {
   MPalette get pal => Theme.of(this).extension<MPalette>()!;
 }
 
+/// د تورو ترمنځ واټن تل صفر — Material پخپله لږ واټن ورزیاتوي او نښلېدونکي
+/// پښتو توري سره بېلوي.
+TextTheme _joinedText(TextTheme t) {
+  TextStyle? z(TextStyle? s) =>
+      s?.copyWith(letterSpacing: 0, fontFamily: M.fontFamily);
+  return TextTheme(
+    displayLarge: z(t.displayLarge),
+    displayMedium: z(t.displayMedium),
+    displaySmall: z(t.displaySmall),
+    headlineLarge: z(t.headlineLarge),
+    headlineMedium: z(t.headlineMedium),
+    headlineSmall: z(t.headlineSmall),
+    titleLarge: z(t.titleLarge),
+    titleMedium: z(t.titleMedium),
+    titleSmall: z(t.titleSmall),
+    bodyLarge: z(t.bodyLarge),
+    bodyMedium: z(t.bodyMedium),
+    bodySmall: z(t.bodySmall),
+    labelLarge: z(t.labelLarge),
+    labelMedium: z(t.labelMedium),
+    labelSmall: z(t.labelSmall),
+  );
+}
+
 ThemeData buildMobileTheme(Brightness b) {
   final p = b == Brightness.dark ? MPalette.dark : MPalette.light;
   final isDark = b == Brightness.dark;
@@ -127,6 +151,7 @@ ThemeData buildMobileTheme(Brightness b) {
     useMaterial3: true,
     brightness: b,
     fontFamily: M.fontFamily,
+    textTheme: _joinedText(ThemeData(brightness: b).textTheme),
     scaffoldBackgroundColor: p.ground,
     extensions: [p],
     colorScheme: ColorScheme.fromSeed(seedColor: M.primary, brightness: b)

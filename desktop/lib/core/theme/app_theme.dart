@@ -15,26 +15,33 @@ class AppTheme {
 
   static const String fontFamily = 'Vazirmatn';
 
+  /// د قرآني او عربي نښو لپاره (ﷺ، ﷻ، ﷽) — Vazirmatn يې نه لري.
+  static const List<String> fontFallback = ['NotoNaskhArabic'];
+
   static const double radiusSm = 8;
   static const double radius = 12;
   static const double radiusLg = 18;
 
   static TextTheme _text(Brightness b) {
     final p = AppPalette.from(b);
-    final base = ThemeData(
-      brightness: b,
-    ).textTheme.apply(fontFamily: fontFamily);
+    // **د تورو ترمنځ واټن تل صفر دی.** Material پخپله ۰.۱ تر ۰.۵ ورزیاتوي
+    // — په لاتیني کې ښکلی، خو په پښتو کې نښلېدونکي توري سره بېلوي او
+    // «ټولګی» ګډوډ ښکاري. منفي واټن بیا کلمې یوه پر بله وروړي.
+    final base = joinedText(
+      ThemeData(brightness: b).textTheme.apply(
+        fontFamily: fontFamily,
+        fontFamilyFallback: fontFallback,
+      ),
+    );
     return base
         .apply(bodyColor: p.ink, displayColor: p.ink)
         .copyWith(
           displaySmall: base.displaySmall?.copyWith(
             fontWeight: FontWeight.w800,
-            letterSpacing: -0.5,
             color: p.ink,
           ),
           headlineMedium: base.headlineMedium?.copyWith(
             fontWeight: FontWeight.w700,
-            letterSpacing: -0.4,
             color: p.ink,
           ),
           titleLarge: base.titleLarge?.copyWith(
@@ -52,10 +59,32 @@ class AppTheme {
           bodyMedium: base.bodyMedium?.copyWith(height: 1.7, color: p.inkSoft),
           bodySmall: base.bodySmall?.copyWith(height: 1.6, color: p.muted),
           labelSmall: base.labelSmall?.copyWith(
-            letterSpacing: 0.4,
             color: p.muted,
           ),
         );
+  }
+
+  /// د ټیم هره کچه له صفر واټن سره — تش (`null`) پرېښودل بس نه دي: Material
+  /// يې بیا وروسته پخپله ډکوي.
+  static TextTheme joinedText(TextTheme t) {
+    TextStyle? z(TextStyle? s) => s?.copyWith(letterSpacing: 0);
+    return TextTheme(
+      displayLarge: z(t.displayLarge),
+      displayMedium: z(t.displayMedium),
+      displaySmall: z(t.displaySmall),
+      headlineLarge: z(t.headlineLarge),
+      headlineMedium: z(t.headlineMedium),
+      headlineSmall: z(t.headlineSmall),
+      titleLarge: z(t.titleLarge),
+      titleMedium: z(t.titleMedium),
+      titleSmall: z(t.titleSmall),
+      bodyLarge: z(t.bodyLarge),
+      bodyMedium: z(t.bodyMedium),
+      bodySmall: z(t.bodySmall),
+      labelLarge: z(t.labelLarge),
+      labelMedium: z(t.labelMedium),
+      labelSmall: z(t.labelSmall),
+    );
   }
 
   /// د شمېرو لپاره — چې په جدولونو کې ستنې سمې ولاړې وي.
@@ -74,6 +103,7 @@ class AppTheme {
       // عکسي ازموینې هم هماغه اندازې ولري چې کارن يې ویني.
       visualDensity: VisualDensity.compact,
       fontFamily: fontFamily,
+      fontFamilyFallback: fontFallback,
       scaffoldBackgroundColor: p.ground,
       canvasColor: p.surface,
       extensions: [p],

@@ -178,6 +178,27 @@ class StudentResult with _Outcome {
   // هغه مضمون ناکام دی او باید بیا ازموینه ورکړي.
 }
 
+/// د چاپي کارنامې ټول معلومات — پایله، ټولګی، حاضري، عکس.
+class ReportCard {
+  final StudentResult result;
+  final String className;
+
+  /// د کال له پیله د ازموینې تر پایه.
+  final int present;
+  final int absent;
+  final int leave;
+
+  const ReportCard({
+    required this.result,
+    required this.className,
+    this.present = 0,
+    this.absent = 0,
+    this.leave = 0,
+  });
+
+  int get marked => present + absent + leave;
+}
+
 /// د یوه مضمون د ټولګي انځور — د استاد لپاره.
 class SubjectStats {
   final String subjectName;
@@ -767,8 +788,9 @@ ORDER BY s.id, es.sort_order
     double? lastTotal;
     for (var i = 0; i < drafts.length; i++) {
       final d = drafts[i];
-      // مساوي مجموعه = مساوي درجه.
-      if (lastTotal == null || d.obtained != lastTotal) {
+      // مساوي مجموعه = مساوي درجه؛ بې‌نمرو = هېڅ درجه («۱م له ۲۸» مه).
+      final marked = d.subs.any((x) => x.isEntered);
+      if (marked && (lastTotal == null || d.obtained != lastTotal)) {
         rank = i + 1;
         lastTotal = d.obtained;
       }
@@ -779,7 +801,7 @@ ORDER BY s.id, es.sort_order
           subjects: d.subs,
           obtainedTotal: d.obtained,
           fullTotal: d.full,
-          rank: rank,
+          rank: marked ? rank : 0,
           outOf: drafts.length,
         ),
       );
@@ -818,6 +840,77 @@ ORDER BY s.id, es.sort_order
       if (r.student.id == studentId) return r;
     }
     return null;
+  }
+
+  /// د څو شاګردانو کارنامې — په هماغه ترتیب چې غوښتل شوې.
+  ///
+  /// مقام د **ټولګي دننه** دی، نه د هغه لیست چې پر پرده فلټر شوی: که
+  /// مدیر یوازې یو شاګرد ولټوي او کارنامه يې چاپ کړي، «۱ له ۱» به درواغ وي.
+  Future<List<ReportCard>> reportCards({
+    required int examId,
+    required List<int> studentIds,
+  }) async {
+    if (studentIds.isEmpty) return const [];
+    final ids = studentIds.join(',');
+    final places = await db
+        .customSelect(
+          'SELECT en.student_id AS st, en.section_id AS sec, '
+          '$sectionLabelSql AS label FROM enrollments en '
+          'JOIN sections sec ON sec.id = en.section_id '
+          'JOIN grades g ON g.id = sec.grade_id '
+          'JOIN exams e ON e.id = ? AND e.academic_year_id = en.academic_year_id '
+          'WHERE en.student_id IN ($ids) ORDER BY en.is_active, en.id',
+          variables: [Variable<int>(examId)],
+          readsFrom: {db.enrollments, db.sections, db.grades, db.exams},
+        )
+        .get();
+    // وروستۍ کرښه بریالۍ ده = فعاله او نوې نوم‌لیکنه.
+    final place = {
+      for (final r in places)
+        r.read<int>('st'): (
+          section: r.read<int>('sec'),
+          label: r.read<String>('label'),
+        ),
+    };
+
+    final results = <int, StudentResult>{};
+    for (final sec in {for (final p in place.values) p.section}) {
+      for (final r in await sectionResults(examId: examId, sectionId: sec)) {
+        if (place[r.student.id]?.section == sec) results[r.student.id] = r;
+      }
+    }
+
+    final counts = <int, Map<String, int>>{};
+    for (final r
+        in await db
+            .customSelect(
+              'SELECT a.student_id AS st, a.status AS s, COUNT(*) AS c '
+              'FROM attendances a JOIN exams e ON e.id = ? '
+              'JOIN academic_years y ON y.id = e.academic_year_id '
+              'WHERE a.session_id = 0 AND a.student_id IN ($ids) '
+              'AND a.date >= y.starts_on AND a.date <= e.ends_on '
+              'GROUP BY a.student_id, a.status',
+              variables: [Variable<int>(examId)],
+              readsFrom: {db.attendances, db.exams, db.academicYears},
+            )
+            .get()) {
+      (counts[r.read<int>('st')] ??= {})[r.read<String>('s')] = r.read<int>(
+        'c',
+      );
+    }
+
+    return [
+      for (final id in studentIds)
+        if (results[id] case final StudentResult r)
+          ReportCard(
+            result: r,
+            className: place[id]!.label,
+            // ناوخته هم راغلی دی — حاضر شمېرل کېږي.
+            present: (counts[id]?['present'] ?? 0) + (counts[id]?['late'] ?? 0),
+            absent: counts[id]?['absent'] ?? 0,
+            leave: counts[id]?['leave'] ?? 0,
+          ),
+    ];
   }
 
   /// د یوه شاګرد ټولې **خپرې شوې** پایلې — د والدینو اپ يې راښکي.
@@ -1057,10 +1150,9 @@ ORDER BY g.sort_order, g.level, sec.name, s.id, es.sort_order
       default:
         // بې نمرو شاګردان (درجه ۰) په پای کې، نه په سر کې.
         out.sort(
-          (a, b) =>
-              (a.rank == 0 ? 1 << 30 : a.rank).compareTo(
-                b.rank == 0 ? 1 << 30 : b.rank,
-              ),
+          (a, b) => (a.rank == 0 ? 1 << 30 : a.rank).compareTo(
+            b.rank == 0 ? 1 << 30 : b.rank,
+          ),
         );
     }
     return out;

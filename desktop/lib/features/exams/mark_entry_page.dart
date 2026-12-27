@@ -12,7 +12,9 @@ import '../../core/widgets/panel.dart';
 import '../../data/db/database.dart';
 import '../../data/repositories/academic_repository.dart';
 import '../../data/repositories/exam_repository.dart';
+import '../../data/repositories/report_repository.dart' show ReportTable;
 import '../auth/auth_service.dart';
+import '../subjects/subjects_page.dart' show subjectTitle;
 import 'exam_filters.dart';
 
 /// **د نمرو د ثبت پاڼه — یو مضمون، یو ټولګی، یو لیست.**
@@ -28,6 +30,7 @@ class MarkEntryPage extends StatefulWidget {
   final Session session;
   final VoidCallback onBack;
   final void Function(String csv, String name)? onExport;
+  final Future<void> Function(ReportTable)? onPrint;
 
   const MarkEntryPage({
     super.key,
@@ -37,6 +40,7 @@ class MarkEntryPage extends StatefulWidget {
     required this.session,
     required this.onBack,
     this.onExport,
+    this.onPrint,
   });
 
   @override
@@ -276,12 +280,20 @@ class _MarkEntryPageState extends State<MarkEntryPage> {
     return true;
   }
 
-  void _exportCsv() {
-    final locale = S.of(context).locale;
-    final subject = _subjects
-        .where((s) => s.id == _filter.subjectId)
-        .firstOrNull;
-    final csv = Csv.build(
+  Subject? get _subject =>
+      _subjects.where((s) => s.id == _filter.subjectId).firstOrNull;
+
+  /// **د نمرو پاڼه.** چاپ يې دوه کارونه کوي: ډکه = د دفتر ریکارډ؛ تشه =
+  /// هغه پاڼه چې استاد يې ټولګي ته وړي او په قلم يې ډکوي.
+  ReportTable _table() {
+    final grade = _grades.where((g) => g.id == _filter.gradeId).firstOrNull;
+    return ReportTable(
+      title: 'د نمرو پاڼه — ${widget.exam.name}',
+      subtitle: [
+        ?grade?.name,
+        if (_subject case final Subject x) subjectTitle(x),
+        '${_rows.length} شاګردان',
+      ].join(' · '),
       columns: const [
         'د حاضرۍ نمبر',
         'د داخلې نمبر',
@@ -305,6 +317,13 @@ class _MarkEntryPageState extends State<MarkEntryPage> {
           ],
       ],
     );
+  }
+
+  void _exportCsv() {
+    final locale = S.of(context).locale;
+    final subject = _subject;
+    final t = _table();
+    final csv = Csv.build(columns: t.columns, rows: t.rows);
     widget.onExport?.call(
       csv,
       '${widget.exam.name}-${subject?.name ?? ''}.csv',
@@ -414,7 +433,14 @@ class _MarkEntryPageState extends State<MarkEntryPage> {
           filter: _filter,
           madrasa: _madrasa,
           countLabel: '${locale.num(_rows.length)} شاګردان',
-          trailing: [ExportButton(onCsv: _exportCsv)],
+          trailing: [
+            ExportButton(
+              onCsv: _rows.isEmpty ? null : _exportCsv,
+              onPrint: _rows.isEmpty || widget.onPrint == null
+                  ? null
+                  : () => widget.onPrint!(_table()),
+            ),
+          ],
           onChanged: (f) async {
             final gradeChanged = f.gradeId != _filter.gradeId;
             final subjectChanged = f.subjectId != _filter.subjectId;
@@ -481,7 +507,6 @@ class _HeaderRow extends StatelessWidget {
     final style = TextStyle(
       fontSize: 11,
       fontWeight: FontWeight.w700,
-      letterSpacing: 0.4,
       color: p.faint,
     );
 

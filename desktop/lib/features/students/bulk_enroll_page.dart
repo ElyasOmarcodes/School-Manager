@@ -357,7 +357,6 @@ class _BulkEnrollPageState extends State<BulkEnrollPage> {
   static TextStyle _headStyle(AppPalette p) => TextStyle(
     fontSize: 11,
     fontWeight: FontWeight.w700,
-    letterSpacing: 0.4,
     color: p.faint,
   );
 }

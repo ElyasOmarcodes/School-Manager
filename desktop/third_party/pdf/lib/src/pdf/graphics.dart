@@ -22,6 +22,7 @@ import 'package:path_parsing/path_parsing.dart';
 import 'package:vector_math/vector_math_64.dart';
 
 import 'color.dart';
+import 'font/shaping.dart';
 import 'format/array.dart';
 import 'format/name.dart';
 import 'format/num.dart';
@@ -34,6 +35,7 @@ import 'obj/image.dart';
 import 'obj/page.dart';
 import 'obj/pattern.dart';
 import 'obj/shading.dart';
+import 'obj/ttffont.dart';
 import 'rect.dart';
 
 /// Shape to be used at the corners of paths that are stroked
@@ -562,6 +564,7 @@ class PdfGraphics {
     double? scale,
     PdfTextRenderingMode mode = PdfTextRenderingMode.fill,
     double? rise,
+    PdfShapedText? shaped,
   }) {
     assert(() {
       if (_page.settings.verbose) {
@@ -614,7 +617,11 @@ class PdfGraphics {
     }());
 
     _buf.putString('[');
-    font.putText(_buf, s);
+    if (font is PdfTtfFont && font.font.unicode) {
+      font.putShaped(_buf, shaped ?? font.shaper.shape(s), size);
+    } else {
+      font.putText(_buf, s);
+    }
     _buf.putString(']TJ ');
 
     assert(() {

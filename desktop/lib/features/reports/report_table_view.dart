@@ -23,6 +23,12 @@ class ReportTableView extends StatelessWidget {
     this.accent = AppColors.primary,
   });
 
+  /// پیسې د زرګونو په بېلوونکي — لکه په چاپ کې.
+  String _show(int column, String v, AppLocale l) {
+    final n = table.money.contains(column) ? int.tryParse(v) : null;
+    return n == null ? l.num(v) : l.grouped(n);
+  }
+
   @override
   Widget build(BuildContext context) {
     final locale = S.of(context).locale;
@@ -106,7 +112,7 @@ class ReportTableView extends StatelessWidget {
                               Expanded(
                                 flex: i == 0 ? 3 : 1,
                                 child: Text(
-                                  locale.num(c),
+                                  _show(i, c, locale),
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: i == 0
@@ -141,7 +147,7 @@ class ReportTableView extends StatelessWidget {
                             Expanded(
                               flex: i == 0 ? 3 : 1,
                               child: Text(
-                                locale.num(c),
+                                _show(i, c, locale),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: AppTheme.tabular(

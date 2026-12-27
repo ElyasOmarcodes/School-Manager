@@ -19,9 +19,7 @@ import 'dart:math' as math;
 import 'package:meta/meta.dart';
 
 import '../../pdf.dart';
-import '../pdf/font/arabic.dart' as arabic;
-import '../pdf/font/bidi_utils.dart' as bidi;
-import '../pdf/options.dart';
+import '../pdf/font/shaping.dart';
 import 'annotations.dart';
 import 'basic.dart';
 import 'document.dart';
@@ -56,6 +54,14 @@ abstract class _Span {
   final TextStyle style;
 
   var offset = PdfPoint.zero;
+
+  /// Bidi level of the span, and of the space that follows it (null: the next
+  /// span touches this one and no line may be stretched there).
+  int level = 0;
+  int? gapLevel;
+
+  /// How far the span moves the pen
+  double get advance => left + width;
 
   double get left;
 
@@ -105,15 +111,17 @@ class _TextDecoration {
       return _box;
     }
 
-    final x1 = spans[startSpan].offset.x + spans[startSpan].left;
-    final x2 =
-        spans[endSpan].offset.x + spans[endSpan].left + spans[endSpan].width;
+    var x1 = spans[startSpan].offset.x + spans[startSpan].left;
+    var x2 = x1 + spans[startSpan].width;
     var y1 = spans[startSpan].offset.y + spans[startSpan].top;
     var y2 = y1 + spans[startSpan].height;
 
     for (var n = startSpan + 1; n <= endSpan; n++) {
       final ny1 = spans[n].offset.y + spans[n].top;
       final ny2 = ny1 + spans[n].height;
+      final nx1 = spans[n].offset.x + spans[n].left;
+      x1 = math.min(x1, nx1);
+      x2 = math.max(x2, nx1 + spans[n].width);
       y1 = math.min(y1, ny1);
       y2 = math.max(y2, ny2);
     }
@@ -259,21 +267,28 @@ class _TextDecoration {
   }
 }
 
+/// Space between letters tears joined scripts apart, so it is dropped there.
+double _letterSpacing(String text, TextStyle style) =>
+    isCursiveText(text) ? 0 : style.letterSpacing ?? 0;
+
 class _Word extends _Span {
-  _Word(this.text, TextStyle style, this.metrics) : super(style);
+  _Word(this.text, TextStyle style, this.metrics, this.shaped) : super(style);
 
   final String text;
+
+  /// The glyphs, when the font has layout tables
+  final PdfShapedText? shaped;
 
   final PdfFontMetrics metrics;
 
   @override
-  double get left => metrics.left;
+  double get left => 0;
 
   @override
   double get top => metrics.descent;
 
   @override
-  double get width => metrics.width;
+  double get width => metrics.advanceWidth;
 
   @override
   double get height => metrics.maxHeight;
@@ -297,7 +312,8 @@ class _Word extends _Span {
       point.x + offset.x,
       point.y + offset.y,
       mode: style.renderingMode ?? PdfTextRenderingMode.fill,
-      charSpace: style.letterSpacing ?? 0,
+      charSpace: _letterSpacing(text, style),
+      shaped: shaped,
     );
   }
 
@@ -570,63 +586,79 @@ class _Line {
   String toString() =>
       '$runtimeType $firstSpan-$lastSpan baseline: $baseline width:$wordsWidth';
 
+  /// Puts the spans where the reader sees them: from the logical order they
+  /// were measured in to the visual order of UAX #9, rule L2. The spaces take
+  /// part too, so «‎(Ahmad Khan)» inside Pashto text stays in one piece.
   void realign(double totalWidth) {
     final spans = parent._spans.sublist(firstSpan, lastSpan);
+    if (spans.isEmpty) {
+      return;
+    }
     final isRTL = textDirection == TextDirection.rtl;
 
     var delta = 0.0;
+    var stretch = 0.0;
     switch (textAlign) {
       case TextAlign.left:
-        delta = isRTL ? wordsWidth : 0;
+        delta = 0;
         break;
       case TextAlign.right:
-        delta = isRTL ? totalWidth : totalWidth - wordsWidth;
+        delta = totalWidth - wordsWidth;
         break;
       case TextAlign.start:
-        delta = isRTL ? totalWidth : 0;
+        delta = isRTL ? totalWidth - wordsWidth : 0;
         break;
       case TextAlign.end:
-        delta = isRTL ? wordsWidth : totalWidth - wordsWidth;
+        delta = isRTL ? 0 : totalWidth - wordsWidth;
         break;
       case TextAlign.center:
         delta = (totalWidth - wordsWidth) / 2.0;
-        if (isRTL) {
-          delta += wordsWidth;
-        }
         break;
       case TextAlign.justify:
-        delta = isRTL ? totalWidth : 0;
-        if (!justify) {
-          break;
+        final gaps = spans
+            .take(spans.length - 1)
+            .where((s) => s.gapLevel != null)
+            .length;
+        if (justify && gaps > 0) {
+          stretch = (totalWidth - wordsWidth) / gaps;
+        } else if (isRTL) {
+          delta = totalWidth - wordsWidth;
         }
-
-        final gap = (totalWidth - wordsWidth) / (spans.length - 1);
-        var x = 0.0;
-        for (final span in spans) {
-          span.offset = PdfPoint(
-            isRTL
-                ? delta - x - (span.offset.x + span.width)
-                : span.offset.x + x,
-            span.offset.y - baseline,
-          );
-          x += gap;
-        }
-
-        return;
+        break;
     }
 
-    if (isRTL) {
-      for (final span in spans) {
-        span.offset = PdfPoint(
-          delta - (span.offset.x + span.width),
-          span.offset.y - baseline,
-        );
+    // Spans and the gaps between them, in logical order.
+    final items = <(_Span?, double, int)>[];
+    for (var i = 0; i < spans.length; i++) {
+      final span = spans[i];
+      items.add((span, span.advance, span.level));
+      if (i < spans.length - 1) {
+        final gap = spans[i + 1].offset.x - span.offset.x - span.advance;
+        items.add((
+          null,
+          span.gapLevel == null ? gap : gap + stretch,
+          span.gapLevel ?? span.level,
+        ));
       }
-      return;
     }
 
-    for (final span in spans) {
-      span.offset = span.offset.translate(delta, -baseline);
+    var x = delta;
+    if (isRTL) {
+      // Whatever precedes the first word stays at the right.
+      final content = items.fold<double>(0, (sum, i) => sum + i.$2);
+      final whole = textAlign == TextAlign.justify && stretch > 0
+          ? totalWidth
+          : wordsWidth;
+      x += whole - spans.first.offset.x - content;
+    } else {
+      x += spans.first.offset.x;
+    }
+    for (final i in visualOrder([for (final item in items) item.$3])) {
+      final (span, width, _) = items[i];
+      if (span != null) {
+        span.offset = PdfPoint(x, span.offset.y - baseline);
+      }
+      x += width;
     }
   }
 }
@@ -810,7 +842,7 @@ class RichText extends Widget with SpanningWidget {
             0x205F,
             0x3000,
           };
-          if (spaces.contains(rune)) {
+          if (spaces.contains(rune) || isInvisibleRune(rune)) {
             continue;
           }
 
@@ -938,6 +970,22 @@ class RichText extends Widget with SpanningWidget {
 
     _preprocessed ??= _preProcessSpans(context);
 
+    // One bidi pass over the whole text: the direction of a bracket or a
+    // number depends on what stands in the span before it.
+    final plain = StringBuffer();
+    for (final span in _preprocessed!) {
+      if (span is TextSpan) {
+        plain.write(span.text ?? '');
+      } else {
+        plain.write('\uFFFC');
+      }
+    }
+    final levels = bidiLevels(
+      plain.toString(),
+      rtl: _textDirection == TextDirection.rtl,
+    );
+    var position = 0;
+
     void _buildLines() {
       for (final span in _preprocessed!) {
         final style = span.style;
@@ -953,51 +1001,64 @@ class RichText extends Widget with SpanningWidget {
           final space =
               font.stringMetrics(' ') * (style.fontSize! * textScaleFactor);
 
-          final spanLines =
-              (useArabic && _textDirection == TextDirection.rtl
-                      ? arabic.convert(span.text!)
-                      : useBidi && _textDirection == TextDirection.rtl
-                      ? bidi.logicalToVisual(span.text!)
-                      : span.text)!
-                  .split('\n');
+          final spanLines = span.text!.split('\n');
+          var lineStart = position;
+          position += span.text!.length;
+
+          PdfFontMetrics measure(String text, List<int> levels) {
+            final spacing =
+                _letterSpacing(text, style) /
+                (style.fontSize! * textScaleFactor);
+            final m = font is PdfTtfFont && font.font.unicode
+                ? font.spaced(font.shaper.shape(text, levels: levels), spacing)
+                : font.stringMetrics(text, letterSpacing: spacing);
+            return m * (style.fontSize! * textScaleFactor);
+          }
 
           for (var line = 0; line < spanLines.length; line++) {
             final words = spanLines[line].split(RegExp(r'\s'));
+            // Levels of each word, and of the space after it.
+            final wordLevels = <List<int>>[];
+            final gapLevels = <int?>[];
+            var at = lineStart;
+            for (final word in words) {
+              wordLevels.add(levels.sublist(at, at + word.length));
+              at += word.length;
+              final last = at >= lineStart + spanLines[line].length;
+              gapLevels.add(last ? null : levels[at]);
+              at++;
+            }
+            lineStart += spanLines[line].length + 1;
+
             for (var index = 0; index < words.length; index++) {
               final word = words[index];
 
               if (word.isEmpty) {
+                if (gapLevels[index] != null && spanCount > 0) {
+                  _spans.last.gapLevel ??= gapLevels[index];
+                }
                 offsetX +=
                     space.advanceWidth * style.wordSpacing! +
                     style.letterSpacing!;
                 continue;
               }
+              final level = wordLevels[index];
 
-              final metrics =
-                  font.stringMetrics(
-                    word,
-                    letterSpacing:
-                        style.letterSpacing! /
-                        (style.fontSize! * textScaleFactor),
-                  ) *
-                  (style.fontSize! * textScaleFactor);
+              final metrics = measure(word, level);
 
               if (_softWrap &&
-                  offsetX + metrics.width > constraintWidth + 0.00001) {
+                  offsetX + metrics.advanceWidth > constraintWidth + 0.00001) {
                 if (hyphenation != null) {
                   final syllables = hyphenation!(word);
                   if (syllables.length > 1) {
                     var fits = '';
                     for (var syllable in syllables) {
+                      final part = '$fits$syllable-';
                       if (offsetX +
-                              ((font.stringMetrics(
-                                        '$fits$syllable-',
-                                        letterSpacing:
-                                            style.letterSpacing! /
-                                            (style.fontSize! * textScaleFactor),
-                                      ) *
-                                      (style.fontSize! * textScaleFactor))
-                                  .width) >
+                              measure(
+                                part,
+                                _fitLevels(level, part.length),
+                              ).advanceWidth >
                           constraintWidth + 0.00001) {
                         break;
                       }
@@ -1006,13 +1067,16 @@ class RichText extends Widget with SpanningWidget {
                     if (fits.isNotEmpty) {
                       words[index] = '$fits-';
                       words.insert(index + 1, word.substring(fits.length));
+                      wordLevels[index] = _fitLevels(level, fits.length + 1);
+                      wordLevels.insert(index + 1, level.sublist(fits.length));
+                      gapLevels.insert(index, null);
                       index--;
                       continue;
                     }
                   }
                 }
 
-                if (spanCount > 0 && metrics.width <= constraintWidth) {
+                if (spanCount > 0 && metrics.advanceWidth <= constraintWidth) {
                   overflow = true;
                   lines.add(
                     _Line(
@@ -1047,11 +1111,14 @@ class RichText extends Widget with SpanningWidget {
                   offsetY += style.lineSpacing! * textScaleFactor;
                 } else {
                   // One word Overflow, try to split it.
-                  final pos = _splitWord(word, font, style, constraintWidth);
+                  final pos = _splitWord(word, level, measure, constraintWidth);
 
                   if (pos < word.length) {
                     words[index] = word.substring(0, pos);
                     words.insert(index + 1, word.substring(pos));
+                    wordLevels[index] = level.sublist(0, pos);
+                    wordLevels.insert(index + 1, level.sublist(pos));
+                    gapLevels.insert(index, null);
 
                     // Try again
                     index--;
@@ -1066,20 +1133,45 @@ class RichText extends Widget with SpanningWidget {
               top = math.min(top, mt + baseline);
               bottom = math.max(bottom, mb + baseline);
 
-              final wd = _Word(word, style, metrics);
-              wd.offset = PdfPoint(offsetX, -offsetY + baseline);
-              _spans.add(wd);
-              spanCount++;
+              // A word of two directions, like «PDF/عکس», is laid out as one
+              // piece for each direction.
+              var from = 0;
+              var x = offsetX;
+              for (var to = 1; to <= word.length; to++) {
+                if (to < word.length && level[to] == level[from]) {
+                  continue;
+                }
+                final piece = word.substring(from, to);
+                final pieceLevels = level.sublist(from, to);
+                final whole = piece.length == word.length;
+                final m = whole ? metrics : measure(piece, pieceLevels);
+                final wd =
+                    _Word(
+                        piece,
+                        style,
+                        m,
+                        font is PdfTtfFont && font.font.unicode
+                            ? font.shaper.shape(piece, levels: pieceLevels)
+                            : null,
+                      )
+                      ..offset = PdfPoint(x, -offsetY + baseline)
+                      ..level = pieceLevels.first
+                      ..gapLevel = to == word.length ? gapLevels[index] : null;
+                _spans.add(wd);
+                spanCount++;
+                x += m.advanceWidth;
+                from = to;
 
-              _appendDecoration(
-                spanCount > 1,
-                _TextDecoration(
-                  style,
-                  annotation,
-                  _spans.length - 1,
-                  _spans.length - 1,
-                ),
-              );
+                _appendDecoration(
+                  spanCount > 1,
+                  _TextDecoration(
+                    style,
+                    annotation,
+                    _spans.length - 1,
+                    _spans.length - 1,
+                  ),
+                );
+              }
 
               offsetX +=
                   metrics.advanceWidth +
@@ -1128,7 +1220,7 @@ class RichText extends Widget with SpanningWidget {
           }
 
           offsetX -=
-              space.advanceWidth * style.wordSpacing! - style.letterSpacing!;
+              space.advanceWidth * style.wordSpacing! + style.letterSpacing!;
         } else if (span is WidgetSpan) {
           span.child.layout(
             context,
@@ -1137,7 +1229,9 @@ class RichText extends Widget with SpanningWidget {
               maxHeight: constraintHeight,
             ),
           );
-          final ws = _WidgetSpan(span.child, style!, span.baseline);
+          final ws = _WidgetSpan(span.child, style!, span.baseline)
+            ..level = levels[position];
+          position++;
 
           if (offsetX + ws.width > constraintWidth && spanCount > 0) {
             overflow = true;
@@ -1333,21 +1427,25 @@ class RichText extends Widget with SpanningWidget {
     }
   }
 
-  int _splitWord(String word, PdfFont font, TextStyle style, double maxWidth) {
+  /// [levels] cut or stretched to [length] (a hyphen has no level of its own)
+  static List<int> _fitLevels(List<int> levels, int length) => [
+    for (var i = 0; i < length; i++) levels[math.min(i, levels.length - 1)],
+  ];
+
+  int _splitWord(
+    String word,
+    List<int> levels,
+    PdfFontMetrics Function(String, List<int>) measure,
+    double maxWidth,
+  ) {
     var low = 0;
     var high = word.length;
     var pos = (low + high) ~/ 2;
 
     while (low + 1 < high) {
-      final metrics =
-          font.stringMetrics(
-            word.substring(0, pos),
-            letterSpacing:
-                style.letterSpacing! / (style.fontSize! * textScaleFactor),
-          ) *
-          (style.fontSize! * textScaleFactor);
+      final metrics = measure(word.substring(0, pos), levels.sublist(0, pos));
 
-      if (metrics.width > maxWidth) {
+      if (metrics.advanceWidth > maxWidth) {
         high = pos;
       } else {
         low = pos;

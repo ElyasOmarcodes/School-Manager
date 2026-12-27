@@ -21,6 +21,7 @@ import '../../data/repositories/people_search.dart';
 import '../../data/repositories/user_repository.dart';
 import '../../data/repositories/year_repository.dart';
 import '../auth/auth_service.dart';
+import '../exams/report_card.dart';
 import '../exams/exam_filters.dart' show outcomeColor, outcomeLabel;
 import '../certificates/certificates_page.dart' show certificateLook;
 import '../fees/fees_page.dart' show invoiceLook;
@@ -359,6 +360,16 @@ class _StudentStoryState extends State<StudentStory>
                   text: x.result.outcome == ExamOutcome.failed
                       ? 'په ${l.num(x.result.failed.length)} کې پاتې'
                       : outcomeLabel(x.result.outcome),
+                ),
+                const SizedBox(width: 8),
+                TextButton.icon(
+                  onPressed: () => printReportCards(
+                    exams: ExamRepository(widget.db),
+                    exam: x.exam,
+                    studentIds: [widget.studentId],
+                  ),
+                  icon: const Icon(Icons.print_rounded, size: 16),
+                  label: const Text('کارنامه'),
                 ),
               ],
               child: Column(

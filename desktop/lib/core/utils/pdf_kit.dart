@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -5,6 +6,7 @@ import 'package:flutter/services.dart' show rootBundle;
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 
+import '../../data/db/database.dart' show AppDatabase;
 import 'numerals.dart';
 
 /// ═══════════════════════════════════════════════════════════
@@ -45,24 +47,99 @@ pw.ThemeData? _theme;
 /// څو سوه میلي‌ثانیې وخت نیسي او پایله يې یوه ده.
 Future<pw.ThemeData> pdfTheme() async {
   if (_theme != null) return _theme!;
-  final regular = pw.Font.ttf(
-    await rootBundle.load('assets/fonts/Vazirmatn-Pdf-Regular.ttf'),
+  Future<pw.Font> font(String name) async =>
+      pw.Font.ttf(await rootBundle.load('assets/fonts/$name.ttf'));
+  final (regular, bold, naskh) = await (
+    font('Vazirmatn-Regular'),
+    font('Vazirmatn-Bold'),
+    font('NotoNaskhArabic-Regular'),
+  ).wait;
+  return _theme = pw.ThemeData.withFont(
+    base: regular,
+    bold: bold,
+    fontFallback: [naskh], // ﷺ، ﷻ، ﷽
   );
-  final bold = pw.Font.ttf(
-    await rootBundle.load('assets/fonts/Vazirmatn-Pdf-Bold.ttf'),
-  );
-  return _theme = pw.ThemeData.withFont(base: regular, bold: bold);
 }
 
-/// **د ستنو له شمېره سمه پاڼه.**
+/// **د محتوا له مخې سمه پاڼه.**
 ///
-/// یو جدول چې اته ستنې لري، په عمودي A4 کې هره ستنه ۲۳ ملي‌متره
-/// اخلي — یو نوم پکې نه ځایېږي. نو پاڼه له محتوا سره جوړېږي، نه
-/// محتوا له پاڼې سره.
-PdfPageFormat pageFor(int columns, {bool forceLandscape = false}) {
-  if (columns <= 4 && !forceLandscape) return PdfPageFormat.a4;
-  if (columns <= 10) return PdfPageFormat.a4.landscape;
+/// پخوا یوازې ستنې شمېرل کېدې: پنځه لنډې ستنې (خونه، بستر، نوم…) به
+/// تل افقي پاڼه اخیسته، او یو ۱۰۰ کسیز لیست به څلور پاڼې شو چې دوه يې
+/// بس وې. اوس د هرې ستنې اوږد متن هم شمېرل کېږي: که ټول په عمودي A4
+/// کې ځایېږي، عمودي؛ که نه افقي؛ که نه A3.
+PdfPageFormat pageFor(
+  List<String> columns, [
+  List<List<String>> rows = const [],
+]) {
+  final chars = _widest(columns, rows).fold<double>(0, (a, b) => a + b);
+  // د ۸.۵ کچې یو توری نږدې ۴.۴ پواینټه؛ هره خانه ۸ پواینټه څنډه.
+  final need = chars * 4.4 + columns.length * 8;
+  const margins = 28 * PdfPageFormat.mm;
+  if (need <= PdfPageFormat.a4.width - margins) return PdfPageFormat.a4;
+  if (need <= (PdfPageFormat.a4.height - margins) * 1.1) {
+    return PdfPageFormat.a4.landscape;
+  }
   return PdfPageFormat.a3.landscape;
+}
+
+/// د هرې ستنې تر ټولو اوږد متن (په تورو)، د لږ تر لږه او ډېر تر ډېره
+/// کچې تر منځ.
+List<double> _widest(
+  List<String> columns,
+  List<List<String>> rows, {
+  int sample = 120,
+}) {
+  final out = [for (final c in columns) c.length.toDouble()];
+  for (final row in rows.take(sample)) {
+    for (var c = 0; c < out.length && c < row.length; c++) {
+      // اوږد متن راټولېږي، نو ټوله اوږدوالی نه شمېرو — یوازې
+      // تر یوې کچې، چې یوه اوږده یادونه ټول جدول ونه ځپي.
+      final len = row[c].length.clamp(0, 34).toDouble();
+      if (len > out[c]) out[c] = len;
+    }
+  }
+  // د سرلیک هېڅ کلمه باید په منځ کې ماته نه شي («رخص/ت») — ډبل لیک
+  // پلن دی او د خانې څنډې هم ځای نیسي.
+  return [
+    for (final (i, w) in out.indexed)
+      math.max(
+        w.clamp(4, 34).toDouble(),
+        columns[i]
+                    .split(' ')
+                    .fold<int>(0, (m, x) => math.max(m, x.length))
+                    .toDouble() *
+                1.25 +
+            2.5,
+      ),
+  ];
+}
+
+/// **له ښي لوري جدول.**
+///
+/// د `pdf` کتابتون جدول تل لومړۍ ستنه **کیڼ** لوري ته ږدي، حتی که
+/// پاڼه RTL وي — نو د پښتو هر لیست به سرچپه چاپېده: «نوم» کیڼ لور ته
+/// او «سلنه» ښي ته، پداسې حال کې چې پر پرده برعکس دي. دلته ستنې اړول
+/// کېږي؛ هر جدول باید له همدې لارې جوړ شي.
+pw.Table pdfRtlTable({
+  required Map<int, pw.TableColumnWidth> widths,
+  required List<pw.TableRow> rows,
+  pw.TableBorder? border,
+}) {
+  final n = widths.length;
+  return pw.Table(
+    border: border,
+    columnWidths: {for (final e in widths.entries) n - 1 - e.key: e.value},
+    defaultVerticalAlignment: pw.TableCellVerticalAlignment.middle,
+    children: [
+      for (final r in rows)
+        pw.TableRow(
+          repeat: r.repeat,
+          decoration: r.decoration,
+          verticalAlignment: r.verticalAlignment,
+          children: r.children.reversed.toList(),
+        ),
+    ],
+  );
 }
 
 /// **د ستنو نسبي پلنوالی — له محتوا څخه.**
@@ -78,31 +155,14 @@ Map<int, pw.TableColumnWidth> autoWidths({
   int sample = 120,
 }) {
   final n = columns.length;
-  final widest = List<double>.filled(n, 0);
-
+  final widest = _widest(columns, rows, sample: sample);
   for (var c = 0; c < n; c++) {
-    widest[c] = columns[c].length.toDouble();
-  }
-  for (var r = 0; r < rows.length && r < sample; r++) {
-    final row = rows[r];
-    for (var c = 0; c < n && c < row.length; c++) {
-      // اوږد متن راټولېږي، نو ټوله اوږدوالی نه شمېرو — یوازې
-      // تر یوې کچې، چې یوه اوږده یادونه ټول جدول ونه ځپي.
-      final len = row[c].length.clamp(0, 34).toDouble();
-      if (len > widest[c]) widest[c] = len;
-    }
-  }
-
-  for (var c = 0; c < n; c++) {
-    widest[c] = widest[c].clamp(4, 34);
-    final w = weights?[c];
-    if (w != null) widest[c] *= w;
+    widest[c] *= weights?[c] ?? 1;
   }
 
   final total = widest.fold<double>(0, (a, b) => a + b);
   return {
-    for (var c = 0; c < n; c++)
-      c: pw.FractionColumnWidth(widest[c] / total),
+    for (var c = 0; c < n; c++) c: pw.FractionColumnWidth(widest[c] / total),
   };
 }
 
@@ -118,11 +178,7 @@ pw.Widget pdfTable({
   double fontSize = 8.5,
   List<int> numericColumns = const [],
 }) {
-  final widths = autoWidths(
-    columns: columns,
-    rows: rows,
-    weights: weights,
-  );
+  final widths = autoWidths(columns: columns, rows: rows, weights: weights);
 
   pw.Widget cell(
     String text, {
@@ -149,14 +205,13 @@ pw.Widget pdfTable({
     );
   }
 
-  return pw.Table(
+  return pdfRtlTable(
     border: pw.TableBorder.symmetric(
       inside: const pw.BorderSide(color: pdfLine, width: 0.4),
       outside: const pw.BorderSide(color: pdfLine, width: 0.6),
     ),
-    columnWidths: widths,
-    defaultVerticalAlignment: pw.TableCellVerticalAlignment.middle,
-    children: [
+    widths: widths,
+    rows: [
       pw.TableRow(
         repeat: true,
         decoration: const pw.BoxDecoration(color: pdfHeadBg),
@@ -167,16 +222,10 @@ pw.Widget pdfTable({
       ),
       for (var r = 0; r < rows.length; r++)
         pw.TableRow(
-          decoration: r.isOdd
-              ? const pw.BoxDecoration(color: pdfZebra)
-              : null,
+          decoration: r.isOdd ? const pw.BoxDecoration(color: pdfZebra) : null,
           children: [
             for (var i = 0; i < columns.length; i++)
-              cell(
-                i < rows[r].length ? rows[r][i] : '',
-                head: false,
-                index: i,
-              ),
+              cell(i < rows[r].length ? rows[r][i] : '', head: false, index: i),
           ],
         ),
       if (totals != null)
@@ -255,7 +304,7 @@ pw.Widget pdfFooter(pw.Context context, String schoolName) => pw.Padding(
         style: const pw.TextStyle(fontSize: 8, color: pdfMuted),
       ),
       pw.Text(
-        'مخ ${context.pageNumber} له ${context.pagesCount}',
+        'مخ ${pdfNum(context.pageNumber)} له ${pdfNum(context.pagesCount)}',
         style: const pw.TextStyle(fontSize: 8, color: pdfMuted),
       ),
     ],
@@ -280,11 +329,7 @@ Future<Uint8List> buildPdfDocument({
       margin: const pw.EdgeInsets.all(14 * PdfPageFormat.mm),
       textDirection: pw.TextDirection.rtl,
       header: (c) => c.pageNumber == 1
-          ? pdfHeader(
-              schoolName: schoolName,
-              title: title,
-              subtitle: subtitle,
-            )
+          ? pdfHeader(schoolName: schoolName, title: title, subtitle: subtitle)
           : pw.SizedBox(height: 6),
       footer: (c) => pdfFooter(c, schoolName),
       build: body,
@@ -300,6 +345,17 @@ class Letterhead {
   final String? phone;
   final Uint8List? logo;
   const Letterhead({required this.name, this.address, this.phone, this.logo});
+
+  /// د ادارې له ثبت شویو معلوماتو — هر چاپ همدا سر لري.
+  static Future<Letterhead> of(AppDatabase db) async {
+    final s = await db.select(db.schools).getSingleOrNull();
+    return Letterhead(
+      name: s?.name ?? '',
+      address: s?.address,
+      phone: s?.phone,
+      logo: readLogo(s?.logoPath),
+    );
+  }
 
   /// ورک یا مات لوګو چاپ نه بندوي — پاڼه پرته له لوګو راوځي.
   static Uint8List? readLogo(String? path) {

@@ -18,9 +18,8 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import '../document.dart';
-import '../font/arabic.dart' as arabic;
-import '../font/bidi_utils.dart' as bidi;
 import '../font/font_metrics.dart';
+import '../font/shaping.dart';
 import '../font/ttf_parser.dart';
 import '../font/ttf_writer.dart';
 import '../format/array.dart';
@@ -29,7 +28,6 @@ import '../format/name.dart';
 import '../format/num.dart';
 import '../format/stream.dart';
 import '../format/string.dart';
-import '../options.dart';
 import 'font.dart';
 import 'font_descriptor.dart';
 import 'object.dart';
@@ -60,6 +58,9 @@ class PdfTtfFont extends PdfFont {
 
   final TtfParser font;
 
+  /// Lays text out with the font's own GSUB/GPOS tables
+  late final PdfTextShaper shaper = PdfTextShaper.of(font);
+
   @override
   String get fontName => font.fontName;
 
@@ -78,16 +79,6 @@ class PdfTtfFont extends PdfFont {
 
     if (g == null) {
       return PdfFontMetrics.zero;
-    }
-
-    if (useBidi && bidi.isArabicDiacriticValue(charCode)) {
-      final metric = font.glyphInfoMap[g] ?? PdfFontMetrics.zero;
-      return metric.copyWith(advanceWidth: 0);
-    }
-
-    if (useArabic && arabic.isArabicDiacriticValue(charCode)) {
-      final metric = font.glyphInfoMap[g] ?? PdfFontMetrics.zero;
-      return metric.copyWith(advanceWidth: 0);
     }
 
     return font.glyphInfoMap[g] ?? PdfFontMetrics.zero;
@@ -115,11 +106,10 @@ class PdfTtfFont extends PdfFont {
   }
 
   void _buildType0(PdfDict params) {
-    int charMin;
-    int charMax;
-
-    final ttfWriter = TtfWriter(font);
-    final data = ttfWriter.withChars(unicodeCMap.cmap);
+    // The code of a glyph in the document is its index in the font: two
+    // letters may share a glyph and can never be mixed up.
+    final used = unicodeCMap.glyphs.keys.toList()..sort();
+    final data = TtfWriter(font).withGlyphs(used);
     file.buf.putBytes(data);
     file.params['/Length1'] = PdfNum(data.length);
 
@@ -128,7 +118,7 @@ class PdfTtfFont extends PdfFont {
       '/BaseFont': PdfName('/$fontName'),
       '/FontFile2': file.ref(),
       '/FontDescriptor': descriptor.ref(),
-      '/W': PdfArray([const PdfNum(0), widthsObject.ref()]),
+      '/W': widthsObject.ref(),
       '/CIDToGIDMap': const PdfName('/Identity'),
       '/DW': const PdfNum(1000),
       '/Subtype': const PdfName('/CIDFontType2'),
@@ -144,16 +134,16 @@ class PdfTtfFont extends PdfFont {
     params['/DescendantFonts'] = PdfArray([descendantFont]);
     params['/ToUnicode'] = unicodeCMap.ref();
 
-    charMin = 0;
-    charMax = unicodeCMap.cmap.length - 1;
-    for (var i = charMin; i <= charMax; i++) {
-      widthsObject.params.add(
-        PdfNum(
-          (glyphMetrics(unicodeCMap.cmap[i]).advanceWidth * 1000.0).toInt(),
-        ),
-      );
+    for (final glyph in used) {
+      widthsObject.params
+        ..add(PdfNum(glyph))
+        ..add(PdfArray([PdfNum(declaredWidth(glyph))]));
     }
   }
+
+  /// The advance the document declares for a glyph, in thousandths of an em
+  double declaredWidth(int glyph) =>
+      ((font.glyphInfoMap[glyph]?.advanceWidth ?? 0) * 100000).round() / 100;
 
   @override
   void prepare() {
@@ -170,21 +160,56 @@ class PdfTtfFont extends PdfFont {
   void putText(PdfStream stream, String text) {
     if (!font.unicode) {
       super.putText(stream, text);
+      return;
     }
 
-    final runes = text.runes;
+    putShaped(stream, shaper.shape(text), 1);
+  }
 
-    stream.putByte(0x3c);
-    for (final rune in runes) {
-      var char = unicodeCMap.cmap.indexOf(rune);
-      if (char == -1) {
-        char = unicodeCMap.cmap.length;
-        unicodeCMap.cmap.add(rune);
+  /// Writes the inside of a `TJ` array. [size] scales the vertical offsets,
+  /// which need a text rise and so close and reopen the array.
+  void putShaped(PdfStream stream, PdfShapedText text, double size) {
+    String n(double v) =>
+        v.toStringAsFixed(3).replaceFirst(RegExp(r'\.?0+$'), '');
+    var pen = 0.0; // where the glyph has to be, in thousandths
+    var viewer = 0.0; // where the reader will put it
+    var rise = 0.0;
+    var open = false;
+
+    void close() {
+      if (open) {
+        stream.putByte(0x3e);
+        open = false;
       }
-
-      stream.putBytes(latin1.encode(char.toRadixString(16).padLeft(4, '0')));
     }
-    stream.putByte(0x3e);
+
+    for (final g in text.glyphs) {
+      if ((g.dy - rise).abs() > 0.0005) {
+        close();
+        stream.putString(']TJ ${n(g.dy * size)} Ts [');
+        rise = g.dy;
+      }
+      final shift = pen + g.dx * 1000 - viewer;
+      if (shift.abs() > 0.05) {
+        close();
+        stream.putString(n(-shift));
+        viewer += shift;
+      }
+      if (!open) {
+        stream.putByte(0x3c);
+        open = true;
+      }
+      unicodeCMap.use(g.glyphId, g.source);
+      stream.putBytes(
+        latin1.encode(g.glyphId.toRadixString(16).padLeft(4, '0')),
+      );
+      viewer += declaredWidth(g.glyphId);
+      pen += g.advance * 1000;
+    }
+    close();
+    if (rise != 0) {
+      stream.putString(']TJ 0 Ts [');
+    }
   }
 
   @override
@@ -192,13 +217,20 @@ class PdfTtfFont extends PdfFont {
     if (s.isEmpty || !font.unicode) {
       return super.stringMetrics(s, letterSpacing: letterSpacing);
     }
+    return spaced(shaper.shape(s), letterSpacing);
+  }
 
-    final runes = s.runes;
-    final bytes = <int>[];
-    runes.forEach(bytes.add);
-
-    final metrics = bytes.map(glyphMetrics);
-    return PdfFontMetrics.append(metrics, letterSpacing: letterSpacing);
+  /// Metrics of a shaped text drawn with extra space between its glyphs
+  PdfFontMetrics spaced(PdfShapedText text, double letterSpacing) {
+    final m = text.metrics;
+    if (letterSpacing == 0 || text.glyphs.length < 2) {
+      return m;
+    }
+    final extra = letterSpacing * (text.glyphs.length - 1);
+    return m.copyWith(
+      right: m.right + extra,
+      advanceWidth: m.advanceWidth + extra,
+    );
   }
 
   @override

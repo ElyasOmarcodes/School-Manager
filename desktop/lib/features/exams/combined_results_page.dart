@@ -12,6 +12,7 @@ import '../../data/db/database.dart';
 import '../../data/repositories/academic_repository.dart';
 import '../../data/repositories/exam_repository.dart';
 import '../../widgets/filter_bar.dart';
+import '../../data/repositories/report_repository.dart' show ReportTable;
 import 'exam_filters.dart';
 
 /// **راټولې پایلې — «۴۰ + ۶۰ = ۱۰۰».**
@@ -28,6 +29,7 @@ class CombinedResultsPage extends StatefulWidget {
   final AcademicRepository academic;
   final VoidCallback onBack;
   final void Function(String csv, String name)? onExport;
+  final Future<void> Function(ReportTable)? onPrint;
 
   const CombinedResultsPage({
     super.key,
@@ -35,6 +37,7 @@ class CombinedResultsPage extends StatefulWidget {
     required this.academic,
     required this.onBack,
     this.onExport,
+    this.onPrint,
   });
 
   @override
@@ -117,34 +120,47 @@ class _CombinedResultsPageState extends State<CombinedResultsPage>
 
   int get _weightSum => _chosenExams.fold(0, (a, e) => a + e.weightPercent);
 
-  void _exportCsv() {
+  ReportTable _table() {
     final exams = _chosenExams;
+    final grade = _grades.where((g) => g.id == _gradeId).firstOrNull;
+    return ReportTable(
+      title: 'راټولې پایلې',
+      subtitle: [
+        grade?.name ?? 'ټول ټولګي',
+        for (final e in exams) e.name,
+        '${_rows.length} شاګردان',
+      ].join(' · '),
+      columns: [
+        'درجه',
+        'د داخلې نمبر',
+        'نوم',
+        'د پلار نوم',
+        'ټولګی',
+        for (final e in exams) '${e.name} (${e.weightPercent}٪)',
+        'مجموعه',
+        'پایله',
+      ],
+      rows: [
+        for (final r in _rows)
+          [
+            r.rank.toString(),
+            r.student.admissionNo,
+            r.fullName,
+            r.student.fatherName,
+            r.className,
+            for (final p in r.parts)
+              p.hasMarks ? p.scaled.toStringAsFixed(1) : '—',
+            r.total.toStringAsFixed(1),
+            r.isPartial ? 'نیمګړې' : r.band.label,
+          ],
+      ],
+    );
+  }
+
+  void _exportCsv() {
+    final t = _table();
     widget.onExport?.call(
-      Csv.build(
-        columns: [
-          'درجه',
-          'د داخلې نمبر',
-          'نوم',
-          'د پلار نوم',
-          'ټولګی',
-          for (final e in exams) '${e.name} (${e.weightPercent}٪)',
-          'مجموعه',
-          'پایله',
-        ],
-        rows: [
-          for (final r in _rows)
-            [
-              r.rank.toString(),
-              r.student.admissionNo,
-              r.fullName,
-              r.student.fatherName,
-              r.className,
-              for (final p in r.parts) p.scaled.toStringAsFixed(1),
-              r.total.toStringAsFixed(1),
-              r.band.label,
-            ],
-        ],
-      ),
+      Csv.build(columns: t.columns, rows: t.rows),
       'راټولې-پایلې.csv',
     );
   }
@@ -199,7 +215,12 @@ class _CombinedResultsPageState extends State<CombinedResultsPage>
                 text: 'د وزنونو مجموعه ${locale.num(_weightSum)}',
               ),
               const SizedBox(width: 12),
-              ExportButton(onCsv: _rows.isEmpty ? null : _exportCsv),
+              ExportButton(
+                onCsv: _rows.isEmpty ? null : _exportCsv,
+                onPrint: _rows.isEmpty || widget.onPrint == null
+                    ? null
+                    : () => widget.onPrint!(_table()),
+              ),
             ],
           ),
         ),

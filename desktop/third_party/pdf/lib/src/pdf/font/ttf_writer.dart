@@ -40,180 +40,69 @@ class TtfWriter {
     return sum;
   }
 
-  void _updateCompoundGlyph(TtfGlyphInfo glyph, Map<int, int?> compoundMap) {
-    const arg1And2AreWords = 1;
-    const weHaveAScale = 8;
-    const moreComponents = 32;
-    const weHaveAnXAndYScale = 64;
-    const weHaveATwoByTwo = 128;
-
-    var offset = 10;
-    final bytes = glyph.data.buffer.asByteData(
-      glyph.data.offsetInBytes,
-      glyph.data.lengthInBytes,
-    );
-    var flags = moreComponents;
-
-    while (flags & moreComponents != 0) {
-      if (offset + 4 > bytes.lengthInBytes) {
-        break;
-      }
-      flags = bytes.getUint16(offset);
-      final glyphIndex = bytes.getUint16(offset + 2);
-      final newIndex = compoundMap[glyphIndex];
-      if (newIndex != null) {
-        bytes.setUint16(offset + 2, newIndex);
-      }
-      offset += (flags & arg1And2AreWords != 0) ? 8 : 6;
-      if (flags & weHaveAScale != 0) {
-        offset += 2;
-      } else if (flags & weHaveAnXAndYScale != 0) {
-        offset += 4;
-      } else if (flags & weHaveATwoByTwo != 0) {
-        offset += 8;
-      }
-    }
-  }
-
   int _wordAlign(int offset, [int align = 4]) {
     return offset + ((align - (offset % align)) % align);
   }
 
-  /// Write this list of glyphs
-  Uint8List withChars(List<int> chars) {
+  /// Write a font that holds only these glyphs, **at their original index**.
+  ///
+  /// Keeping the index costs a few empty entries and removes a whole class of
+  /// errors: no renumbering, so no letter can take the place of another.
+  Uint8List withGlyphs(Iterable<int> glyphs) {
     final tables = <String, Uint8List>{};
     final tablesLength = <String, int>{};
 
-    // Create the glyphs table
-    final glyphsMap = <int, TtfGlyphInfo>{};
-    final charMap = <int, int>{};
-    final overflow = <int>{};
-    final compounds = <int, int>{};
-
-    for (final char in chars) {
-      if (char == 32) {
-        final glyph = TtfGlyphInfo(
-          ttf.charToGlyphIndexMap[char]!,
-          Uint8List(0),
-          const <int>[],
-        );
-        glyphsMap[glyph.index] = glyph;
-        charMap[char] = glyph.index;
-        continue;
+    final keep = <int, Uint8List>{};
+    void add(int index) {
+      if (keep.containsKey(index) || index >= ttf.glyphOffsets.length) {
+        return;
       }
-
-      final glyphIndex = ttf.charToGlyphIndexMap[char] ?? 0;
-      if (glyphIndex >= ttf.glyphOffsets.length) {
-        assert(() {
-          print('Glyph $glyphIndex not in the font ${ttf.fontName}');
-          return true;
-        }());
-        continue;
+      final length = ttf.glyphSizes[index];
+      if (length == 0) {
+        keep[index] = Uint8List(0); // a space draws nothing
+        return;
       }
-
-      void addGlyph(glyphIndex) {
-        final glyph = ttf.readGlyph(glyphIndex).copy();
-        for (final g in glyph.compounds) {
-          compounds[g] = -1;
-          overflow.add(g);
-          addGlyph(g);
-        }
-        glyphsMap[glyph.index] = glyph;
-      }
-
-      charMap[char] = glyphIndex;
-      addGlyph(glyphIndex);
-    }
-
-    final glyphsInfo = <TtfGlyphInfo>[];
-
-    for (final char in chars) {
-      final glyphsIndex = charMap[char];
-      if (glyphsIndex != null) {
-        final glyph = glyphsMap[glyphsIndex];
-        if (glyph != null) {
-          glyphsInfo.add(glyph);
-        } else if (glyphsMap.isNotEmpty) {
-          glyphsInfo.add(glyphsMap.values.first);
-        } else {
-          // The font has no glyph reachable for [char] AND every other glyph in the
-          // subset has already been consumed, so `glyphsMap.values.first` would throw
-          // `Bad state: No element`. Surface a clearer diagnostic that names the
-          // offending codepoint — this is typically a font/charset mismatch
-          // (e.g. Arabic Presentation Forms in a font with no Presentation glyphs).
-          throw Exception(
-            "Missing glyph for character '${String.fromCharCode(char)}' "
-            '(U+${char.toRadixString(16).toUpperCase().padLeft(4, '0')}) '
-            'in font ${ttf.fontName}. Use a font that includes this codepoint, '
-            'or strip/normalize the character before passing it to the PDF.',
-          );
-        }
-        glyphsMap.remove(glyphsIndex);
-      }
-    }
-
-    glyphsInfo.addAll(glyphsMap.values);
-
-    // Add compound glyphs
-    for (final compound in compounds.keys) {
-      final index = glyphsInfo.firstWhere(
-        (TtfGlyphInfo glyph) => glyph.index == compound,
+      final glyph = ttf.readGlyph(index);
+      keep[index] = Uint8List.sublistView(
+        ttf.bytes,
+        ttf.tableOffsets[TtfParser.glyf_table]! + ttf.glyphOffsets[index],
+        ttf.tableOffsets[TtfParser.glyf_table]! +
+            ttf.glyphOffsets[index] +
+            length,
       );
-      compounds[compound] = glyphsInfo.indexOf(index);
-      assert((compounds[compound] ?? 0) >= 0, 'Unable to find the glyph');
+      glyph.compounds.forEach(add);
     }
 
-    // update compound indices
-    for (final glyph in glyphsInfo) {
-      if (glyph.compounds.isNotEmpty) {
-        _updateCompoundGlyph(glyph, compounds);
-      }
-    }
+    add(0);
+    glyphs.forEach(add);
 
-    var glyphsTableLength = 0;
-    for (final glyph in glyphsInfo) {
-      glyphsTableLength = _wordAlign(
-        glyphsTableLength + glyph.data.lengthInBytes,
-      );
+    final count = ttf.glyphOffsets.length;
+    var size = 0;
+    for (final data in keep.values) {
+      size += _wordAlign(data.lengthInBytes);
     }
+    final glyf = Uint8List(math.max(4, size));
+    final short = ttf.indexToLocFormat == 0;
+    final locaLength = (count + 1) * (short ? 2 : 4);
+    final locaBytes = Uint8List(_wordAlign(locaLength));
+    final loca = locaBytes.buffer.asByteData();
     var offset = 0;
-    final glyphsTable = Uint8List(_wordAlign(glyphsTableLength));
-    tables[TtfParser.glyf_table] = glyphsTable;
-    tablesLength[TtfParser.glyf_table] = glyphsTableLength;
-
-    // Loca
-    if (ttf.indexToLocFormat == 0) {
-      tables[TtfParser.loca_table] = Uint8List(
-        _wordAlign((glyphsInfo.length + 1) * 2),
-      ); // uint16
-      tablesLength[TtfParser.loca_table] = (glyphsInfo.length + 1) * 2;
-    } else {
-      tables[TtfParser.loca_table] = Uint8List(
-        _wordAlign((glyphsInfo.length + 1) * 4),
-      ); // uint32
-      tablesLength[TtfParser.loca_table] = (glyphsInfo.length + 1) * 4;
-    }
-
-    {
-      final loca = tables[TtfParser.loca_table]!.buffer.asByteData();
-      var index = 0;
-      for (final glyph in glyphsInfo) {
-        if (ttf.indexToLocFormat == 0) {
-          loca.setUint16(index, offset ~/ 2);
-          index += 2;
-        } else {
-          loca.setUint32(index, offset);
-          index += 4;
-        }
-        glyphsTable.setAll(offset, glyph.data);
-        offset = _wordAlign(offset + glyph.data.lengthInBytes);
-      }
-      if (ttf.indexToLocFormat == 0) {
-        loca.setUint16(index, offset ~/ 2);
+    for (var i = 0; i <= count; i++) {
+      if (short) {
+        loca.setUint16(i * 2, offset ~/ 2);
       } else {
-        loca.setUint32(index, offset);
+        loca.setUint32(i * 4, offset);
+      }
+      final data = keep[i];
+      if (data != null) {
+        glyf.setAll(offset, data);
+        offset += _wordAlign(data.lengthInBytes);
       }
     }
+    tables[TtfParser.glyf_table] = glyf;
+    tablesLength[TtfParser.glyf_table] = glyf.length;
+    tables[TtfParser.loca_table] = locaBytes;
+    tablesLength[TtfParser.loca_table] = locaLength;
 
     // Copy some tables from the original file
     for (final tn in {
@@ -221,6 +110,7 @@ class TtfWriter {
       TtfParser.maxp_table,
       TtfParser.hhea_table,
       TtfParser.os_2_table,
+      TtfParser.hmtx_table,
     }) {
       final start = ttf.tableOffsets[tn];
       if (start == null) {
@@ -238,14 +128,6 @@ class TtfWriter {
       8,
       0,
     ); // checkSumAdjustment
-    tables[TtfParser.maxp_table]!.buffer.asByteData().setUint16(
-      4,
-      glyphsInfo.length,
-    );
-    tables[TtfParser.hhea_table]!.buffer.asByteData().setUint16(
-      34,
-      glyphsInfo.length,
-    ); // numOfLongHorMetrics
 
     {
       // post Table
@@ -257,36 +139,6 @@ class TtfWriter {
       data.buffer.asByteData().setUint32(0, 0x00030000); // Version 3.0 no names
       tables[TtfParser.post_table] = data;
       tablesLength[TtfParser.post_table] = len;
-    }
-
-    {
-      // HMTX table
-      final len = 4 * glyphsInfo.length;
-      final hmtx = Uint8List(_wordAlign(len));
-      final hmtxOffset = ttf.tableOffsets[TtfParser.hmtx_table]!;
-      final hmtxData = hmtx.buffer.asByteData();
-      final numOfLongHorMetrics = ttf.numOfLongHorMetrics;
-      final defaultAdvanceWidth = ttf.bytes.getUint16(
-        hmtxOffset + (numOfLongHorMetrics - 1) * 4,
-      );
-      var index = 0;
-      for (final glyph in glyphsInfo) {
-        final advanceWidth = glyph.index < numOfLongHorMetrics
-            ? ttf.bytes.getUint16(hmtxOffset + glyph.index * 4)
-            : defaultAdvanceWidth;
-        final leftBearing = glyph.index < numOfLongHorMetrics
-            ? ttf.bytes.getInt16(hmtxOffset + glyph.index * 4 + 2)
-            : ttf.bytes.getInt16(
-                hmtxOffset +
-                    numOfLongHorMetrics * 4 +
-                    (glyph.index - numOfLongHorMetrics) * 2,
-              );
-        hmtxData.setUint16(index, advanceWidth);
-        hmtxData.setInt16(index + 2, leftBearing);
-        index += 4;
-      }
-      tables[TtfParser.hmtx_table] = hmtx;
-      tablesLength[TtfParser.hmtx_table] = len;
     }
 
     {
@@ -304,7 +156,7 @@ class TtfWriter {
       cmapData.setUint32(20, 1); // Table language
       cmapData.setUint32(24, 1); // numGroups
       cmapData.setUint32(28, 32); // startCharCode
-      cmapData.setUint32(32, chars.length + 31); // endCharCode
+      cmapData.setUint32(32, 32); // endCharCode
       cmapData.setUint32(36, 0); // startGlyphID
 
       tables[TtfParser.cmap_table] = cmap;

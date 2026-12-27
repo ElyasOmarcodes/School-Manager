@@ -2,6 +2,7 @@ import 'package:drift/drift.dart';
 
 import '../../core/utils/clock.dart';
 import '../../core/utils/calendars.dart';
+import '../../core/l10n/strings.dart' show AppLocale;
 import '../../core/utils/numerals.dart';
 import '../db/database.dart';
 import 'actor.dart';
@@ -151,27 +152,29 @@ SELECT (SELECT done_paras FROM hifz_profiles WHERE student_id = ?) AS paras,
     required String schoolName,
   }) {
     const e = Numerals.toEastern;
+    // د ادارې نوم اکثره پخپله «د …» دی — «د د دارالعلوم» ونه لیکو.
+    final school = ownerForm(schoolName);
     final s = f.student;
     final who = s.gender == 'female' ? 'اغلې' : 'ښاغلی';
     final son = s.gender == 'female' ? 'لور' : 'زوی';
     final cls = f.className ?? '—';
     final admitted = e(calendarDate(s.admittedOn));
     final head =
-        '$who ${f.fullName} د ${s.fatherName} $son، د داخلې نمبر ${e(s.admissionNo)}، ';
+        '$who ${f.fullName} د ${s.fatherName} $son، د داخلې نمبر ${AppLocale.ps.serial(s.admissionNo)}، ';
     return switch (kind) {
       CertificateKind.enrolment =>
-        '$headد $schoolName په $cls کې په ${e(f.yearLabel ?? '')} درسي کال کې '
+        '$head$school په $cls کې په ${e(f.yearLabel ?? '')} درسي کال کې '
             'رسماً زده‌کړه کوي. نوموړی له $admitted نېټې راهیسې زموږ د ادارې '
             'شاګرد دی.\n\nدا تصدیق‌پاڼه د نوموړي په غوښتنه ورکړل شوه.',
       CertificateKind.transfer =>
-        '$headله $admitted نېټې تر نن پورې د $schoolName شاګرد و، او وروستۍ '
+        '$headله $admitted نېټې تر نن پورې $school شاګرد و، او وروستۍ '
             'زده‌کړه يې په $cls کې وه.'
             '${f.lastPercent == null ? '' : ' د وروستۍ ازموینې پایله يې ${e(f.lastPercent!.toStringAsFixed(0))}٪ ده.'}'
             '\n\nنوموړی د خپلې خوښې سره بلې ادارې ته ځي، او زموږ ادارې ته '
             'هېڅ پور نه لري. هیله ده چې په نوې اداره کې ورسره لازمه '
             'مرسته وشي.',
       CertificateKind.completion =>
-        '$headد $schoolName د $cls نصاب په بریالیتوب سره بشپړ کړ او په '
+        '$head$school د $cls نصاب په بریالیتوب سره بشپړ کړ او په '
             '${e(f.yearLabel ?? '')} درسي کال کې فارغ شو.\n\nاداره ورته په '
             'راتلونکي ژوند کې د لا زیاتو بریاوو هیله کوي.',
       CertificateKind.character =>
@@ -179,7 +182,7 @@ SELECT (SELECT done_paras FROM hifz_profiles WHERE student_id = ?) AS paras,
             'خاوند و، او د ادارې اصول يې مراعات کړي دي.\n\nاداره د نوموړي '
             'ښه سلوک تصدیقوي.',
       CertificateKind.hifz =>
-        '$headد الله ﷻ په فضل د $schoolName د حفظ په برخه کې د قرآن کریم '
+        '$headد الله ﷻ په فضل $school د حفظ په برخه کې د قرآن کریم '
             '${f.hifzParas >= 30 ? 'بشپړ حفظ (دېرش پارې)' : '${e('${f.hifzParas}')} پارې'} '
             'په بریالیتوب سره یاد کړي دي.\n\nالله تعالی دې د قرآن کریم د '
             'خادمانو له ډلې يې وګرځوي.',

@@ -108,6 +108,7 @@ class _CashPageState extends State<CashPage> with LiveReload<CashPage> {
     return ReportTable(
       title: 'د صندوق کتاب',
       subtitle: periodLabel(_period, l),
+      money: const {5, 6},
       columns: const [
         'نېټه',
         'نوعه',

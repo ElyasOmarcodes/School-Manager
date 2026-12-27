@@ -760,7 +760,6 @@ class _Head extends StatelessWidget {
       style: TextStyle(
         fontSize: 11.5,
         fontWeight: FontWeight.w800,
-        letterSpacing: 0.4,
         color: context.palette.faint,
       ),
     ),

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/l10n/strings.dart';
+import '../../core/utils/numerals.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_motion.dart';
 import '../../core/widgets/panel.dart';
@@ -99,7 +100,9 @@ class _EnrollPageState extends State<EnrollPage> {
                     databasePath: widget.databasePath,
                     onCancel: widget.onDone,
                     onAdmitted: (_, admissionNo) => widget.onDone(
-                      message: 'شاګرد ثبت شو — د داخلې نمبر $admissionNo',
+                      message:
+                          'شاګرد ثبت شو — د داخلې نمبر '
+                          '${S.of(context).locale.serial(admissionNo)}',
                     ),
                   )
                 : BulkEnrollPage(

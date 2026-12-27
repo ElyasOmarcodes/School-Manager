@@ -106,6 +106,10 @@ Future<void> loadFonts() async {
     'assets/fonts/Vazirmatn-SemiBold.ttf',
     'assets/fonts/Vazirmatn-Bold.ttf',
   ]);
+  await _load('NotoNaskhArabic', [
+    'assets/fonts/NotoNaskhArabic-Regular.ttf',
+    'assets/fonts/NotoNaskhArabic-Bold.ttf',
+  ]);
 
   // د Material نښې د Flutter SDK له کیش څخه راځي.
   final iconFont = _findMaterialIcons();

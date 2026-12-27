@@ -279,9 +279,22 @@ More information here: <https://pub.nfet.net/pdf_crypto/>
 
 ## School Manager patch
 
-This is a vendored copy of `pdf` 3.13.0 (Apache-2.0, see LICENSE) with one
-change in `lib/src/pdf/font/arabic.dart`: the Pashto letters ټ ځ څ ښ ګ ڼ ډ
-ړ ږ ۍ are added to the Arabic shaping table. Without it every PDF the app
-exported printed these letters unjoined or out of order. The matching glyphs
-come from `assets/fonts/Vazirmatn-Pdf-*.ttf` (built by
-`tool/make_pdf_fonts.py`).
+This is a vendored copy of `pdf` 3.13.0 (Apache-2.0, see LICENSE).
+
+**Why:** upstream swaps every Arabic letter for its Unicode presentation form.
+Pashto ټ ځ څ ښ ګ ڼ ړ ږ ۍ have none, two letters that share one glyph collided
+in the embedded font, and words were placed by their ink instead of their
+advance, so neighbours overlapped.
+
+**What changed:**
+
+- `lib/src/pdf/font/shaping.dart` (new): UAX #9 bidi and real OpenType shaping
+  through `payv` (pure Dart, Apache-2.0).
+- `obj/ttffont.dart`, `obj/unicode_cmap.dart`, `font/ttf_writer.dart`: the code
+  of a character in the document is its glyph index; the subset keeps indices.
+- `widgets/text.dart`: one bidi pass for the whole paragraph, line order by
+  rule L2, widths by advance, no letter spacing inside joined scripts.
+- `font/arabic.dart`, `font/bidi_utils.dart` and the `bidi` package are gone.
+
+`desktop/test/pdf_pashto_test.dart` guards all of it against glyph runs
+recorded from HarfBuzz (`desktop/tool/harfbuzz_fixtures.py`).

@@ -939,6 +939,7 @@ class _AppShellState extends State<AppShell> with LiveReload<AppShell> {
             onBack: () => setState(() => _openExam = null),
             onTopStudents: () => setState(() => _examView = 'top'),
             onExport: _saveCsv,
+            onPrint: _print,
           ),
           'top' => TopStudentsPage(
             exam: open,
@@ -946,6 +947,7 @@ class _AppShellState extends State<AppShell> with LiveReload<AppShell> {
             academic: academic,
             onBack: () => setState(() => _examView = 'results'),
             onExport: _saveCsv,
+            onPrint: _print,
           ),
           _ => MarkEntryPage(
             exam: open,
@@ -954,6 +956,7 @@ class _AppShellState extends State<AppShell> with LiveReload<AppShell> {
             session: widget.session,
             onBack: () => setState(() => _openExam = null),
             onExport: _saveCsv,
+            onPrint: _print,
           ),
         };
       }
@@ -964,6 +967,7 @@ class _AppShellState extends State<AppShell> with LiveReload<AppShell> {
           academic: academic,
           onBack: () => setState(() => _examView = 'marks'),
           onExport: _saveCsv,
+          onPrint: _print,
         );
       }
 

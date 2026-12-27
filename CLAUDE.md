@@ -85,10 +85,18 @@
 
 - **څه چې په سکرین ښکاري، هماغه چاپېږي.** جدول/متن نه پرې کېږي؛ پاڼه
   (A4 عمودي/افقي، A3) د ستنو له شمېره په خپله ټاکل کېږي (`lib/core/utils/pdf_kit.dart`).
-- **د پښتو تورو شکل‌ورکول — هېڅکله مه یې لرې کوه:** `third_party/pdf` او
-  `third_party/bidi` وصله شوي دي (ټ ځ څ ښ ګ ڼ ډ ړ ږ ۍ)، او PDF باید
-  `assets/fonts/Vazirmatn-Pdf-*.ttf` وکاروي (`tool/make_pdf_fonts.py`).
-  `test/pdf_pashto_test.dart` دا ساتي. د pdf/bidi نسخه بدلول = وصله بیا لګول.
+- **د پښتو لیک — یوازې ریښتینی OpenType شکل‌ورکول (HarfBuzz معیار):**
+  `third_party/pdf` د فونټ خپل GSUB/GPOS جدولونه لولي (`third_party/payv`)
+  او د یونیکوډ بشپړ bidi کاروي. زړه طریقه (presentation forms، جلا PDF
+  فونټونه، `bidi` کتابتون) لرې شوې — **بېرته یې مه راوړه**.
+  `test/pdf_pashto_test.dart` د پروګرام هر متن له HarfBuzz او پردې سره
+  پرتله کوي؛ `tool/harfbuzz_fixtures.py` معیاري ځوابونه جوړوي.
+- **`letterSpacing` په پښتو متن کې منع دی** (په UI او PDF دواړو کې) —
+  نښلېدونکي توري ماتوي. یوازې د لاتیني کوډونو لپاره.
+- هر PDF جدول له `pdfTable`/`pdfRtlTable` سره (لومړۍ ستنه ښي لور ته)؛
+  شمېرې `pdfNum`، د جملې په منځ کې کوډونه `locale.serial()`.
+- `test/print_test.dart` هره د چاپ تڼۍ په رښتیا کېکاږي او د PDF پاڼې
+  ګوري؛ نوې د چاپ تڼۍ → دلته یې ورزیاته کړه.
 - عمودي کارت په خپله اندازه (۵۴ × ۸۵.۶ mm) چاپېږي؛ دوه مخیز کارتونه
   د شا پاڼه هنداره شوې لري.
 
@@ -132,6 +140,6 @@ xvfb-run -a -s "-screen 0 1440x900x24" flutter test \
   --dart-define=E2E_DB=$PWD/build/demo/school.db \
   --dart-define=E2E_OUT=/path/to/out        # عکسونه + report.json
 
-# د PDF فونټونه بیا جوړول (که Vazirmatn بدل شي):
-python3 tool/make_pdf_fonts.py
+# د لیک معیاري ځوابونه بیا جوړول (که فونټ بدل شي؛ pip install uharfbuzz):
+python3 tool/harfbuzz_fixtures.py
 ```
