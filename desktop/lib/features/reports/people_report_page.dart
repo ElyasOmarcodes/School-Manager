@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../core/widgets/date_field.dart';
+import '../../core/utils/clock.dart';
 import '../../core/l10n/strings.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_motion.dart';
@@ -39,7 +41,7 @@ class PeopleReportPage extends StatefulWidget {
     required this.audience,
     this.onPrint,
     this.onExport,
-    this.clock = DateTime.now,
+    this.clock = appNow,
   });
 
   @override
@@ -200,11 +202,10 @@ class _PeopleReportPageState extends State<PeopleReportPage> {
   }
 
   Future<void> _pickRange() async {
-    final picked = await showDateRangePicker(
-      context: context,
-      firstDate: DateTime(2015),
-      lastDate: DateTime(widget.clock().year + 2),
-      initialDateRange: DateTimeRange(start: _filter.from, end: _filter.to),
+    final picked = await pickDateRange(
+      context,
+      initial: DateTimeRange(start: _filter.from, end: _filter.to),
+      title: 'د راپور موده',
     );
     if (picked == null || !mounted) return;
     _set(
@@ -442,7 +443,7 @@ class _PeopleReportPageState extends State<PeopleReportPage> {
     if (_filter.range == ReportRange.month) {
       return context.cal.monthYear(_filter.from);
     }
-    return '${d(_filter.from)} → ${d(_filter.to)}';
+    return '${d(_filter.from)} – ${d(_filter.to)}';
   }
 }
 
@@ -477,7 +478,7 @@ class _RangeNav extends StatelessWidget {
             tooltip: 'پخوانۍ دوره',
             onPressed: onPrev,
             visualDensity: VisualDensity.compact,
-            icon: const Icon(Icons.chevron_right_rounded, size: 19),
+            icon: const Icon(Icons.chevron_left_rounded, size: 19),
           ),
           Text(
             label,
@@ -493,7 +494,7 @@ class _RangeNav extends StatelessWidget {
             tooltip: 'راتلونکې دوره',
             onPressed: onNext,
             visualDensity: VisualDensity.compact,
-            icon: const Icon(Icons.chevron_left_rounded, size: 19),
+            icon: const Icon(Icons.chevron_right_rounded, size: 19),
           ),
         ],
       ),

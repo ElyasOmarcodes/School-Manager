@@ -1,5 +1,6 @@
 import 'package:drift/drift.dart';
 
+import '../../core/utils/clock.dart';
 import '../../core/utils/numerals.dart';
 import '../../core/utils/qr_token.dart';
 import '../db/database.dart';
@@ -450,7 +451,7 @@ ORDER BY e.roll_no, s.first_name
     DateTime? now,
   }) async {
     final day = dateOnly(date);
-    final stamp = now ?? DateTime.now();
+    final stamp = now ?? appNow();
     var written = 0;
 
     await db.transaction(() async {
@@ -692,7 +693,7 @@ ORDER BY monthly_absences DESC, s.first_name
       'UPDATE attendances SET parent_notified = 1, parent_notified_at = ? '
       'WHERE date = ? AND student_id IN ($placeholders)',
       variables: [
-        Variable<DateTime>(DateTime.now()),
+        Variable<DateTime>(appNow()),
         Variable<DateTime>(day),
         ...studentIds.map(Variable<int>.new),
       ],

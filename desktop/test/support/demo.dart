@@ -1,0 +1,158 @@
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:school_manager/core/l10n/strings.dart';
+import 'package:school_manager/core/utils/calendars.dart';
+import 'package:school_manager/core/utils/clock.dart';
+import 'package:school_manager/data/db/database.dart';
+import 'package:school_manager/data/repositories/academic_repository.dart';
+import 'package:school_manager/data/repositories/attendance_repository.dart';
+import 'package:school_manager/data/repositories/attendance_session_repository.dart';
+import 'package:school_manager/data/repositories/exam_repository.dart';
+import 'package:school_manager/data/repositories/fee_repository.dart';
+import 'package:school_manager/data/repositories/leave_repository.dart';
+import 'package:school_manager/data/repositories/message_repository.dart';
+import 'package:school_manager/data/repositories/notification_repository.dart';
+import 'package:school_manager/data/repositories/payroll_repository.dart';
+import 'package:school_manager/data/repositories/report_repository.dart';
+import 'package:school_manager/data/repositories/staff_attendance_repository.dart';
+import 'package:school_manager/data/repositories/staff_repository.dart';
+import 'package:school_manager/data/repositories/student_repository.dart';
+import 'package:school_manager/data/repositories/teacher_repository.dart';
+import 'package:school_manager/data/repositories/timetable_repository.dart';
+import 'package:school_manager/data/repositories/user_repository.dart';
+import 'package:school_manager/features/auth/auth_service.dart';
+import 'package:school_manager/features/shell/app_shell.dart';
+
+import '../../tool/make_demo_db.dart' show buildDemo;
+import 'shoot.dart';
+
+/// د عکسونو «نن» — یکشنبه، ۲۰ ثور ۱۴۰۵، د سهار ۹:۳۰.
+final demoToday = DateTime(2026, 5, 10, 9, 30);
+
+final demoAdmin = Session(
+  userId: 1,
+  username: 'admin',
+  fullName: 'مولوي عبدالرحمن نوري',
+  role: 'admin',
+);
+
+late File _master;
+
+/// ډیمو یو ځل جوړېږي؛ هره ازموینه خپله کاپي اخلي.
+Future<void> prepareDemo() async {
+  await loadFonts();
+  activeCalendarSystem = CalendarSystem.jalali;
+  appClock = () => demoToday;
+  final dir = Directory.systemTemp.createTempSync('sm-demo');
+  _master = File('${dir.path}/master.db');
+  final db = AppDatabase.atPath(_master.path);
+  await buildDemo(db, demoToday);
+  // د SQLite خپل `created_at` د کمپیوټر ساعت کاروي — په عکس کې به هره
+  // ورځ بدلېده. راتلونکې نېټې بېرته «نن» ته راوړو.
+  final now = demoToday.millisecondsSinceEpoch ~/ 1000;
+  for (final t in db.allTables) {
+    for (final c in t.$columns) {
+      if (!const {'created_at', 'updated_at', 'recorded_at'}.contains(c.name)) {
+        continue;
+      }
+      await db.customStatement(
+        'UPDATE "${t.actualTableName}" SET "${c.name}" = $now '
+        'WHERE "${c.name}" > $now',
+      );
+    }
+  }
+  await db.customStatement('PRAGMA wal_checkpoint(TRUNCATE)');
+  await db.close();
+}
+
+void disposeDemo() {
+  appClock = DateTime.now;
+  _master.parent.deleteSync(recursive: true);
+}
+
+int _n = 0;
+AppDatabase openDemo() {
+  final f = _master.copySync('${_master.parent.path}/${_n++}.db');
+  final db = AppDatabase.atPath(f.path);
+  addTearDown(db.close);
+  return db;
+}
+
+/// ټول چوکاټ — سایډبار، پورتنۍ کرښه، او ټاکل شوې پاڼه.
+Widget demoShell(
+  AppDatabase db,
+  String route, {
+  Session? session,
+  ThemeMode mode = ThemeMode.light,
+}) => AppShell(
+  session: session ?? demoAdmin,
+  schoolName: 'د دارالعلوم نور مدرسه',
+  initialRoute: route,
+  db: db,
+  studentRepo: StudentRepository(db),
+  academicRepo: AcademicRepository(db),
+  teacherRepo: TeacherRepository(db),
+  attendanceRepo: AttendanceRepository(db),
+  leaveRepo: LeaveRepository(db),
+  messageRepo: MessageRepository(db),
+  notificationRepo: NotificationRepository(db),
+  timetableRepo: TimetableRepository(db),
+  examRepo: ExamRepository(db),
+  staffRepo: StaffRepository(db),
+  feeRepo: FeeRepository(db),
+  payrollRepo: PayrollRepository(db),
+  userRepo: UserRepository(db),
+  reportRepo: ReportRepository(db),
+  sessionRepo: AttendanceSessionRepository(db),
+  staffAttendanceRepo: StaffAttendanceRepository(db),
+  themeMode: mode,
+  onThemeChanged: (_) {},
+  onSignOut: () {},
+);
+
+/// یوه پاڼه عکسوي. [act] = کېکاږل مخکې له عکسه.
+Future<AppDatabase> shootRoute(
+  WidgetTester tester,
+  String name,
+  String route, {
+  Future<void> Function(WidgetTester)? act,
+  Brightness brightness = Brightness.light,
+  Session? session,
+  AppDatabase? db,
+}) async {
+  final d = db ?? openDemo();
+  await shoot(
+    tester,
+    name: name,
+    brightness: brightness,
+    // د ژوندۍ حاضرۍ نښه تل ټکنده ده — pumpAndSettle ورسره نه پای ته رسي.
+    infiniteAnimation: true,
+    settle: const Duration(milliseconds: 250),
+    locale: AppLocale.ps,
+    child: demoShell(
+      d,
+      route,
+      session: session,
+      mode: brightness == Brightness.dark ? ThemeMode.dark : ThemeMode.light,
+    ),
+    after: act,
+  );
+  return d;
+}
+
+/// کېکاږل او د پاڼې د ارامېدو انتظار.
+extension DemoTester on WidgetTester {
+  Future<void> rest([int n = 6]) async {
+    for (var i = 0; i < n; i++) {
+      await pump(const Duration(milliseconds: 200));
+    }
+  }
+
+  Future<void> hit(Finder f) async {
+    await ensureVisible(f.first);
+    await tap(f.first);
+    await rest();
+  }
+}

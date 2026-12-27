@@ -2,12 +2,18 @@ import 'dart:io';
 
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
+import '../../core/utils/clock.dart';
 import '../../core/config/app_config.dart';
 import '../../core/l10n/strings.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/config/modules.dart';
 import '../../core/theme/app_motion.dart';
+import '../../core/utils/csv.dart';
+import '../../core/utils/pdf_kit.dart';
 import '../../core/utils/tone.dart';
+import '../../core/widgets/live_reload.dart';
 import '../../data/db/database.dart';
 import '../../data/repositories/academic_repository.dart';
 import '../../data/repositories/attendance_repository.dart';
@@ -65,7 +71,21 @@ import '../teachers/teacher_profile_page.dart';
 import '../teachers/teachers_page.dart';
 import '../timetable/timetable_page.dart';
 import '../timetable/timetable_settings_page.dart';
+import '../cash/cash_page.dart';
+import '../certificates/certificates_page.dart';
+import '../hifz/hifz_page.dart';
+import '../hostel/hostel_page.dart';
+import '../inventory/inventory_page.dart';
+import '../library/library_page.dart';
+import '../logs/logs_page.dart';
+import '../settings/modules_page.dart';
+import '../timetable/substitutes_page.dart';
+import '../users/audit_page.dart';
 import '../users/users_page.dart';
+import '../years/years_page.dart';
+import 'command_palette.dart';
+import 'help_content.dart';
+import 'help_panel.dart';
 import 'nav_items.dart';
 import 'sidebar.dart';
 
@@ -73,7 +93,6 @@ import 'sidebar.dart';
 class AppShell extends StatefulWidget {
   final Session session;
   final String schoolName;
-  final DashboardStats stats;
   final VoidCallback onSignOut;
   final ValueChanged<ThemeMode> onThemeChanged;
   final ThemeMode themeMode;
@@ -112,11 +131,16 @@ class AppShell extends StatefulWidget {
   /// د استادانو او کارمندانو حاضري.
   final StaffAttendanceRepository? staffAttendanceRepo;
 
+  /// د ازموینې لپاره — چې «نن» ثابت وي.
+  final DateTime Function() clock;
+
+  /// لومړۍ پاڼه — تلواله ډاشبورډ.
+  final String initialRoute;
+
   const AppShell({
     super.key,
     required this.session,
     required this.schoolName,
-    required this.stats,
     required this.onSignOut,
     required this.onThemeChanged,
     required this.themeMode,
@@ -142,15 +166,30 @@ class AppShell extends StatefulWidget {
     this.reportRepo,
     this.sessionRepo,
     this.staffAttendanceRepo,
+    this.clock = appNow,
+    this.initialRoute = '/dashboard',
   });
 
   @override
   State<AppShell> createState() => _AppShellState();
 }
 
-class _AppShellState extends State<AppShell> {
-  String _route = '/dashboard';
+class _AppShellState extends State<AppShell> with LiveReload<AppShell> {
+  late String _route = _pageOf(widget.initialRoute);
+
+  /// ځینې لارې د بلې پاڼې یو ټب دي، نه خپله پاڼه.
+  static String _pageOf(String route) =>
+      route == '/fees/debtors' ? '/fees' : route;
   bool _expanded = true;
+
+  /// د ادارې کرښه — ژوندۍ، ځکه چې بندې برخې او لوګو ترې راځي.
+  School? _school;
+
+  Set<String> get _disabled => disabledModulesOf(_school);
+  List<NavGroup> get _nav => navFor(widget.session.permissions, _disabled);
+
+  /// د چاپي پاڼو سر — لوګو یو ځل لوستل کېږي، نه د هرې پاڼې سره.
+  Letterhead _head = const Letterhead(name: '');
 
   /// د لیست د بیا-بارولو لپاره — کله چې نوی شاګرد ثبت شي.
   int _studentsRevision = 0;
@@ -187,9 +226,32 @@ class _AppShellState extends State<AppShell> {
   /// لیلیه د شپې حاضري پیل شوه.
   LiveAttendance? _live;
 
+  Future<void> _loadSchool() async {
+    final db = widget.db;
+    if (db == null) return;
+    final school = await db.select(db.schools).getSingleOrNull();
+    if (!mounted) return;
+    setState(() {
+      _school = school;
+      _head = Letterhead(
+        name: school?.name ?? widget.schoolName,
+        address: school?.address,
+        phone: school?.phone,
+        logo: Letterhead.readLogo(school?.logoPath),
+      );
+    });
+  }
+
   @override
   void initState() {
     super.initState();
+    _head = Letterhead(name: widget.schoolName);
+    HardwareKeyboard.instance.addHandler(_onKey);
+    final db = widget.db;
+    if (db != null) {
+      _loadSchool();
+      watchTables(db, [db.schools], _loadSchool);
+    }
     final sessions = widget.sessionRepo;
     final attendance = widget.attendanceRepo;
     if (sessions != null && attendance != null) {
@@ -210,8 +272,69 @@ class _AppShellState extends State<AppShell> {
     if (mounted) setState(() {});
   }
 
+  /// **Ctrl+K** — له هرې پاڼې، پرته له دې چې موږک ته لاس وړل شي.
+  bool _onKey(KeyEvent e) {
+    if (e is! KeyDownEvent) return false;
+    final k = HardwareKeyboard.instance;
+    if (!k.isControlPressed && !k.isMetaPressed) return false;
+    // فزیکي کیلي — ځکه چې د پښتو کیبورډ `K` بل توری ورکوي.
+    if (e.physicalKey != PhysicalKeyboardKey.keyK) return false;
+    if (!(ModalRoute.of(context)?.isCurrent ?? true)) return false;
+    _search();
+    return true;
+  }
+
+  Future<void> _search() async {
+    final perms = widget.session.permissions;
+    final hit = await showCommandPalette(
+      context,
+      nav: _nav,
+      db: widget.db,
+      canSeeStudents: perms.canView('students'),
+      canSeeStaff: perms.canView('teachers'),
+    );
+    if (hit == null || !mounted) return;
+    switch (hit) {
+      case PaletteRoute(route: final r):
+        _go(r);
+      case PalettePerson(person: final who):
+        switch (who.kind) {
+          case 'student':
+            _go('/students');
+            setState(() => _openStudentId = who.id);
+          case 'teacher':
+            _go('/teachers');
+            setState(() => _openTeacherId = who.id);
+          default:
+            _go('/staff');
+        }
+    }
+  }
+
+  void _help() {
+    final item = _currentItem;
+    final help = helpFor(_route);
+    if (item == null || help == null) return;
+    showPageHelp(
+      context,
+      title: (_currentSub?.label ?? item.label)(S.of(context)),
+      icon: item.icon,
+      color: item.color,
+      help: help,
+    );
+  }
+
+  Future<void> _print(ReportTable t) =>
+      printReport(table: t, schoolName: widget.schoolName);
+
+  Future<void> _export(ReportTable t) => _saveCsv(
+    Csv.build(columns: t.columns, rows: t.rows, totals: t.totals),
+    '${t.title.replaceAll(' ', '-')}.csv',
+  );
+
   @override
   void dispose() {
+    HardwareKeyboard.instance.removeHandler(_onKey);
     _live?..removeListener(_onLiveChanged)..dispose();
     super.dispose();
   }
@@ -252,10 +375,14 @@ class _AppShellState extends State<AppShell> {
     }
   }
 
+  /// د فیس د پاڼې پیل ټب — «پوروړي» له ډاشبورډه مستقیم پرانیستل کېږي.
+  late int _feesTab = widget.initialRoute == '/fees/debtors' ? 1 : 0;
+
   void _go(String route, {String? status}) {
     setState(() {
       _rosterStatus = status;
-      _route = route;
+      _feesTab = route == '/fees/debtors' ? 1 : 0;
+      _route = _pageOf(route);
       _openStudentId = null;
       _openTeacherId = null;
       _designing = false;
@@ -301,7 +428,7 @@ class _AppShellState extends State<AppShell> {
         children: [
           Sidebar(
             currentRoute: _route,
-            permissions: widget.session.permissions,
+            nav: _nav,
             expanded: _expanded,
             schoolName: widget.schoolName,
             onToggle: () => setState(() => _expanded = !_expanded),
@@ -313,7 +440,10 @@ class _AppShellState extends State<AppShell> {
                 _TopBar(
                   item: _currentItem,
                   sub: _currentSub,
+                  hint: _currentSub?.hint ?? _currentItem?.hint,
                   session: widget.session,
+                  onSearch: _search,
+                  onHelp: helpFor(_route) == null ? null : _help,
                   onOpenLive: () => _go('/attendance'),
                   themeMode: widget.themeMode,
                   onThemeChanged: widget.onThemeChanged,
@@ -438,6 +568,66 @@ class _AppShellState extends State<AppShell> {
     }
   }
 
+  /// د ژوند دویم پړاو پاڼې — ټولې له `db` او `session` سره کار کوي.
+  Widget? _buildLifePage() {
+    final db = widget.db;
+    if (db == null) return null;
+    final session = widget.session;
+    return switch (_route) {
+      '/classes/years' => YearsPage(
+        db: db,
+        session: session,
+        databasePath: widget.config?.databasePath,
+      ),
+      '/hifz' => HifzPage(db: db, session: session),
+      '/students/logs' => LogsPage(
+        db: db,
+        session: session,
+        onOpenStudent: (id) {
+          _go('/students');
+          setState(() => _openStudentId = id);
+        },
+      ),
+      '/students/certificates' => CertificatesPage(
+        db: db,
+        session: session,
+        head: _head,
+      ),
+      '/cash' => CashPage(
+        db: db,
+        session: session,
+        head: _head,
+        onPrint: _print,
+        onExport: _export,
+      ),
+      '/exams/papers' => QuestionPapersPage(
+        db: db,
+        session: session,
+        head: _head,
+      ),
+      '/timetable/substitutes' => SubstitutesPage(
+        db: db,
+        session: session,
+        onPrint: _print,
+      ),
+      '/library' || '/library/loans' => LibraryPage(
+        db: db,
+        session: session,
+        loans: _route == '/library/loans',
+        onSwitch: (loans) => _go(loans ? '/library/loans' : '/library'),
+      ),
+      '/hostel' => HostelPage(db: db, session: session, onPrint: _print),
+      '/inventory' => InventoryPage(
+        db: db,
+        session: session,
+        onPrint: _print,
+      ),
+      '/users/audit' => AuditPage(db: db, onExport: _export),
+      '/settings/modules' => ModulesPage(db: db, session: session),
+      _ => null,
+    };
+  }
+
   static String _statusWord(String status) => switch (status) {
     'late' => 'ناوخته',
     'absent' => 'غیرحاضر',
@@ -447,8 +637,22 @@ class _AppShellState extends State<AppShell> {
 
   Widget _buildPage() {
     if (_route == '/dashboard') {
-      return DashboardPage(stats: widget.stats, onOpen: _openLink);
+      final db = widget.db;
+      if (db == null) return const SizedBox.shrink();
+      return LiveDashboard(
+        key: ValueKey(_disabled.join()),
+        db: db,
+        userName: widget.session.fullName,
+        disabled: _disabled,
+        canView: widget.session.canView,
+        showSetup: widget.session.isAdmin,
+        backupPath: widget.config?.backupPath,
+        clock: widget.clock,
+        onOpen: _openLink,
+      );
     }
+    final page = _buildLifePage();
+    if (page != null) return page;
     final academic = widget.academicRepo;
     final teachers = widget.teacherRepo;
     final students = widget.studentRepo;
@@ -703,8 +907,6 @@ class _AppShellState extends State<AppShell> {
     // ── ازموینې ─────────────────────────────────────────
     final examRepo = widget.examRepo;
     if (_route.startsWith('/exams') && examRepo != null && academic != null) {
-      if (_route == '/exams/papers') return const QuestionPapersPage();
-
       if (_route == '/exams/settings' || _route == '/exams/new') {
         return ExamSettingsPage(
           key: ValueKey(_route),
@@ -780,15 +982,23 @@ class _AppShellState extends State<AppShell> {
     }
     if (_route == '/fees' && widget.feeRepo != null && academic != null) {
       return FeesPage(
+        key: ValueKey('fees-$_feesTab'),
         fees: widget.feeRepo!,
         academic: academic,
         session: widget.session,
+        head: _head,
+        initialTab: _feesTab,
+        onOpenStudent: (id) {
+          _go('/students');
+          setState(() => _openStudentId = id);
+        },
       );
     }
     if (_route == '/payroll' && widget.payrollRepo != null) {
       return PayrollPage(
         payroll: widget.payrollRepo!,
         session: widget.session,
+        head: _head,
       );
     }
     if (_route == '/users' && widget.userRepo != null) {
@@ -816,8 +1026,7 @@ class _AppShellState extends State<AppShell> {
           '/reports/staff' => 'staff',
           _ => 'student',
         },
-        onPrint: (t) =>
-            printReport(table: t, schoolName: widget.schoolName),
+        onPrint: _print,
         onExport: (t, csv) => _saveCsv(
           csv,
           '${t.title.replaceAll(' ', '-')}.csv',
@@ -860,6 +1069,11 @@ class _AppShellState extends State<AppShell> {
 class _TopBar extends StatelessWidget {
   final NavItem? item;
   final NavSubItem? sub;
+
+  /// «دلته څه کېږي؟» — یوه کرښه د سرلیک لاندې.
+  final String? hint;
+  final VoidCallback onSearch;
+  final VoidCallback? onHelp;
   final Session session;
   final ThemeMode themeMode;
   final ValueChanged<ThemeMode> onThemeChanged;
@@ -872,6 +1086,9 @@ class _TopBar extends StatelessWidget {
     required this.item,
     required this.sub,
     required this.session,
+    required this.onSearch,
+    this.hint,
+    this.onHelp,
     this.onOpenLive,
     required this.themeMode,
     required this.onThemeChanged,
@@ -893,34 +1110,131 @@ class _TopBar extends StatelessWidget {
       ),
       child: Row(
         children: [
-          if (item != null) ...[
-            Icon(item!.icon, size: 18, color: item!.color),
-            const SizedBox(width: 9),
-            Text(
-              item!.label(s),
-              style: TextStyle(
-                fontSize: 15,
-                fontWeight: FontWeight.w700,
-                color: p.ink,
+          if (item != null)
+            Expanded(
+              child: Row(
+                children: [
+                  Container(
+                    width: 36,
+                    height: 36,
+                    decoration: BoxDecoration(
+                      color: item!.color.withValues(alpha: 0.11),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Icon(item!.icon, size: 18, color: item!.color),
+                  ),
+                  const SizedBox(width: 11),
+                  Flexible(
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        // فرعي پاڼه — د «شاګردان › اسناد» په بڼه، چې
+                        // کارن پوه شي په کوم ژور ځای کې دی.
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              item!.label(s),
+                              style: TextStyle(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w700,
+                                color: p.ink,
+                              ),
+                            ),
+                            if (sub != null && sub!.route != item!.route) ...[
+                              const SizedBox(width: 6),
+                              Icon(
+                                Icons.chevron_right_rounded,
+                                size: 16,
+                                color: p.faint,
+                              ),
+                              const SizedBox(width: 4),
+                              Flexible(
+                                child: Text(
+                                  sub!.label(s),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w600,
+                                    color: p.muted,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                        if ((hint ?? '').isNotEmpty)
+                          Text(
+                            hint!,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(fontSize: 11.5, color: p.muted),
+                          ),
+                      ],
+                    ),
+                  ),
+                ],
               ),
-            ),
-            // فرعي پاڼه — د «شاګردان › نوې نوم لیکنه» په بڼه، چې
-            // کارن پوه شي په کوم ژور ځای کې دی.
-            if (sub != null && sub!.route != item!.route) ...[
-              const SizedBox(width: 8),
-              Icon(Icons.chevron_left_rounded, size: 17, color: p.faint),
-              const SizedBox(width: 4),
-              Text(
-                sub!.label(s),
-                style: TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w600,
-                  color: p.muted,
+            )
+          else
+            const Spacer(),
+          const SizedBox(width: 14),
+
+          // **هر څه له یوه ځایه** — نوم، پاڼه، کار.
+          Tooltip(
+            message: 'لټون — Ctrl+K',
+            child: InkWell(
+              onTap: onSearch,
+              borderRadius: BorderRadius.circular(10),
+              child: Container(
+                width: 210,
+                height: 38,
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                decoration: BoxDecoration(
+                  color: p.surfaceAlt,
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: p.line),
+                ),
+                child: Row(
+                  children: [
+                    Icon(Icons.search_rounded, size: 17, color: p.muted),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        'شاګرد، پاڼه، کار…',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(fontSize: 12.5, color: p.muted),
+                      ),
+                    ),
+                    Text(
+                      'Ctrl K',
+                      textDirection: TextDirection.ltr,
+                      style: TextStyle(fontSize: 10.5, color: p.faint),
+                    ),
+                  ],
                 ),
               ),
-            ],
-          ],
-          const Spacer(),
+            ),
+          ),
+          const SizedBox(width: 8),
+          if (onHelp != null)
+            Tooltip(
+              message: 'د دې پاڼې لارښوونه',
+              child: InkWell(
+                borderRadius: BorderRadius.circular(9),
+                onTap: onHelp,
+                child: _IconSlot(
+                  child: Icon(
+                    Icons.help_outline_rounded,
+                    size: 18,
+                    color: p.muted,
+                  ),
+                ),
+              ),
+            ),
 
           // **د ژوندۍ حاضرۍ نښه** — هره پاڼه يې ویني، ځکه چې د
           // ناستې وخت مدیر ته نه انتظار کوي.

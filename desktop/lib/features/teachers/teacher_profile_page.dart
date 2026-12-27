@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../core/utils/clock.dart';
 import '../../core/l10n/strings.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_motion.dart';
@@ -36,7 +37,7 @@ class TeacherProfilePage extends StatefulWidget {
     this.staff,
     this.onBack,
     this.onEdit,
-    this.clock = DateTime.now,
+    this.clock = appNow,
   });
 
   @override
@@ -201,7 +202,7 @@ class _TeacherProfilePageState extends State<TeacherProfilePage> {
                   IconButton(
                     tooltip: 'تېره میاشت',
                     onPressed: () => _shiftMonth(-1),
-                    icon: const Icon(Icons.chevron_right_rounded, size: 20),
+                    icon: const Icon(Icons.chevron_left_rounded, size: 20),
                   ),
                   Text(
                     context.cal.monthYear(_month),
@@ -216,7 +217,7 @@ class _TeacherProfilePageState extends State<TeacherProfilePage> {
                   IconButton(
                     tooltip: 'راتلونکې میاشت',
                     onPressed: () => _shiftMonth(1),
-                    icon: const Icon(Icons.chevron_left_rounded, size: 20),
+                    icon: const Icon(Icons.chevron_right_rounded, size: 20),
                   ),
                 ],
               ),
@@ -262,7 +263,7 @@ class _Header extends StatelessWidget {
             IconButton(
               tooltip: 'بېرته',
               onPressed: onBack,
-              icon: const Icon(Icons.arrow_forward_rounded, size: 19),
+              icon: const Icon(Icons.arrow_back_rounded, size: 19),
             ),
           Container(
             width: 62,

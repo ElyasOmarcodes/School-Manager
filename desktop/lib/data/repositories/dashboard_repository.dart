@@ -371,7 +371,7 @@ GROUP BY s.id HAVING c >= 3 ORDER BY c DESC, name LIMIT 50
             title: 'سرغړونې تعقیب غواړي',
             detail: 'منځنۍ یا جدي پېښې چې لا نه دي تړل شوې.',
             count: open,
-            route: '/behaviour',
+            route: '/students/logs',
           ),
         );
       }

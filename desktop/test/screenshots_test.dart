@@ -1,18 +1,14 @@
 @Tags(['screenshots'])
 library;
 
-import 'dart:io';
 
 
 import 'package:drift/drift.dart' show Value, Variable;
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:school_manager/core/config/app_config.dart';
 import 'package:school_manager/core/l10n/strings.dart';
 import 'package:school_manager/core/utils/calendars.dart';
-import 'package:school_manager/core/theme/app_colors.dart';
-import 'package:school_manager/core/theme/app_theme.dart';
 import 'package:school_manager/data/db/database.dart';
 import 'package:school_manager/features/auth/auth_service.dart';
 import 'package:school_manager/features/auth/login_page.dart';
@@ -77,6 +73,8 @@ import 'package:school_manager/data/repositories/attendance_session_repository.d
 import 'package:school_manager/features/attendance/holidays_page.dart';
 import 'package:school_manager/features/attendance/live_attendance.dart';
 
+import 'support/shoot.dart';
+
 /// د UI سکرین‌شاټونه — پرته له دې چې پروګرام په ویندوز کې وځغلوو.
 ///
 /// Flutter د ازموینې دننه ریښتیني ویجیټونه رسموي او PNG ته يې لیکي.
@@ -86,13 +84,13 @@ import 'package:school_manager/features/attendance/live_attendance.dart';
 void main() {
   setUpAll(() async {
     TestWidgetsFlutterBinding.ensureInitialized();
-    await _loadFonts();
+    await loadFonts();
     // لکه په ریښتیني پروګرام کې — د رپوټ او کارت نېټې په شمسي کلیز.
     activeCalendarSystem = CalendarSystem.jalali;
   });
 
   testWidgets('01 — د لومړي ران ویزارډ', (tester) async {
-    await _shoot(
+    await shoot(
       tester,
       name: '01-setup-wizard',
       child: SetupWizard(
@@ -107,7 +105,7 @@ void main() {
     final db = AppDatabase.memory();
     addTearDown(db.close);
 
-    await _shoot(
+    await shoot(
       tester,
       name: '02-login',
       child: LoginPage(
@@ -119,13 +117,15 @@ void main() {
   });
 
   testWidgets('03 — ډاشبورډ (روښانه)', (tester) async {
-    await _shoot(
+    final db = await _shellDb();
+    await shoot(
       tester,
       name: '03-dashboard-light',
       child: AppShell(
         session: _session,
         schoolName: 'د نور لیسه',
-        stats: _stats,
+        db: db,
+        clock: () => _demoToday,
         themeMode: ThemeMode.light,
         onThemeChanged: (_) {},
         onSignOut: () {},
@@ -134,14 +134,16 @@ void main() {
   });
 
   testWidgets('04 — ډاشبورډ (تیاره)', (tester) async {
-    await _shoot(
+    final db = await _shellDb();
+    await shoot(
       tester,
       name: '04-dashboard-dark',
       brightness: Brightness.dark,
       child: AppShell(
         session: _session,
         schoolName: 'د نور لیسه',
-        stats: _stats,
+        db: db,
+        clock: () => _demoToday,
         themeMode: ThemeMode.dark,
         onThemeChanged: (_) {},
         onSignOut: () {},
@@ -150,20 +152,22 @@ void main() {
   });
 
   testWidgets('05 — ډاشبورډ (ټول شوی سایډبار)', (tester) async {
-    await _shoot(
+    final db = await _shellDb();
+    await shoot(
       tester,
       name: '05-dashboard-collapsed',
       child: AppShell(
         session: _session,
         schoolName: 'د نور لیسه',
-        stats: _stats,
+        db: db,
+        clock: () => _demoToday,
         themeMode: ThemeMode.light,
         onThemeChanged: (_) {},
         onSignOut: () {},
       ),
       after: (tester) async {
         // د سایډبار د ټولولو تڼۍ — تر ټولو وروستۍ InkWell په سایډبار کې.
-        await tester.tap(find.byIcon(Icons.chevron_right_rounded));
+        await tester.tap(find.byKey(const ValueKey('sidebar-collapse')));
         await tester.pumpAndSettle();
       },
     );
@@ -174,7 +178,7 @@ void main() {
     addTearDown(db.close);
     await _seedSchool(db);
 
-    await _shoot(
+    await shoot(
       tester,
       name: '07-students',
       settle: const Duration(milliseconds: 400),
@@ -186,7 +190,7 @@ void main() {
     final db = AppDatabase.memory();
     addTearDown(db.close);
 
-    await _shoot(
+    await shoot(
       tester,
       name: '08-students-empty',
       settle: const Duration(milliseconds: 400),
@@ -199,7 +203,7 @@ void main() {
     addTearDown(db.close);
     await _seedSchool(db);
 
-    await _shoot(
+    await shoot(
       tester,
       name: '09-admission-student',
       settle: const Duration(milliseconds: 500),
@@ -212,7 +216,7 @@ void main() {
     addTearDown(db.close);
     await _seedSchool(db);
 
-    await _shoot(
+    await shoot(
       tester,
       name: '10-admission-class',
       settle: const Duration(milliseconds: 500),
@@ -236,7 +240,7 @@ void main() {
     addTearDown(db.close);
     await _seedSchool(db);
 
-    await _shoot(
+    await shoot(
       tester,
       name: '11-admission-review',
       settle: const Duration(milliseconds: 500),
@@ -271,7 +275,7 @@ void main() {
     addTearDown(db.close);
     await _seedSchool(db);
 
-    await _shoot(
+    await shoot(
       tester,
       name: '12-id-cards',
       settle: const Duration(milliseconds: 600),
@@ -295,7 +299,7 @@ void main() {
     await _seedSchool(db);
     await _seedTeachers(db);
 
-    await _shoot(
+    await shoot(
       tester,
       name: '13-teachers',
       settle: const Duration(milliseconds: 500),
@@ -311,7 +315,7 @@ void main() {
     await _seedSchool(db);
     await _seedTeachers(db);
 
-    await _shoot(
+    await shoot(
       tester,
       name: '14-classes',
       settle: const Duration(milliseconds: 500),
@@ -344,7 +348,7 @@ void main() {
       );
     }
 
-    await _shoot(
+    await shoot(
       tester,
       name: '15-attendance',
       settle: const Duration(milliseconds: 700),
@@ -371,7 +375,7 @@ void main() {
     await _seedSchool(db);
     await _seedLeaves(db);
 
-    await _shoot(
+    await shoot(
       tester,
       name: '16-leave',
       settle: const Duration(milliseconds: 500),
@@ -387,7 +391,7 @@ void main() {
     await _seedSchool(db);
     await _seedAbsences(db);
 
-    await _shoot(
+    await shoot(
       tester,
       name: '17-messages-compose',
       settle: const Duration(milliseconds: 600),
@@ -411,7 +415,7 @@ void main() {
     await _seedAbsences(db);
     await _seedSentMessages(db);
 
-    await _shoot(
+    await shoot(
       tester,
       name: '18-messages-log',
       settle: const Duration(milliseconds: 600),
@@ -438,7 +442,7 @@ void main() {
     await _seedSchool(db);
     await _seedDevices(db);
 
-    await _shoot(
+    await shoot(
       tester,
       name: '19-settings-connect',
       settle: const Duration(milliseconds: 600),
@@ -480,7 +484,7 @@ void main() {
     await _seedSchool(db);
     await _seedAbsences(db);
 
-    await _shoot(
+    await shoot(
       tester,
       name: '20-messages-dark',
       brightness: Brightness.dark,
@@ -505,7 +509,7 @@ void main() {
     await _seedTeachers(db);
     await _seedTimetable(db);
 
-    await _shoot(
+    await shoot(
       tester,
       name: '21-timetable',
       settle: const Duration(milliseconds: 700),
@@ -525,7 +529,7 @@ void main() {
     await _seedSchool(db);
     await _seedExam(db, withMarks: true);
 
-    await _shoot(
+    await shoot(
       tester,
       name: '22-exams',
       settle: const Duration(milliseconds: 700),
@@ -549,7 +553,7 @@ void main() {
     await _seedSchool(db);
     final exam = await _seedExam(db, withMarks: true);
 
-    await _shoot(
+    await shoot(
       tester,
       name: '23-mark-sheet',
       settle: const Duration(milliseconds: 700),
@@ -571,7 +575,7 @@ void main() {
     await _seedSchool(db);
     final exam = await _seedExam(db, withMarks: true);
 
-    await _shoot(
+    await shoot(
       tester,
       name: '24-results',
       settle: const Duration(milliseconds: 700),
@@ -593,7 +597,7 @@ void main() {
     await _seedSchool(db);
     final exam = await _seedExam(db, withMarks: true);
 
-    await _shoot(
+    await shoot(
       tester,
       name: '48-top-students',
       settle: const Duration(milliseconds: 700),
@@ -615,7 +619,7 @@ void main() {
     await _seedExam(db, withMarks: true, name: 'څلورنیم‌میاشتنۍ', weight: 40);
     await _seedExam(db, withMarks: true, name: 'کلنۍ ازموینه', weight: 60);
 
-    await _shoot(
+    await shoot(
       tester,
       name: '49-combined-results',
       settle: const Duration(milliseconds: 800),
@@ -636,7 +640,7 @@ void main() {
     await _seedExam(db, withMarks: true, name: 'څلورنیم‌میاشتنۍ', weight: 40);
     await _seedExam(db, name: 'کلنۍ ازموینه', weight: 60);
 
-    await _shoot(
+    await shoot(
       tester,
       name: '50-exam-settings',
       settle: const Duration(milliseconds: 700),
@@ -668,7 +672,7 @@ void main() {
           ),
         );
 
-    await _shoot(
+    await shoot(
       tester,
       name: '54-settings-school',
       settle: const Duration(milliseconds: 700),
@@ -697,7 +701,7 @@ void main() {
     addTearDown(db.close);
     await _seedSchool(db);
 
-    await _shoot(
+    await shoot(
       tester,
       name: '55-settings-general',
       settle: const Duration(milliseconds: 600),
@@ -729,7 +733,7 @@ void main() {
     await _seedSchool(db);
     await _seedAbsences(db);
 
-    await _shoot(
+    await shoot(
       tester,
       name: '63-report-students',
       settle: const Duration(milliseconds: 800),
@@ -776,7 +780,7 @@ void main() {
       }
     }
 
-    await _shoot(
+    await shoot(
       tester,
       name: '64-report-teachers',
       settle: const Duration(milliseconds: 800),
@@ -824,7 +828,7 @@ void main() {
       qrPayload: 'SM1.1405-0042.1.sample',
     );
 
-    await _shoot(
+    await shoot(
       tester,
       name: '61-card-templates',
       settle: const Duration(milliseconds: 700),
@@ -899,7 +903,7 @@ void main() {
       expiresOn: DateTime(2026, 12, 21),
     );
 
-    await _shoot(
+    await shoot(
       tester,
       name: '58-cards-teachers',
       settle: const Duration(milliseconds: 900),
@@ -922,7 +926,7 @@ void main() {
     addTearDown(db.close);
     await _seedSchool(db);
 
-    await _shoot(
+    await shoot(
       tester,
       name: '59-card-designer',
       settle: const Duration(milliseconds: 800),
@@ -964,7 +968,7 @@ void main() {
       expiresOn: DateTime(2026, 12, 21),
     );
 
-    await _shoot(
+    await shoot(
       tester,
       name: '60-cards-staff-list',
       settle: const Duration(milliseconds: 800),
@@ -1005,7 +1009,7 @@ void main() {
         );
     await TimetableRepository(db).seedDefaultSlots();
 
-    await _shoot(
+    await shoot(
       tester,
       name: '56-timetable-settings',
       settle: const Duration(milliseconds: 700),
@@ -1037,7 +1041,7 @@ void main() {
     );
     await tt.applyPlan(plan);
 
-    await _shoot(
+    await shoot(
       tester,
       name: '57-timetable-smart',
       settle: const Duration(milliseconds: 800),
@@ -1084,7 +1088,7 @@ void main() {
       );
     }
 
-    await _shoot(
+    await shoot(
       tester,
       name: '51-personnel-attendance',
       settle: const Duration(milliseconds: 700),
@@ -1108,7 +1112,7 @@ void main() {
     await _seedSchool(db);
     await _seedTeachers(db);
 
-    await _shoot(
+    await shoot(
       tester,
       name: '52-teachers-filters',
       settle: const Duration(milliseconds: 700),
@@ -1162,7 +1166,7 @@ void main() {
           );
     }
 
-    await _shoot(
+    await shoot(
       tester,
       name: '53-teacher-profile',
       settle: const Duration(milliseconds: 800),
@@ -1186,7 +1190,7 @@ void main() {
     await _seedTeachers(db);
     await _seedStaff(db);
 
-    await _shoot(
+    await shoot(
       tester,
       name: '25-staff',
       settle: const Duration(milliseconds: 700),
@@ -1203,7 +1207,7 @@ void main() {
     await _seedTeachers(db);
     await _seedTimetable(db);
 
-    await _shoot(
+    await shoot(
       tester,
       name: '26-timetable-dark',
       brightness: Brightness.dark,
@@ -1224,7 +1228,7 @@ void main() {
     await _seedSchool(db);
     await _seedFees(db);
 
-    await _shoot(
+    await shoot(
       tester,
       name: '27-fees',
       settle: const Duration(milliseconds: 700),
@@ -1244,7 +1248,7 @@ void main() {
     await _seedSchool(db);
     await _seedFees(db);
 
-    await _shoot(
+    await shoot(
       tester,
       name: '28-fee-defaulters',
       settle: const Duration(milliseconds: 700),
@@ -1270,7 +1274,7 @@ void main() {
     await _seedStaff(db);
     await _seedPayroll(db);
 
-    await _shoot(
+    await shoot(
       tester,
       name: '29-payroll',
       settle: const Duration(milliseconds: 700),
@@ -1285,7 +1289,7 @@ void main() {
     addTearDown(db.close);
     await _seedUsers(db);
 
-    await _shoot(
+    await shoot(
       tester,
       name: '30-users',
       settle: const Duration(milliseconds: 700),
@@ -1301,7 +1305,7 @@ void main() {
     await _seedSchool(db);
     await _seedFees(db);
 
-    await _shoot(
+    await shoot(
       tester,
       name: '31-fees-dark',
       brightness: Brightness.dark,
@@ -1322,7 +1326,7 @@ void main() {
     await _seedSchool(db);
     await _seedAbsences(db);
 
-    await _shoot(
+    await shoot(
       tester,
       name: '32-report-attendance',
       settle: const Duration(milliseconds: 700),
@@ -1344,7 +1348,7 @@ void main() {
     addTearDown(db.close);
     await _seedSchool(db);
 
-    await _shoot(
+    await shoot(
       tester,
       name: '33-report-enrollment',
       settle: const Duration(milliseconds: 700),
@@ -1371,7 +1375,7 @@ void main() {
     await _seedSchool(db);
     await _seedFees(db);
 
-    await _shoot(
+    await shoot(
       tester,
       name: '34-report-fees',
       settle: const Duration(milliseconds: 700),
@@ -1393,14 +1397,16 @@ void main() {
   });
 
   testWidgets('06 — ډاشبورډ په انګلیسي (LTR)', (tester) async {
-    await _shoot(
+    final db = await _shellDb();
+    await shoot(
       tester,
       name: '06-dashboard-english',
       locale: AppLocale.en,
       child: AppShell(
         session: _session,
         schoolName: 'Noor High School',
-        stats: _stats,
+        db: db,
+        clock: () => _demoToday,
         themeMode: ThemeMode.light,
         onThemeChanged: (_) {},
         onSignOut: () {},
@@ -1418,7 +1424,7 @@ void main() {
     await db.into(db.schools).insert(SchoolsCompanion.insert(name: 'د نور لیسه'));
     await _seedSchool(db);
 
-    await _shoot(
+    await shoot(
       tester,
       name: '35-students-filters',
       settle: const Duration(milliseconds: 500),
@@ -1461,7 +1467,7 @@ void main() {
       );
     }
 
-    await _shoot(
+    await shoot(
       tester,
       name: '36-student-profile',
       settle: const Duration(milliseconds: 600),
@@ -1508,7 +1514,7 @@ void main() {
       }
     }
 
-    await _shoot(
+    await shoot(
       tester,
       name: '47-profile-year',
       settle: const Duration(milliseconds: 700),
@@ -1535,7 +1541,7 @@ void main() {
     await db.into(db.schools).insert(SchoolsCompanion.insert(name: 'د نور لیسه'));
     await _seedSchool(db);
 
-    await _shoot(
+    await shoot(
       tester,
       name: '37-bulk-enroll',
       settle: const Duration(milliseconds: 500),
@@ -1566,7 +1572,7 @@ void main() {
     addTearDown(db.close);
     await _seedSchool(db);
 
-    await _shoot(
+    await shoot(
       tester,
       name: '38-admission-residence',
       settle: const Duration(milliseconds: 500),
@@ -1614,7 +1620,7 @@ void main() {
       now: DateTime(2026, 5, 12, 7, 40),
     );
 
-    await _shoot(
+    await shoot(
       tester,
       name: '39-attendance-sessions',
       settle: const Duration(milliseconds: 600),
@@ -1655,7 +1661,7 @@ void main() {
       now: DateTime(2026, 5, 12, 7, 40),
     );
 
-    await _shoot(
+    await shoot(
       tester,
       name: '40-attendance-manual',
       settle: const Duration(milliseconds: 600),
@@ -1681,7 +1687,7 @@ void main() {
     await db.into(db.schools).insert(SchoolsCompanion.insert(name: 'د نور لیسه'));
     await _seedSchool(db);
 
-    await _shoot(
+    await shoot(
       tester,
       name: '41-leave-create',
       settle: const Duration(milliseconds: 600),
@@ -1712,7 +1718,7 @@ void main() {
     addTearDown(db.close);
     await _seedMadrasa(db);
 
-    await _shoot(
+    await shoot(
       tester,
       name: '42-subjects-madrasa',
       settle: const Duration(milliseconds: 600),
@@ -1725,7 +1731,7 @@ void main() {
     addTearDown(db.close);
     await _seedMadrasa(db);
 
-    await _shoot(
+    await shoot(
       tester,
       name: '43-classes-grid',
       settle: const Duration(milliseconds: 600),
@@ -1763,7 +1769,7 @@ void main() {
       }
     }
 
-    await _shoot(
+    await shoot(
       tester,
       name: '44-timetable-madrasa',
       settle: const Duration(milliseconds: 700),
@@ -1813,14 +1819,23 @@ void main() {
     await live.refresh();
     addTearDown(live.dispose);
 
-    await _shoot(
+    await shoot(
       tester,
       name: '46-dashboard-live',
       settle: const Duration(milliseconds: 700),
       infiniteAnimation: true,
       child: LiveAttendanceScope(
         notifier: live,
-        child: const Scaffold(body: DashboardPage(stats: _stats)),
+        child: Scaffold(
+          body: LiveDashboard(
+            db: db,
+            userName: 'الیاس عمر',
+            disabled: const {},
+            canView: (_) => true,
+            clock: () => DateTime(2026, 5, 12, 20, 10),
+            onOpen: (_) {},
+          ),
+        ),
       ),
     );
   });
@@ -1831,7 +1846,7 @@ void main() {
     await _seedMadrasa(db);
     await TimetableRepository(db).seedDefaultSlots();
 
-    await _shoot(
+    await shoot(
       tester,
       name: '73-timetable-settings-view',
       settle: const Duration(milliseconds: 700),
@@ -1855,7 +1870,7 @@ void main() {
     await _seedTeachers(db);
     await TimetableRepository(db).seedDefaultSlots();
 
-    await _shoot(
+    await shoot(
       tester,
       name: '74-smart-proposals',
       settle: const Duration(milliseconds: 900),
@@ -1891,7 +1906,7 @@ void main() {
       kind: 'religious',
     );
 
-    await _shoot(
+    await shoot(
       tester,
       name: '75-attendance-holiday',
       settle: const Duration(milliseconds: 800),
@@ -1935,7 +1950,7 @@ void main() {
       kind: 'exam',
     );
 
-    await _shoot(
+    await shoot(
       tester,
       name: '71-holidays-calendar',
       settle: const Duration(milliseconds: 700),
@@ -1961,7 +1976,7 @@ void main() {
     final plan = await timetable.arrange(daily: true);
     await timetable.applyPlan(plan);
 
-    await _shoot(
+    await shoot(
       tester,
       name: '72-timetable-colors',
       settle: const Duration(milliseconds: 700),
@@ -1980,7 +1995,7 @@ void main() {
     addTearDown(db.close);
     await _seedMadrasa(db);
 
-    await _shoot(
+    await shoot(
       tester,
       name: '67-new-grade-dialog',
       settle: const Duration(milliseconds: 600),
@@ -2004,7 +2019,7 @@ void main() {
     addTearDown(db.close);
     await _seedMadrasa(db);
 
-    await _shoot(
+    await shoot(
       tester,
       name: '68-subjects-filters',
       settle: const Duration(milliseconds: 600),
@@ -2027,7 +2042,7 @@ void main() {
     await _seedMadrasa(db);
     await _seedTeachers(db);
 
-    await _shoot(
+    await shoot(
       tester,
       name: '69-new-subject-dialog',
       settle: const Duration(milliseconds: 700),
@@ -2081,7 +2096,7 @@ void main() {
       }
     }
 
-    await _shoot(
+    await shoot(
       tester,
       name: '70-timetable-conflict',
       settle: const Duration(milliseconds: 700),
@@ -2097,21 +2112,23 @@ void main() {
   });
 
   testWidgets('65 — ټول شوی سایډبار: فرعي منو', (tester) async {
-    await _shoot(
+    final db = await _shellDb();
+    await shoot(
       tester,
       name: '65-collapsed-sub-menu',
       settle: const Duration(milliseconds: 600),
       child: AppShell(
         session: _session,
         schoolName: 'د نور لیسه',
-        stats: _stats,
+        db: db,
+        clock: () => _demoToday,
         themeMode: ThemeMode.light,
         onThemeChanged: (_) {},
         onSignOut: () {},
       ),
       after: (tester) async {
         // سایډبار ټولوو — یوازې نښانونه پاتې کېږي.
-        await tester.tap(find.byIcon(Icons.chevron_right_rounded));
+        await tester.tap(find.byKey(const ValueKey('sidebar-collapse')));
         await tester.pumpAndSettle();
         // بیا پر «شاګردان» نښان — فرعي منو باید راشي.
         await tester.tap(find.byTooltip('شاګردان'));
@@ -2141,7 +2158,7 @@ void main() {
         );
     await TimetableRepository(db).seedDefaultSlots();
 
-    await _shoot(
+    await shoot(
       tester,
       name: '66-timetable-per-period',
       settle: const Duration(milliseconds: 700),
@@ -2155,14 +2172,16 @@ void main() {
   });
 
   testWidgets('45 — فرعي سایډبار (شاګردان)', (tester) async {
-    await _shoot(
+    final db = await _shellDb();
+    await shoot(
       tester,
       name: '45-sub-sidebar',
       settle: const Duration(milliseconds: 500),
       child: AppShell(
         session: _session,
         schoolName: 'د نور لیسه',
-        stats: _stats,
+        db: db,
+        clock: () => _demoToday,
         themeMode: ThemeMode.light,
         onThemeChanged: (_) {},
         onSignOut: () {},
@@ -2187,144 +2206,39 @@ final _session = Session(
   role: 'admin',
 );
 
-const _stats = DashboardStats(
-  totalStudents: 842,
-  presentToday: 795,
-  absentToday: 47,
-  lateToday: 23,
-  feesCollectedPercent: 78,
-  weeklyAttendance: [88, 94, 91, 96, 89, 93],
-  weekdayLabels: ['شنبه', 'یکشنبه', 'دوشنبه', 'سه‌شنبه', 'چهارشنبه', 'پنجشنبه'],
-  attention: [
-    AttentionItem(
-      'احمد ولي — ۳ ورځې پرله‌پسې غیرحاضر',
-      AppColors.danger,
-      Icons.person_off_rounded,
-    ),
-    AttentionItem(
-      '۵ اجازت نامې د تصویب په تمه',
-      AppColors.warning,
-      Icons.pending_actions_rounded,
-    ),
-    AttentionItem(
-      '۱۲ کورنیو دا میاشت فیس نه دی ورکړی',
-      AppColors.danger,
-      Icons.payments_rounded,
-    ),
-    AttentionItem(
-      'د ۹‑ب ټولګي استاد نن نشته',
-      AppColors.warning,
-      Icons.school_rounded,
-    ),
-    AttentionItem(
-      'ورځنی بیک‌اپ بریالی و',
-      AppColors.success,
-      Icons.cloud_done_rounded,
-    ),
-  ],
-);
+/// د ټولو عکسونو «نن» — یکشنبه، ۲۰ ثور ۱۴۰۵.
+final _demoToday = DateTime(2026, 5, 10, 9, 30);
 
-// ═══════════════════════════════════════════════════════════
-//  د عکس اخیستلو چوکاټ
-// ═══════════════════════════════════════════════════════════
-
-const Size _windowSize = Size(1440, 900);
-
-Future<void> _shoot(
-  WidgetTester tester, {
-  required String name,
-  required Widget child,
-  Brightness brightness = Brightness.light,
-  AppLocale locale = AppLocale.ps,
-  Duration settle = const Duration(milliseconds: 50),
-  Future<void> Function(WidgetTester)? after,
-
-  /// **د پای‌نه‌لرونکي انیمیشن لپاره.** د ژوندۍ حاضرۍ نښه تل ټکنده
-  /// ده — قصداً، چې سترګه ورشي. `pumpAndSettle` به تل ورسره وځنډېده،
-  /// نو دلته یوازې څو چوکاټونه وهو.
-  bool infiniteAnimation = false,
-}) async {
-  await tester.binding.setSurfaceSize(_windowSize);
-  addTearDown(() => tester.binding.setSurfaceSize(null));
-
-  await tester.pumpWidget(
-    LocaleScope(
-      locale: locale,
-      setLocale: (_) {},
-      child: MaterialApp(
-        debugShowCheckedModeBanner: false,
-        theme: AppTheme.build(brightness),
-        home: Directionality(textDirection: locale.direction, child: child),
-      ),
-    ),
-  );
-
-  // انیمیشنونه پای ته ورسوه — چې عکس د وروستي حالت وي، نه د نیمګړي.
-  if (infiniteAnimation) {
-    // د ټکنده نښې لپاره یو ثابت ځای — تل هماغه چوکاټ، نو عکس ثابت.
-    // څو چوکاټه پکار دي: د ننوتلو انیمیشنونه ځنډېدلي پیل لري، نو
-    // یو `pump` يې یوازې پیلوي، نه بشپړوي.
-    for (var i = 0; i < 6; i++) {
-      await tester.pump(settle);
+/// د ډاشبورډ لپاره یو ډک ښوونځی: شاګردان + د شپږو ورځو حاضري.
+Future<AppDatabase> _shellDb() async {
+  final db = AppDatabase.memory();
+  addTearDown(db.close);
+  await db
+      .into(db.schools)
+      .insert(SchoolsCompanion.insert(name: 'د نور لیسه'));
+  await _seedSchool(db);
+  final ids = [for (final s in await db.select(db.students).get()) s.id];
+  final att = AttendanceRepository(db);
+  for (var back = 9; back >= 0; back--) {
+    final d = DateTime(2026, 5, 10 - back);
+    if (d.weekday == DateTime.thursday || d.weekday == DateTime.friday) {
+      continue;
     }
-  } else {
-    await tester.pumpAndSettle(settle);
+    await att.markRoster(
+      date: d,
+      statusByStudentId: {
+        for (final (i, id) in ids.indexed)
+          id: i == 0 || (i + back) % 9 == 0
+              ? 'absent'
+              : (i + back) % 7 == 0
+              ? 'late'
+              : 'present',
+      },
+      byUserId: 1,
+      now: d,
+    );
   }
-  await after?.call(tester);
-
-  await expectLater(
-    find.byType(MaterialApp),
-    matchesGoldenFile('screenshots/$name.png'),
-  );
-}
-
-/// ریښتیني فونټونه بار کوي.
-///
-/// له دې پرته Flutter د ازموینې په مهال «Ahem» فونټ کاروي چې هر توری
-/// يې تور چوکاټ دی — عکس به بېکاره و.
-Future<void> _loadFonts() async {
-  await _load('Vazirmatn', [
-    'assets/fonts/Vazirmatn-Regular.ttf',
-    'assets/fonts/Vazirmatn-Medium.ttf',
-    'assets/fonts/Vazirmatn-SemiBold.ttf',
-    'assets/fonts/Vazirmatn-Bold.ttf',
-  ]);
-
-  // د Material نښې د Flutter SDK له کیش څخه راځي.
-  final iconFont = _findMaterialIcons();
-  if (iconFont != null) {
-    await _load('MaterialIcons', [iconFont]);
-  }
-}
-
-Future<void> _load(String family, List<String> paths) async {
-  final loader = FontLoader(family);
-  for (final path in paths) {
-    final file = File(path);
-    if (!file.existsSync()) continue;
-    final bytes = await file.readAsBytes();
-    loader.addFont(Future.value(ByteData.view(bytes.buffer)));
-  }
-  await loader.load();
-}
-
-/// د نښو فونټ پیدا کوي.
-///
-/// د ثابت مسیر اټکل نه کوو — د ازموینې اجرا کېدای شي `flutter_tester`
-/// وي یا `dart`، او هر یو په بېل ژوروالي کې دی. نو له اجرا څخه پورته
-/// ځو تر څو هغه پوښۍ ومومو چې `artifacts/material_fonts` لري.
-String? _findMaterialIcons() {
-  const tail = 'artifacts/material_fonts/MaterialIcons-Regular.otf';
-  var dir = File(Platform.resolvedExecutable).parent;
-
-  for (var i = 0; i < 8; i++) {
-    final candidate = File('${dir.path}/$tail');
-    if (candidate.existsSync()) return candidate.path;
-    final parent = dir.parent;
-    if (parent.path == dir.path) break; // د فایل سیسټم سر ته ورسېدو
-    dir = parent;
-  }
-  return null;
+  return db;
 }
 
 /// نمونه ښوونځی — ټولګي، بخشونه او ۱۴ شاګردان.

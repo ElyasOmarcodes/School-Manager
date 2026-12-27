@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 
+import '../../core/utils/clock.dart';
 import '../../core/l10n/strings.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_motion.dart';
@@ -52,7 +53,7 @@ class _ReportsPageState extends State<ReportsPage> {
 
   List<SectionOption> _sections = const [];
   SectionOption? _section;
-  DateTime _month = DateTime.now();
+  DateTime _month = appNow();
 
   List<ExamRow> _exams = const [];
   ExamRow? _exam;
@@ -161,7 +162,7 @@ class _ReportsPageState extends State<ReportsPage> {
 
     final suggestion =
         '${t.title.replaceAll(' ', '-')}-'
-        '${DateTime.now().toIso8601String().substring(0, 10)}.csv';
+        '${appNow().toIso8601String().substring(0, 10)}.csv';
 
     final location = await getSaveLocation(
       suggestedName: suggestion,
@@ -582,7 +583,7 @@ class _MonthPicker extends StatelessWidget {
             padding: EdgeInsets.zero,
             constraints: const BoxConstraints(minWidth: 30, minHeight: 30),
             onPressed: () => onChanged(_shift(context, -1)),
-            icon: Icon(Icons.chevron_right_rounded, color: p.muted),
+            icon: Icon(Icons.chevron_left_rounded, color: p.muted),
           ),
           const SizedBox(width: 4),
           // **د کلیز د میاشتې نوم** — پخوا تل «۲۰۲۶/۰۵» و، که څه هم
@@ -603,7 +604,7 @@ class _MonthPicker extends StatelessWidget {
             padding: EdgeInsets.zero,
             constraints: const BoxConstraints(minWidth: 30, minHeight: 30),
             onPressed: () => onChanged(_shift(context, 1)),
-            icon: Icon(Icons.chevron_left_rounded, color: p.muted),
+            icon: Icon(Icons.chevron_right_rounded, color: p.muted),
           ),
         ],
       ),

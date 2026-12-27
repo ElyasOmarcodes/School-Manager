@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:drift/drift.dart';
 
+import '../../core/utils/clock.dart';
 import '../db/database.dart';
 import 'actor.dart';
 
@@ -178,7 +179,7 @@ ORDER BY p.updated_at DESC, p.id DESC
       ),
       questionsJson: Value(PaperQuestion.encode(questions)),
       status: Value(status),
-      updatedAt: Value(DateTime.now()),
+      updatedAt: Value(appNow()),
     );
     if (id != null) {
       await (db.update(
@@ -221,7 +222,7 @@ ORDER BY p.updated_at DESC, p.id DESC
 
   Future<void> remove(int id, {required Actor by}) async {
     await (db.update(db.questionPapers)..where((p) => p.id.equals(id))).write(
-      QuestionPapersCompanion(deletedAt: Value(DateTime.now())),
+      QuestionPapersCompanion(deletedAt: Value(appNow())),
     );
     await logAudit(
       db,

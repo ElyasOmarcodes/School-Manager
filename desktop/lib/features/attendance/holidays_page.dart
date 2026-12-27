@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../core/widgets/date_field.dart';
+import '../../core/utils/clock.dart';
 import '../../core/l10n/strings.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_motion.dart';
@@ -44,7 +46,7 @@ class HolidaysPage extends StatefulWidget {
     required this.academic,
     this.canEdit = true,
     this.byUserId = 1,
-    this.clock = DateTime.now,
+    this.clock = appNow,
   });
 
   @override
@@ -680,7 +682,7 @@ class _MonthNav extends StatelessWidget {
           IconButton(
             onPressed: onPrev,
             visualDensity: VisualDensity.compact,
-            icon: const Icon(Icons.chevron_right_rounded, size: 18),
+            icon: const Icon(Icons.chevron_left_rounded, size: 18),
           ),
           GestureDetector(
             onTap: onToday,
@@ -701,7 +703,7 @@ class _MonthNav extends StatelessWidget {
           IconButton(
             onPressed: onNext,
             visualDensity: VisualDensity.compact,
-            icon: const Icon(Icons.chevron_left_rounded, size: 18),
+            icon: const Icon(Icons.chevron_right_rounded, size: 18),
           ),
         ],
       ),
@@ -748,9 +750,9 @@ class _HolidayDialogState extends State<_HolidayDialog> {
   late final _note = TextEditingController(text: widget.existing?.note ?? '');
 
   late DateTime _from =
-      widget.existing?.fromDate ?? widget.preset ?? DateTime.now();
+      widget.existing?.fromDate ?? widget.preset ?? appNow();
   late DateTime _to =
-      widget.existing?.toDate ?? widget.preset ?? DateTime.now();
+      widget.existing?.toDate ?? widget.preset ?? appNow();
   late String _kind = widget.existing?.kind ?? 'official';
   late bool _annual = widget.existing?.isAnnual ?? false;
   String? _error;
@@ -764,11 +766,10 @@ class _HolidayDialogState extends State<_HolidayDialog> {
 
   Future<void> _pick({required bool start}) async {
     final base = start ? _from : _to;
-    final picked = await showDatePicker(
-      context: context,
-      initialDate: base,
-      firstDate: DateTime(base.year - 3),
-      lastDate: DateTime(base.year + 3),
+    final picked = await pickDate(
+      context,
+      initial: base,
+      title: start ? 'رخصتي له کومې ورځې؟' : 'رخصتي تر کومې ورځې؟',
     );
     if (picked == null) return;
     setState(() {

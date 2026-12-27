@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter/material.dart';
 
+import '../../core/utils/clock.dart';
 import '../../core/data/afghanistan.dart';
 import '../../core/l10n/strings.dart';
 import '../../core/theme/app_colors.dart';
@@ -45,7 +46,7 @@ class StudentProfilePage extends StatefulWidget {
     required this.session,
     required this.onBack,
     this.databasePath,
-    this.clock = DateTime.now,
+    this.clock = appNow,
   });
 
   @override
@@ -846,7 +847,7 @@ class _Header extends StatelessWidget {
           IconButton(
             tooltip: 'بېرته',
             onPressed: onBack,
-            icon: const Icon(Icons.arrow_forward_rounded, size: 19),
+            icon: const Icon(Icons.arrow_back_rounded, size: 19),
           ),
           const SizedBox(width: 6),
 
@@ -1086,12 +1087,12 @@ class _AttendanceCard extends StatelessWidget {
         IconButton(
           tooltip: _yearly ? 'تېر کال' : 'تېره میاشت',
           onPressed: () => onMonth(_shift(context, _yearly ? -12 : -1)),
-          icon: const Icon(Icons.chevron_right_rounded, size: 20),
+          icon: const Icon(Icons.chevron_left_rounded, size: 20),
         ),
         IconButton(
           tooltip: _yearly ? 'راتلونکی کال' : 'راتلونکې میاشت',
           onPressed: () => onMonth(_shift(context, _yearly ? 12 : 1)),
-          icon: const Icon(Icons.chevron_left_rounded, size: 20),
+          icon: const Icon(Icons.chevron_right_rounded, size: 20),
         ),
       ],
       child: AnimatedSize(

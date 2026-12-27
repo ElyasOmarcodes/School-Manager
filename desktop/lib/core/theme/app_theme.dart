@@ -66,6 +66,9 @@ class AppTheme {
     return ThemeData(
       useMaterial3: true,
       brightness: brightness,
+      // په ویندوز او لینکس کې همدا تلواله ده؛ دلته يې په ډاګه لیکو چې
+      // عکسي ازموینې هم هماغه اندازې ولري چې کارن يې ویني.
+      visualDensity: VisualDensity.compact,
       fontFamily: fontFamily,
       scaffoldBackgroundColor: p.ground,
       canvasColor: p.surface,

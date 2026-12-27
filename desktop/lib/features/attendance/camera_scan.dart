@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:image/image.dart' as img;
 import 'package:zxing2/qrcode.dart';
 
+import '../../core/utils/clock.dart';
 import '../../core/l10n/strings.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_motion.dart';
@@ -109,7 +110,7 @@ class _CameraScanPanelState extends State<CameraScanPanel> {
   }
 
   void _accept(String code) {
-    final now = DateTime.now();
+    final now = appNow();
     // هماغه کارت چې لا د سړېدو په وخت کې وي — پرېږده.
     if (_lastCode == code &&
         _lastAt != null &&

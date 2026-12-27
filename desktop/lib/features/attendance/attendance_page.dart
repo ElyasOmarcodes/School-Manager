@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../core/utils/clock.dart';
 import '../../core/l10n/strings.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_motion.dart';
@@ -65,7 +66,7 @@ class AttendancePage extends StatefulWidget {
     this.sessions,
     this.staff,
     this.onBack,
-    this.clock = DateTime.now,
+    this.clock = appNow,
     this.initialTab = 'scan',
     this.initialRosterStatus,
     this.holidays,
@@ -355,7 +356,7 @@ class _AttendancePageState extends State<AttendancePage> {
                 IconButton(
                   tooltip: 'بېرته',
                   onPressed: widget.onBack,
-                  icon: const Icon(Icons.arrow_forward_rounded, size: 19),
+                  icon: const Icon(Icons.arrow_back_rounded, size: 19),
                 ),
               Text(
                 session?.name ?? 'د ورځې حاضري',

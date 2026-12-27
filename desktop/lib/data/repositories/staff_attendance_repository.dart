@@ -1,5 +1,6 @@
 import 'package:drift/drift.dart';
 
+import '../../core/utils/clock.dart';
 import '../../core/utils/numerals.dart';
 import '../../core/utils/qr_token.dart';
 import '../db/database.dart';
@@ -245,7 +246,7 @@ LIMIT 1
     DateTime? now,
   }) async {
     final day = dateOnly(date);
-    final stamp = now ?? DateTime.now();
+    final stamp = now ?? appNow();
 
     await db
         .into(db.staffAttendances)

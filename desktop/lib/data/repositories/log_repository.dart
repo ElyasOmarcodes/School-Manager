@@ -1,5 +1,6 @@
 import 'package:drift/drift.dart';
 
+import '../../core/utils/clock.dart';
 import '../db/database.dart';
 import 'actor.dart';
 import 'attendance_repository.dart' show dateOnly;
@@ -146,7 +147,7 @@ ORDER BY l.date DESC, l.id DESC LIMIT $limit
         .insert(
           StudentLogsCompanion.insert(
             studentId: studentId,
-            date: dateOnly(date ?? DateTime.now()),
+            date: dateOnly(date ?? appNow()),
             kind: kind.key,
             category: Value(_blank(category)),
             level: Value(kind == LogKind.violation ? level.clamp(1, 3) : 1),
@@ -200,13 +201,13 @@ ORDER BY l.date DESC, l.id DESC LIMIT $limit
   Future<void> setResolved(int id, bool resolved) =>
       (db.update(db.studentLogs)..where((l) => l.id.equals(id))).write(
         StudentLogsCompanion(
-          resolvedAt: Value(resolved ? DateTime.now() : null),
+          resolvedAt: Value(resolved ? appNow() : null),
         ),
       );
 
   Future<void> remove(int id, {required Actor by}) async {
     await (db.update(db.studentLogs)..where((l) => l.id.equals(id))).write(
-      StudentLogsCompanion(deletedAt: Value(DateTime.now())),
+      StudentLogsCompanion(deletedAt: Value(appNow())),
     );
     await logAudit(
       db,

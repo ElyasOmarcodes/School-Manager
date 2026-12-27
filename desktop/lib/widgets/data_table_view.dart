@@ -427,13 +427,13 @@ class PagerBar extends StatelessWidget {
         ),
         const Spacer(),
         _PagerButton(
-          icon: Icons.chevron_right_rounded,
+          icon: Icons.chevron_left_rounded,
           enabled: canPrev,
           onTap: () => onOffsetChanged((offset - limit).clamp(0, total)),
         ),
         const SizedBox(width: 6),
         _PagerButton(
-          icon: Icons.chevron_left_rounded,
+          icon: Icons.chevron_right_rounded,
           enabled: canNext,
           onTap: () => onOffsetChanged(offset + limit),
         ),

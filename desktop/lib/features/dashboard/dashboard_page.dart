@@ -1,51 +1,21 @@
-import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 
+import '../../core/utils/clock.dart';
 import '../../core/l10n/strings.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_motion.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/utils/calendars.dart';
 import '../../core/utils/numerals.dart';
+import '../../core/widgets/form_kit.dart';
+import '../../core/widgets/live_reload.dart';
+import '../../core/widgets/panel.dart';
+import '../../data/db/backup.dart';
+import '../../data/db/database.dart';
+import '../../data/repositories/dashboard_repository.dart';
+import '../../widgets/data_table_view.dart';
 import '../attendance/live_attendance.dart';
 import '../attendance/live_badge.dart';
-
-/// د ډاشبورډ خلاصه — هغه څلور شمېرې چې مدیر سهار لومړی ګوري.
-class DashboardStats {
-  final int totalStudents;
-  final int presentToday;
-  final int absentToday;
-  final int lateToday;
-  final double feesCollectedPercent;
-  final List<double> weeklyAttendance; // ۰..۱۰۰
-  final List<String> weekdayLabels;
-  final List<AttentionItem> attention;
-
-  const DashboardStats({
-    required this.totalStudents,
-    required this.presentToday,
-    required this.absentToday,
-    required this.lateToday,
-    required this.feesCollectedPercent,
-    required this.weeklyAttendance,
-    required this.weekdayLabels,
-    required this.attention,
-  });
-
-  double get presentPercent =>
-      totalStudents == 0 ? 0 : (presentToday / totalStudents) * 100;
-
-  /// د لومړي ران لپاره — کله چې لا هېڅ ډیټا نشته.
-  static const DashboardStats empty = DashboardStats(
-    totalStudents: 0,
-    presentToday: 0,
-    absentToday: 0,
-    lateToday: 0,
-    feesCollectedPercent: 0,
-    weeklyAttendance: [0, 0, 0, 0, 0, 0],
-    weekdayLabels: ['ش', 'ی', 'د', 'س', 'چ', 'پ'],
-    attention: [],
-  );
-}
 
 /// **د ډاشبورډ یو کلیک — چېرته ځي.**
 ///
@@ -66,83 +36,194 @@ class DashboardLink {
   const DashboardLink(this.route, {this.status, this.studentId});
 }
 
-class AttentionItem {
-  final String text;
-  final Color color;
-  final IconData icon;
+/// **ژوندی ډاشبورډ.** د ډیټابیس هر بدلون سره پخپله نوی کېږي — که یو
+/// استاد د مبایل له لارې حاضري واخلي، شمېره همدلته بدلېږي.
+class LiveDashboard extends StatefulWidget {
+  final AppDatabase db;
+  final String userName;
+  final Set<String> disabled;
+  final bool Function(String module) canView;
+  final String? backupPath;
+  final ValueChanged<DashboardLink> onOpen;
 
-  /// پر دې کرښه کلیک چېرته بیایي. `null` = یوازې د لوستلو لپاره.
-  final DashboardLink? link;
+  /// د پیل ګامونه یوازې مدیر ته — نور يې نه شي سمولی.
+  final bool showSetup;
 
-  const AttentionItem(this.text, this.color, this.icon, {this.link});
+  /// د ازموینې لپاره — چې «نن» ثابت وي.
+  final DateTime Function() clock;
+
+  const LiveDashboard({
+    super.key,
+    required this.db,
+    required this.userName,
+    required this.disabled,
+    required this.canView,
+    required this.onOpen,
+    this.backupPath,
+    this.showSetup = false,
+    this.clock = appNow,
+  });
+
+  @override
+  State<LiveDashboard> createState() => _LiveDashboardState();
 }
 
-class DashboardPage extends StatelessWidget {
-  final DashboardStats stats;
+class _LiveDashboardState extends State<LiveDashboard>
+    with LiveReload<LiveDashboard> {
+  late final _repo = DashboardRepository(widget.db);
+  DashboardData? _data;
 
-  /// **هر توکی تعاملي دی.** که `null` وي، ډاشبورډ یوازې لوستل کېږي
-  /// (د عکسونو او ازموینو لپاره).
-  final ValueChanged<DashboardLink>? onOpen;
+  @override
+  void initState() {
+    super.initState();
+    _load();
+    watchTables(widget.db, _repo.watched, _load);
+  }
 
-  const DashboardPage({super.key, required this.stats, this.onOpen});
+  @override
+  void didUpdateWidget(LiveDashboard old) {
+    super.didUpdateWidget(old);
+    if (old.disabled != widget.disabled ||
+        old.backupPath != widget.backupPath) {
+      _load();
+    }
+  }
+
+  Future<void> _load() async {
+    DateTime? last;
+    final dir = widget.backupPath;
+    if (dir != null) {
+      final list = await DatabaseBackup.list(dir);
+      if (list.isNotEmpty) last = list.first.takenAt;
+    }
+    final d = await _repo.load(
+      now: widget.clock(),
+      disabled: widget.disabled,
+      lastBackup: last,
+    );
+    if (mounted) setState(() => _data = d);
+  }
 
   @override
   Widget build(BuildContext context) {
-    final s = S.of(context);
+    final d = _data;
+    if (d == null) return const Center(child: CircularProgressIndicator());
+    return DashboardPage(
+      data: d,
+      userName: widget.userName,
+      now: widget.clock(),
+      canView: widget.canView,
+      showSetup: widget.showSetup,
+      onOpen: widget.onOpen,
+    );
+  }
+}
+
+/// **ډاشبورډ — درې پوښتنې، په همدې ترتیب:**
+///
+///   ۱. نن څه حال دی؟ (پورتني کارتونه)
+///   ۲. اوس څه وکړم؟ (کارونه، د هر یوه تڼۍ سره)
+///   ۳. راتلونکي کې څه دي؟ (نېټې، ډېر غیرحاضر، پیسې)
+///
+/// هر څه چې دې دریو ته ځواب نه وي، دلته نشته.
+class DashboardPage extends StatelessWidget {
+  final DashboardData data;
+  final String userName;
+  final DateTime now;
+  final bool Function(String module) canView;
+  final bool showSetup;
+
+  /// **هر توکی تعاملي دی.** که `null` وي، ډاشبورډ یوازې لوستل کېږي.
+  final ValueChanged<DashboardLink>? onOpen;
+
+  const DashboardPage({
+    super.key,
+    required this.data,
+    required this.userName,
+    required this.now,
+    this.canView = _allowAll,
+    this.showSetup = false,
+    this.onOpen,
+  });
+
+  static bool _allowAll(String _) => true;
+
+  void _open(String route, {String? status, int? studentId}) =>
+      onOpen?.call(DashboardLink(route, status: status, studentId: studentId));
+
+  @override
+  Widget build(BuildContext context) {
+    // هغه کار مه ښیه چې پاڼه يې دا کارن نه شي پرانیستی.
+    final tasks = [
+      for (final t in data.tasks)
+        if (canView(_moduleOf(t))) t,
+    ];
+    final setup = showSetup && !data.setupDone;
 
     return SingleChildScrollView(
       padding: const EdgeInsets.all(24),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // **د ژوندۍ حاضرۍ کرښه** — یوازې هغه وخت ښکاري چې یوه
-          // ناسته روانه وي. که تل ښکارېده، سترګه به ورسره روږدې
-          // شوې وه او د اړتیا پر وخت به يې نه لیده.
           const _LiveStrip(),
+          FadeSlideIn(child: _Greeting(page: this)),
+          const SizedBox(height: 18),
           FadeSlideIn(
-            child: _KpiRow(stats: stats, s: s, onOpen: onOpen),
+            delay: AppMotion.staggerFor(1),
+            child: _KpiRow(page: this),
           ),
           const SizedBox(height: 16),
           LayoutBuilder(
             builder: (context, c) {
-              final narrow = c.maxWidth < 900;
-              final chart = FadeSlideIn(
-                delay: AppMotion.staggerFor(4),
-                child: _ChartCard(stats: stats, s: s, onOpen: onOpen),
+              final right = Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (setup) ...[
+                    _SetupCard(data: data, open: _open),
+                    const SizedBox(height: 16),
+                  ],
+                  _TasksCard(tasks: tasks, open: _open),
+                  const SizedBox(height: 16),
+                  _WeekCard(data: data, open: _open),
+                ],
               );
-              final list = FadeSlideIn(
-                delay: AppMotion.staggerFor(5),
-                child: _AttentionCard(stats: stats, s: s, onOpen: onOpen),
+              final left = Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _UpcomingCard(data: data, now: now, open: _open),
+                  if (canView('cash') || canView('fees')) ...[
+                    const SizedBox(height: 16),
+                    _MoneyCard(data: data, now: now, open: _open),
+                  ],
+                  const SizedBox(height: 16),
+                  _ChronicCard(data: data, open: _open),
+                ],
               );
-              if (narrow) {
+              if (c.maxWidth < 900) {
                 return Column(
-                  children: [chart, const SizedBox(height: 16), list],
+                  children: [right, const SizedBox(height: 16), left],
                 );
               }
-              // `IntrinsicHeight` دواړه پینلونه یو لوړوالی ورکوي.
-              // پرته له دې، `CrossAxisAlignment.stretch` د سکرول پاڼې
-              // دننه بې‌پایه لوړوالی غواړي او رینډر ماتېږي.
-              return IntrinsicHeight(
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Expanded(flex: 3, child: chart),
-                    const SizedBox(width: 16),
-                    Expanded(flex: 2, child: list),
-                  ],
-                ),
+              return Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(flex: 3, child: right),
+                  const SizedBox(width: 16),
+                  Expanded(flex: 2, child: left),
+                ],
               );
             },
-          ),
-          const SizedBox(height: 16),
-          FadeSlideIn(
-            delay: AppMotion.staggerFor(6),
-            child: _QuickActions(s: s, onOpen: onOpen),
           ),
         ],
       ),
     );
   }
+
+  static String _moduleOf(DashTask t) => switch (t.key) {
+    'behaviour' => 'behaviour',
+    _ =>
+      t.route.split('/').where((e) => e.isNotEmpty).first.replaceAll('-', '_'),
+  };
 }
 
 /// د ژوندۍ حاضرۍ کرښه — نښه او د پرمختګ کرښه.
@@ -202,543 +283,328 @@ class _LiveStrip extends StatelessWidget {
 }
 
 // ═══════════════════════════════════════════════════════════
-//  ژر لاسرسی — هغه څلور کارونه چې مدیر ورځې څو ځله کوي
+//  ښه راغلاست — نېټه، د ورځې حالت، او څلور چټکې تڼۍ
 // ═══════════════════════════════════════════════════════════
 
-class _QuickActions extends StatelessWidget {
-  final S s;
-  final ValueChanged<DashboardLink>? onOpen;
-  const _QuickActions({required this.s, this.onOpen});
-
-  @override
-  Widget build(BuildContext context) {
-    final actions = <(String, IconData, Color, DashboardLink)>[
-      (
-        s.takeAttendance,
-        Icons.fact_check_rounded,
-        AppColors.modAttendance,
-        const DashboardLink('/attendance'),
-      ),
-      (
-        s.addStudent,
-        Icons.person_add_rounded,
-        AppColors.modStudents,
-        const DashboardLink('/students/enroll'),
-      ),
-      (
-        s.notifyParents,
-        Icons.campaign_rounded,
-        AppColors.modMessages,
-        const DashboardLink('/messages'),
-      ),
-      (
-        s.idCards,
-        Icons.qr_code_2_rounded,
-        AppColors.modIdCards,
-        const DashboardLink('/id-cards'),
-      ),
-    ];
-
-    return _Panel(
-      title: s.quickActions,
-      child: LayoutBuilder(
-        builder: (context, c) {
-          final perRow = c.maxWidth < 620 ? 2 : 4;
-          const gap = 12.0;
-          final w = (c.maxWidth - gap * (perRow - 1)) / perRow;
-          return Wrap(
-            spacing: gap,
-            runSpacing: gap,
-            children: [
-              for (final (label, icon, color, link) in actions)
-                SizedBox(
-                  width: w,
-                  child: _ActionTile(
-                    label: label,
-                    icon: icon,
-                    color: color,
-                    onTap: onOpen == null ? null : () => onOpen!(link),
-                  ),
-                ),
-            ],
-          );
-        },
-      ),
-    );
-  }
-}
-
-class _ActionTile extends StatefulWidget {
-  final String label;
-  final IconData icon;
-  final Color color;
-  final VoidCallback? onTap;
-
-  const _ActionTile({
-    required this.label,
-    required this.icon,
-    required this.color,
-    this.onTap,
-  });
-
-  @override
-  State<_ActionTile> createState() => _ActionTileState();
-}
-
-class _ActionTileState extends State<_ActionTile> {
-  bool _hover = false;
+class _Greeting extends StatelessWidget {
+  final DashboardPage page;
+  const _Greeting({required this.page});
 
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    return MouseRegion(
-      cursor: SystemMouseCursors.click,
-      onEnter: (_) => setState(() => _hover = true),
-      onExit: (_) => setState(() => _hover = false),
-      child: GestureDetector(
-        onTap: widget.onTap,
-        behavior: HitTestBehavior.opaque,
-        child: AnimatedContainer(
-        duration: AppMotion.fast,
-        curve: AppMotion.standard,
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 15),
-        decoration: BoxDecoration(
-          color: _hover ? widget.color.withValues(alpha: 0.09) : p.surfaceAlt,
-          borderRadius: BorderRadius.circular(AppTheme.radius),
-          border: Border.all(
-            color: _hover ? widget.color.withValues(alpha: 0.45) : p.line,
-          ),
-        ),
-        child: Row(
+    final d = page.data;
+    final h = page.now.hour;
+    final hello = h < 11
+        ? 'سهار مو په خیر'
+        : h < 16
+        ? 'ورځ مو په خیر'
+        : 'ماښام مو په خیر';
+    final (String day, Color c, IconData icon) = d.holiday != null
+        ? ('رخصتي: ${d.holiday}', AppColors.danger, Icons.celebration_rounded)
+        : d.isWeekend
+        ? ('د اونۍ رخصتي', AppColors.warning, Icons.weekend_rounded)
+        : ('درسي ورځ', AppColors.success, Icons.school_rounded);
+
+    final actions = <(String, IconData, Color, String, String)>[
+      (
+        'حاضري',
+        Icons.fact_check_rounded,
+        AppColors.modAttendance,
+        '/attendance',
+        'attendance',
+      ),
+      (
+        'نوی شاګرد',
+        Icons.person_add_rounded,
+        AppColors.modStudents,
+        '/students/enroll',
+        'students',
+      ),
+      ('فیس اخیستل', Icons.payments_rounded, AppColors.modFees, '/fees', 'fees'),
+      (
+        'پیغام',
+        Icons.campaign_rounded,
+        AppColors.modMessages,
+        '/messages',
+        'messages',
+      ),
+    ].where((a) => page.canView(a.$5)).toList();
+
+    return LayoutBuilder(
+      builder: (context, box) {
+        final head = Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Container(
-              width: 32,
-              height: 32,
-              decoration: BoxDecoration(
-                color: widget.color.withValues(alpha: 0.14),
-                borderRadius: BorderRadius.circular(9),
+            Text(
+              '$hello، ${page.userName}',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 22,
+                fontWeight: FontWeight.w800,
+                color: p.ink,
               ),
-              child: Icon(widget.icon, size: 17, color: widget.color),
             ),
-            const SizedBox(width: 11),
-            Expanded(
-              child: Text(
-                widget.label,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.w600,
-                  color: p.inkSoft,
+            const SizedBox(height: 5),
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Flexible(
+                  child: Text(
+                    context.cal.full(page.now),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 13.5, color: p.muted),
+                  ),
                 ),
-              ),
+                const SizedBox(width: 10),
+                Pill(icon: icon, color: c, text: day),
+              ],
             ),
           ],
-        ),
-      ),
-      ),
+        );
+        final buttons = Wrap(
+          spacing: 9,
+          runSpacing: 9,
+          children: [
+            for (final (label, icon, color, route, _) in actions)
+              OutlinedButton.icon(
+                onPressed: () => page._open(route),
+                style: OutlinedButton.styleFrom(
+                  backgroundColor: p.surface,
+                  side: BorderSide(color: p.line),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 14,
+                  ),
+                ),
+                icon: Icon(icon, size: 17, color: color),
+                label: Text(label, style: const TextStyle(fontSize: 13)),
+              ),
+          ],
+        );
+        if (box.maxWidth < 980) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [head, const SizedBox(height: 14), buttons],
+          );
+        }
+        return Row(children: [Expanded(child: head), buttons]);
+      },
     );
   }
 }
 
 // ═══════════════════════════════════════════════════════════
-//  KPI کارتونه — ګرادیانټ، رنګین، له شمېرلو انیمیشن سره
+//  پورتني کارتونه
 // ═══════════════════════════════════════════════════════════
 
 class _KpiRow extends StatelessWidget {
-  final DashboardStats stats;
-  final S s;
-  final ValueChanged<DashboardLink>? onOpen;
-  const _KpiRow({required this.stats, required this.s, this.onOpen});
+  final DashboardPage page;
+  const _KpiRow({required this.page});
 
   @override
   Widget build(BuildContext context) {
-    final locale = S.of(context).locale;
+    final l = S.of(context).locale;
+    final d = page.data;
+    final p = context.palette;
+    final taken = d.marked > 0;
+
     final cards = <Widget>[
-      _KpiCard(
-        label: s.totalStudents,
-        value: stats.totalStudents,
-        locale: locale,
-        icon: Icons.school_rounded,
-        gradient: AppColors.gradIndigo,
-        index: 0,
-        // ټول شاګردان → د شاګردانو لیست.
-        onTap: onOpen == null
-            ? null
-            : () => onOpen!(const DashboardLink('/students')),
-      ),
-      _KpiCard(
-        label: s.presentToday,
-        value: stats.presentToday,
-        locale: locale,
-        suffix: stats.totalStudents > 0
-            ? '  (${locale.num(stats.presentPercent.round())}%)'
-            : '',
-        icon: Icons.check_circle_rounded,
-        gradient: AppColors.gradEmerald,
-        index: 1,
-        // نن حاضر → د نننۍ حاضرۍ لیست، پر «حاضر» فلټر شوی.
-        onTap: onOpen == null
-            ? null
-            : () => onOpen!(
-                const DashboardLink('/attendance/today', status: 'present'),
-              ),
-      ),
-      _KpiCard(
-        label: s.absentToday,
-        value: stats.absentToday,
-        locale: locale,
-        icon: Icons.cancel_rounded,
-        gradient: AppColors.gradRose,
-        index: 2,
-        onTap: onOpen == null
-            ? null
-            : () => onOpen!(
-                const DashboardLink('/attendance/today', status: 'absent'),
-              ),
-      ),
-      _KpiCard(
-        label: s.feesCollected,
-        value: stats.feesCollectedPercent.round(),
-        locale: locale,
-        suffix: '%',
-        icon: Icons.payments_rounded,
-        gradient: AppColors.gradAmber,
-        index: 3,
-        onTap: onOpen == null
-            ? null
-            : () => onOpen!(const DashboardLink('/fees')),
-      ),
+      if (page.canView('students'))
+        _Kpi(
+          label: 'شاګردان',
+          value: l.grouped(d.students),
+          note: '${l.num(d.teachers)} استادان · ${l.num(d.staff)} کارمندان',
+          icon: Icons.school_rounded,
+          color: AppColors.primary,
+          onTap: () => page._open('/students'),
+        ),
+      if (page.canView('attendance')) ...[
+        _Kpi(
+          label: 'نن حاضر',
+          value: taken ? l.num(d.here) : '—',
+          note: taken
+              ? '${l.num(d.presentPercent.round())}٪ له ${l.num(d.marked)} نښه شویو'
+              : 'لا نه ده اخیستل شوې',
+          icon: Icons.check_circle_rounded,
+          color: AppColors.success,
+          progress: taken ? d.presentPercent / 100 : null,
+          onTap: () => page._open('/attendance/today', status: 'present'),
+        ),
+        _Kpi(
+          label: 'نن غیرحاضر',
+          value: taken ? l.num(d.today.absent) : '—',
+          note:
+              '${l.num(d.today.late)} ناوخته · ${l.num(d.today.onLeave)} رخصت',
+          icon: Icons.cancel_rounded,
+          color: AppColors.danger,
+          onTap: () => page._open('/attendance/today', status: 'absent'),
+        ),
+      ],
+      if (page.canView('fees'))
+        _Kpi(
+          label: 'راټول شوی فیس',
+          value: d.feesPayable == 0
+              ? '—'
+              : '${l.num(d.feePercent.round())}٪',
+          note: d.feesPayable == 0
+              ? 'د دې میاشتې بلونه نشته'
+              : '${l.grouped(d.feesCollected)} له ${l.grouped(d.feesPayable)} ؋',
+          icon: Icons.payments_rounded,
+          color: AppColors.warning,
+          progress: d.feesPayable == 0 ? null : d.feePercent / 100,
+          onTap: () => page._open('/fees'),
+        ),
+      if (page.canView('cash'))
+        _Kpi(
+          label: 'په صندوق کې',
+          value: l.grouped(d.balance),
+          note: 'افغانۍ — تر نن پورې',
+          icon: Icons.savings_rounded,
+          color: AppColors.info,
+          valueColor: d.balance < 0 ? AppColors.danger : p.ink,
+          onTap: () => page._open('/cash'),
+        ),
     ];
+    if (cards.isEmpty) return const SizedBox.shrink();
 
     return LayoutBuilder(
       builder: (context, c) {
-        final perRow = c.maxWidth < 620 ? 2 : 4;
-        const gap = 16.0;
-        final w = (c.maxWidth - gap * (perRow - 1)) / perRow;
+        const gap = 14.0;
+        final per = c.maxWidth / cards.length < 176
+            ? (cards.length / 2).ceil()
+            : cards.length;
+        final w = (c.maxWidth - gap * (per - 1)) / per;
         return Wrap(
           spacing: gap,
           runSpacing: gap,
-          children: [for (final card in cards) SizedBox(width: w, child: card)],
+          children: [for (final x in cards) SizedBox(width: w, child: x)],
         );
       },
     );
   }
 }
 
-class _KpiCard extends StatefulWidget {
+class _Kpi extends StatefulWidget {
   final String label;
-  final num value;
-  final String suffix;
+  final String value;
+  final String note;
   final IconData icon;
-  final List<Color> gradient;
-  final int index;
-  final AppLocale locale;
-  final VoidCallback? onTap;
+  final Color color;
+  final Color? valueColor;
+  final double? progress;
+  final VoidCallback onTap;
 
-  const _KpiCard({
+  const _Kpi({
     required this.label,
     required this.value,
+    required this.note,
     required this.icon,
-    required this.gradient,
-    required this.index,
-    required this.locale,
-    this.suffix = '',
-    this.onTap,
+    required this.color,
+    required this.onTap,
+    this.valueColor,
+    this.progress,
   });
 
   @override
-  State<_KpiCard> createState() => _KpiCardState();
+  State<_Kpi> createState() => _KpiState();
 }
 
-class _KpiCardState extends State<_KpiCard> {
-  bool _hover = false;
-
-  @override
-  Widget build(BuildContext context) {
-    return MouseRegion(
-      cursor: widget.onTap == null
-          ? MouseCursor.defer
-          : SystemMouseCursors.click,
-      onEnter: (_) => setState(() => _hover = true),
-      onExit: (_) => setState(() => _hover = false),
-      child: GestureDetector(
-        onTap: widget.onTap,
-        behavior: HitTestBehavior.opaque,
-        child: AnimatedContainer(
-        duration: AppMotion.fast,
-        curve: AppMotion.standard,
-        transform: Matrix4.translationValues(0, _hover ? -3 : 0, 0),
-        padding: const EdgeInsets.all(18),
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            colors: widget.gradient,
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-          ),
-          borderRadius: BorderRadius.circular(AppTheme.radiusLg),
-          boxShadow: [
-            BoxShadow(
-              color: widget.gradient.first.withValues(
-                alpha: _hover ? 0.34 : 0.20,
-              ),
-              blurRadius: _hover ? 22 : 14,
-              offset: Offset(0, _hover ? 9 : 5),
-            ),
-          ],
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Row(
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(8),
-                  decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.22),
-                    borderRadius: BorderRadius.circular(9),
-                  ),
-                  child: Icon(widget.icon, color: Colors.white, size: 18),
-                ),
-                const Spacer(),
-                // **د کلیک وړتیا باید ښکاره وي.** یوه غشۍ چې د موس
-                // پر راتګ روښانه شي، ټول کارت یوه تڼۍ ښیي — پرته له
-                // دې، کارن هېڅکله نه ازمویي چې پرې کېکاږي.
-                if (widget.onTap != null)
-                  AnimatedOpacity(
-                    duration: AppMotion.fast,
-                    opacity: _hover ? 1 : 0.45,
-                    child: Icon(
-                      Directionality.of(context) == TextDirection.rtl
-                          ? Icons.arrow_back_rounded
-                          : Icons.arrow_forward_rounded,
-                      size: 16,
-                      color: Colors.white,
-                    ),
-                  ),
-              ],
-            ),
-            const SizedBox(height: 14),
-            CountUpText(
-              value: widget.value,
-              suffix: widget.suffix,
-              format: (v) => widget.locale.num(v.round()),
-              style: AppTheme.tabular(
-                const TextStyle(
-                  fontSize: 27,
-                  fontWeight: FontWeight.w800,
-                  color: Colors.white,
-                  height: 1.15,
-                ),
-              ),
-            ),
-            const SizedBox(height: 2),
-            Text(
-              widget.label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 12.5,
-                color: Colors.white.withValues(alpha: 0.88),
-              ),
-            ),
-          ],
-        ),
-      ),
-      ),
-    );
-  }
-}
-
-// ═══════════════════════════════════════════════════════════
-//  د اونۍ حاضري — چارټ
-// ═══════════════════════════════════════════════════════════
-
-class _ChartCard extends StatelessWidget {
-  final DashboardStats stats;
-  final S s;
-  final ValueChanged<DashboardLink>? onOpen;
-  const _ChartCard({required this.stats, required this.s, this.onOpen});
-
-  @override
-  Widget build(BuildContext context) {
-    final p = context.palette;
-    final hasData = stats.weeklyAttendance.any((v) => v > 0);
-
-    return _Panel(
-      title: s.weeklyAttendance,
-      // د اونۍ کرښه یوه پوښتنه پیدا کوي — «کومه ورځ ولې ښکته وه؟»
-      // — او ځواب يې د حاضرۍ رپوټ کې دی.
-      onOpen: onOpen == null
-          ? null
-          : () => onOpen!(const DashboardLink('/reports')),
-      child: SizedBox(
-        height: 240,
-        child: hasData
-            ? BarChart(
-                BarChartData(
-                  maxY: 100,
-                  minY: 0,
-                  alignment: BarChartAlignment.spaceAround,
-                  borderData: FlBorderData(show: false),
-                  gridData: FlGridData(
-                    show: true,
-                    drawVerticalLine: false,
-                    horizontalInterval: 25,
-                    getDrawingHorizontalLine: (_) =>
-                        FlLine(color: p.line, strokeWidth: 1),
-                  ),
-                  titlesData: FlTitlesData(
-                    topTitles: const AxisTitles(
-                      sideTitles: SideTitles(showTitles: false),
-                    ),
-                    rightTitles: const AxisTitles(
-                      sideTitles: SideTitles(showTitles: false),
-                    ),
-                    leftTitles: AxisTitles(
-                      sideTitles: SideTitles(
-                        showTitles: true,
-                        interval: 25,
-                        reservedSize: 36,
-                        getTitlesWidget: (v, _) => Text(
-                          '${S.of(context).locale.num(v.round())}%',
-                          style: TextStyle(fontSize: 10, color: p.faint),
-                        ),
-                      ),
-                    ),
-                    bottomTitles: AxisTitles(
-                      sideTitles: SideTitles(
-                        showTitles: true,
-                        reservedSize: 28,
-                        getTitlesWidget: (v, _) {
-                          final i = v.toInt();
-                          if (i < 0 || i >= stats.weekdayLabels.length) {
-                            return const SizedBox.shrink();
-                          }
-                          return Padding(
-                            padding: const EdgeInsets.only(top: 6),
-                            child: Text(
-                              stats.weekdayLabels[i],
-                              style: TextStyle(fontSize: 11, color: p.muted),
-                            ),
-                          );
-                        },
-                      ),
-                    ),
-                  ),
-                  barGroups: [
-                    for (var i = 0; i < stats.weeklyAttendance.length; i++)
-                      BarChartGroupData(
-                        x: i,
-                        barRods: [
-                          BarChartRodData(
-                            toY: stats.weeklyAttendance[i],
-                            width: 22,
-                            borderRadius: const BorderRadius.vertical(
-                              top: Radius.circular(6),
-                            ),
-                            gradient: LinearGradient(
-                              // رنګ معنا لري، نه ښکلا: شین = ښه (۹۰٪+)،
-                              // نارنجي = پاملرنه (۷۵–۸۹٪)، سور = ستونزه.
-                              colors: stats.weeklyAttendance[i] >= 90
-                                  ? AppColors.gradEmerald
-                                  : stats.weeklyAttendance[i] >= 75
-                                  ? AppColors.gradAmber
-                                  : AppColors.gradRose,
-                              begin: Alignment.bottomCenter,
-                              end: Alignment.topCenter,
-                            ),
-                          ),
-                        ],
-                      ),
-                  ],
-                ),
-                duration: AppMotion.slow,
-                curve: AppMotion.emphasized,
-              )
-            : _EmptyState(
-                icon: Icons.bar_chart_rounded,
-                text: S.of(context).locale == AppLocale.en
-                    ? 'No attendance recorded yet'
-                    : 'لا حاضري نه ده ثبت شوې',
-              ),
-      ),
-    );
-  }
-}
-
-// ═══════════════════════════════════════════════════════════
-//  د پاملرنې لیست
-// ═══════════════════════════════════════════════════════════
-
-/// د پاملرنې یوه کرښه — پر کلیک هماغه شاګرد پرانیزي.
-class _AttentionRow extends StatefulWidget {
-  final AttentionItem item;
-  final VoidCallback? onTap;
-  const _AttentionRow({required this.item, this.onTap});
-
-  @override
-  State<_AttentionRow> createState() => _AttentionRowState();
-}
-
-class _AttentionRowState extends State<_AttentionRow> {
+class _KpiState extends State<_Kpi> {
   bool _hover = false;
 
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    final tappable = widget.onTap != null;
-
+    final w = widget;
     return MouseRegion(
-      cursor: tappable ? SystemMouseCursors.click : MouseCursor.defer,
+      cursor: SystemMouseCursors.click,
       onEnter: (_) => setState(() => _hover = true),
       onExit: (_) => setState(() => _hover = false),
       child: GestureDetector(
-        onTap: widget.onTap,
+        onTap: w.onTap,
         behavior: HitTestBehavior.opaque,
         child: AnimatedContainer(
           duration: AppMotion.fast,
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
-          margin: const EdgeInsets.symmetric(vertical: 1),
+          padding: const EdgeInsets.fromLTRB(16, 15, 16, 14),
           decoration: BoxDecoration(
-            color: _hover && tappable ? p.surfaceAlt : Colors.transparent,
-            borderRadius: BorderRadius.circular(9),
+            color: p.surface,
+            borderRadius: BorderRadius.circular(AppTheme.radiusLg),
+            border: Border.all(
+              color: _hover ? w.color.withValues(alpha: 0.55) : p.line,
+            ),
           ),
-          child: Row(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Container(
-                width: 30,
-                height: 30,
-                decoration: BoxDecoration(
-                  color: widget.item.color.withValues(alpha: 0.13),
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Icon(
-                  widget.item.icon,
-                  size: 15,
-                  color: widget.item.color,
-                ),
-              ),
-              const SizedBox(width: 11),
-              Expanded(
-                child: Text(
-                  widget.item.text,
-                  style: TextStyle(fontSize: 12.8, color: p.inkSoft),
-                ),
-              ),
-              if (tappable)
-                AnimatedOpacity(
-                  duration: AppMotion.fast,
-                  opacity: _hover ? 1 : 0,
-                  child: Icon(
-                    Directionality.of(context) == TextDirection.rtl
-                        ? Icons.chevron_left_rounded
-                        : Icons.chevron_right_rounded,
+              Row(
+                children: [
+                  Container(
+                    width: 32,
+                    height: 32,
+                    decoration: BoxDecoration(
+                      color: w.color.withValues(alpha: 0.13),
+                      borderRadius: BorderRadius.circular(9),
+                    ),
+                    child: Icon(w.icon, size: 17, color: w.color),
+                  ),
+                  const SizedBox(width: 9),
+                  Expanded(
+                    child: Text(
+                      w.label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w600,
+                        color: p.inkSoft,
+                      ),
+                    ),
+                  ),
+                  Icon(
+                    Icons.chevron_right_rounded,
                     size: 17,
-                    color: p.muted,
+                    color: _hover ? w.color : p.faint,
+                  ),
+                ],
+              ),
+              const SizedBox(height: 11),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: AlignmentDirectional.centerStart,
+                child: Text(
+                  w.value,
+                  style: TextStyle(
+                    fontSize: 27,
+                    height: 1.2,
+                    fontWeight: FontWeight.w800,
+                    color: w.valueColor ?? p.ink,
                   ),
                 ),
+              ),
+              const SizedBox(height: 7),
+              SizedBox(
+                height: 5,
+                child: w.progress == null
+                    ? null
+                    : ClipRRect(
+                        borderRadius: BorderRadius.circular(3),
+                        child: LinearProgressIndicator(
+                          value: w.progress!.clamp(0, 1),
+                          backgroundColor: w.color.withValues(alpha: 0.14),
+                          valueColor: AlwaysStoppedAnimation(w.color),
+                        ),
+                      ),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                w.note,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontSize: 11.5, color: p.muted),
+              ),
             ],
           ),
         ),
@@ -747,40 +613,85 @@ class _AttentionRowState extends State<_AttentionRow> {
   }
 }
 
-class _AttentionCard extends StatelessWidget {
-  final DashboardStats stats;
-  final S s;
-  final ValueChanged<DashboardLink>? onOpen;
-  const _AttentionCard({required this.stats, required this.s, this.onOpen});
+typedef _Open = void Function(String route, {String? status, int? studentId});
+
+// ═══════════════════════════════════════════════════════════
+//  اوس څه وکړم؟
+// ═══════════════════════════════════════════════════════════
+
+(IconData, Color) _taskLook(String key) => switch (key) {
+  'attendance' => (Icons.fact_check_rounded, AppColors.modAttendance),
+  'substitute' => (Icons.swap_horiz_rounded, AppColors.modTimetable),
+  'leave' => (Icons.event_available_rounded, AppColors.modLeave),
+  'notify' => (Icons.campaign_rounded, AppColors.modMessages),
+  'behaviour' => (Icons.report_rounded, AppColors.modDiscipline),
+  'hifz' => (Icons.auto_stories_rounded, AppColors.modHifz),
+  'fees' => (Icons.payments_rounded, AppColors.modFees),
+  'exam' => (Icons.assignment_rounded, AppColors.modExams),
+  'library' => (Icons.local_library_rounded, AppColors.modLibrary),
+  'inventory' => (Icons.inventory_2_rounded, AppColors.modInventory),
+  'cards' => (Icons.qr_code_2_rounded, AppColors.modIdCards),
+  'backup' => (Icons.save_rounded, AppColors.warning),
+  _ => (Icons.task_alt_rounded, AppColors.primary),
+};
+
+class _TasksCard extends StatelessWidget {
+  final List<DashTask> tasks;
+  final _Open open;
+  const _TasksCard({required this.tasks, required this.open});
 
   @override
   Widget build(BuildContext context) {
-    return _Panel(
-      title: s.needsAttention,
-      onOpen: onOpen == null
+    final p = context.palette;
+    final l = S.of(context).locale;
+    return Panel(
+      icon: Icons.checklist_rounded,
+      title: 'اوس څه وکړم؟',
+      subtitle: tasks.isEmpty
           ? null
-          : () => onOpen!(const DashboardLink('/reports')),
-      child: stats.attention.isEmpty
-          ? const SizedBox(
-              height: 240,
-              child: _EmptyState(
-                icon: Icons.check_circle_outline_rounded,
-                text: 'هر څه سم دي',
+          : 'پر هر کار کېکاږئ — سم هغه پاڼه پرانیستل کېږي',
+      actions: [
+        if (tasks.isNotEmpty)
+          Pill(color: AppColors.primary, text: l.num(tasks.length)),
+      ],
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+      child: tasks.isEmpty
+          ? Padding(
+              padding: const EdgeInsets.symmetric(vertical: 26),
+              child: Column(
+                children: [
+                  const Icon(
+                    Icons.task_alt_rounded,
+                    size: 34,
+                    color: AppColors.success,
+                  ),
+                  const SizedBox(height: 9),
+                  Text(
+                    'اوس هېڅ کار ستاسو په تمه نه دی.',
+                    style: TextStyle(fontSize: 13, color: p.muted),
+                  ),
+                ],
               ),
             )
           : Column(
               children: [
-                for (var i = 0; i < stats.attention.length; i++)
-                  FadeSlideIn.staggered(
-                    index: i,
-                    offsetY: 6,
-                    child: _AttentionRow(
-                      item: stats.attention[i],
-                      onTap:
-                          onOpen == null || stats.attention[i].link == null
-                          ? null
-                          : () => onOpen!(stats.attention[i].link!),
-                    ),
+                for (final t in tasks)
+                  _RowButton(
+                    icon: _taskLook(t.key).$1,
+                    color: _taskLook(t.key).$2,
+                    title: t.title,
+                    detail: t.detail,
+                    onTap: () => open(t.route),
+                    trailing: t.count > 0 && t.key != 'backup'
+                        ? Pill(
+                            color: t.priority == 'high'
+                                ? AppColors.danger
+                                : _taskLook(t.key).$2,
+                            text: l.num(t.count),
+                          )
+                        : t.priority == 'high'
+                        ? const Pill(color: AppColors.danger, text: 'مهم')
+                        : null,
                   ),
               ],
             ),
@@ -788,85 +699,519 @@ class _AttentionCard extends StatelessWidget {
   }
 }
 
-// ═══════════════════════════════════════════════════════════
-//  ګډ ټوټې
-// ═══════════════════════════════════════════════════════════
-
-class _Panel extends StatelessWidget {
+class _RowButton extends StatefulWidget {
+  final IconData icon;
+  final Color color;
   final String title;
-  final Widget child;
+  final String? detail;
+  final Widget? trailing;
+  final Widget? leading;
+  final VoidCallback? onTap;
+  const _RowButton({
+    required this.icon,
+    required this.color,
+    required this.title,
+    this.detail,
+    this.trailing,
+    this.leading,
+    this.onTap,
+  });
 
-  /// د پینل سرلیک پخپله یوه لار شي — د «ټول وګوره» تڼۍ يې ښیي.
-  final VoidCallback? onOpen;
+  @override
+  State<_RowButton> createState() => _RowButtonState();
+}
 
-  const _Panel({required this.title, required this.child, this.onOpen});
+class _RowButtonState extends State<_RowButton> {
+  bool _hover = false;
 
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    return Container(
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: p.surface,
-        borderRadius: BorderRadius.circular(AppTheme.radiusLg),
-        border: Border.all(color: p.line),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Row(
+    final w = widget;
+    return MouseRegion(
+      cursor: w.onTap == null ? MouseCursor.defer : SystemMouseCursors.click,
+      onEnter: (_) => setState(() => _hover = true),
+      onExit: (_) => setState(() => _hover = false),
+      child: GestureDetector(
+        onTap: w.onTap,
+        behavior: HitTestBehavior.opaque,
+        child: AnimatedContainer(
+          duration: AppMotion.fast,
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+          decoration: BoxDecoration(
+            color: _hover && w.onTap != null ? p.surfaceAlt : null,
+            borderRadius: BorderRadius.circular(11),
+          ),
+          child: Row(
             children: [
-              Text(
-                title,
-                style: TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w700,
-                  color: p.ink,
-                ),
-              ),
-              const Spacer(),
-              if (onOpen != null)
-                TextButton.icon(
-                  onPressed: onOpen,
-                  style: TextButton.styleFrom(
-                    visualDensity: VisualDensity.compact,
-                    padding: const EdgeInsets.symmetric(horizontal: 9),
+              w.leading ??
+                  Container(
+                    width: 36,
+                    height: 36,
+                    decoration: BoxDecoration(
+                      color: w.color.withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Icon(w.icon, size: 18, color: w.color),
                   ),
-                  icon: const Icon(Icons.open_in_new_rounded, size: 14),
-                  label: const Text(
-                    'ټول وګوره',
-                    style: TextStyle(fontSize: 12),
-                  ),
+              const SizedBox(width: 12),
+              Expanded(child: TwoLine(w.title, w.detail)),
+              if (w.trailing != null) ...[
+                const SizedBox(width: 10),
+                w.trailing!,
+              ],
+              if (w.onTap != null) ...[
+                const SizedBox(width: 6),
+                Icon(
+                  Icons.chevron_right_rounded,
+                  size: 18,
+                  color: _hover ? w.color : p.faint,
                 ),
+              ],
             ],
           ),
-          const SizedBox(height: 16),
-          child,
+        ),
+      ),
+    );
+  }
+}
+
+// ═══════════════════════════════════════════════════════════
+//  د پیل ګامونه
+// ═══════════════════════════════════════════════════════════
+
+class _SetupCard extends StatelessWidget {
+  final DashboardData data;
+  final _Open open;
+  const _SetupCard({required this.data, required this.open});
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    final l = S.of(context).locale;
+    final done = data.setup.length - data.setupLeft;
+    final next = data.setup.firstWhere((s) => !s.done);
+
+    return Panel(
+      icon: Icons.rocket_launch_rounded,
+      color: AppColors.accent,
+      title: 'د پیل ګامونه',
+      subtitle:
+          '${l.num(done)} له ${l.num(data.setup.length)} بشپړ شوي — بل ګام: ${next.title}',
+      actions: [
+        SizedBox(
+          width: 110,
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(4),
+            child: LinearProgressIndicator(
+              value: done / data.setup.length,
+              minHeight: 7,
+              backgroundColor: p.surfaceAlt,
+              valueColor: const AlwaysStoppedAnimation(AppColors.success),
+            ),
+          ),
+        ),
+      ],
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+      child: Column(
+        children: [
+          for (final s in data.setup.where((s) => !s.done).take(4))
+            _RowButton(
+              icon: Icons.radio_button_unchecked_rounded,
+              color: s == next ? AppColors.primary : p.faint,
+              title: s.title,
+              detail: s.hint,
+              onTap: () => open(s.route),
+              trailing: s == next
+                  ? const Pill(
+                      color: AppColors.primary,
+                      text: 'له دې پیل وکړئ',
+                      filled: true,
+                    )
+                  : null,
+            ),
         ],
       ),
     );
   }
 }
 
-class _EmptyState extends StatelessWidget {
-  final IconData icon;
-  final String text;
-  const _EmptyState({required this.icon, required this.text});
+// ═══════════════════════════════════════════════════════════
+//  د تېرو درسي ورځو حاضري
+// ═══════════════════════════════════════════════════════════
+
+class _WeekCard extends StatelessWidget {
+  final DashboardData data;
+  final _Open open;
+  const _WeekCard({required this.data, required this.open});
 
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    return Center(
+    final l = S.of(context).locale;
+    final any = data.week.any((b) => b.taken);
+    final taken = data.week.where((b) => b.taken).toList();
+    final avg = taken.isEmpty
+        ? 0.0
+        : taken.fold(0.0, (a, b) => a + b.percent) / taken.length;
+
+    return Panel(
+      icon: Icons.bar_chart_rounded,
+      color: AppColors.modAttendance,
+      title: 'د وروستیو درسي ورځو حاضري',
+      subtitle: any ? 'منځنۍ کچه ${l.num(avg.round())}٪' : null,
+      actions: [
+        TextButton(
+          onPressed: () => open('/reports'),
+          child: const Text('بشپړ راپور', style: TextStyle(fontSize: 12.5)),
+        ),
+      ],
+      child: !any
+          ? const EmptyState(
+              icon: Icons.bar_chart_rounded,
+              text: 'لا حاضري نه ده ثبت شوې',
+            )
+          : SizedBox(
+              height: 190,
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  for (final b in data.week)
+                    Expanded(child: _bar(context, b, l, p)),
+                ],
+              ),
+            ),
+    );
+  }
+
+  Widget _bar(BuildContext context, DayBar b, AppLocale l, AppPalette p) {
+    final cal = context.cal;
+    // یو رنګ د ټولو لپاره؛ ټیټه ورځ (تر ۷۵٪ کم) د سور نښې سره.
+    final low = b.taken && b.percent < 75;
+    return Tooltip(
+      message: b.taken
+          ? '${cal.full(b.date)} — ${l.num(b.percent.toStringAsFixed(1))}٪'
+          : '${cal.full(b.date)} — حاضري نه ده اخیستل شوې',
       child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        mainAxisSize: MainAxisSize.min,
+        mainAxisAlignment: MainAxisAlignment.end,
         children: [
-          Icon(icon, size: 34, color: p.faint),
-          const SizedBox(height: 10),
-          Text(text, style: TextStyle(fontSize: 12.5, color: p.muted)),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              if (low)
+                const Icon(
+                  Icons.arrow_downward_rounded,
+                  size: 12,
+                  color: AppColors.danger,
+                ),
+              Text(
+                b.taken ? '${l.num(b.percent.round())}٪' : '—',
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                  color: b.taken ? p.ink : p.faint,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Expanded(
+            child: Align(
+              alignment: Alignment.bottomCenter,
+              child: Container(
+                width: 34,
+                decoration: BoxDecoration(
+                  color: p.surfaceAlt,
+                  borderRadius: const BorderRadius.vertical(
+                    top: Radius.circular(5),
+                  ),
+                ),
+                alignment: Alignment.bottomCenter,
+                child: FractionallySizedBox(
+                  heightFactor: (b.percent / 100).clamp(0.0, 1.0),
+                  child: Container(
+                    decoration: BoxDecoration(
+                      color: low ? AppColors.danger : AppColors.success,
+                      borderRadius: const BorderRadius.vertical(
+                        top: Radius.circular(4),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+          Container(height: 1, color: p.lineStrong),
+          const SizedBox(height: 7),
+          Text(
+            cal.weekday(b.date),
+            style: TextStyle(fontSize: 12, color: p.inkSoft),
+          ),
+          Text(
+            l.num(cal.parts(b.date).day),
+            style: TextStyle(fontSize: 11, color: p.faint),
+          ),
         ],
       ),
+    );
+  }
+}
+
+// ═══════════════════════════════════════════════════════════
+//  راتلونکې ورځې
+// ═══════════════════════════════════════════════════════════
+
+class _UpcomingCard extends StatelessWidget {
+  final DashboardData data;
+  final DateTime now;
+  final _Open open;
+  const _UpcomingCard({
+    required this.data,
+    required this.now,
+    required this.open,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    final l = S.of(context).locale;
+    final cal = context.cal;
+    final today = DateTime(now.year, now.month, now.day);
+
+    String when(DateTime d) {
+      final n = DateTime(d.year, d.month, d.day).difference(today).inDays;
+      return n <= 0
+          ? 'نن'
+          : n == 1
+          ? 'سبا'
+          : '${l.num(n)} ورځې پاتې';
+    }
+
+    return Panel(
+      icon: Icons.event_rounded,
+      color: AppColors.modCalendar,
+      title: 'راتلونکې ورځې',
+      actions: [
+        TextButton(
+          onPressed: () => open('/attendance/holidays'),
+          child: const Text('کلیز', style: TextStyle(fontSize: 12.5)),
+        ),
+      ],
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+      child: data.upcoming.isEmpty
+          ? Padding(
+              padding: const EdgeInsets.symmetric(vertical: 24),
+              child: Text(
+                'په راتلونکو ۳۰ ورځو کې هېڅ نشته.',
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 12.5, color: p.muted),
+              ),
+            )
+          : Column(
+              children: [
+                for (final u in data.upcoming.take(5))
+                  () {
+                    final (IconData i, Color c, String kind, String route) =
+                        switch (u.kind) {
+                          'holiday' => (
+                            Icons.celebration_rounded,
+                            AppColors.danger,
+                            'رخصتي',
+                            '/attendance/holidays',
+                          ),
+                          'exam' => (
+                            Icons.assignment_rounded,
+                            AppColors.modExams,
+                            'ازموینه',
+                            '/exams',
+                          ),
+                          _ => (
+                            Icons.groups_rounded,
+                            AppColors.modCalendar,
+                            'پېښه',
+                            '/attendance/holidays',
+                          ),
+                        };
+                    return _RowButton(
+                      icon: i,
+                      color: c,
+                      title: u.title,
+                      detail: [
+                        kind,
+                        cal.range(u.date, u.to ?? u.date),
+                        if ((u.detail ?? '').isNotEmpty) l.num(u.detail!),
+                      ].join(' · '),
+                      onTap: () => open(route),
+                      trailing: Text(
+                        when(u.date),
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w700,
+                          color: p.inkSoft,
+                        ),
+                      ),
+                    );
+                  }(),
+              ],
+            ),
+    );
+  }
+}
+
+// ═══════════════════════════════════════════════════════════
+//  د دې میاشتې پیسې
+// ═══════════════════════════════════════════════════════════
+
+class _MoneyCard extends StatelessWidget {
+  final DashboardData data;
+  final DateTime now;
+  final _Open open;
+  const _MoneyCard({required this.data, required this.now, required this.open});
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    final l = S.of(context).locale;
+    final top = [data.cashIn, data.cashOut, 1].reduce((a, b) => a > b ? a : b);
+    final net = data.cashIn - data.cashOut;
+
+    Widget line(String label, int v, Color c, IconData i) => Padding(
+      padding: const EdgeInsets.only(bottom: 14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Icon(i, size: 15, color: c),
+              const SizedBox(width: 6),
+              Text(label, style: TextStyle(fontSize: 12.5, color: p.inkSoft)),
+              const Spacer(),
+              Text(
+                money(l, v),
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w800,
+                  color: p.ink,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(4),
+            child: LinearProgressIndicator(
+              value: v / top,
+              minHeight: 9,
+              backgroundColor: p.surfaceAlt,
+              valueColor: AlwaysStoppedAnimation(c),
+            ),
+          ),
+        ],
+      ),
+    );
+
+    return Panel(
+      icon: Icons.account_balance_wallet_rounded,
+      color: AppColors.modFees,
+      title: 'د دې میاشتې پیسې',
+      subtitle: context.cal.monthYear(now),
+      actions: [
+        TextButton(
+          onPressed: () => open('/cash'),
+          child: const Text('صندوق', style: TextStyle(fontSize: 12.5)),
+        ),
+      ],
+      child: Column(
+        children: [
+          line(
+            'راغلې',
+            data.cashIn,
+            AppColors.success,
+            Icons.south_west_rounded,
+          ),
+          line('تللې', data.cashOut, AppColors.danger, Icons.north_east_rounded),
+          Row(
+            children: [
+              Text('پاتې', style: TextStyle(fontSize: 12.5, color: p.muted)),
+              const Spacer(),
+              Text(
+                money(l, net),
+                style: TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w800,
+                  color: net < 0 ? AppColors.danger : AppColors.success,
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// ═══════════════════════════════════════════════════════════
+//  ډېر غیرحاضر شاګردان
+// ═══════════════════════════════════════════════════════════
+
+class _ChronicCard extends StatelessWidget {
+  final DashboardData data;
+  final _Open open;
+  const _ChronicCard({required this.data, required this.open});
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    final l = S.of(context).locale;
+    final list = data.chronic;
+    return Panel(
+      icon: Icons.event_busy_rounded,
+      color: AppColors.danger,
+      title: 'ډېر غیرحاضر شاګردان',
+      subtitle: 'په دې میاشت کې درې ورځې یا زیات',
+      actions: [
+        if (list.length > 5)
+          TextButton(
+            onPressed: () => open('/reports'),
+            child: Text(
+              'ټول (${l.num(list.length)})',
+              style: const TextStyle(fontSize: 12.5),
+            ),
+          ),
+      ],
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+      child: list.isEmpty
+          ? Padding(
+              padding: const EdgeInsets.symmetric(vertical: 24),
+              child: Text(
+                'هېڅوک نشته — ډېره ښه.',
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 12.5, color: p.muted),
+              ),
+            )
+          : Column(
+              children: [
+                for (final a in list.take(5))
+                  _RowButton(
+                    icon: Icons.person_rounded,
+                    leading: AvatarCell(
+                      name: a.name,
+                      size: 36,
+                      color: AppColors.danger,
+                    ),
+                    color: AppColors.danger,
+                    title: a.name,
+                    detail: a.className,
+                    onTap: () => open('/students', studentId: a.id),
+                    trailing: Pill(
+                      color: a.monthly >= 5
+                          ? AppColors.danger
+                          : AppColors.warning,
+                      text: '${l.num(a.monthly)} ورځې',
+                    ),
+                  ),
+              ],
+            ),
     );
   }
 }

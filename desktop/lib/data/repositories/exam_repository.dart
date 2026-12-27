@@ -1,5 +1,6 @@
 import 'package:drift/drift.dart';
 
+import '../../core/utils/clock.dart';
 import '../../core/utils/numerals.dart';
 import '../db/database.dart';
 
@@ -494,7 +495,7 @@ ORDER BY g.level, es.sort_order
     return (db.update(db.exams)..where((e) => e.id.equals(examId))).write(
       ExamsCompanion(
         isPublished: Value(published),
-        publishedAt: Value(published ? DateTime.now() : null),
+        publishedAt: Value(published ? appNow() : null),
       ),
     );
   }
@@ -567,14 +568,14 @@ ORDER BY e.roll_no, s.first_name
                 obtained: Value(v.isAbsent ? null : clamped),
                 isAbsent: Value(v.isAbsent),
                 enteredByUserId: Value(byUserId),
-                enteredAt: Value(DateTime.now()),
+                enteredAt: Value(appNow()),
               ),
               onConflict: DoUpdate(
                 (_) => MarksCompanion(
                   obtained: Value(v.isAbsent ? null : clamped),
                   isAbsent: Value(v.isAbsent),
                   enteredByUserId: Value(byUserId),
-                  enteredAt: Value(DateTime.now()),
+                  enteredAt: Value(appNow()),
                 ),
                 target: [db.marks.examSubjectId, db.marks.studentId],
               ),

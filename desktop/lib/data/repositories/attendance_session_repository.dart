@@ -1,5 +1,6 @@
 import 'package:drift/drift.dart';
 
+import '../../core/utils/clock.dart';
 import '../db/database.dart';
 import 'attendance_repository.dart';
 
@@ -247,7 +248,7 @@ class AttendanceSessionRepository {
   /// کرښه پاتې کېږي — که نه، رپوټ به بې‌نومه ناستې ښودلې.
   Future<void> remove(int id, {DateTime? at}) =>
       (db.update(db.attendanceSessions)..where((s) => s.id.equals(id))).write(
-        AttendanceSessionsCompanion(deletedAt: Value(at ?? DateTime.now())),
+        AttendanceSessionsCompanion(deletedAt: Value(at ?? appNow())),
       );
 
   // ── وخت ─────────────────────────────────────────────────
@@ -357,7 +358,7 @@ class AttendanceSessionRepository {
               // رخصتۍ له امله ده، نه د مدیر د لاس.
               method: const Value('holiday'),
               recordedByUserId: Value(byUserId),
-              recordedAt: Value(DateTime.now()),
+              recordedAt: Value(appNow()),
             ),
         ],
         mode: InsertMode.insertOrIgnore,

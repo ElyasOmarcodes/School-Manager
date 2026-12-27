@@ -1,5 +1,6 @@
 import 'package:drift/drift.dart';
 
+import '../../core/utils/clock.dart';
 import '../../core/utils/calendars.dart';
 import '../db/database.dart';
 import 'attendance_repository.dart' show dateOnly;
@@ -224,11 +225,11 @@ class ReportRepository {
   /// **«نن» له بهره راځي.**
   ///
   /// رپوټونه خپله نېټه په سرلیک کې لیکي — او هغه نېټه د عکس د
-  /// ازموینې لپاره باید ثابته وي. که مستقیم `DateTime.now()` وای،
+  /// ازموینې لپاره باید ثابته وي. که مستقیم `appNow()` وای،
   /// د رپوټ عکس به هره ورځ بدل شوی و او ازموینه به سبا ماته وه.
   final DateTime Function() clock;
 
-  ReportRepository(this.db, {this.clock = DateTime.now});
+  ReportRepository(this.db, {this.clock = appNow});
 
   static String _n(num v) => v.toStringAsFixed(0);
   static String _pct(num v) => '${v.toStringAsFixed(0)}٪';
@@ -938,7 +939,7 @@ ORDER BY full_name
     };
     final span = f.from == f.to
         ? _iso(f.from)
-        : '${_iso(f.from)} → ${_iso(f.to)}';
+        : '${_iso(f.from)} – ${_iso(f.to)}';
 
     final roster = await people(f);
     if (roster.isEmpty) {

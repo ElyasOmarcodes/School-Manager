@@ -184,7 +184,7 @@ class _LeavePageState extends State<LeavePage> {
                   title: 'موده',
                   flex: 2,
                   cell: (context, r) => Text(
-                    '${context.cal.short(r.request.fromDate)} → '
+                    '${context.cal.short(r.request.fromDate)} – '
                     '${context.cal.short(r.request.toDate)}'
                     '  (${locale.num(r.days)} ورځې)',
                     style: AppTheme.tabular(

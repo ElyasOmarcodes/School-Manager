@@ -152,7 +152,7 @@ class _TopStudentsPageState extends State<TopStudentsPage> {
               IconButton(
                 tooltip: 'بېرته',
                 onPressed: widget.onBack,
-                icon: const Icon(Icons.arrow_forward_rounded, size: 19),
+                icon: const Icon(Icons.arrow_back_rounded, size: 19),
               ),
               const SizedBox(width: 4),
               Column(

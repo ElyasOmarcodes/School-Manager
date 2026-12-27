@@ -1,5 +1,6 @@
 import 'package:drift/drift.dart';
 
+import '../../core/utils/clock.dart';
 import '../../core/utils/calendars.dart';
 import '../../core/utils/numerals.dart';
 import '../db/database.dart';
@@ -213,7 +214,7 @@ SELECT (SELECT done_paras FROM hifz_profiles WHERE student_id = ?) AS paras,
     DateTime? at,
     required Actor by,
   }) => db.transaction(() async {
-    final day = dateOnly(at ?? DateTime.now());
+    final day = dateOnly(at ?? appNow());
     final id = await db
         .into(db.certificates)
         .insert(
@@ -246,7 +247,7 @@ SELECT (SELECT done_paras FROM hifz_profiles WHERE student_id = ?) AS paras,
 
   Future<void> voidCertificate(int id, {required Actor by}) async {
     await (db.update(db.certificates)..where((c) => c.id.equals(id))).write(
-      CertificatesCompanion(voidedAt: Value(DateTime.now())),
+      CertificatesCompanion(voidedAt: Value(appNow())),
     );
     await logAudit(
       db,

@@ -1,5 +1,6 @@
 import 'package:drift/drift.dart';
 
+import '../../core/utils/clock.dart';
 import '../db/database.dart';
 import 'attendance_repository.dart' show dateOnly;
 
@@ -156,7 +157,7 @@ class HolidayRepository {
   /// ړنګول = پټول، چې زاړه رپوټونه خپل حال ونه بایلي.
   Future<void> remove(int id) =>
       (db.update(db.holidays)..where((h) => h.id.equals(id))).write(
-        HolidaysCompanion(deletedAt: Value(DateTime.now())),
+        HolidaysCompanion(deletedAt: Value(appNow())),
       );
 
   /// **د افغانستان عام رخصتۍ** — یو ځل، د لومړي ران لپاره.
@@ -176,7 +177,7 @@ class HolidayRepository {
       ('د ژمي رخصتۍ', 12, 21, 12, 31, 'official'),
     ];
 
-    final year = DateTime.now().year;
+    final year = appNow().year;
     for (final (name, m1, d1, m2, d2, kind) in list) {
       await db
           .into(db.holidays)

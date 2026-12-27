@@ -2,6 +2,8 @@ import 'dart:convert';
 
 import 'package:drift/drift.dart';
 
+import '../../core/utils/calendars.dart';
+import '../../core/utils/clock.dart';
 import 'attendance_repository.dart' show dateOnly;
 import '../db/database.dart';
 import 'student_repository.dart' show Paged;
@@ -317,7 +319,7 @@ class MessageRepository {
     String? schoolName,
     DateTime? now,
   }) async {
-    final at = now ?? DateTime.now();
+    final at = now ?? appNow();
     final day = dateOnly(date);
     final batchId = 'b${at.millisecondsSinceEpoch}';
 
@@ -347,7 +349,8 @@ class MessageRepository {
         'student': r.studentName,
         'guardian': r.guardianName ?? 'سرپرست',
         'class': r.className ?? '—',
-        'date': _isoDate(day),
+        // پیغام مور او پلار لولي — نو د هغوی کلیز، نه میلادي.
+        'date': calendarDate(day),
         'school': schoolName ?? '',
         'count': '${r.monthlyAbsences}',
       });
@@ -366,7 +369,7 @@ class MessageRepository {
               body: text,
               relatedDate: Value(day),
               createdByUserId: Value(byUserId),
-              // **دا وخت باید ورکړل شوی وي، نه `DateTime.now()`.**
+              // **دا وخت باید ورکړل شوی وي، نه `appNow()`.**
               // که نه، د تاریخچې کرښه د ریښتیني ساعت وخت ښیي او د
               // لېږلو وخت سره سمون نه خوري.
               createdAt: Value(at),
@@ -434,7 +437,7 @@ class MessageRepository {
     required int byUserId,
     DateTime? now,
   }) async {
-    final at = now ?? DateTime.now();
+    final at = now ?? appNow();
     final batchId = 'b${at.millisecondsSinceEpoch}';
     var sent = 0;
     var failed = 0;
@@ -473,7 +476,7 @@ class MessageRepository {
 
   /// یو پیغام لېږي او حالت يې تازه کوي. `true` = بریالی.
   Future<bool> _deliver(int messageId, {DateTime? at}) async {
-    final now = at ?? DateTime.now();
+    final now = at ?? appNow();
     final msg = await (db.select(
       db.messages,
     )..where((m) => m.id.equals(messageId))).getSingle();
@@ -672,7 +675,7 @@ LIMIT ? OFFSET ?
       'WHERE id IN (${List.filled(ids.length, '?').join(',')}) '
       "AND status = 'sent'",
       variables: [
-        Variable<DateTime>(DateTime.now()),
+        Variable<DateTime>(appNow()),
         ...ids.map(Variable<int>.new),
       ],
       updates: {db.messages},

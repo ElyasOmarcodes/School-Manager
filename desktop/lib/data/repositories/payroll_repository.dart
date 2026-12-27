@@ -1,6 +1,9 @@
 import 'package:drift/drift.dart';
 
+import '../../core/utils/clock.dart';
+import '../../core/utils/calendars.dart';
 import '../db/database.dart';
+import 'actor.dart';
 
 /// د یوې دورې د معاشونو لنډیز.
 class PayrollSummary {
@@ -84,6 +87,10 @@ ORDER BY r.period DESC
             .getSingleOrNull();
     if (existing != null) return existing.id;
 
+    // **غیرحاضرۍ پخپله راځي** — له هماغې حاضرۍ چې هره ورځ اخیستل
+    // کېږي. پخوا محاسب باید په لاس شمېرلې وای.
+    final absences = await absencesIn(period);
+
     return db.transaction(() async {
       final runId = await db
           .into(db.payrollRuns)
@@ -112,6 +119,7 @@ ORDER BY r.period DESC
                 jobTitle: Value(t.specialization ?? 'استاد'),
                 baseSalary: base,
                 netPay: base,
+                absentDays: Value(absences[('teacher', t.id)] ?? 0),
               ),
             );
       }
@@ -134,6 +142,7 @@ ORDER BY r.period DESC
                 jobTitle: Value(s.jobTitle),
                 baseSalary: base,
                 netPay: base,
+                absentDays: Value(absences[('staff', s.id)] ?? 0),
               ),
             );
       }
@@ -153,6 +162,75 @@ ORDER BY r.period DESC
       return runId;
     });
   }
+
+  /// په یوه دوره کې د هر کارکوونکي د غیرحاضرۍ ورځې (رخصتي نه شمېرل کېږي).
+  Future<Map<(String, int), int>> absencesIn(String period) async {
+    final range = periodRange(period);
+    if (range == null) return const {};
+    final rows = await db
+        .customSelect(
+          'SELECT person_kind AS k, person_id AS id, '
+          'COUNT(DISTINCT date) AS c FROM staff_attendances '
+          "WHERE status = 'absent' AND date >= ? AND date <= ? "
+          'GROUP BY person_kind, person_id',
+          variables: [
+            Variable<DateTime>(range.from),
+            Variable<DateTime>(range.to),
+          ],
+          readsFrom: {db.staffAttendances},
+        )
+        .get();
+    return {
+      for (final r in rows)
+        (r.read<String>('k'), r.read<int>('id')): r.read<int>('c'),
+    };
+  }
+
+  /// د یوې ورځې معاش د میاشتې دېرشمه برخه ده.
+  static int absenceCut(int base, int days) => (base * days / 30).round();
+
+  /// د ټولې دورې غیرحاضرۍ له سره شمېري او کسر يې حسابوي. یوازې مسوده.
+  Future<int> applyAbsences(int runId) async {
+    final run = await (db.select(
+      db.payrollRuns,
+    )..where((r) => r.id.equals(runId))).getSingle();
+    if (run.status != 'draft') return 0;
+    final absences = await absencesIn(run.period);
+    var n = 0;
+    await db.transaction(() async {
+      for (final i in await items(runId)) {
+        final days = absences[(i.employeeKind, i.employeeId)] ?? 0;
+        final cut = absenceCut(i.baseSalary, days);
+        if (days == i.absentDays && cut == i.absenceDeduction) continue;
+        await updateItem(itemId: i.id, absentDays: days, absenceDeduction: cut);
+        n++;
+      }
+    });
+    return n;
+  }
+
+  /// یوه غلطه مسوده لرې کول.
+  Future<void> removeDraft(int runId, {required Actor by}) =>
+      db.transaction(() async {
+        final run = await (db.select(
+          db.payrollRuns,
+        )..where((r) => r.id.equals(runId))).getSingle();
+        if (run.status != 'draft') return;
+        await (db.delete(
+          db.payrollItems,
+        )..where((i) => i.runId.equals(runId))).go();
+        await (db.delete(
+          db.payrollRuns,
+        )..where((r) => r.id.equals(runId))).go();
+        await logAudit(
+          db,
+          action: 'delete',
+          entity: 'payroll_runs',
+          entityId: runId,
+          by: by,
+          changes: {'period': run.period},
+        );
+      });
 
   Future<List<PayrollItem>> items(int runId) =>
       (db.select(db.payrollItems)
@@ -204,14 +282,14 @@ ORDER BY r.period DESC
       (db.update(db.payrollRuns)..where((r) => r.id.equals(runId))).write(
         PayrollRunsCompanion(
           status: const Value('approved'),
-          approvedAt: Value(DateTime.now()),
+          approvedAt: Value(appNow()),
           approvedByUserId: Value(byUserId),
         ),
       );
 
   /// ټوله دوره «ورکړل شوې» نښه کوي.
   Future<int> markPaid(int runId, {DateTime? at}) async {
-    final now = at ?? DateTime.now();
+    final now = at ?? appNow();
     final n = await (db.update(db.payrollItems)
           ..where((i) => i.runId.equals(runId))
           ..where((i) => i.paidAt.isNull()))

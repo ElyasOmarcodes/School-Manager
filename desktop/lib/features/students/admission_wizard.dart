@@ -4,6 +4,8 @@ import 'package:drift/drift.dart' show Value;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../core/widgets/date_field.dart';
+import '../../core/utils/clock.dart';
 import '../../core/data/afghanistan.dart';
 import '../../core/l10n/strings.dart';
 import '../../core/utils/calendars.dart';
@@ -763,7 +765,7 @@ class _Header extends StatelessWidget {
       children: [
         IconButton(
           onPressed: onCancel,
-          icon: const Icon(Icons.arrow_forward_rounded, size: 20),
+          icon: const Icon(Icons.arrow_back_rounded, size: 20),
           tooltip: 'بېرته لیست ته',
         ),
         const SizedBox(width: 6),
@@ -883,7 +885,7 @@ class _Footer extends StatelessWidget {
         if (step > 0)
           OutlinedButton.icon(
             onPressed: submitting ? null : onBack,
-            icon: const Icon(Icons.chevron_right_rounded, size: 18),
+            icon: const Icon(Icons.chevron_left_rounded, size: 18),
             label: Text(s.back),
           ),
         const Spacer(),
@@ -901,7 +903,7 @@ class _Footer extends StatelessWidget {
                   ),
                 )
               : Icon(
-                  isLast ? Icons.check_rounded : Icons.chevron_left_rounded,
+                  isLast ? Icons.check_rounded : Icons.chevron_right_rounded,
                   size: 18,
                 ),
           label: Text(isLast ? 'ثبت کړه' : s.next),
@@ -1065,12 +1067,13 @@ class _DateField extends StatelessWidget {
 
     return InkWell(
       onTap: () async {
-        final now = DateTime.now();
-        final picked = await showDatePicker(
-          context: context,
-          initialDate: value ?? DateTime(now.year - 10),
-          firstDate: DateTime(now.year - 40),
-          lastDate: now,
+        final now = appNow();
+        final picked = await pickDate(
+          context,
+          initial: value ?? DateTime(now.year - 10, now.month, now.day),
+          first: DateTime(now.year - 80),
+          last: now,
+          title: label,
         );
         if (picked != null) onChanged(picked);
       },

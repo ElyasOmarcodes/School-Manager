@@ -1,5 +1,6 @@
 import 'package:drift/drift.dart';
 
+import '../../core/utils/clock.dart';
 import '../../core/utils/numerals.dart';
 import '../../core/utils/qr_token.dart';
 import '../../features/id_cards/card_layout.dart';
@@ -307,7 +308,7 @@ ORDER BY full_name
                         widthMm: Value(widthMm),
                         heightMm: Value(heightMm),
                         orientation: Value(orientation),
-                        updatedAt: Value(DateTime.now()),
+                        updatedAt: Value(appNow()),
                       ),
                     ).then((_) => id);
 
@@ -342,7 +343,7 @@ ORDER BY full_name
     // حیران شو. فعاله هم نه — چاپ به بې‌ډیزاینه پاتې و.
     if (t == null || t.isActive || t.isBuiltIn) return false;
     await (db.update(db.cardTemplates)..where((x) => x.id.equals(id))).write(
-      CardTemplatesCompanion(deletedAt: Value(DateTime.now())),
+      CardTemplatesCompanion(deletedAt: Value(appNow())),
     );
     return true;
   }
@@ -400,7 +401,7 @@ ORDER BY full_name
           ))
           .write(
             CardTemplatesCompanion(
-              deletedAt: Value(DateTime.now()),
+              deletedAt: Value(appNow()),
               isActive: const Value(false),
             ),
           );
@@ -446,7 +447,7 @@ ORDER BY full_name
                     orientation: Value(
                       def.isPortrait ? 'portrait' : 'landscape',
                     ),
-                    updatedAt: Value(DateTime.now()),
+                    updatedAt: Value(appNow()),
                   ),
                 );
           }

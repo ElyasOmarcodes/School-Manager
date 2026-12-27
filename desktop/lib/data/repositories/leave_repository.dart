@@ -1,5 +1,6 @@
 import 'package:drift/drift.dart';
 
+import '../../core/utils/clock.dart';
 import '../db/database.dart';
 import 'attendance_repository.dart' show dateOnly;
 import 'student_repository.dart' show Paged;
@@ -146,7 +147,7 @@ LIMIT ? OFFSET ?
     if (studentIds.isEmpty) return 0;
     final from = dateOnly(fromDate);
     final to = dateOnly(toDate);
-    final stamp = now ?? DateTime.now();
+    final stamp = now ?? appNow();
 
     return db.transaction(() async {
       for (final id in studentIds) {
@@ -230,7 +231,7 @@ LIMIT ? OFFSET ?
         LeaveRequestsCompanion(
           status: Value(approve ? 'approved' : 'rejected'),
           decidedByUserId: Value(byUserId),
-          decidedAt: Value(DateTime.now()),
+          decidedAt: Value(appNow()),
           decisionNote: Value(note),
         ),
       );

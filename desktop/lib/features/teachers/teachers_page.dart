@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter/material.dart';
 
+import '../../core/utils/clock.dart';
 import '../../core/l10n/strings.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_motion.dart';
@@ -806,7 +807,7 @@ class _TeacherFormDialogState extends State<TeacherFormDialog> {
           qualification: Value(_trim(_qual)),
           monthlySalary: Value(salary),
           status: Value(_status),
-          hiredOn: Value(DateTime.now()),
+          hiredOn: Value(appNow()),
         ),
       );
     }

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:printing/printing.dart';
 
+import '../../core/utils/clock.dart';
 import '../../core/l10n/strings.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_motion.dart';
@@ -48,7 +49,7 @@ class CardsPage extends StatefulWidget {
     required this.schoolName,
     required this.audience,
     this.onDesign,
-    this.clock = DateTime.now,
+    this.clock = appNow,
   });
 
   @override

@@ -4,6 +4,7 @@ import 'dart:math';
 import 'package:crypto/crypto.dart';
 import 'package:drift/drift.dart';
 
+import '../../core/utils/clock.dart';
 import '../db/database.dart';
 
 /// د تړل شوي وسیلې پېژندنه — چې API ته ورکړل شوې غوښتنه چا کړې.
@@ -86,7 +87,7 @@ class DeviceRepository {
     int? createdByUserId,
     DateTime? now,
   }) async {
-    final at = now ?? DateTime.now();
+    final at = now ?? appNow();
 
     await (db.update(db.pairingCodes)
           ..where((c) => c.usedAt.isNull())
@@ -142,7 +143,7 @@ class DeviceRepository {
     String? ip,
     DateTime? now,
   }) async {
-    final at = now ?? DateTime.now();
+    final at = now ?? appNow();
     final normalized = code.trim().toUpperCase().replaceAll(
       RegExp(r'[\s\-]'),
       '',
@@ -240,7 +241,7 @@ class DeviceRepository {
     DateTime? now,
   }) async {
     if (token == null || token.isEmpty) return null;
-    final at = now ?? DateTime.now();
+    final at = now ?? appNow();
 
     final device =
         await (db.select(db.devices)
@@ -277,7 +278,7 @@ class DeviceRepository {
 
   Future<void> revoke(int deviceId, {int? byUserId}) async {
     await (db.update(db.devices)..where((d) => d.id.equals(deviceId))).write(
-      DevicesCompanion(revokedAt: Value(DateTime.now())),
+      DevicesCompanion(revokedAt: Value(appNow())),
     );
     await db
         .into(db.auditLogs)
@@ -299,7 +300,7 @@ class DeviceRepository {
 
   /// هغه ژوندي کوډونه چې لا نه دي کارول شوي — د تنظیماتو پاڼه يې ښیي.
   Future<List<PairingCode>> activeCodes({DateTime? now}) {
-    final at = now ?? DateTime.now();
+    final at = now ?? appNow();
     return (db.select(db.pairingCodes)
           ..where((c) => c.usedAt.isNull())
           ..where((c) => c.expiresAt.isBiggerThanValue(at))

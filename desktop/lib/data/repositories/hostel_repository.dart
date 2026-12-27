@@ -1,5 +1,6 @@
 import 'package:drift/drift.dart';
 
+import '../../core/utils/clock.dart';
 import '../db/database.dart';
 import 'actor.dart';
 import 'attendance_repository.dart' show dateOnly;
@@ -153,7 +154,7 @@ WHERE h.to_date IS NULL ORDER BY h.bed_no
     final c = n.read<int>('c');
     if (c > 0) return 'په دې خونه کې $c شاګردان دي — لومړی يې بلې ته ولېږدوئ.';
     await (db.update(db.hostelRooms)..where((r) => r.id.equals(id))).write(
-      HostelRoomsCompanion(deletedAt: Value(DateTime.now())),
+      HostelRoomsCompanion(deletedAt: Value(appNow())),
     );
     await logAudit(
       db,
@@ -186,7 +187,7 @@ WHERE h.to_date IS NULL ORDER BY h.bed_no
         )) {
       return 'دا بستر نیول شوی دی.';
     }
-    final day = dateOnly(from ?? DateTime.now());
+    final day = dateOnly(from ?? appNow());
     await (db.update(db.hostelStays)
           ..where((h) => h.studentId.equals(studentId))
           ..where((h) => h.toDate.isNull()))
@@ -223,7 +224,7 @@ WHERE h.to_date IS NULL ORDER BY h.bed_no
               ..where((h) => h.toDate.isNull()))
             .write(
               HostelStaysCompanion(
-                toDate: Value(dateOnly(at ?? DateTime.now())),
+                toDate: Value(dateOnly(at ?? appNow())),
               ),
             );
         await (db.update(db.students)..where((s) => s.id.equals(studentId)))

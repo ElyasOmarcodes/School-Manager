@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:drift/drift.dart';
 import 'package:path/path.dart' as p;
 
+import '../../core/utils/clock.dart';
 import '../db/database.dart';
 import 'actor.dart';
 import 'attendance_repository.dart' show dateOnly;
@@ -129,8 +130,11 @@ class YearRepository {
           '''
 SELECT y.*,
   (SELECT COUNT(*) FROM sections s WHERE s.academic_year_id = y.id) AS c_sec,
+  -- روان کال: یوازې هغه چې **اوس** درس وايي (وتلي نه) — نو دا شمېر
+  -- له ډاشبورډ سره یو وي. تېر کال: ټول هغه چې پکې وو.
   (SELECT COUNT(DISTINCT e.student_id) FROM enrollments e
-     WHERE e.academic_year_id = y.id) AS c_stu,
+     WHERE e.academic_year_id = y.id
+       AND (y.is_current = 0 OR e.is_active = 1)) AS c_stu,
   (SELECT COUNT(*) FROM enrollments e
      WHERE e.academic_year_id = y.id AND e.outcome = 'promoted') AS c_pro,
   (SELECT COUNT(*) FROM enrollments e
@@ -408,7 +412,7 @@ WHERE x.academic_year_id = ? AND x.deleted_at IS NULL
       backup = await snapshot(databasePath, old.label);
     }
 
-    final now = at ?? DateTime.now();
+    final now = at ?? appNow();
     final plan = await promotionPlan();
 
     return db.transaction(() async {
@@ -588,7 +592,7 @@ WHERE x.academic_year_id = ? AND x.deleted_at IS NULL
     required Actor by,
     DateTime? at,
   }) async {
-    final now = at ?? DateTime.now();
+    final now = at ?? appNow();
     await db.transaction(() async {
       if (status == 'active' || status == 'suspended') {
         await (db.update(db.students)..where((s) => s.id.equals(studentId)))

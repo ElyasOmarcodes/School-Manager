@@ -1,5 +1,6 @@
 import 'package:drift/drift.dart';
 
+import '../../core/utils/clock.dart';
 import '../db/database.dart';
 
 /// د اونۍ هغه ورځې چې درس پکې کېږي.
@@ -567,7 +568,7 @@ WHERE t.day_of_week = ?
               room: Value(
                 room?.trim().isEmpty ?? true ? null : room!.trim(),
               ),
-              updatedAt: Value(DateTime.now()),
+              updatedAt: Value(appNow()),
             ),
             target: [
               db.timetableEntries.sectionId,

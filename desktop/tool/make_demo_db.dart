@@ -20,12 +20,14 @@ import 'dart:math';
 
 import 'package:drift/drift.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:school_manager/core/utils/calendars.dart';
 import 'package:school_manager/data/db/database.dart';
 import 'package:school_manager/data/repositories/academic_repository.dart';
 import 'package:school_manager/data/repositories/attendance_session_repository.dart';
 import 'package:school_manager/data/repositories/card_repository.dart';
 import 'package:school_manager/data/repositories/exam_repository.dart';
 import 'package:school_manager/data/repositories/fee_repository.dart';
+import 'package:school_manager/data/repositories/health_repository.dart';
 import 'package:school_manager/data/repositories/holiday_repository.dart';
 import 'package:school_manager/data/repositories/leave_repository.dart';
 import 'package:school_manager/data/repositories/message_repository.dart';
@@ -34,13 +36,21 @@ import 'package:school_manager/data/repositories/payroll_repository.dart';
 import 'package:school_manager/data/repositories/timetable_repository.dart';
 import 'package:school_manager/data/repositories/user_repository.dart';
 
+import 'demo_life.dart';
+
 /// د ټول ډیټابیس «نن» — نېټې ترې حسابېږي.
 ///
-/// **ولې نه `DateTime.now()`؟** ځکه چې بیا به هر ځل بل ډیټابیس
-/// جوړ شو او د ورځې رپوټونه به يې د بلې ورځې و.
-final _today = DateTime(2026, 5, 14);
+/// تلواله **ریښتینې نن** ده: کارن چې ډیمو پرانیزي، ډاشبورډ، حاضري او
+/// حفظ باید د همدې ورځې ډیټا وښیي. د ثابتې پایلې لپاره:
+/// `DEMO_TODAY=2026-05-10 flutter test tool/make_demo_db.dart`.
+late DateTime _today;
+late ({int year, DateTime from, DateTime to}) _year;
 
-final _rand = Random(7);
+DateTime _daysAgo(int n) => DateTime(_today.year, _today.month, _today.day - n);
+
+var _rand = Random(7);
+
+DateTime _notAfterToday(DateTime d) => d.isAfter(_today) ? _today : d;
 
 const _outDir = 'build/demo';
 
@@ -51,26 +61,9 @@ void main() {
     dir.createSync(recursive: true);
 
     const path = '$_outDir/school.db';
+    final raw = Platform.environment['DEMO_TODAY'];
     final db = AppDatabase.atPath(path);
-
-    await _school(db);
-    await _users(db);
-    final yearId = await _structure(db);
-    final teachers = await _teachers(db);
-    await _assignBooks(db, teachers);
-    final staff = await _staff(db);
-    final students = await _students(db);
-    await _timetable(db, teachers);
-    await _sessions(db);
-    await _attendance(db, students);
-    await _staffAttendance(db, teachers, staff);
-    await _leaves(db, students);
-    await _exams(db, yearId, students);
-    await _fees(db, yearId);
-    await _payroll(db, teachers, staff);
-    await _comms(db, students);
-    await _cards(db, teachers, staff, students);
-    await _holidays(db);
+    await buildDemo(db, raw == null ? DateTime.now() : DateTime.parse(raw));
 
     // WAL بېرته په اصلي فایل کې ننباسو — که نه، `school.db` به نیمه
     // تشه وه او `-wal` فایل به ورسره وړل کېده.
@@ -79,6 +72,43 @@ void main() {
 
     _report(path);
   }, timeout: const Timeout(Duration(minutes: 15)));
+}
+
+/// یو تش ډیټابیس له بشپړې نمونې ډکوي. `test/pages_test.dart` هم همدا
+/// کاروي، نو د ازموینو عکسونه د کارن له ډیمو سره یو شان ډیټا لري.
+Future<void> buildDemo(AppDatabase db, DateTime today) async {
+  _today = DateTime(today.year, today.month, today.day);
+  _year = solarYear(_today);
+  _rand = Random(7);
+
+  await _school(db);
+  await _users(db);
+  final yearId = await _structure(db);
+  final teachers = await _teachers(db);
+  await _assignBooks(db, teachers);
+  final staff = await _staff(db);
+  final students = await _students(db);
+  await _timetable(db, teachers);
+  await _sessions(db);
+  await _attendance(db, students);
+  await _staffAttendance(db, teachers, staff);
+  await _leaves(db, students);
+  await _exams(db, yearId, students);
+  await _fees(db, yearId);
+  await _payroll(db, teachers, staff);
+  await _comms(db, students);
+  await _cards(db, teachers, staff, students);
+  await _holidays(db);
+  await seedLife(db, today: _today, teachers: teachers, staff: staff);
+
+  // **ډیمو باید پخپله روغ وي** — که د همغږۍ یوه ستونزه پکې وي، دا د
+  // پروګرام نیمګړتیا ده، نه د ډیټا.
+  final health = await HealthRepository(db).check();
+  expect(health.fileOk, isTrue);
+  expect([
+    for (final i in health.issues)
+      if (i.severity == 'error') '${i.title}: ${i.count}',
+  ], isEmpty);
 }
 
 // ═══════════════════════════════════════════════════════════
@@ -179,9 +209,9 @@ Future<void> _users(AppDatabase db) async {
 Future<int> _structure(AppDatabase db) async {
   final academic = AcademicRepository(db);
   await academic.seedMadrasaStructure(
-    yearLabel: '۱۴۴۷ هـ ق',
-    startsOn: DateTime(2026, 3, 21),
-    endsOn: DateTime(2026, 12, 20),
+    yearLabel: '${_year.year}',
+    startsOn: _year.from,
+    endsOn: _year.to,
     capacity: 35,
   );
 
@@ -228,6 +258,12 @@ const _teacherRows = <(String, String, String, String, int)>[
   ('مولوي هدایت الله', 'محمدعمر', 'دورهٔ حدیث', 'سیرت او تاریخ', 14000),
   ('قاریه صفیه نور', 'عبدالوهاب', 'حفظ او تجوید', 'حفظ (انجونې)', 11000),
   ('مولوي ذبیح الله', 'جمعه خان', 'دورهٔ حدیث', 'ادب عربي', 14500),
+  ('مولوي امان الله', 'فضل الرحیم', 'دورهٔ حدیث', 'فقه', 14000),
+  ('مولوي نجم الدین', 'حاجي رستم', 'دورهٔ حدیث', 'حدیث', 15000),
+  ('قاري ضیاءالحق', 'عبدالصمد', 'حفظ او تجوید', 'حفظ', 11500),
+  ('استاد همایون', 'محمداکبر', 'لیسانس پښتو', 'پښتو ادب', 12000),
+  ('مولوي مطیع الله', 'خان محمد', 'دورهٔ حدیث', 'صرف', 13500),
+  ('استاد پرویز احمد', 'سلطان محمد', 'لیسانس فزیک', 'ساینس', 12800),
 ];
 
 Future<List<int>> _teachers(AppDatabase db) async {
@@ -264,12 +300,12 @@ Future<List<int>> _teachers(AppDatabase db) async {
       .into(db.teachers)
       .insert(
         TeachersCompanion.insert(
-          employeeNo: 'T-015',
+          employeeNo: 'T-${n.toString().padLeft(3, '0')}',
           fullName: 'مولوي شرافت الله',
           gender: 'male',
           monthlySalary: const Value(13000),
           status: const Value('inactive'),
-          deletedAt: Value(DateTime(2026, 2, 11)),
+          deletedAt: Value(_daysAgo(90)),
         ),
       );
   assert(gone > 0);
@@ -408,7 +444,7 @@ Future<List<({int id, int sectionId, int gradeId})>> _students(
           .into(db.students)
           .insert(
             StudentsCompanion.insert(
-              admissionNo: '1447-${n.toString().padLeft(4, '0')}',
+              admissionNo: '${_year.year}-${n.toString().padLeft(4, '0')}',
               firstName: first,
               lastName: Value(family),
               fatherName: father,
@@ -436,7 +472,7 @@ Future<List<({int id, int sectionId, int gradeId})>> _students(
                 _rand.nextInt(12) == 0 ? 'د سترګو کمزوري — عینکې کاروي' : null,
               ),
               admittedOn: Value(
-                DateTime(2026, 3, 21).subtract(
+                _year.from.subtract(
                   Duration(days: 365 * _rand.nextInt(5) + _rand.nextInt(60)),
                 ),
               ),
@@ -511,11 +547,25 @@ Future<List<({int id, int sectionId, int gradeId})>> _students(
               sectionId: sec.sectionId,
               academicYearId: year.id,
               rollNo: Value(i + 1),
-              isActive: Value(status == 'active'),
+              // «محروم» لا هم د ټولګي دی — یوازې وتلي نه.
+              isActive: Value(status == 'active' || status == 'suspended'),
+              leftOn: Value(
+                status == 'active' || status == 'suspended'
+                    ? null
+                    : _year.from.add(const Duration(days: 12)),
+              ),
+              outcome: Value(switch (status) {
+                'graduated' => 'graduated',
+                'active' || 'suspended' => null,
+                _ => 'left',
+              }),
             ),
           );
 
-      out.add((id: id, sectionId: sec.sectionId, gradeId: sec.gradeId));
+      // وتلي او محروم شاګردان نه حاضري لري او نه نمرې.
+      if (status == 'active') {
+        out.add((id: id, sectionId: sec.sectionId, gradeId: sec.gradeId));
+      }
     }
   }
   return out;
@@ -684,7 +734,8 @@ Future<void> _attendance(
                 ? 'roster'
                 : (_rand.nextInt(5) == 0 ? 'fingerprint' : 'qr'),
           ),
-          sessionId: const Value(1),
+          // اصلي ناسته تل د «۰» په شمېره ساتل کېږي (`storageId`).
+          sessionId: const Value(0),
           recordedByUserId: const Value(1),
           recordedAt: Value(checkIn ?? day),
         ),
@@ -832,29 +883,29 @@ Future<void> _exams(
       'د لومړۍ ثلثې ازموینه',
       'midterm',
       1,
-      DateTime(2026, 6, 20),
-      DateTime(2026, 6, 27),
+      _daysAgo(80),
+      _daysAgo(73),
     ),
     (
       'د دویمې ثلثې ازموینه',
       'midterm',
       2,
-      DateTime(2026, 9, 12),
-      DateTime(2026, 9, 19),
+      _daysAgo(38),
+      _daysAgo(31),
     ),
     (
       'کلنۍ (سالانه) ازموینه',
       'final',
       3,
-      DateTime(2026, 12, 5),
-      DateTime(2026, 12, 14),
+      _daysAgo(-20),
+      _daysAgo(-28),
     ),
     (
-      'میاشتنۍ ازموینه — ثور',
+      'میاشتنۍ ازموینه — ${jalaliMonths[jalali.parts(_daysAgo(12)).month - 1]}',
       'monthly',
       1,
-      DateTime(2026, 5, 4),
-      DateTime(2026, 5, 6),
+      _daysAgo(12),
+      _daysAgo(10),
     ),
   ];
 
@@ -939,33 +990,36 @@ Future<void> _fees(AppDatabase db, int yearId) async {
   final books = types.firstWhere((t) => t.name == 'د کتابونو پیسې');
 
   // درې میاشتې میاشتنی فیس + یو ځل داخله + کتابونه.
-  for (final (m, label) in [(3, '1447-03'), (4, '1447-04'), (5, '1447-05')]) {
+  final now = periodOf(_today, CalendarSystem.jalali);
+  for (final label in [shiftPeriod(now, -2), shiftPeriod(now, -1), now]) {
+    final first = periodRange(label)!.from;
+    final due = DateTime(first.year, first.month, first.day + 9);
     await fees.generate(
       feeTypeId: monthly.id,
       period: label,
-      dueDate: DateTime(2026, m, 10),
+      dueDate: due,
       academicYearId: yearId,
       byUserId: 4,
     );
     await fees.generate(
       feeTypeId: hostel,
       period: label,
-      dueDate: DateTime(2026, m, 10),
+      dueDate: due,
       academicYearId: yearId,
       byUserId: 4,
     );
   }
   await fees.generate(
     feeTypeId: admission.id,
-    period: '1447',
-    dueDate: DateTime(2026, 4, 1),
+    period: '${_year.year}-01',
+    dueDate: _year.from.add(const Duration(days: 11)),
     academicYearId: yearId,
     byUserId: 4,
   );
   await fees.generate(
     feeTypeId: books.id,
-    period: '1447',
-    dueDate: DateTime(2026, 4, 15),
+    period: '${_year.year}-01',
+    dueDate: _year.from.add(const Duration(days: 25)),
     academicYearId: yearId,
     byUserId: 4,
   );
@@ -1000,7 +1054,9 @@ Future<void> _fees(AppDatabase db, int yearId) async {
         amount: owed,
         method: ['cash', 'bank', 'mobile'][_rand.nextInt(3)],
         byUserId: 4,
-        now: inv.dueDate.subtract(Duration(days: _rand.nextInt(6))),
+        now: _notAfterToday(
+          inv.dueDate.subtract(Duration(days: _rand.nextInt(6))),
+        ),
       );
     } else if (roll < 0.80) {
       // نیمګړی — دوه برخې
@@ -1010,7 +1066,7 @@ Future<void> _fees(AppDatabase db, int yearId) async {
         amount: part,
         method: 'cash',
         byUserId: 4,
-        now: inv.dueDate.subtract(const Duration(days: 2)),
+        now: _notAfterToday(inv.dueDate.subtract(const Duration(days: 2))),
       );
     }
     // پاتې: نه‌ورکړل شوی
@@ -1027,14 +1083,17 @@ Future<void> _payroll(
   List<int> staff,
 ) async {
   final pay = PayrollRepository(db);
+  final now = periodOf(_today, CalendarSystem.jalali);
 
   // درې میاشتې: دوه ورکړل شوې، وروستۍ لا مسوده.
   for (final (period, state) in [
-    ('1447-03', 'paid'),
-    ('1447-04', 'paid'),
-    ('1447-05', 'draft'),
+    (shiftPeriod(now, -2), 'paid'),
+    (shiftPeriod(now, -1), 'paid'),
+    (now, 'draft'),
   ]) {
     final runId = await pay.createRun(period: period, byUserId: 4);
+    // غیرحاضرۍ له ریښتینې حاضرۍ راځي.
+    await pay.applyAbsences(runId);
 
     final items = await (db.select(
       db.payrollItems,
@@ -1045,8 +1104,6 @@ Future<void> _payroll(
         itemId: items[i].id,
         allowances: i % 4 == 0 ? 1500 : (i % 3 == 0 ? 800 : 0),
         deductions: i % 9 == 0 ? 500 : 0,
-        absenceDeduction: i % 5 == 0 ? 400 : 0,
-        absentDays: i % 5 == 0 ? 2 : 0,
         note: i % 4 == 0 ? 'د اضافي ساعتونو حق' : null,
       );
     }
@@ -1055,7 +1112,7 @@ Future<void> _payroll(
       await pay.approve(runId, byUserId: 1);
       await pay.markPaid(
         runId,
-        at: DateTime(2026, int.parse(period.split('-').last), 28),
+        at: _notAfterToday(periodRange(period)!.to),
       );
     }
   }
@@ -1137,7 +1194,7 @@ Future<void> _comms(
     kind: 'absence_digest',
     title: 'نن ۲۳ شاګردان غیرحاضر دي',
     body: 'د سهارنۍ حاضرۍ لنډیز — ۲۳ غیرحاضر، ۹ ناوخته.',
-    dedupeKey: 'digest-2026-05-14',
+    dedupeKey: 'digest-demo',
     now: _today,
   );
   await notes.push(
@@ -1149,13 +1206,13 @@ Future<void> _comms(
   await notes.push(
     kind: 'fee_due',
     title: 'د فیس یادونه',
-    body: '۳۸ کورنیو د ثور میاشتې فیس نه دی ورکړی.',
+    body: '۳۸ کورنیو د دې میاشتې فیس نه دی ورکړی.',
     now: _today.subtract(const Duration(days: 3)),
   );
   await notes.push(
     kind: 'backup',
     title: 'ورځنی بیک‌اپ بریالی و',
-    body: 'د ۱۴ ثور بیک‌اپ په بریالیتوب سره ترسره شو.',
+    body: 'بیک‌اپ په بریالیتوب سره ترسره شو.',
     now: _today.subtract(const Duration(days: 4)),
   );
 
@@ -1224,22 +1281,22 @@ Future<void> _cards(
   await cards.issue(
     audience: 'student',
     ids: [for (final s in students.take(students.length ~/ 2)) s.id],
-    expiresOn: DateTime(2026, 12, 20),
+    expiresOn: _year.to,
   );
   await cards.issue(
     audience: 'student',
     ids: [for (final s in students.skip(students.length ~/ 2).take(20)) s.id],
-    expiresOn: DateTime(2026, 3, 20), // تېر شوی
+    expiresOn: _daysAgo(30), // تېر شوی
   );
   await cards.issue(
     audience: 'teacher',
     ids: teachers,
-    expiresOn: DateTime(2027, 3, 20),
+    expiresOn: _year.to.add(const Duration(days: 365)),
   );
   await cards.issue(
     audience: 'staff',
     ids: staff.take(6).toList(),
-    expiresOn: DateTime(2026, 12, 20),
+    expiresOn: _year.to,
   );
 }
 
@@ -1250,45 +1307,33 @@ Future<void> _cards(
 Future<void> _holidays(AppDatabase db) async {
   final h = HolidayRepository(db);
 
-  // کلنۍ — کال يې نه شمېرل کېږي.
-  await h.add(
-    name: 'د کوچني اختر رخصتي',
-    fromDate: DateTime(2026, 3, 20),
-    toDate: DateTime(2026, 3, 23),
-    kind: 'religious',
-    isAnnual: true,
-    byUserId: 1,
-  );
-  await h.add(
-    name: 'د لوی اختر رخصتي',
-    fromDate: DateTime(2026, 5, 27),
-    toDate: DateTime(2026, 5, 31),
-    kind: 'religious',
-    isAnnual: true,
-    byUserId: 1,
-  );
-  await h.add(
-    name: 'د استقلال ورځ',
-    fromDate: DateTime(2026, 8, 19),
-    toDate: DateTime(2026, 8, 19),
-    kind: 'official',
-    isAnnual: true,
-    byUserId: 1,
-  );
+  // کلنۍ شمسي رخصتۍ — کال يې نه شمېرل کېږي.
+  Future<void> yearly(String name, int m, int d, {String kind = 'official'}) =>
+      h.add(
+        name: name,
+        fromDate: jalali.toGregorian(_year.year, m, d),
+        toDate: jalali.toGregorian(_year.year, m, d),
+        kind: kind,
+        isAnnual: true,
+        byUserId: 1,
+      );
+  await yearly('نوی کال', 1, 1);
+  await yearly('د استقلال ورځ', 5, 28);
+  await yearly('د کارګر ورځ', 2, 11);
 
   // یو ځلي — د ټاکلي کال لپاره.
   await h.add(
     name: 'د واورې له امله رخصتي',
-    fromDate: DateTime(2026, 5, 18),
-    toDate: DateTime(2026, 5, 19),
+    fromDate: _daysAgo(-4),
+    toDate: _daysAgo(-5),
     kind: 'weather',
     note: 'لارې بندې وې',
     byUserId: 1,
   );
   await h.add(
     name: 'د ازموینو د چمتووالي رخصتي',
-    fromDate: DateTime(2026, 6, 17),
-    toDate: DateTime(2026, 6, 19),
+    fromDate: _daysAgo(-17),
+    toDate: _daysAgo(-19),
     kind: 'exam',
     byUserId: 1,
   );
@@ -1351,7 +1396,7 @@ const _readme = '''
    • ۲۰۵ شاګردان — هلکان او انجونې، ورځني او لیلیه‌وال،
      له ۱۲ ولایتونو، له سرپرستانو سره. ځینې فارغ، لېږدېدلي،
      پرېښي یا ځنډول شوي — چې د حالت فلټر وازمویئ.
-   • ۱۵ استادان (یو ړنګ شوی، یو رخصت) او ۹ کارمندان.
+   • ۲۱ استادان (یو ړنګ شوی، یو رخصت) او ۹ کارمندان.
    • مهالویش: ۶ ساعته، **هر یو خپله اندازه**
      (۶۰/۴۵/۴۵/۴۰/۴۰/۳۰ دقیقې) + یوه تفریح.
    • حاضري: ۳ میاشتې، ۱۴٫۲۰۰ کرښې. ځینې شاګردان

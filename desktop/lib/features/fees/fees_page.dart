@@ -1,60 +1,120 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
+import '../../core/utils/clock.dart';
 import '../../core/l10n/strings.dart';
 import '../../core/theme/app_colors.dart';
-import '../../core/theme/app_motion.dart';
-import '../../core/theme/app_theme.dart';
-import '../../core/utils/numerals.dart';
 import '../../core/utils/calendars.dart';
+import '../../core/utils/numerals.dart';
+import '../../core/utils/pdf_kit.dart';
+import '../../core/widgets/date_field.dart';
+import '../../core/widgets/form_kit.dart';
+import '../../core/widgets/live_reload.dart';
+import '../../core/widgets/panel.dart';
 import '../../data/db/database.dart';
 import '../../data/repositories/academic_repository.dart';
+import '../../data/repositories/cash_repository.dart';
 import '../../data/repositories/fee_repository.dart';
 import '../../data/repositories/student_repository.dart' show Paged;
+import '../../data/repositories/user_repository.dart';
 import '../../widgets/data_table_view.dart';
+import '../../widgets/filter_bar.dart';
 import '../auth/auth_service.dart';
+import '../cash/voucher_pdf.dart';
 
-/// د فیس پاڼه — بلونه، تادیې، او پوروړي.
+typedef Defaulter = ({
+  Student student,
+  String? className,
+  int balance,
+  int months,
+});
+
+const Map<String, String> feeFrequencies = {
+  'monthly': 'هره میاشت',
+  'term': 'هر سمستر',
+  'annual': 'کلنی',
+  'one_time': 'یو ځلي',
+};
+
+(String, Color) invoiceLook(FeeInvoice i, {bool overdue = false}) =>
+    switch (i.status) {
+      'paid' => ('ورکړل شوی', AppColors.success),
+      'partial' => ('نیمګړی', AppColors.warning),
+      'waived' => ('بښل شوی', AppColors.modLeave),
+      _ => overdue
+          ? ('وخت يې تېر', AppColors.danger)
+          : ('نه دی ورکړل', AppColors.modUsers),
+    };
+
+String _full(Student s) => [
+  s.firstName,
+  if ((s.lastName ?? '').isNotEmpty) s.lastName!,
+].join(' ');
+
+/// د فیس پاڼه — بلونه، تادیې، پوروړي.
 class FeesPage extends StatefulWidget {
   final FeeRepository fees;
   final AcademicRepository academic;
   final Session session;
+  final Letterhead? head;
+
+  /// ۰ = بلونه، ۱ = پوروړي، ۲ = ډولونه.
+  final int initialTab;
+
+  /// پر نوم کېکاږل د شاګرد پروفایل پرانیزي.
+  final ValueChanged<int>? onOpenStudent;
 
   const FeesPage({
     super.key,
     required this.fees,
     required this.academic,
     required this.session,
+    this.head,
+    this.initialTab = 0,
+    this.onOpenStudent,
   });
 
   @override
   State<FeesPage> createState() => _FeesPageState();
 }
 
-class _FeesPageState extends State<FeesPage> {
+class _FeesPageState extends State<FeesPage> with LiveReload<FeesPage> {
   static const int _pageSize = 50;
 
-  int _tab = 0;
+  late int _tab = widget.initialTab;
   bool _loading = true;
   int _offset = 0;
 
   List<String> _periods = const [];
   String? _period;
+  bool _periodSet = false;
   String? _status;
-  String _query = '';
+  int? _section;
 
   Paged<InvoiceRow> _page = const Paged([], 0);
   CollectionSummary _summary = const CollectionSummary();
-  List<({Student student, String? className, int balance, int months})>
-  _defaulters = const [];
+  List<Defaulter> _defaulters = const [];
   List<FeeType> _types = const [];
+  List<Grade> _grades = const [];
+  List<SectionOption> _sections = const [];
 
   final _search = TextEditingController();
+
+  bool get _canPay => widget.session.can('fees', Perm.create);
+  bool get _canEdit => widget.session.can('fees', Perm.edit);
+  bool get _canDelete => widget.session.can('fees', Perm.delete);
 
   @override
   void initState() {
     super.initState();
     _boot();
+    final db = widget.fees.db;
+    watchTables(db, [
+      db.feeInvoices,
+      db.feePayments,
+      db.feeTypes,
+      db.students,
+      db.enrollments,
+    ], _load);
   }
 
   @override
@@ -69,21 +129,31 @@ class _FeesPageState extends State<FeesPage> {
   }
 
   Future<void> _load() async {
-    setState(() => _loading = true);
-
     final periods = await widget.fees.periods();
-    _period ??= periods.isEmpty ? null : periods.first;
-
+    // لومړی ځل وروستۍ دوره؛ وروسته د کارن ټاکنه — «ټولې» هم پکې.
+    if (!_periodSet && periods.isNotEmpty) {
+      _period = periods.first;
+      _periodSet = true;
+    }
     final page = await widget.fees.list(
       period: _period,
       status: _status,
-      query: _query,
+      sectionId: _section,
+      query: _search.text,
       limit: _pageSize,
       offset: _offset,
     );
-    final summary = await widget.fees.summary(period: _period);
-    final defaulters = await widget.fees.defaulters();
+    final summary = await widget.fees.summary(
+      period: _period,
+      sectionId: _section,
+    );
+    final defaulters = await widget.fees.defaulters(
+      query: _search.text,
+      sectionId: _section,
+    );
     final types = await widget.fees.types(activeOnly: false);
+    final grades = await widget.academic.grades();
+    final sections = await widget.academic.sections();
 
     if (!mounted) return;
     setState(() {
@@ -92,174 +162,326 @@ class _FeesPageState extends State<FeesPage> {
       _summary = summary;
       _defaulters = defaulters;
       _types = types;
+      _grades = grades;
+      _sections = sections;
       _loading = false;
     });
+  }
+
+  void _filter(VoidCallback change) {
+    change();
+    _offset = 0;
+    _load();
   }
 
   Future<void> _generate() async {
     final year = await widget.academic.currentYear();
     if (year == null || !mounted) return;
-
     final draft = await showDialog<_GenerateDraft>(
       context: context,
-      builder: (_) => _GenerateDialog(types: _types),
+      builder: (_) => _GenerateDialog(types: _types, sections: _sections),
     );
     if (draft == null || !mounted) return;
-
     final r = await widget.fees.generate(
       feeTypeId: draft.feeTypeId,
       period: draft.period,
       dueDate: draft.dueDate,
+      sectionId: draft.sectionId,
       academicYearId: year.id,
       byUserId: widget.session.userId,
     );
     if (!mounted) return;
-    setState(() => _period = draft.period);
+    _period = draft.period;
+    _periodSet = true;
+    _tab = 0;
     await _load();
     if (!mounted) return;
-
-    final locale = S.of(context).locale;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        behavior: SnackBarBehavior.floating,
-        width: 520,
-        backgroundColor: r.created > 0 ? AppColors.success : AppColors.warning,
-        content: Text(
-          r.created == 0
-              ? 'دې دورې لپاره بلونه لا مخکې جوړ شوي — '
-                    '${locale.num(r.skipped)} پرېښودل شول.'
-              : '${locale.num(r.created)} بلونه جوړ شول'
-                    '${r.skipped == 0 ? '' : '، ${locale.num(r.skipped)} مخکې شته وو'}.',
-        ),
-      ),
+    final l = S.of(context).locale;
+    showToast(
+      context,
+      r.created == 0
+          ? 'د دې میاشتې بلونه لا مخکې جوړ شوي وو — هېڅ دوه‌ځلي نه شول.'
+          : '${l.num(r.created)} بلونه جوړ شول'
+                '${r.skipped == 0 ? '' : '، ${l.num(r.skipped)} مخکې شته وو'}.',
+      color: r.created > 0 ? AppColors.success : AppColors.warning,
     );
   }
 
   Future<void> _collect(InvoiceRow row) async {
-    final receiptNo = await widget.fees.nextReceiptNo();
+    final receipt = await widget.fees.nextReceiptNo();
     if (!mounted) return;
-
-    final result = await showDialog<_PayDraft>(
+    final d = await showDialog<_PayDraft>(
       context: context,
-      builder: (_) => _PayDialog(row: row, receiptNo: receiptNo),
+      builder: (_) => _PayDialog(row: row, receiptNo: receipt),
     );
-    if (result == null || !mounted) return;
-
-    if (result.waive) {
-      await widget.fees.waive(
-        row.invoice.id,
-        reason: result.note,
-        byUserId: widget.session.userId,
+    if (d == null || !mounted) return;
+    if (d.discount != row.invoice.discount) {
+      await widget.fees.setDiscount(
+        invoiceId: row.invoice.id,
+        discount: d.discount,
+        reason: d.note,
       );
-    } else {
-      if (result.discount != row.invoice.discount) {
-        await widget.fees.setDiscount(
-          invoiceId: row.invoice.id,
-          discount: result.discount,
-          reason: result.note,
-        );
-      }
-      if (result.amount > 0) {
-        await widget.fees.pay(
-          invoiceId: row.invoice.id,
-          amount: result.amount,
-          method: result.method,
-          receiptNo: receiptNo,
-          byUserId: widget.session.userId,
-          note: result.note,
-        );
-      }
+    }
+    if (d.amount > 0) {
+      await widget.fees.pay(
+        invoiceId: row.invoice.id,
+        amount: d.amount,
+        method: d.method,
+        receiptNo: receipt,
+        byUserId: widget.session.userId,
+        note: d.note,
+      );
     }
     if (!mounted) return;
-    await _load();
-    if (!mounted) return;
-
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        behavior: SnackBarBehavior.floating,
-        width: 460,
-        backgroundColor: AppColors.success,
-        content: Text(
-          result.waive
-              ? 'بل وبښل شو.'
-              : 'تادیه ثبت شوه — رسید ${S.of(context).locale.num(receiptNo)}',
-        ),
-      ),
-    );
+    final l = S.of(context).locale;
+    showToast(context, 'تادیه ثبت شوه — رسید ${l.num(receipt)}');
+    if (d.print && d.amount > 0) {
+      final pay = (await widget.fees.paymentsOf(
+        row.invoice.id,
+      )).firstWhere((x) => x.receiptNo == receipt);
+      await _printReceipt(row, pay);
+    }
   }
+
+  Future<void> _printReceipt(InvoiceRow r, FeePayment pay) => printVoucher(
+    head: widget.head ?? const Letterhead(name: ''),
+    row: LedgerRow(
+      source: 'fee',
+      sourceId: pay.id,
+      isIn: true,
+      amount: pay.amount,
+      date: pay.paidOn,
+      category: '${r.feeName} — ${periodLabel(r.invoice.period, AppLocale.ps)}',
+      method: pay.method,
+      party:
+          '${_full(r.student)} د ${r.student.fatherName}'
+          ' (${r.className ?? '—'})',
+      note: [
+        ?pay.note,
+        if (r.balance > 0) 'پاتې پور: ${AppLocale.ps.grouped(r.balance)} افغانۍ',
+      ].join(' · '),
+      voucherNo: pay.receiptNo,
+    ),
+  );
+
+  Future<void> _menu(String key, InvoiceRow r) async {
+    final l = S.of(context).locale;
+    final by = widget.session.actor;
+    switch (key) {
+      case 'history':
+        await showDialog<void>(
+          context: context,
+          builder: (_) => _HistoryDialog(
+            fees: widget.fees,
+            row: r,
+            canDelete: _canDelete,
+            session: widget.session,
+            onPrint: (pay) => _printReceipt(r, pay),
+          ),
+        );
+      case 'waive':
+        final reason = TextEditingController();
+        final ok = await showDialog<bool>(
+          context: context,
+          builder: (dialog) => AppDialog(
+            icon: Icons.volunteer_activism_rounded,
+            color: AppColors.modLeave,
+            title: 'بل وبښل شي؟',
+            hint:
+                '${_full(r.student)} — ${money(l, r.balance)} به نور نه غوښتل کېږي.',
+            saveLabel: 'هو، ویې بښه',
+            onSave: () => Navigator.of(dialog).pop(true),
+            child: LabeledField(
+              label: 'ولې؟ (اختیاري)',
+              child: TextBox(
+                controller: reason,
+                autofocus: true,
+                hint: 'لکه: یتیم، بېوزلې کورنۍ',
+              ),
+            ),
+          ),
+        );
+        if (ok == true) {
+          await widget.fees.waive(
+            r.invoice.id,
+            reason: reason.text.trim().isEmpty ? null : reason.text.trim(),
+            byUserId: widget.session.userId,
+          );
+        }
+      case 'unwaive':
+        await widget.fees.unwaive(r.invoice.id, by: by);
+      case 'delete':
+        final ok = await confirmDialog(
+          context,
+          title: 'بل ړنګ شي؟',
+          detail:
+              'د ${_full(r.student)} د ${periodLabel(r.invoice.period, l)} بل '
+              '(${money(l, r.payable)}) به ورک شي.',
+          yes: 'ړنګ يې کړه',
+        );
+        if (!ok) return;
+        final err = await widget.fees.removeInvoice(r.invoice.id, by: by);
+        if (err != null && mounted) {
+          showToast(context, err, color: AppColors.danger);
+        }
+    }
+  }
+
+  void _typeDialog([FeeType? t]) => showDialog<void>(
+    context: context,
+    builder: (_) =>
+        _TypeDialog(fees: widget.fees, type: t, grades: _grades),
+  );
 
   @override
   Widget build(BuildContext context) {
-    final p = context.palette;
+    final l = S.of(context).locale;
+    final s = _summary;
 
     return Padding(
       padding: const EdgeInsets.all(24),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          FadeSlideIn(
-            child: Row(
-              children: [
-                for (final t in const [
-                  (0, 'بلونه او تادیې'),
-                  (1, 'پوروړي'),
-                  (2, 'د فیس ډولونه'),
-                ]) ...[
-                  _Tab(
-                    label: t.$2,
-                    selected: _tab == t.$1,
-                    onTap: () => setState(() => _tab = t.$1),
+          Row(
+            children: [
+              SegmentedChoice<int>(
+                value: _tab,
+                color: AppColors.modFees,
+                onChanged: (v) => setState(() => _tab = v),
+                options: const [
+                  (
+                    value: 0,
+                    label: 'بلونه او تادیې',
+                    icon: Icons.receipt_long_rounded,
                   ),
-                  const SizedBox(width: 8),
+                  (
+                    value: 1,
+                    label: 'پوروړي',
+                    icon: Icons.person_search_rounded,
+                  ),
+                  (
+                    value: 2,
+                    label: 'د فیس ډولونه',
+                    icon: Icons.category_rounded,
+                  ),
                 ],
-                const Spacer(),
+              ),
+              const Spacer(),
+              if (_tab == 2 && _canEdit)
+                FilledButton.icon(
+                  onPressed: _typeDialog,
+                  icon: const Icon(Icons.add_rounded, size: 18),
+                  label: const Text('نوی ډول'),
+                )
+              else if (_canPay)
                 FilledButton.icon(
                   onPressed: _generate,
                   icon: const Icon(Icons.receipt_long_rounded, size: 18),
-                  label: const Text('د دورې بلونه جوړ کړه'),
-                  style: FilledButton.styleFrom(
-                    backgroundColor: AppColors.modFees,
-                    minimumSize: const Size(0, 42),
-                    padding: const EdgeInsets.symmetric(horizontal: 18),
-                    textStyle: const TextStyle(
-                      fontFamily: AppTheme.fontFamily,
-                      fontWeight: FontWeight.w700,
-                      fontSize: 13.5,
-                    ),
-                  ),
+                  label: const Text('د میاشتې بلونه جوړ کړه'),
+                ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          if (_tab != 2) ...[
+            StatRow(
+              children: [
+                StatTile(
+                  icon: Icons.request_quote_rounded,
+                  color: AppColors.info,
+                  value: money(l, s.payable),
+                  label: 'د ورکړې وړ',
+                  note: _period == null
+                      ? 'ټولې میاشتې'
+                      : periodLabel(_period!, l),
+                ),
+                StatTile(
+                  icon: Icons.check_circle_rounded,
+                  color: AppColors.success,
+                  value: money(l, s.collected),
+                  label: 'راټول شوی',
+                  note: '${l.num(s.percent.round())}٪ د ټولو',
+                ),
+                StatTile(
+                  icon: Icons.pending_rounded,
+                  color: s.outstanding > 0
+                      ? AppColors.danger
+                      : AppColors.success,
+                  value: money(l, s.outstanding),
+                  label: 'پاتې',
+                ),
+                StatTile(
+                  icon: Icons.person_search_rounded,
+                  color: AppColors.warning,
+                  value: l.num(_defaulters.length),
+                  label: 'پوروړي کورنۍ',
+                  selected: _tab == 1,
+                  onTap: () => setState(() => _tab = _tab == 1 ? 0 : 1),
                 ),
               ],
             ),
-          ),
-          const SizedBox(height: 16),
-          _SummaryBar(summary: _summary),
-          const SizedBox(height: 16),
-          Expanded(
-            child: AnimatedSwitcher(
-              duration: AppMotion.fast,
-              switchInCurve: AppMotion.standard,
-              layoutBuilder: (current, previous) => Stack(
-                fit: StackFit.expand,
-                children: [...previous, if (current != null) current],
-              ),
-              child: KeyedSubtree(
-                key: ValueKey(_tab),
-                child: switch (_tab) {
-                  0 => _buildInvoices(p),
-                  1 => _buildDefaulters(p),
-                  _ => _buildTypes(p),
-                },
-              ),
-            ),
-          ),
-          if (_tab == 0) ...[
             const SizedBox(height: 14),
+            FilterBar(
+              searchController: _search,
+              onSearchChanged: (_) => _filter(() {}),
+              searchHint: 'نوم، د پلار نوم یا نمبر…',
+              primary: [
+                QuickFilter<int>(
+                  label: 'ټول ټولګي',
+                  icon: Icons.meeting_room_rounded,
+                  value: _section,
+                  options: [
+                    for (final x in _sections)
+                      (value: x.sectionId, label: x.label),
+                  ],
+                  onChanged: (v) => _filter(() => _section = v),
+                ),
+                if (_tab == 0)
+                  QuickFilter<String>(
+                    label: 'ټولې میاشتې',
+                    icon: Icons.calendar_month_rounded,
+                    value: _period,
+                    options: [
+                      for (final x in _periods)
+                        (value: x, label: periodLabel(x, l)),
+                    ],
+                    onChanged: (v) => _filter(() => _period = v),
+                  ),
+                if (_tab == 0)
+                  QuickFilter<String>(
+                    label: 'ټول حالتونه',
+                    icon: Icons.filter_list_rounded,
+                    value: _status,
+                    options: const [
+                      (value: 'unpaid', label: 'نه دي ورکړل شوي'),
+                      (value: 'partial', label: 'نیمګړي'),
+                      (value: 'paid', label: 'ورکړل شوي'),
+                      (value: 'waived', label: 'بښل شوي'),
+                    ],
+                    onChanged: (v) => _filter(() => _status = v),
+                  ),
+              ],
+              countLabel: _tab == 0
+                  ? '${l.num(_page.total)} بلونه'
+                  : '${l.num(_defaulters.length)} پوروړي',
+            ),
+            const SizedBox(height: 12),
+          ],
+          Expanded(
+            child: switch (_tab) {
+              0 => _invoices(l),
+              1 => _debtors(l),
+              _ => _typeList(l),
+            },
+          ),
+          if (_tab == 0 && _page.total > _pageSize) ...[
+            const SizedBox(height: 12),
             PagerBar(
               offset: _offset,
               limit: _pageSize,
               total: _page.total,
               onOffsetChanged: (v) {
-                setState(() => _offset = v);
+                _offset = v;
                 _load();
               },
             ),
@@ -269,677 +491,479 @@ class _FeesPageState extends State<FeesPage> {
     );
   }
 
-  // ── بلونه ───────────────────────────────────────────────
+  Widget _who(Student s, String? cls) => InkWell(
+    onTap: widget.onOpenStudent == null
+        ? null
+        : () => widget.onOpenStudent!(s.id),
+    child: PersonCell(
+      name: _full(s),
+      detail: 'ولد ${s.fatherName} · ${cls ?? '—'}',
+      color: AppColors.modFees,
+    ),
+  );
 
-  Widget _buildInvoices(AppPalette p) {
-    final locale = S.of(context).locale;
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Row(
-          children: [
-            SizedBox(
-              width: 260,
-              child: TextField(
-                controller: _search,
-                onChanged: (v) {
-                  setState(() {
-                    _query = v;
-                    _offset = 0;
-                  });
-                  _load();
-                },
-                decoration: const InputDecoration(
-                  hintText: 'نوم یا د داخلې نمبر…',
-                  prefixIcon: Icon(Icons.search_rounded, size: 19),
-                  isDense: true,
-                ),
-              ),
-            ),
-            const SizedBox(width: 12),
-            _Dropdown<String?>(
-              icon: Icons.calendar_month_rounded,
-              color: AppColors.modFees,
-              label: _period == null ? 'دوره' : locale.num(_period!),
-              items: [null, ..._periods],
-              labelOf: (v) => v == null ? 'ټولې دورې' : locale.num(v),
-              onPicked: (v) {
-                setState(() {
-                  _period = v;
-                  _offset = 0;
-                });
-                _load();
-              },
-            ),
-            const SizedBox(width: 10),
-            _Dropdown<String?>(
-              icon: Icons.filter_list_rounded,
-              color: AppColors.modAttendance,
-              label: switch (_status) {
-                'unpaid' => 'نه‌ورکړل شوي',
-                'partial' => 'نیمګړي',
-                'paid' => 'ورکړل شوي',
-                'waived' => 'بښل شوي',
-                _ => 'ټول حالتونه',
-              },
-              items: const [null, 'unpaid', 'partial', 'paid', 'waived'],
-              labelOf: (v) => switch (v) {
-                'unpaid' => 'نه‌ورکړل شوي',
-                'partial' => 'نیمګړي',
-                'paid' => 'ورکړل شوي',
-                'waived' => 'بښل شوي',
-                _ => 'ټول حالتونه',
-              },
-              onPicked: (v) {
-                setState(() {
-                  _status = v;
-                  _offset = 0;
-                });
-                _load();
-              },
-            ),
-          ],
-        ),
-        const SizedBox(height: 14),
-        Expanded(
-          child: DataTableView<InvoiceRow>(
-            loading: _loading,
-            rows: _page.items,
-            emptyIcon: Icons.receipt_long_rounded,
-            emptyTitle: 'هېڅ بل نشته',
-            emptyHint: '«د دورې بلونه جوړ کړه» کېکاږئ.',
-            columns: [
-              TableColumn(
-                title: 'شاګرد',
-                flex: 3,
-                cell: (context, r) => Row(
-                  children: [
-                    AvatarCell(
-                      name: r.student.firstName,
-                      color: AppColors.modFees,
-                    ),
-                    const SizedBox(width: 11),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            [
-                              r.student.firstName,
-                              if (r.student.lastName?.isNotEmpty ?? false)
-                                r.student.lastName,
-                            ].join(' '),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w600,
-                              color: p.ink,
-                            ),
-                          ),
-                          Text(
-                            r.className ?? '—',
-                            style: TextStyle(fontSize: 11.5, color: p.muted),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              TableColumn(
-                title: 'فیس',
-                flex: 2,
-                cell: (context, r) => Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      r.feeName,
-                      style: TextStyle(fontSize: 12.5, color: p.inkSoft),
-                    ),
-                    Text(
-                      locale.num(r.invoice.period),
-                      style: AppTheme.tabular(
-                        TextStyle(fontSize: 11, color: p.faint),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              TableColumn(
-                title: 'اندازه',
-                width: 112,
-                cell: (context, r) => Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      locale.grouped(r.payable),
-                      style: AppTheme.tabular(
-                        TextStyle(
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w600,
-                          color: p.ink,
-                        ),
-                      ),
-                    ),
-                    if (r.invoice.discount > 0)
-                      Text(
-                        'تخفیف ${locale.grouped(r.invoice.discount)}',
-                        style: const TextStyle(
-                          fontSize: 10.5,
-                          color: AppColors.success,
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-              TableColumn(
-                title: 'ورکړل شوی',
-                width: 104,
-                cell: (context, r) => Text(
-                  locale.grouped(r.paid),
-                  style: AppTheme.tabular(
-                    TextStyle(fontSize: 12.5, color: p.inkSoft),
-                  ),
-                ),
-              ),
-              TableColumn(
-                title: 'پاتې',
-                width: 104,
-                cell: (context, r) => Text(
-                  r.isSettled ? '—' : locale.grouped(r.balance),
-                  style: AppTheme.tabular(
-                    TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w800,
-                      color: r.isSettled
-                          ? p.faint
-                          : (r.isOverdue
-                                ? AppColors.danger
-                                : AppColors.warning),
-                    ),
-                  ),
-                ),
-              ),
-              TableColumn(
-                title: 'حالت',
-                width: 116,
-                cell: (context, r) => StatusChip(
-                  label: switch (r.invoice.status) {
-                    'paid' => 'ورکړل شوی',
-                    'partial' => 'نیمګړی',
-                    'waived' => 'بښل شوی',
-                    _ => r.isOverdue ? 'وخت تېر' : 'نه دی ورکړل',
-                  },
-                  color: switch (r.invoice.status) {
-                    'paid' => AppColors.success,
-                    'partial' => AppColors.warning,
-                    'waived' => AppColors.modLeave,
-                    _ => r.isOverdue ? AppColors.danger : AppColors.modUsers,
-                  },
-                ),
-              ),
-              TableColumn(
-                title: '',
-                width: 108,
-                cell: (context, r) => r.isSettled
-                    ? const SizedBox.shrink()
-                    : FilledButton(
-                        onPressed: () => _collect(r),
-                        style: FilledButton.styleFrom(
-                          backgroundColor: AppColors.modFees,
-                          minimumSize: const Size(0, 32),
-                          padding: const EdgeInsets.symmetric(horizontal: 14),
-                          textStyle: const TextStyle(
-                            fontFamily: AppTheme.fontFamily,
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        child: const Text('تادیه'),
-                      ),
-              ),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-
-  // ── پوروړي ──────────────────────────────────────────────
-
-  Widget _buildDefaulters(AppPalette p) {
-    final locale = S.of(context).locale;
-
-    return DataTableView<
-      ({Student student, String? className, int balance, int months})
-    >(
+  Widget _invoices(AppLocale l) {
+    final p = context.palette;
+    return DataTableView<InvoiceRow>(
       loading: _loading,
-      rows: _defaulters,
-      emptyIcon: Icons.verified_rounded,
-      emptyTitle: 'هېڅ پوروړی نشته',
-      emptyHint: 'ټولو کورونو خپل فیس ورکړی.',
+      rows: _page.items,
+      emptyIcon: Icons.receipt_long_rounded,
+      emptyTitle: _periods.isEmpty ? 'لا هېڅ بل نشته' : 'هېڅ بل ونه موندل شو',
+      emptyHint: _periods.isEmpty
+          ? '«د میاشتې بلونه جوړ کړه» کېکاږئ — د ټولو شاګردانو لپاره یو ځای.'
+          : null,
       columns: [
         TableColumn(
           title: 'شاګرد',
-          flex: 3,
-          cell: (context, r) => Row(
+          flex: 4,
+          cell: (_, r) => _who(r.student, r.className),
+        ),
+        TableColumn(
+          title: 'فیس',
+          flex: 2,
+          cell: (_, r) =>
+              TwoLine(r.feeName, periodLabel(r.invoice.period, l)),
+        ),
+        TableColumn(
+          title: 'اندازه',
+          width: 116,
+          cell: (_, r) => TwoLine(
+            l.grouped(r.payable),
+            r.invoice.discount > 0
+                ? 'تخفیف ${l.grouped(r.invoice.discount)}'
+                : null,
+          ),
+        ),
+        TableColumn(
+          title: 'ورکړل شوی',
+          width: 100,
+          cell: (_, r) => Text(
+            l.grouped(r.paid),
+            style: TextStyle(fontSize: 13, color: p.inkSoft),
+          ),
+        ),
+        TableColumn(
+          title: 'پاتې',
+          width: 100,
+          cell: (_, r) => Text(
+            r.isSettled ? '—' : l.grouped(r.balance),
+            style: TextStyle(
+              fontSize: 13.5,
+              fontWeight: FontWeight.w800,
+              color: r.isSettled
+                  ? p.faint
+                  : r.isOverdue
+                  ? AppColors.danger
+                  : p.ink,
+            ),
+          ),
+        ),
+        TableColumn(
+          title: 'حالت',
+          width: 116,
+          cell: (_, r) {
+            final (label, color) = invoiceLook(
+              r.invoice,
+              overdue: r.isOverdue,
+            );
+            return StatusChip(label: label, color: color);
+          },
+        ),
+        TableColumn(
+          title: '',
+          width: 150,
+          cell: (_, r) => Row(
+            mainAxisAlignment: MainAxisAlignment.end,
             children: [
-              AvatarCell(
-                name: r.student.firstName,
-                color: AppColors.danger,
-              ),
-              const SizedBox(width: 11),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      [
-                        r.student.firstName,
-                        if (r.student.lastName?.isNotEmpty ?? false)
-                          r.student.lastName,
-                      ].join(' '),
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                        color: p.ink,
-                      ),
-                    ),
-                    Text(
-                      '${r.className ?? '—'}  •  '
-                      'د پلار نوم: ${r.student.fatherName}',
-                      style: TextStyle(fontSize: 11.5, color: p.muted),
-                    ),
-                  ],
+              if (!r.isSettled && _canPay)
+                FilledButton(
+                  onPressed: () => _collect(r),
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size(0, 34),
+                    padding: const EdgeInsets.symmetric(horizontal: 14),
+                  ),
+                  child: const Text('تادیه', style: TextStyle(fontSize: 12.5)),
                 ),
+              RowMenu(
+                items: [
+                  (
+                    key: 'history',
+                    label: 'تادیې او رسیدونه',
+                    icon: Icons.receipt_long_rounded,
+                    danger: false,
+                  ),
+                  if (_canEdit && r.invoice.status == 'waived')
+                    (
+                      key: 'unwaive',
+                      label: 'بښل بېرته واخله',
+                      icon: Icons.undo_rounded,
+                      danger: false,
+                    ),
+                  if (_canEdit && !r.isSettled)
+                    (
+                      key: 'waive',
+                      label: 'پاتې يې وبښه',
+                      icon: Icons.volunteer_activism_rounded,
+                      danger: false,
+                    ),
+                  if (_canDelete && r.paid == 0)
+                    (
+                      key: 'delete',
+                      label: 'بل ړنګول',
+                      icon: Icons.delete_outline_rounded,
+                      danger: true,
+                    ),
+                ],
+                onSelected: (k) => _menu(k, r),
               ),
             ],
           ),
         ),
+      ],
+    );
+  }
+
+  Widget _debtors(AppLocale l) => DataTableView<Defaulter>(
+    loading: _loading,
+    rows: _defaulters,
+    emptyIcon: Icons.verified_rounded,
+    emptyTitle: 'هېڅ پوروړی نشته',
+    emptyHint: 'ټولو کورنیو خپل فیس ورکړی.',
+    columns: [
+      TableColumn(
+        title: 'شاګرد',
+        flex: 4,
+        cell: (_, r) => _who(r.student, r.className),
+      ),
+      TableColumn(
+        title: 'څو بلونه',
+        flex: 2,
+        cell: (_, r) => StatusChip(
+          label: '${l.num(r.months)} بلونه',
+          color: r.months >= 3 ? AppColors.danger : AppColors.warning,
+        ),
+      ),
+      TableColumn(
+        title: 'پاتې پور',
+        flex: 2,
+        cell: (_, r) => Text(
+          money(l, r.balance),
+          style: const TextStyle(
+            fontSize: 14,
+            fontWeight: FontWeight.w800,
+            color: AppColors.danger,
+          ),
+        ),
+      ),
+      TableColumn(
+        title: '',
+        width: 140,
+        cell: (_, r) => TextButton.icon(
+          onPressed: () => _filter(() {
+            _tab = 0;
+            _period = null;
+            _status = null;
+            _search.text = r.student.admissionNo;
+          }),
+          icon: const Icon(Icons.receipt_long_rounded, size: 16),
+          label: const Text('بلونه يې', style: TextStyle(fontSize: 12.5)),
+        ),
+      ),
+    ],
+  );
+
+  Widget _typeList(AppLocale l) {
+    final p = context.palette;
+    return DataTableView<FeeType>(
+      rows: _types,
+      emptyTitle: 'هېڅ د فیس ډول نشته',
+      onRowTap: _canEdit ? _typeDialog : null,
+      columns: [
         TableColumn(
-          title: 'څو دورې',
-          width: 110,
-          cell: (context, r) => StatusChip(
-            label: '${locale.num(r.months)} دورې',
-            color: r.months >= 3 ? AppColors.danger : AppColors.warning,
+          title: 'ډول',
+          flex: 3,
+          cell: (_, t) => TwoLine(
+            t.name,
+            _grades.where((g) => g.id == t.gradeId).firstOrNull?.name ??
+                'د ټولو ټولګیو لپاره',
           ),
         ),
         TableColumn(
-          title: 'پاتې پور',
-          width: 150,
-          cell: (context, r) => Text(
-            '${locale.grouped(r.balance)} افغانۍ',
-            style: AppTheme.tabular(
-              const TextStyle(
-                fontSize: 13.5,
-                fontWeight: FontWeight.w800,
-                color: AppColors.danger,
+          title: 'څه وخت',
+          flex: 2,
+          cell: (_, t) => Text(
+            feeFrequencies[t.frequency] ?? t.frequency,
+            style: TextStyle(fontSize: 13, color: p.inkSoft),
+          ),
+        ),
+        TableColumn(
+          title: 'اندازه',
+          flex: 2,
+          cell: (_, t) => Text(
+            money(l, t.amount),
+            style: TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.w800,
+              color: t.isActive ? p.ink : p.faint,
+            ),
+          ),
+        ),
+        TableColumn(
+          title: 'فعال',
+          width: 90,
+          cell: (_, t) => Switch(
+            value: t.isActive,
+            onChanged: _canEdit
+                ? (v) => widget.fees.setTypeActive(t.id, v)
+                : null,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _TypeDialog extends StatefulWidget {
+  final FeeRepository fees;
+  final FeeType? type;
+  final List<Grade> grades;
+  const _TypeDialog({required this.fees, required this.grades, this.type});
+
+  @override
+  State<_TypeDialog> createState() => _TypeDialogState();
+}
+
+class _TypeDialogState extends State<_TypeDialog> {
+  late final t = widget.type;
+  late final _name = TextEditingController(text: t?.name);
+  late final _amount = TextEditingController(
+    text: t == null ? '' : Numerals.toEastern('${t!.amount}'),
+  );
+  late String _freq = t?.frequency ?? 'monthly';
+  late int? _grade = t?.gradeId;
+  String? _error;
+
+  @override
+  void dispose() {
+    _name.dispose();
+    _amount.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    final amount = parseInt(_amount.text) ?? 0;
+    if (_name.text.trim().isEmpty) {
+      return setState(() => _error = 'نوم يې ولیکئ.');
+    }
+    if (amount <= 0) return setState(() => _error = 'اندازه ولیکئ.');
+    if (t == null) {
+      await widget.fees.addType(
+        name: _name.text.trim(),
+        amount: amount,
+        frequency: _freq,
+        gradeId: _grade,
+      );
+    } else {
+      await widget.fees.updateType(
+        id: t!.id,
+        name: _name.text.trim(),
+        amount: amount,
+        frequency: _freq,
+        gradeId: _grade,
+      );
+    }
+    if (mounted) Navigator.of(context).pop();
+  }
+
+  @override
+  Widget build(BuildContext context) => AppDialog(
+    icon: Icons.category_rounded,
+    color: AppColors.modFees,
+    title: t == null ? 'د فیس نوی ډول' : 'د فیس ډول سمول',
+    hint: t == null ? null : 'پخواني بلونه نه بدلېږي — یوازې راتلونکي.',
+    error: _error,
+    onSave: _save,
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        FieldRow(
+          flex: const [3, 2],
+          children: [
+            LabeledField(
+              label: 'نوم',
+              required: true,
+              child: TextBox(
+                controller: _name,
+                autofocus: true,
+                hint: 'لکه: میاشتنی فیس، د ټرانسپورټ فیس',
               ),
             ),
+            LabeledField(
+              label: 'اندازه',
+              required: true,
+              child: TextBox(controller: _amount, number: true, suffix: '؋'),
+            ),
+          ],
+        ),
+        const SizedBox(height: 16),
+        LabeledField(
+          label: 'څه وخت؟',
+          child: ChipChoice<String>(
+            value: _freq,
+            onChanged: (v) => setState(() => _freq = v),
+            options: [
+              for (final f in feeFrequencies.entries)
+                (
+                  value: f.key,
+                  label: f.value,
+                  color: AppColors.modFees,
+                  icon: null,
+                ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 16),
+        LabeledField(
+          label: 'د چا لپاره؟',
+          child: DropdownButtonFormField<int?>(
+            initialValue: _grade,
+            isExpanded: true,
+            items: [
+              const DropdownMenuItem(child: Text('د ټولو ټولګیو لپاره')),
+              for (final g in widget.grades)
+                DropdownMenuItem(value: g.id, child: Text(g.name)),
+            ],
+            onChanged: (v) => setState(() => _grade = v),
           ),
         ),
       ],
-    );
-  }
-
-  // ── ډولونه ──────────────────────────────────────────────
-
-  Widget _buildTypes(AppPalette p) {
-    final locale = S.of(context).locale;
-
-    return ListView.separated(
-      itemCount: _types.length,
-      separatorBuilder: (_, _) => const SizedBox(height: 10),
-      itemBuilder: (context, i) {
-        final t = _types[i];
-        return FadeSlideIn(
-          delay: AppMotion.staggerFor(i),
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 15),
-            decoration: BoxDecoration(
-              color: p.surface,
-              borderRadius: BorderRadius.circular(AppTheme.radius),
-              border: Border.all(color: p.line),
-            ),
-            child: Row(
-              children: [
-                Container(
-                  width: 36,
-                  height: 36,
-                  decoration: BoxDecoration(
-                    color: AppColors.modFees.withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(11),
-                  ),
-                  child: const Icon(
-                    Icons.payments_rounded,
-                    size: 17,
-                    color: AppColors.modFees,
-                  ),
-                ),
-                const SizedBox(width: 13),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        t.name,
-                        style: TextStyle(
-                          fontSize: 13.5,
-                          fontWeight: FontWeight.w700,
-                          color: t.isActive ? p.ink : p.faint,
-                        ),
-                      ),
-                      Text(
-                        switch (t.frequency) {
-                          'monthly' => 'هره میاشت',
-                          'term' => 'هر سمستر',
-                          'annual' => 'کلنی',
-                          _ => 'یو ځلي',
-                        },
-                        style: TextStyle(fontSize: 11.5, color: p.muted),
-                      ),
-                    ],
-                  ),
-                ),
-                Text(
-                  '${locale.grouped(t.amount)} افغانۍ',
-                  style: AppTheme.tabular(
-                    TextStyle(
-                      fontSize: 13.5,
-                      fontWeight: FontWeight.w800,
-                      color: t.isActive ? AppColors.modFees : p.faint,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 16),
-                Switch(
-                  value: t.isActive,
-                  onChanged: (v) async {
-                    await widget.fees.setTypeActive(t.id, v);
-                    await _load();
-                  },
-                ),
-              ],
-            ),
-          ),
-        );
-      },
-    );
-  }
-}
-
-// ═══════════════════════════════════════════════════════════
-
-class _SummaryBar extends StatelessWidget {
-  final CollectionSummary summary;
-  const _SummaryBar({required this.summary});
-
-  @override
-  Widget build(BuildContext context) {
-    final p = context.palette;
-    final locale = S.of(context).locale;
-
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-      decoration: BoxDecoration(
-        color: p.surface,
-        borderRadius: BorderRadius.circular(AppTheme.radius),
-        border: Border.all(color: p.line),
-      ),
-      child: Row(
-        children: [
-          _Metric(
-            label: 'د ورکړې وړ',
-            value: locale.grouped(summary.payable),
-            color: AppColors.modFees,
-          ),
-          _Divider(),
-          _Metric(
-            label: 'راټول شوی',
-            value: locale.grouped(summary.collected),
-            color: AppColors.success,
-          ),
-          _Divider(),
-          _Metric(
-            label: 'پاتې',
-            value: locale.grouped(summary.outstanding),
-            color: summary.outstanding > 0
-                ? AppColors.danger
-                : AppColors.success,
-          ),
-          _Divider(),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Row(
-                  children: [
-                    Text(
-                      '٪${locale.num(summary.percent.round())}',
-                      style: AppTheme.tabular(
-                        TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w800,
-                          color: p.ink,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 9),
-                    Text(
-                      'راټول شوی',
-                      style: TextStyle(fontSize: 11.5, color: p.muted),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(4),
-                  child: TweenAnimationBuilder<double>(
-                    tween: Tween(
-                      begin: 0,
-                      end: (summary.percent / 100).clamp(0, 1),
-                    ),
-                    duration: AppMotion.counter,
-                    curve: AppMotion.standard,
-                    builder: (_, v, _) => LinearProgressIndicator(
-                      value: v,
-                      minHeight: 6,
-                      backgroundColor: p.surfaceAlt,
-                      valueColor: const AlwaysStoppedAnimation(
-                        AppColors.success,
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _Metric extends StatelessWidget {
-  final String label;
-  final String value;
-  final Color color;
-  const _Metric({
-    required this.label,
-    required this.value,
-    required this.color,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final p = context.palette;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Text(
-          value,
-          style: AppTheme.tabular(
-            TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: color),
-          ),
-        ),
-        const SizedBox(height: 2),
-        Text(label, style: TextStyle(fontSize: 11.5, color: p.muted)),
-      ],
-    );
-  }
-}
-
-class _Divider extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) => Container(
-    width: 1,
-    height: 34,
-    margin: const EdgeInsets.symmetric(horizontal: 22),
-    color: context.palette.line,
+    ),
   );
 }
-
-// ═══════════════════════════════════════════════════════════
 
 class _GenerateDraft {
   final int feeTypeId;
   final String period;
   final DateTime dueDate;
+  final int? sectionId;
   const _GenerateDraft({
     required this.feeTypeId,
     required this.period,
     required this.dueDate,
+    this.sectionId,
   });
 }
 
 class _GenerateDialog extends StatefulWidget {
   final List<FeeType> types;
-  const _GenerateDialog({required this.types});
+  final List<SectionOption> sections;
+  const _GenerateDialog({required this.types, required this.sections});
 
   @override
   State<_GenerateDialog> createState() => _GenerateDialogState();
 }
 
 class _GenerateDialogState extends State<_GenerateDialog> {
-  late int? _typeId = widget.types
-      .where((t) => t.isActive)
-      .firstOrNull
-      ?.id;
-  late final _period = TextEditingController(
-    text:
-        '${DateTime.now().year}-'
-        '${DateTime.now().month.toString().padLeft(2, '0')}',
-  );
-  DateTime _due = DateTime.now().add(const Duration(days: 14));
+  late final _active = widget.types.where((t) => t.isActive).toList();
+  late int? _typeId = _active.firstOrNull?.id;
+  String _period = periodOf(appNow());
+  int? _section;
+  late DateTime _due = _dueFor(_period);
+  bool _dueTouched = false;
 
-  @override
-  void dispose() {
-    _period.dispose();
-    super.dispose();
+  /// وروستۍ نېټه پخپله د میاشتې لسمه — یو عام دود.
+  static DateTime _dueFor(String period) {
+    final r = periodRange(period);
+    if (r == null) return appNow().add(const Duration(days: 10));
+    return DateTime(r.from.year, r.from.month, r.from.day + 9);
   }
 
   @override
   Widget build(BuildContext context) {
-    final p = context.palette;
-    final locale = S.of(context).locale;
-
-    return AlertDialog(
-      backgroundColor: p.surface,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(AppTheme.radiusLg),
-      ),
-      title: const Text(
-        'د دورې بلونه',
-        style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
-      ),
-      content: SizedBox(
-        width: 440,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            DropdownButtonFormField<int>(
-              initialValue: _typeId,
-              isExpanded: true,
-              decoration: const InputDecoration(labelText: 'د فیس ډول'),
-              items: [
-                for (final t in widget.types.where((t) => t.isActive))
-                  DropdownMenuItem(
+    final l = S.of(context).locale;
+    return AppDialog(
+      icon: Icons.receipt_long_rounded,
+      color: AppColors.modFees,
+      title: 'د میاشتې بلونه جوړول',
+      hint: 'د هر فعال شاګرد لپاره یو بل. دوه ځله کېکاږل دوه بلونه نه جوړوي.',
+      saveLabel: 'بلونه جوړ کړه',
+      onSave: _typeId == null
+          ? null
+          : () => Navigator.pop(
+              context,
+              _GenerateDraft(
+                feeTypeId: _typeId!,
+                period: _period,
+                dueDate: _due,
+                sectionId: _section,
+              ),
+            ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          LabeledField(
+            label: 'کوم فیس؟',
+            child: ChipChoice<int>(
+              value: _typeId,
+              onChanged: (v) => setState(() => _typeId = v),
+              options: [
+                for (final t in _active)
+                  (
                     value: t.id,
-                    child: Text(
-                      '${t.name} — ${locale.grouped(t.amount)}',
-                      style: const TextStyle(fontSize: 13),
-                    ),
+                    label: '${t.name} — ${money(l, t.amount)}',
+                    color: AppColors.modFees,
+                    icon: null,
                   ),
               ],
-              onChanged: (v) => setState(() => _typeId = v),
             ),
-            const SizedBox(height: 14),
-            TextField(
-              controller: _period,
-              decoration: const InputDecoration(
-                labelText: 'دوره',
-                hintText: '۱۴۰۵-۰۵',
+          ),
+          const SizedBox(height: 16),
+          LabeledField(
+            label: 'د کومې میاشتې؟',
+            child: Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: PeriodStepper(
+                period: _period,
+                onChanged: (v) => setState(() {
+                  _period = v;
+                  if (!_dueTouched) _due = _dueFor(v);
+                }),
               ),
             ),
-            const SizedBox(height: 14),
-            OutlinedButton.icon(
-              onPressed: () async {
-                final d = await showDatePicker(
-                  context: context,
-                  initialDate: _due,
-                  firstDate: DateTime.now().subtract(
-                    const Duration(days: 90),
-                  ),
-                  lastDate: DateTime.now().add(const Duration(days: 365)),
-                );
-                if (d != null) setState(() => _due = d);
-              },
-              icon: const Icon(Icons.event_rounded, size: 17),
-              label: Text(
-                'د ورکړې وروستۍ نېټه: ${context.cal.short(_due)}',
-              ),
-              style: OutlinedButton.styleFrom(
-                minimumSize: const Size.fromHeight(46),
-              ),
-            ),
-            const SizedBox(height: 14),
-            Text(
-              'بلونه د ټولو فعالو شاګردانو لپاره جوړېږي. که یوه دوره '
-              'مخکې جوړه شوې وي، دوه‌ځلي بلونه نه جوړېږي.',
-              style: TextStyle(fontSize: 11.5, height: 1.7, color: p.muted),
-            ),
-          ],
-        ),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('بندول'),
-        ),
-        FilledButton(
-          onPressed: _typeId == null || _period.text.trim().isEmpty
-              ? null
-              : () => Navigator.pop(
-                  context,
-                  _GenerateDraft(
-                    feeTypeId: _typeId!,
-                    period: Numerals.toLatin(_period.text.trim()),
-                    dueDate: _due,
-                  ),
+          ),
+          const SizedBox(height: 16),
+          FieldRow(
+            children: [
+              LabeledField(
+                label: 'د چا لپاره؟',
+                child: DropdownButtonFormField<int?>(
+                  initialValue: _section,
+                  isExpanded: true,
+                  items: [
+                    const DropdownMenuItem(child: Text('ټول ټولګي')),
+                    for (final x in widget.sections)
+                      DropdownMenuItem(
+                        value: x.sectionId,
+                        child: Text(x.label, overflow: TextOverflow.ellipsis),
+                      ),
+                  ],
+                  onChanged: (v) => setState(() => _section = v),
                 ),
-          child: const Text('جوړ کړه'),
-        ),
-      ],
+              ),
+              LabeledField(
+                label: 'د ورکړې وروستۍ نېټه',
+                child: DateField(
+                  value: _due,
+                  onChanged: (d) => setState(() {
+                    _due = d;
+                    _dueTouched = true;
+                  }),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
     );
   }
 }
@@ -949,21 +973,19 @@ class _PayDraft {
   final int discount;
   final String method;
   final String? note;
-  final bool waive;
-
+  final bool print;
   const _PayDraft({
     required this.amount,
     required this.discount,
     required this.method,
+    required this.print,
     this.note,
-    this.waive = false,
   });
 }
 
 class _PayDialog extends StatefulWidget {
   final InvoiceRow row;
   final String receiptNo;
-
   const _PayDialog({required this.row, required this.receiptNo});
 
   @override
@@ -972,13 +994,15 @@ class _PayDialog extends StatefulWidget {
 
 class _PayDialogState extends State<_PayDialog> {
   late final _amount = TextEditingController(
-    text: '${widget.row.balance}',
+    text: Numerals.toEastern('${widget.row.balance}'),
   );
   late final _discount = TextEditingController(
-    text: '${widget.row.invoice.discount}',
+    text: Numerals.toEastern('${widget.row.invoice.discount}'),
   );
   final _note = TextEditingController();
   String _method = 'cash';
+  bool _print = true;
+  String? _error;
 
   @override
   void dispose() {
@@ -988,206 +1012,146 @@ class _PayDialogState extends State<_PayDialog> {
     super.dispose();
   }
 
+  int get _disc => parseInt(_discount.text) ?? 0;
+
+  /// وروسته له تخفیفه پاتې.
+  int get _due => widget.row.invoice.amount - _disc - widget.row.paid;
+
+  void _save() {
+    final l = S.of(context).locale;
+    final amount = parseInt(_amount.text) ?? 0;
+    if (_disc < 0 || _due < 0) {
+      return setState(() => _error = 'تخفیف تر پاتې پیسو ډېر دی.');
+    }
+    if (amount > _due) {
+      return setState(
+        () => _error = 'یوازې ${money(l, _due)} پاتې دي — تر دې ډېرې مه اخلئ.',
+      );
+    }
+    if (amount <= 0 && _disc == widget.row.invoice.discount) {
+      return setState(() => _error = 'اندازه ولیکئ.');
+    }
+    Navigator.pop(
+      context,
+      _PayDraft(
+        amount: amount < 0 ? 0 : amount,
+        discount: _disc,
+        method: _method,
+        print: _print,
+        note: _note.text.trim().isEmpty ? null : _note.text.trim(),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    final locale = S.of(context).locale;
+    final l = S.of(context).locale;
     final r = widget.row;
-
-    return AlertDialog(
-      backgroundColor: p.surface,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(AppTheme.radiusLg),
-      ),
-      title: Row(
+    Widget cell(String label, int v, {Color? color}) => Expanded(
+      child: Column(
         children: [
-          Expanded(
-            child: Text(
-              'تادیه — ${r.student.firstName}',
-              style: const TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-          ),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-            decoration: BoxDecoration(
-              color: AppColors.modFees.withValues(alpha: 0.12),
-              borderRadius: BorderRadius.circular(7),
-            ),
-            child: Text(
-              locale.num(widget.receiptNo),
-              style: const TextStyle(
-                fontSize: 11.5,
-                fontWeight: FontWeight.w700,
-                color: AppColors.modFees,
-              ),
-            ),
-          ),
-        ],
-      ),
-      content: SizedBox(
-        width: 440,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Container(
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(
-                color: p.surfaceAlt,
-                borderRadius: BorderRadius.circular(AppTheme.radiusSm),
-              ),
-              child: Column(
-                children: [
-                  _Line('بل', locale.grouped(r.invoice.amount)),
-                  _Line('ورکړل شوی', locale.grouped(r.paid)),
-                  _Line(
-                    'پاتې',
-                    locale.grouped(r.balance),
-                    bold: true,
-                    color: AppColors.danger,
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 16),
-            Row(
-              children: [
-                Expanded(
-                  child: TextField(
-                    controller: _amount,
-                    autofocus: true,
-                    keyboardType: TextInputType.number,
-                    inputFormatters: [
-                      FilteringTextInputFormatter.allow(RegExp(r'[0-9۰-۹]')),
-                    ],
-                    decoration: const InputDecoration(
-                      labelText: 'د تادیې اندازه',
-                      suffixText: 'افغانۍ',
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: TextField(
-                    controller: _discount,
-                    keyboardType: TextInputType.number,
-                    inputFormatters: [
-                      FilteringTextInputFormatter.allow(RegExp(r'[0-9۰-۹]')),
-                    ],
-                    decoration: const InputDecoration(
-                      labelText: 'تخفیف',
-                      suffixText: 'افغانۍ',
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 14),
-            DropdownButtonFormField<String>(
-              initialValue: _method,
-              decoration: const InputDecoration(labelText: 'لاره'),
-              items: const [
-                DropdownMenuItem(
-                  value: 'cash',
-                  child: Text('نغدي', style: TextStyle(fontSize: 13)),
-                ),
-                DropdownMenuItem(
-                  value: 'bank',
-                  child: Text('بانک', style: TextStyle(fontSize: 13)),
-                ),
-                DropdownMenuItem(
-                  value: 'mobile',
-                  child: Text(
-                    'موبایل پیسې',
-                    style: TextStyle(fontSize: 13),
-                  ),
-                ),
-              ],
-              onChanged: (v) => setState(() => _method = v ?? 'cash'),
-            ),
-            const SizedBox(height: 14),
-            TextField(
-              controller: _note,
-              decoration: const InputDecoration(
-                labelText: 'یادښت (یا د تخفیف لامل)',
-              ),
-            ),
-          ],
-        ),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(
-            context,
-            _PayDraft(
-              amount: 0,
-              discount: 0,
-              method: _method,
-              note: _note.text.trim().isEmpty ? null : _note.text.trim(),
-              waive: true,
-            ),
-          ),
-          style: TextButton.styleFrom(foregroundColor: AppColors.modLeave),
-          child: const Text('وبښه'),
-        ),
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('بندول'),
-        ),
-        FilledButton(
-          onPressed: () => Navigator.pop(
-            context,
-            _PayDraft(
-              amount: int.tryParse(Numerals.toLatin(_amount.text)) ?? 0,
-              discount: int.tryParse(Numerals.toLatin(_discount.text)) ?? 0,
-              method: _method,
-              note: _note.text.trim().isEmpty ? null : _note.text.trim(),
-            ),
-          ),
-          style: FilledButton.styleFrom(backgroundColor: AppColors.modFees),
-          child: const Text('ثبت کړه'),
-        ),
-      ],
-    );
-  }
-}
-
-class _Line extends StatelessWidget {
-  final String label;
-  final String value;
-  final bool bold;
-  final Color? color;
-
-  const _Line(this.label, this.value, {this.bold = false, this.color});
-
-  @override
-  Widget build(BuildContext context) {
-    final p = context.palette;
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 3),
-      child: Row(
-        children: [
-          Expanded(
-            child: Text(
-              label,
-              style: TextStyle(
-                fontSize: 12.5,
-                fontWeight: bold ? FontWeight.w700 : FontWeight.w500,
-                color: bold ? p.ink : p.muted,
-              ),
-            ),
-          ),
+          Text(label, style: TextStyle(fontSize: 12, color: p.muted)),
+          const SizedBox(height: 3),
           Text(
-            value,
-            style: AppTheme.tabular(
-              TextStyle(
-                fontSize: bold ? 14 : 12.5,
-                fontWeight: bold ? FontWeight.w800 : FontWeight.w600,
-                color: color ?? p.inkSoft,
+            money(l, v),
+            style: TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.w800,
+              color: color ?? p.ink,
+            ),
+          ),
+        ],
+      ),
+    );
+
+    return AppDialog(
+      icon: Icons.payments_rounded,
+      color: AppColors.modFees,
+      title: 'تادیه — ${_full(r.student)}',
+      hint:
+          '${r.feeName} · ${periodLabel(r.invoice.period, l)} · '
+          'رسید ${l.num(widget.receiptNo)}',
+      error: _error,
+      saveLabel: _print ? 'ثبت او رسید چاپ' : 'ثبت',
+      onSave: _save,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Container(
+            padding: const EdgeInsets.symmetric(vertical: 13),
+            decoration: BoxDecoration(
+              color: p.surfaceAlt,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Row(
+              children: [
+                cell('بل', r.invoice.amount),
+                cell('ورکړل شوي', r.paid, color: AppColors.modHifz),
+                cell('پاتې', _due, color: AppColors.danger),
+              ],
+            ),
+          ),
+          const SizedBox(height: 16),
+          FieldRow(
+            children: [
+              LabeledField(
+                label: 'څومره يې راوړي؟',
+                required: true,
+                child: TextBox(
+                  controller: _amount,
+                  number: true,
+                  autofocus: true,
+                  suffix: '؋',
+                ),
               ),
+              LabeledField(
+                label: 'تخفیف',
+                child: TextBox(
+                  controller: _discount,
+                  number: true,
+                  suffix: '؋',
+                  onChanged: (_) => setState(() {
+                    if (_due >= 0) {
+                      _amount.text = Numerals.toEastern('$_due');
+                    }
+                  }),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          LabeledField(
+            label: 'څنګه',
+            child: ChipChoice<String>(
+              value: _method,
+              onChanged: (v) => setState(() => _method = v),
+              options: [
+                for (final m in payMethods.entries)
+                  (
+                    value: m.key,
+                    label: m.value,
+                    color: AppColors.modFees,
+                    icon: null,
+                  ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 16),
+          LabeledField(
+            label: 'یادونه',
+            child: TextBox(controller: _note, hint: 'یا د تخفیف لامل'),
+          ),
+          const SizedBox(height: 6),
+          CheckboxListTile(
+            dense: true,
+            contentPadding: EdgeInsets.zero,
+            controlAffinity: ListTileControlAffinity.leading,
+            value: _print,
+            onChanged: (v) => setState(() => _print = v ?? true),
+            title: Text(
+              'رسید چاپ کړه',
+              style: TextStyle(fontSize: 13, color: p.ink),
             ),
           ),
         ],
@@ -1196,103 +1160,119 @@ class _Line extends StatelessWidget {
   }
 }
 
-class _Tab extends StatelessWidget {
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-
-  const _Tab({
-    required this.label,
-    required this.selected,
-    required this.onTap,
+/// د یوه بل ټولې تادیې — رسید بیا چاپول، غلطه تادیه لرې کول.
+class _HistoryDialog extends StatefulWidget {
+  final FeeRepository fees;
+  final InvoiceRow row;
+  final bool canDelete;
+  final Session session;
+  final Future<void> Function(FeePayment) onPrint;
+  const _HistoryDialog({
+    required this.fees,
+    required this.row,
+    required this.canDelete,
+    required this.session,
+    required this.onPrint,
   });
 
   @override
-  Widget build(BuildContext context) {
-    final p = context.palette;
-    return GestureDetector(
-      onTap: onTap,
-      child: AnimatedContainer(
-        duration: AppMotion.fast,
-        curve: AppMotion.standard,
-        padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 11),
-        decoration: BoxDecoration(
-          color: selected
-              ? AppColors.modFees.withValues(alpha: 0.11)
-              : p.surface,
-          borderRadius: BorderRadius.circular(AppTheme.radiusSm),
-          border: Border.all(color: selected ? AppColors.modFees : p.line),
-        ),
-        child: Text(
-          label,
-          style: TextStyle(
-            fontSize: 12.5,
-            fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-            color: selected ? AppColors.modFees : p.inkSoft,
-          ),
-        ),
-      ),
-    );
-  }
+  State<_HistoryDialog> createState() => _HistoryDialogState();
 }
 
-class _Dropdown<T> extends StatelessWidget {
-  final IconData icon;
-  final Color color;
-  final String label;
-  final List<T> items;
-  final String Function(T) labelOf;
-  final ValueChanged<T> onPicked;
+class _HistoryDialogState extends State<_HistoryDialog> {
+  List<FeePayment>? _pays;
 
-  const _Dropdown({
-    required this.icon,
-    required this.color,
-    required this.label,
-    required this.items,
-    required this.labelOf,
-    required this.onPicked,
-  });
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    final p = await widget.fees.paymentsOf(widget.row.invoice.id);
+    if (mounted) setState(() => _pays = p);
+  }
 
   @override
   Widget build(BuildContext context) {
-    final p = context.palette;
-
-    return PopupMenuButton<T>(
-      tooltip: '',
-      onSelected: onPicked,
-      itemBuilder: (_) => [
-        for (final i in items)
-          PopupMenuItem(
-            value: i,
-            child: Text(labelOf(i), style: const TextStyle(fontSize: 13)),
-          ),
-      ],
-      child: Container(
-        height: 42,
-        padding: const EdgeInsets.symmetric(horizontal: 15),
-        decoration: BoxDecoration(
-          color: p.surface,
-          borderRadius: BorderRadius.circular(AppTheme.radiusSm),
-          border: Border.all(color: p.line),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, size: 16, color: color),
-            const SizedBox(width: 9),
-            Text(
-              label,
-              style: TextStyle(
-                fontSize: 12.5,
-                fontWeight: FontWeight.w600,
-                color: p.inkSoft,
-              ),
+    final l = S.of(context).locale;
+    final r = widget.row;
+    final pays = _pays;
+    return AppDialog(
+      icon: Icons.receipt_long_rounded,
+      color: AppColors.modFees,
+      title: 'تادیې — ${_full(r.student)}',
+      hint:
+          '${r.feeName} · ${periodLabel(r.invoice.period, l)}'
+          '${r.invoice.discountReason == null ? '' : ' · ${r.invoice.discountReason}'}',
+      width: 540,
+      child: pays == null
+          ? const SizedBox(height: 60)
+          : pays.isEmpty
+          ? const EmptyState(
+              icon: Icons.receipt_long_rounded,
+              text: 'لا هېڅ تادیه نه ده شوې',
+            )
+          : Column(
+              children: [
+                for (final x in pays)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 7),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: TwoLine(
+                            money(l, x.amount),
+                            '${context.cal.long(x.paidOn)} · '
+                            '${payMethods[x.method] ?? x.method}'
+                            '${x.note == null ? '' : ' · ${x.note}'}',
+                          ),
+                        ),
+                        Text(
+                          l.num(x.receiptNo),
+                          textDirection: TextDirection.ltr,
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            color: context.palette.muted,
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        IconButton(
+                          tooltip: 'رسید چاپول',
+                          onPressed: () => widget.onPrint(x),
+                          icon: const Icon(Icons.print_rounded, size: 18),
+                        ),
+                        if (widget.canDelete)
+                          IconButton(
+                            tooltip: 'غلطه تادیه لرې کول',
+                            onPressed: () async {
+                              final ok = await confirmDialog(
+                                context,
+                                title: 'تادیه لرې شي؟',
+                                detail:
+                                    'رسید ${l.num(x.receiptNo)} — '
+                                    '${money(l, x.amount)}. بل به بېرته '
+                                    'پوروړی شي او کار په تاریخچه کې لیکل کېږي.',
+                                yes: 'لرې يې کړه',
+                              );
+                              if (!ok) return;
+                              await widget.fees.removePayment(
+                                x.id,
+                                by: widget.session.actor,
+                              );
+                              await _load();
+                            },
+                            icon: const Icon(
+                              Icons.delete_outline_rounded,
+                              size: 18,
+                              color: AppColors.danger,
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+              ],
             ),
-            const SizedBox(width: 7),
-            Icon(Icons.expand_more_rounded, size: 16, color: p.muted),
-          ],
-        ),
-      ),
     );
   }
 }

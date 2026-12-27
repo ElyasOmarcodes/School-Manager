@@ -496,7 +496,7 @@ class _Toolbar extends StatelessWidget {
             IconButton(
               tooltip: 'بېرته',
               onPressed: onBack,
-              icon: const Icon(Icons.arrow_forward_rounded, size: 19),
+              icon: const Icon(Icons.arrow_back_rounded, size: 19),
             ),
           SizedBox(
             width: 236,

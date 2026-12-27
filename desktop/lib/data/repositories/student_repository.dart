@@ -1,5 +1,6 @@
 import 'package:drift/drift.dart';
 
+import '../../core/utils/clock.dart';
 import '../../core/utils/numerals.dart';
 import '../../core/utils/qr_token.dart';
 import '../../core/data/afghanistan.dart';
@@ -392,7 +393,7 @@ ORDER BY admission_no DESC LIMIT 1
   }) async {
     await db.transaction(() async {
       await (db.update(db.students)..where((s) => s.id.equals(studentId)))
-          .write(StudentsCompanion(deletedAt: Value(DateTime.now())));
+          .write(StudentsCompanion(deletedAt: Value(appNow())));
       await db
           .into(db.auditLogs)
           .insert(
@@ -616,7 +617,7 @@ ORDER BY sg.is_primary DESC, gu.id
   }) async {
     await db.transaction(() async {
       await (db.update(db.students)..where((s) => s.id.equals(id))).write(
-        patch.copyWith(updatedAt: Value(DateTime.now())),
+        patch.copyWith(updatedAt: Value(appNow())),
       );
       await db
           .into(db.auditLogs)
@@ -698,7 +699,7 @@ ORDER BY sg.is_primary DESC, gu.id
     int? rollNo,
     DateTime? at,
   }) async {
-    final now = at ?? DateTime.now();
+    final now = at ?? appNow();
     await db.transaction(() async {
       await (db.update(db.enrollments)
             ..where((e) => e.studentId.equals(studentId))
@@ -873,7 +874,7 @@ GROUP BY m ORDER BY m
     DateTime? now,
   }) async {
     final day = DateTime(date.year, date.month, date.day);
-    final stamp = now ?? DateTime.now();
+    final stamp = now ?? appNow();
 
     await db.transaction(() async {
       await db

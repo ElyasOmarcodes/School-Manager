@@ -2,6 +2,7 @@ import 'package:drift/drift.dart';
 
 import '../../core/utils/password.dart';
 import '../../data/db/database.dart';
+import '../../data/repositories/actor.dart';
 import '../../data/repositories/user_repository.dart';
 
 /// د ننوتلې غونډې (session) معلومات.
@@ -25,6 +26,9 @@ class Session {
   }) : permissions = permissions ?? Permissions(role: role);
 
   bool get isAdmin => role == 'admin';
+
+  /// د تفتیش لپاره — «چا وکړل؟»
+  Actor get actor => Actor(userId, fullName);
 
   bool can(String module, Perm perm) => permissions.can(module, perm);
   bool canView(String module) => permissions.canView(module);

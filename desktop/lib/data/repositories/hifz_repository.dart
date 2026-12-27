@@ -1,5 +1,6 @@
 import 'package:drift/drift.dart';
 
+import '../../core/utils/clock.dart';
 import '../db/database.dart';
 import 'actor.dart';
 import 'attendance_repository.dart' show dateOnly;
@@ -203,7 +204,7 @@ class HifzRepository {
           HifzProfilesCompanion(
             doneParas: Value(sorted.join(',')),
             completedOn: Value(
-              set.length == 30 ? dateOnly(at ?? DateTime.now()) : null,
+              set.length == 30 ? dateOnly(at ?? appNow()) : null,
             ),
           ),
         );
@@ -325,7 +326,7 @@ WHERE r.kind = 'sabaq'
       grade: Value(grade.key),
       note: Value(note),
       recordedByUserId: Value(by.id == 0 ? null : by.id),
-      recordedAt: Value(DateTime.now()),
+      recordedAt: Value(appNow()),
     );
     await db.transaction(() async {
       await db
@@ -369,7 +370,7 @@ WHERE r.kind = 'sabaq'
 
   Future<HifzProgress> progress(int studentId, {DateTime? monthStart}) async {
     final p = await profile(studentId);
-    final since = monthStart ?? DateTime(DateTime.now().year, DateTime.now().month);
+    final since = monthStart ?? DateTime(appNow().year, appNow().month);
     final row = await db
         .customSelect(
           '''

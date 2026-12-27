@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../core/utils/clock.dart';
 import '../../core/l10n/strings.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_motion.dart';
@@ -26,7 +27,7 @@ class SessionSettingsPage extends StatefulWidget {
     super.key,
     required this.sessions,
     required this.academic,
-    this.clock = DateTime.now,
+    this.clock = appNow,
     this.startWithNew = false,
     this.canEdit = true,
   });

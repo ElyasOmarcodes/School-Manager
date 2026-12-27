@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'core/config/app_config.dart';
 import 'core/widgets/paper_press.dart';
 import 'core/l10n/strings.dart';
-import 'core/theme/app_colors.dart';
 import 'core/theme/app_theme.dart';
 import 'core/utils/calendars.dart';
 import 'data/db/database.dart';
@@ -12,6 +11,7 @@ import 'data/repositories/academic_repository.dart';
 import 'data/repositories/attendance_repository.dart';
 import 'data/repositories/attendance_session_repository.dart';
 import 'data/repositories/card_repository.dart';
+import 'data/repositories/cash_repository.dart';
 import 'data/repositories/device_repository.dart';
 import 'data/repositories/exam_repository.dart';
 import 'data/repositories/fee_repository.dart';
@@ -31,7 +31,6 @@ import 'server/api_router.dart';
 import 'server/local_server.dart';
 import 'features/auth/auth_service.dart';
 import 'features/auth/login_page.dart';
-import 'features/dashboard/dashboard_page.dart';
 import 'features/setup/setup_wizard.dart';
 import 'features/shell/app_shell.dart';
 
@@ -61,7 +60,6 @@ class _SchoolManagerAppState extends State<SchoolManagerApp> {
   AuthService? _auth;
   Session? _session;
   String _schoolName = '';
-  DashboardStats _stats = DashboardStats.empty;
 
   /// د ښوونځي محلي سرور — د موبایل اپ لپاره.
   ///
@@ -127,6 +125,7 @@ class _SchoolManagerAppState extends State<SchoolManagerApp> {
     await AcademicRepository(db).seedDefaultSubjects();
     await TimetableRepository(db).seedDefaultSlots();
     await FeeRepository(db).seedDefaultTypes();
+    await CashRepository(db).seedCategories();
     // لږ تر لږه یوه د حاضرۍ ناسته — «د ورځې حاضري».
     await AttendanceSessionRepository(db).seedDefault();
     // د افغانستان عام رخصتۍ — یو وړاندیز، چې کلیز تش نه وي.
@@ -170,12 +169,23 @@ class _SchoolManagerAppState extends State<SchoolManagerApp> {
     // **مدرسه بېل جوړښت اخلي.** د پوهنې وزارت نصاب صنفونه نه لري،
     // درجې لري — او د هرې درجې خپل کتابونه. که د مکتب دوولس ټولګي
     // ورته جوړ شوي وای، مدیر به يې ټول ړنګول او له سره لیکل.
+    //
+    // **درسي کال د ټاکل شوي کلیز کال دی** — «۱۴۰۵»، له ۱ حمل تر پای
+    // د حوت. پخوا تل میلادي و، نو مدیر به «۲۰۲۶» لیدل او نه پوهېده چې
+    // کوم کال دی.
     final now = DateTime.now();
+    final cal = AppCalendar(
+      system: calendarOf(r.calendar),
+      locale: AppLocale.en,
+    );
+    final year = cal.parts(now).year;
     final madrasa = r.schoolKind == 'madrasa' || r.schoolKind == 'both';
     await AcademicRepository(db).seedDefaults(
-      yearLabel: '${now.year}',
-      startsOn: DateTime(now.year, 1, 1),
-      endsOn: DateTime(now.year, 12, 31),
+      yearLabel: '$year',
+      startsOn: cal.toGregorian(year, 1, 1),
+      endsOn: cal
+          .toGregorian(year + 1, 1, 1)
+          .subtract(const Duration(days: 1)),
       madrasa: madrasa,
     );
 
@@ -234,12 +244,9 @@ class _SchoolManagerAppState extends State<SchoolManagerApp> {
     setState(() => _config = cfg);
   }
 
-  Future<void> _onSignedIn(Session s) async {
-    final stats = await _loadStats();
-    if (!mounted) return;
+  void _onSignedIn(Session s) {
     setState(() {
       _session = s;
-      _stats = stats;
       _stage = _Stage.ready;
     });
   }
@@ -252,52 +259,6 @@ class _SchoolManagerAppState extends State<SchoolManagerApp> {
       _session = null;
       _stage = _Stage.login;
     });
-  }
-
-  /// د ډاشبورډ شمېرې — اوس د حاضرۍ له ریښتیني جدول څخه راځي.
-  Future<DashboardStats> _loadStats() async {
-    final db = _db;
-    if (db == null) return DashboardStats.empty;
-
-    final att = AttendanceRepository(db);
-    final today = DateTime.now();
-    final summary = await att.summary(today);
-
-    // د تېرو شپږو ورځو سلنه — د ډاشبورډ د کرښې چارټ لپاره.
-    final weekly = <double>[];
-    final labels = <String>[];
-    const dayNames = ['د', 'س', 'چ', 'پ', 'ج', 'ش', 'ی'];
-    for (var i = 5; i >= 0; i--) {
-      final d = today.subtract(Duration(days: i));
-      final s = await att.summary(d);
-      weekly.add(s.total == 0 ? 0 : s.presentPercent);
-      labels.add(dayNames[d.weekday - 1]);
-    }
-
-    // هغه شاګردان چې دې میاشت کې درې یا ډېرې ورځې غیرحاضر دي —
-    // مدیر باید له سکرول کولو پرته يې وویني.
-    final attention = await att.absentees(today);
-
-    return DashboardStats(
-      totalStudents: summary.total,
-      presentToday: summary.present,
-      absentToday: summary.absent,
-      lateToday: summary.late,
-      feesCollectedPercent: 0,
-      weeklyAttendance: weekly,
-      weekdayLabels: labels,
-      attention: [
-        for (final a in attention.where((a) => a.monthlyAbsences >= 3).take(5))
-          AttentionItem(
-            '${a.student.firstName} — ${a.className ?? '—'} — '
-                'دې میاشت کې ${a.monthlyAbsences} ورځې غیرحاضر',
-            a.monthlyAbsences >= 5 ? AppColors.danger : AppColors.warning,
-            Icons.event_busy_rounded,
-            // پر کرښه کلیک هماغه شاګرد پرانیزي — نه یو عمومي لیست.
-            link: DashboardLink('/students', studentId: a.student.id),
-          ),
-      ],
-    );
   }
 
   @override
@@ -348,7 +309,6 @@ class _SchoolManagerAppState extends State<SchoolManagerApp> {
     _Stage.ready => AppShell(
       session: _session!,
       schoolName: _schoolName,
-      stats: _stats,
       studentRepo: StudentRepository(_db!),
       academicRepo: AcademicRepository(_db!),
       teacherRepo: TeacherRepository(_db!),

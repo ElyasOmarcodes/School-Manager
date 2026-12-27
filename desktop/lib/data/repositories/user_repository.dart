@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:drift/drift.dart';
 
+import '../../core/utils/clock.dart';
 import '../../core/utils/password.dart';
 import '../db/database.dart';
 
@@ -32,14 +33,23 @@ const List<({String key, String label})> permModules = [
   (key: 'students', label: 'شاګردان'),
   (key: 'attendance', label: 'حاضري'),
   (key: 'leave', label: 'اجازت‌نامې'),
-  (key: 'classes', label: 'ټولګي'),
+  (key: 'behaviour', label: 'سلوک او یادښتونه'),
+  (key: 'certificates', label: 'اسناد'),
+  (key: 'classes', label: 'ټولګي او کالونه'),
+  (key: 'subjects', label: 'مضامین'),
   (key: 'timetable', label: 'مهالویش'),
   (key: 'exams', label: 'ازموینې'),
+  (key: 'hifz', label: 'حفظ'),
   (key: 'teachers', label: 'استادان'),
   (key: 'staff', label: 'کارمندان'),
+  (key: 'id_cards', label: 'آی‌ډي کارتونه'),
   (key: 'messages', label: 'پیغامونه'),
   (key: 'fees', label: 'فیس'),
   (key: 'payroll', label: 'معاشونه'),
+  (key: 'cash', label: 'صندوق'),
+  (key: 'library', label: 'کتابتون'),
+  (key: 'hostel', label: 'لیلیه'),
+  (key: 'inventory', label: 'ګدام'),
   (key: 'reports', label: 'رپوټونه'),
   (key: 'users', label: 'کاروونکي'),
   (key: 'settings', label: 'تنظیمات'),
@@ -57,33 +67,50 @@ const Map<String, Map<String, List<String>>> roleDefaults = {
     'students': ['view', 'create', 'edit'],
     'attendance': ['view', 'create', 'edit'],
     'leave': ['view', 'create', 'edit'],
+    'behaviour': ['view', 'create', 'edit'],
+    'certificates': ['view', 'create'],
     'classes': ['view', 'edit'],
+    'subjects': ['view', 'create', 'edit'],
     'timetable': ['view', 'create', 'edit'],
     'exams': ['view', 'create', 'edit'],
+    'hifz': ['view', 'create', 'edit'],
     'teachers': ['view'],
     'staff': ['view'],
+    'id_cards': ['view', 'create'],
     'messages': ['view', 'create'],
+    'library': ['view', 'create', 'edit'],
+    'hostel': ['view', 'create', 'edit'],
+    'inventory': ['view', 'create', 'edit'],
     'reports': ['view'],
   },
   'teacher': {
     'students': ['view'],
     'attendance': ['view', 'create', 'edit'],
     'leave': ['view'],
+    'behaviour': ['view', 'create'],
+    'subjects': ['view'],
     'timetable': ['view'],
     'exams': ['view', 'edit'],
+    'hifz': ['view', 'create', 'edit'],
+    'library': ['view'],
   },
   'accountant': {
     'students': ['view'],
     'fees': ['view', 'create', 'edit'],
     'payroll': ['view', 'create', 'edit'],
+    'cash': ['view', 'create', 'edit'],
+    'inventory': ['view', 'create', 'edit'],
     'reports': ['view'],
   },
   'reception': {
     'students': ['view', 'create'],
     'attendance': ['view', 'create'],
     'leave': ['view', 'create'],
+    'certificates': ['view', 'create'],
+    'id_cards': ['view', 'create'],
     'messages': ['view', 'create'],
     'fees': ['view', 'create'],
+    'library': ['view', 'create'],
   },
 };
 
@@ -159,7 +186,7 @@ class UserRow {
   const UserRow({required this.user, required this.permissions});
 
   bool get isLocked =>
-      user.lockedUntil != null && user.lockedUntil!.isAfter(DateTime.now());
+      user.lockedUntil != null && user.lockedUntil!.isAfter(appNow());
 }
 
 /// د پېژندنې د سمون پایله — ولې ونه شوه، نه یوازې «ونه شوه».

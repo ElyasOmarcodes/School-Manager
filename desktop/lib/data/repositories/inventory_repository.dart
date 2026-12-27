@@ -1,5 +1,6 @@
 import 'package:drift/drift.dart';
 
+import '../../core/utils/clock.dart';
 import '../db/database.dart';
 import 'actor.dart';
 import 'attendance_repository.dart' show dateOnly;
@@ -104,7 +105,7 @@ ORDER BY i.category, i.name
               itemId: newId,
               quantity: openingQuantity,
               reason: 'count',
-              date: dateOnly(DateTime.now()),
+              date: dateOnly(appNow()),
               note: const Value('د پیل شمېر'),
               createdByUserId: Value(by.id == 0 ? null : by.id),
             ),
@@ -184,7 +185,7 @@ ORDER BY i.category, i.name
 
   Future<void> remove(int id, {required Actor by}) async {
     await (db.update(db.inventoryItems)..where((i) => i.id.equals(id))).write(
-      InventoryItemsCompanion(deletedAt: Value(DateTime.now())),
+      InventoryItemsCompanion(deletedAt: Value(appNow())),
     );
     await logAudit(
       db,

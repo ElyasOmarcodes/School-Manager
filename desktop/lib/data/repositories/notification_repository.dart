@@ -2,6 +2,8 @@ import 'dart:convert';
 
 import 'package:drift/drift.dart';
 
+import '../../core/utils/calendars.dart';
+import '../../core/utils/clock.dart';
 import '../db/database.dart';
 import 'attendance_repository.dart' show dateOnly;
 
@@ -46,7 +48,7 @@ class NotificationRepository {
     String? dedupeKey,
     DateTime? now,
   }) async {
-    final at = now ?? DateTime.now();
+    final at = now ?? appNow();
     final json = payload == null ? null : jsonEncode(payload);
 
     if (dedupeKey != null) {
@@ -130,7 +132,7 @@ ORDER BY s.first_name
       await (db.update(db.appNotifications)
             ..where((n) => n.dedupeKey.equals(key))
             ..where((n) => n.actedAt.isNull()))
-          .write(AppNotificationsCompanion(actedAt: Value(now ?? DateTime.now())));
+          .write(AppNotificationsCompanion(actedAt: Value(now ?? appNow())));
       return null;
     }
 
@@ -178,7 +180,7 @@ ORDER BY s.first_name
       kind: 'leave_request',
       title: 'د رخصتۍ نوې غوښتنه',
       body:
-          'د $studentName لپاره له ${_iso(fromDate)} تر ${_iso(toDate)} '
+          'د $studentName لپاره له ${calendarDate(fromDate)} تر ${calendarDate(toDate)} '
           'د رخصتۍ غوښتنه راغلې.',
       dedupeKey: 'leave_request:$leaveId',
       payload: {'leaveId': leaveId, 'student': studentName},
@@ -218,14 +220,14 @@ ORDER BY s.first_name
 
   Future<void> markRead(int id) =>
       (db.update(db.appNotifications)..where((n) => n.id.equals(id))).write(
-        AppNotificationsCompanion(readAt: Value(DateTime.now())),
+        AppNotificationsCompanion(readAt: Value(appNow())),
       );
 
   Future<void> markActed(int id) =>
       (db.update(db.appNotifications)..where((n) => n.id.equals(id))).write(
         AppNotificationsCompanion(
-          actedAt: Value(DateTime.now()),
-          readAt: Value(DateTime.now()),
+          actedAt: Value(appNow()),
+          readAt: Value(appNow()),
         ),
       );
 

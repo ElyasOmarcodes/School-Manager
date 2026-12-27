@@ -1,5 +1,6 @@
 import 'package:drift/drift.dart';
 
+import '../../core/utils/clock.dart';
 import '../db/database.dart';
 import 'actor.dart';
 import 'attendance_repository.dart' show dateOnly;
@@ -240,7 +241,7 @@ class CashRepository {
 
   Future<void> remove(int id, {required Actor by}) async {
     await (db.update(db.cashEntries)..where((e) => e.id.equals(id))).write(
-      CashEntriesCompanion(deletedAt: Value(DateTime.now())),
+      CashEntriesCompanion(deletedAt: Value(appNow())),
     );
     await logAudit(
       db,
@@ -377,7 +378,7 @@ ORDER BY d DESC, src, sid DESC LIMIT $limit
           'ELSE -amount END), 0) AS b FROM ($_union) x WHERE d <= ? '
           '${fund == null ? '' : 'AND fund = ?'}',
           variables: [
-            Variable<DateTime>(_endOf(asOf ?? DateTime.now())),
+            Variable<DateTime>(_endOf(asOf ?? appNow())),
             if (fund != null) Variable<String>(fund),
           ],
           readsFrom: _reads,

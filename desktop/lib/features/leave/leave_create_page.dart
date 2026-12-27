@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../core/widgets/date_field.dart';
+import '../../core/utils/clock.dart';
 import '../../core/data/afghanistan.dart';
 import '../../core/l10n/strings.dart';
 import '../../core/utils/calendars.dart';
@@ -39,7 +41,7 @@ class LeaveCreatePage extends StatefulWidget {
     required this.leave,
     required this.session,
     required this.onDone,
-    this.clock = DateTime.now,
+    this.clock = appNow,
   });
 
   @override
@@ -99,11 +101,10 @@ class _LeaveCreatePageState extends State<LeaveCreatePage> {
   }
 
   Future<void> _pickDate(bool isFrom) async {
-    final picked = await showDatePicker(
-      context: context,
-      initialDate: isFrom ? _from : _to,
-      firstDate: DateTime(2020),
-      lastDate: DateTime(2100),
+    final picked = await pickDate(
+      context,
+      initial: isFrom ? _from : _to,
+      title: isFrom ? 'رخصت له کومې ورځې؟' : 'رخصت تر کومې ورځې؟',
     );
     if (picked == null) return;
     setState(() {

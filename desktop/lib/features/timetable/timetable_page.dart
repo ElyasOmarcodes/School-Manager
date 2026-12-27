@@ -1471,7 +1471,7 @@ class _ClashBadge extends StatelessWidget {
               ),
               if (!clean) ...[
                 const SizedBox(width: 6),
-                Icon(Icons.chevron_left_rounded, size: 16, color: c),
+                Icon(Icons.chevron_right_rounded, size: 16, color: c),
               ],
             ],
           ),
@@ -1589,7 +1589,7 @@ class _SmartBar extends StatelessWidget {
                   onPressed: busy ? null : onPrev,
                   visualDensity: VisualDensity.compact,
                   icon: Icon(
-                    Icons.chevron_right_rounded,
+                    Icons.chevron_left_rounded,
                     size: 20,
                     color: onPrev == null ? p.faint : p.inkSoft,
                   ),
@@ -1631,7 +1631,7 @@ class _SmartBar extends StatelessWidget {
                   onPressed: busy ? null : onNext,
                   visualDensity: VisualDensity.compact,
                   icon: Icon(
-                    Icons.chevron_left_rounded,
+                    Icons.chevron_right_rounded,
                     size: 20,
                     color: onNext == null ? p.faint : p.inkSoft,
                   ),
@@ -2065,7 +2065,7 @@ class _ProposalRow extends StatelessWidget {
                         color: plan.difficultyScore >= 75
                             ? AppColors.success
                             : AppColors.warning,
-                        text: 'سخت→سهار '
+                        text: 'سخت کتابونه سهار '
                             '${locale.num(plan.difficultyScore.round())}٪',
                       ),
                       _Metric(

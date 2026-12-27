@@ -1,5 +1,6 @@
 import 'package:drift/drift.dart';
 
+import '../../core/utils/clock.dart';
 import '../db/database.dart';
 import 'actor.dart';
 import 'attendance_repository.dart' show dateOnly;
@@ -81,7 +82,7 @@ class EventRepository {
 
   Future<void> remove(int id, {required Actor by}) async {
     await (db.update(db.calendarEvents)..where((e) => e.id.equals(id))).write(
-      CalendarEventsCompanion(deletedAt: Value(DateTime.now())),
+      CalendarEventsCompanion(deletedAt: Value(appNow())),
     );
     await logAudit(
       db,

@@ -1,5 +1,6 @@
 import 'package:drift/drift.dart';
 
+import '../../core/utils/clock.dart';
 import '../db/database.dart';
 import 'actor.dart';
 import 'attendance_repository.dart' show dateOnly;
@@ -120,7 +121,7 @@ ORDER BY b.title
     final open = await _openFor(id);
     if (open > 0) return '$open نسخې لا په امانت کې دي — لومړی يې بېرته واخلئ.';
     await (db.update(db.libraryBooks)..where((b) => b.id.equals(id))).write(
-      LibraryBooksCompanion(deletedAt: Value(DateTime.now())),
+      LibraryBooksCompanion(deletedAt: Value(appNow())),
     );
     await logAudit(
       db,
@@ -213,7 +214,7 @@ ORDER BY b.title
     if (loan.returnedOn != null) return;
     await (db.update(db.libraryLoans)..where((l) => l.id.equals(loanId))).write(
       LibraryLoansCompanion(
-        returnedOn: Value(dateOnly(at ?? DateTime.now())),
+        returnedOn: Value(dateOnly(at ?? appNow())),
         returnState: Value(state),
       ),
     );
@@ -278,7 +279,7 @@ WHERE 1 = 1
 ORDER BY (returned_on IS NOT NULL), due_on LIMIT $limit
 ''',
           variables: [
-            if (lateOnly) Variable<DateTime>(dateOnly(today ?? DateTime.now())),
+            if (lateOnly) Variable<DateTime>(dateOnly(today ?? appNow())),
             if (borrowerKind != null) Variable<String>(borrowerKind),
             if (borrowerId != null) Variable<int>(borrowerId),
             if (bookId != null) Variable<int>(bookId),

@@ -1,6 +1,10 @@
 import 'package:drift/drift.dart';
 
 import '../db/database.dart';
+import '../../core/utils/clock.dart';
+import '../../core/utils/numerals.dart';
+import 'attendance_repository.dart' show dateOnly;
+import 'actor.dart';
 import 'student_repository.dart' show Paged;
 
 /// یو بل له خپل شاګرد او د تادیو له مجموعې سره.
@@ -25,7 +29,7 @@ class InvoiceRow {
   int get balance => payable - paid;
   bool get isSettled => invoice.status == 'waived' || balance <= 0;
   bool get isOverdue =>
-      !isSettled && invoice.dueDate.isBefore(DateTime.now());
+      !isSettled && invoice.dueDate.isBefore(dateOnly(appNow()));
 }
 
 /// د یوې دورې د راټولولو انځور.
@@ -91,6 +95,23 @@ class FeeRepository {
         );
   }
 
+  /// د فیس ډول سمول. **جوړ شوي بلونه نه بدلېږي** — د تېرې میاشتې بل
+  /// باید هماغه زړه اندازه وښیي چې کورنۍ ته ویل شوې وه.
+  Future<void> updateType({
+    required int id,
+    required String name,
+    required int amount,
+    required String frequency,
+    int? gradeId,
+  }) => (db.update(db.feeTypes)..where((t) => t.id.equals(id))).write(
+    FeeTypesCompanion(
+      name: Value(name),
+      amount: Value(amount),
+      frequency: Value(frequency),
+      gradeId: Value(gradeId),
+    ),
+  );
+
   Future<void> setTypeActive(int id, bool active) =>
       (db.update(db.feeTypes)..where((t) => t.id.equals(id))).write(
         FeeTypesCompanion(isActive: Value(active)),
@@ -133,6 +154,7 @@ class FeeRepository {
     required DateTime dueDate,
     required int academicYearId,
     int? gradeId,
+    int? sectionId,
     int? byUserId,
   }) async {
     final type = await (db.select(
@@ -150,9 +172,11 @@ JOIN enrollments e ON e.student_id = s.id AND e.is_active = 1
 JOIN sections sec ON sec.id = e.section_id
 WHERE s.deleted_at IS NULL AND s.status = 'active'
   ${targetGrade == null ? '' : 'AND sec.grade_id = ?'}
+  ${sectionId == null ? '' : 'AND sec.id = ?'}
 ''',
           variables: [
             if (targetGrade != null) Variable<int>(targetGrade),
+            if (sectionId != null) Variable<int>(sectionId),
           ],
           readsFrom: {db.students, db.enrollments, db.sections},
         )
@@ -233,10 +257,12 @@ WHERE s.deleted_at IS NULL AND s.status = 'active'
       args.add(Variable<int>(sectionId));
     }
     if (query.trim().isNotEmpty) {
-      where.add('(s.first_name LIKE ? OR s.admission_no LIKE ?)');
-      args
-        ..add(Variable<String>('%${query.trim()}%'))
-        ..add(Variable<String>('%${query.trim()}%'));
+      // نوم، تخلص، د پلار نوم او نمبر — ټول په یوه خانه کې.
+      where.add(
+        "(s.first_name || ' ' || COALESCE(s.last_name,'') || ' ' || "
+        "s.father_name || ' ' || s.admission_no) LIKE ?",
+      );
+      args.add(Variable<String>(likeOf(Numerals.toLatin(query))));
     }
 
     final whereSql = 'WHERE ${where.join(' AND ')}';
@@ -354,7 +380,7 @@ LIMIT ? OFFSET ?
     String? note,
     DateTime? now,
   }) async {
-    final at = now ?? DateTime.now();
+    final at = now ?? appNow();
     return db.transaction(() async {
       final id = await db
           .into(db.feePayments)
@@ -411,6 +437,85 @@ LIMIT ? OFFSET ?
         );
   }
 
+  /// بښل بېرته اخیستل — حالت بیا له تادیو راځي.
+  Future<void> unwaive(int invoiceId, {required Actor by}) async {
+    await (db.update(db.feeInvoices)..where((i) => i.id.equals(invoiceId)))
+        .write(const FeeInvoicesCompanion(status: Value('unpaid')));
+    await _refreshStatus(invoiceId);
+    await logAudit(
+      db,
+      action: 'update',
+      entity: 'fee_invoices',
+      entityId: invoiceId,
+      by: by,
+      changes: {'status': 'active'},
+    );
+  }
+
+  /// غلطه تادیه لرې کول. **پټه نه ورکېږي:** اندازه او رسید يې د فعالیت
+  /// په تاریخچه کې پاتې کېږي.
+  Future<void> removePayment(int paymentId, {required Actor by}) =>
+      db.transaction(() async {
+        final p = await (db.select(
+          db.feePayments,
+        )..where((x) => x.id.equals(paymentId))).getSingle();
+        await (db.delete(
+          db.feePayments,
+        )..where((x) => x.id.equals(paymentId))).go();
+        await _refreshStatus(p.invoiceId);
+        await logAudit(
+          db,
+          action: 'delete',
+          entity: 'fee_invoices',
+          entityId: p.invoiceId,
+          by: by,
+          changes: {'amount': p.amount, 'receipt': p.receiptNo},
+        );
+      });
+
+  /// بل ړنګول — یوازې کله چې هېڅ تادیه نه لري. `null` = وشو.
+  Future<String?> removeInvoice(int id, {required Actor by}) =>
+      db.transaction(() async {
+        if ((await paymentsOf(id)).isNotEmpty) {
+          return 'دا بل تادیه لري — لومړی تادیه لرې کړئ یا يې وبښئ.';
+        }
+        await (db.delete(db.feeInvoices)..where((i) => i.id.equals(id))).go();
+        await logAudit(
+          db,
+          action: 'delete',
+          entity: 'fee_invoices',
+          entityId: id,
+          by: by,
+        );
+        return null;
+      });
+
+  /// د یوه شاګرد ټول بلونه — د پروفایل لپاره.
+  Future<List<({FeeInvoice invoice, String feeName, int paid})>> ofStudent(
+    int studentId,
+  ) async {
+    final rows = await db
+        .customSelect(
+          '''
+SELECT i.*, t.name AS fee_name, COALESCE((SELECT SUM(p.amount)
+  FROM fee_payments p WHERE p.invoice_id = i.id), 0) AS paid
+FROM fee_invoices i JOIN fee_types t ON t.id = i.fee_type_id
+WHERE i.student_id = ? ORDER BY i.due_date DESC, i.id DESC
+''',
+          variables: [Variable<int>(studentId)],
+          readsFrom: {db.feeInvoices, db.feeTypes, db.feePayments},
+        )
+        .get();
+    return [
+      for (final r in rows)
+        (
+          invoice: db.feeInvoices.map(r.data),
+          feeName: r.read<String>('fee_name'),
+          paid: r.read<int>('paid'),
+        ),
+    ];
+  }
+
   Future<void> _refreshStatus(int invoiceId) async {
     final invoice = await (db.select(
       db.feeInvoices,
@@ -451,14 +556,18 @@ LIMIT ? OFFSET ?
 
   // ── رپوټونه ─────────────────────────────────────────────
 
-  Future<CollectionSummary> summary({String? period}) async {
+  Future<CollectionSummary> summary({String? period, int? sectionId}) async {
     final row = await db
         .customSelect(
           '''
 SELECT
   COALESCE(SUM(i.amount), 0) AS invoiced,
-  COALESCE(SUM(CASE WHEN i.status = 'waived' THEN i.amount - i.discount
-                    ELSE i.discount END), 0) AS discounted,
+  -- **بښل شوی بل: څه چې نه دي ورکړل شوي، ټول تخفیف دي.** پخوا د
+  -- تخفیف برخه بېرته «د ورکړې وړ» شمېرل کېده.
+  COALESCE(SUM(CASE WHEN i.status = 'waived'
+      THEN i.amount - (SELECT COALESCE(SUM(p.amount), 0) FROM fee_payments p
+                        WHERE p.invoice_id = i.id)
+      ELSE i.discount END), 0) AS discounted,
   COALESCE(SUM((SELECT COALESCE(SUM(p.amount), 0) FROM fee_payments p
                   WHERE p.invoice_id = i.id)), 0) AS collected,
   COUNT(DISTINCT i.student_id) AS students,
@@ -466,9 +575,16 @@ SELECT
   SUM(CASE WHEN i.status = 'partial' THEN 1 ELSE 0 END) AS partial_c,
   SUM(CASE WHEN i.status = 'unpaid' THEN 1 ELSE 0 END) AS unpaid_c
 FROM fee_invoices i
-${period == null ? '' : 'WHERE i.period = ?'}
+WHERE 1 = 1
+${period == null ? '' : 'AND i.period = ?'}
+${sectionId == null ? '' : '''
+AND i.student_id IN (SELECT student_id FROM enrollments
+                     WHERE is_active = 1 AND section_id = ?)'''}
 ''',
-          variables: [if (period != null) Variable<String>(period)],
+          variables: [
+            if (period != null) Variable<String>(period),
+            if (sectionId != null) Variable<int>(sectionId),
+          ],
           readsFrom: {db.feeInvoices, db.feePayments},
         )
         .getSingle();
@@ -486,7 +602,7 @@ ${period == null ? '' : 'WHERE i.period = ?'}
 
   /// هغه کورونه چې تر ټولو ډېر پور لري — مدیر باید زنګ ورته ووهي.
   Future<List<({Student student, String? className, int balance, int months})>>
-  defaulters({int limit = 20}) async {
+  defaulters({int limit = 500, String query = '', int? sectionId}) async {
     final rows = await db
         .customSelect(
           '''
@@ -504,12 +620,19 @@ LEFT JOIN enrollments e ON e.student_id = s.id AND e.is_active = 1
 LEFT JOIN sections sec ON sec.id = e.section_id
 LEFT JOIN grades g ON g.id = sec.grade_id
 WHERE i.status IN ('unpaid', 'partial')
+  ${sectionId == null ? '' : 'AND e.section_id = ?'}
+  ${query.trim().isEmpty ? '' : "AND (s.first_name || ' ' || COALESCE(s.last_name,'') || ' ' || s.father_name || ' ' || s.admission_no) LIKE ?"}
 GROUP BY s.id
 HAVING balance > 0
 ORDER BY balance DESC
 LIMIT ?
 ''',
-          variables: [Variable<int>(limit)],
+          variables: [
+            if (sectionId != null) Variable<int>(sectionId),
+            if (query.trim().isNotEmpty)
+              Variable<String>(likeOf(Numerals.toLatin(query))),
+            Variable<int>(limit),
+          ],
           readsFrom: {
             db.feeInvoices,
             db.students,

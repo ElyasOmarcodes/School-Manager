@@ -185,7 +185,7 @@ class _MessagesPageState extends State<MessagesPage> {
       ].join(' '),
       'guardian': 'سرپرست',
       'class': a.className ?? '—',
-      'date': _iso(_date),
+      'date': calendarDate(_date),
       'school': widget.schoolName,
       'count': '${a.monthlyAbsences}',
     });
@@ -281,7 +281,7 @@ class _MessagesPageState extends State<MessagesPage> {
                   ),
                   const SizedBox(width: 10),
                   _DayNudge(
-                    icon: Icons.chevron_right_rounded,
+                    icon: Icons.chevron_left_rounded,
                     onTap: () {
                       setState(
                         () => _date = _date.subtract(const Duration(days: 1)),
@@ -290,7 +290,7 @@ class _MessagesPageState extends State<MessagesPage> {
                     },
                   ),
                   _DayNudge(
-                    icon: Icons.chevron_left_rounded,
+                    icon: Icons.chevron_right_rounded,
                     enabled: _date.isBefore(
                       dateOnly((widget.clock ?? DateTime.now)()),
                     ),
@@ -760,13 +760,8 @@ class _MessagesPageState extends State<MessagesPage> {
     );
   }
 
-  static String _iso(DateTime t) =>
-      '${t.year}-${t.month.toString().padLeft(2, '0')}'
-      '-${t.day.toString().padLeft(2, '0')}';
-
   static String _stamp(DateTime t) =>
-      '${t.month.toString().padLeft(2, '0')}/${t.day.toString().padLeft(2, '0')}'
-      '  ${t.hour.toString().padLeft(2, '0')}:'
+      '${calendarDate(t)}  ${t.hour.toString().padLeft(2, '0')}:'
       '${t.minute.toString().padLeft(2, '0')}';
 }
 

@@ -1,4 +1,5 @@
 
+import '../../core/utils/clock.dart';
 import '../db/database.dart';
 import 'actor.dart';
 import 'attendance_repository.dart' show dateOnly;
@@ -231,13 +232,13 @@ SELECT COUNT(*) AS c FROM (
       issues: issues,
       tables: db.allTables.length,
       rows: rows,
-      at: DateTime.now(),
+      at: appNow(),
     );
   }
 
   /// یوه موندنه سموي. هر سمون د تفتیش په تاریخچه کې لیکل کېږي.
   Future<void> fix(String key, {required Actor by}) async {
-    final now = dateOnly(DateTime.now()).millisecondsSinceEpoch ~/ 1000;
+    final now = dateOnly(appNow()).millisecondsSinceEpoch ~/ 1000;
     await db.transaction(() async {
       switch (key) {
         case 'multi_enrol':

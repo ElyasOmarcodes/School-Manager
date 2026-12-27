@@ -1,5 +1,6 @@
 import 'package:drift/drift.dart';
 
+import '../../core/utils/clock.dart';
 import '../../core/utils/numerals.dart';
 import '../../core/utils/qr_token.dart';
 import '../db/database.dart';
@@ -194,7 +195,7 @@ class StaffRepository {
     await db.transaction(() async {
       await (db.update(db.staffMembers)..where((s) => s.id.equals(id))).write(
         StaffMembersCompanion(
-          deletedAt: Value(DateTime.now()),
+          deletedAt: Value(appNow()),
           status: const Value('resigned'),
         ),
       );

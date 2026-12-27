@@ -115,7 +115,10 @@ class FilterBar extends StatelessWidget {
 
         final tail = <Widget>[
           if (countLabel != null) ...[
-            Flexible(
+            // **نه `Flexible`:** د `Spacer` تر څنګ به يې تش ځای نیمایي
+            // وېشلی و، او اصلي تڼۍ به د کرښې په منځ کې «لامبو» وهله.
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 170),
               child: Text(
                 countLabel!,
                 maxLines: 1,

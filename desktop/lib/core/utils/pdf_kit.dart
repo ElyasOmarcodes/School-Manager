@@ -1,8 +1,11 @@
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
+
+import 'numerals.dart';
 
 /// ═══════════════════════════════════════════════════════════
 ///  **د PDF ګډه بنسټ — چې هر صادرات یو شان او بشپړ وي.**
@@ -289,3 +292,92 @@ Future<Uint8List> buildPdfDocument({
   );
   return doc.save();
 }
+
+/// د ادارې پېژندنه — د رسمي پاڼو د سر لپاره.
+class Letterhead {
+  final String name;
+  final String? address;
+  final String? phone;
+  final Uint8List? logo;
+  const Letterhead({required this.name, this.address, this.phone, this.logo});
+
+  /// ورک یا مات لوګو چاپ نه بندوي — پاڼه پرته له لوګو راوځي.
+  static Uint8List? readLogo(String? path) {
+    if (path == null || path.isEmpty) return null;
+    try {
+      final f = File(path);
+      if (!f.existsSync()) return null;
+      final bytes = f.readAsBytesSync();
+      // یوازې هغه بڼې چې PDF يې پېژني.
+      final png = bytes.length > 8 && bytes[0] == 0x89 && bytes[1] == 0x50;
+      final jpg = bytes.length > 3 && bytes[0] == 0xFF && bytes[1] == 0xD8;
+      return png || jpg ? bytes : null;
+    } on Object {
+      return null;
+    }
+  }
+}
+
+String pdfNum(Object v) => Numerals.toEastern('$v');
+
+/// د رسمي پاڼې سر: لوګو، نوم، پته — په منځ کې.
+pw.Widget pdfLetterhead(
+  Letterhead h, {
+  PdfColor color = pdfInk,
+  double size = 18,
+}) => pw.Row(
+  mainAxisAlignment: pw.MainAxisAlignment.center,
+  children: [
+    if (h.logo != null)
+      pw.Padding(
+        padding: const pw.EdgeInsets.only(left: 12),
+        child: pw.SizedBox(
+          width: size * 2.6,
+          height: size * 2.6,
+          child: pw.Image(pw.MemoryImage(h.logo!), fit: pw.BoxFit.contain),
+        ),
+      ),
+    pw.Column(
+      crossAxisAlignment: h.logo == null
+          ? pw.CrossAxisAlignment.center
+          : pw.CrossAxisAlignment.start,
+      children: [
+        pw.Text(
+          h.name,
+          style: pw.TextStyle(
+            fontSize: size,
+            fontWeight: pw.FontWeight.bold,
+            color: color,
+          ),
+        ),
+        if ((h.address ?? '').isNotEmpty || (h.phone ?? '').isNotEmpty)
+          pw.Padding(
+            padding: const pw.EdgeInsets.only(top: 3),
+            child: pw.Text(
+              [
+                if ((h.address ?? '').isNotEmpty) h.address!,
+                if ((h.phone ?? '').isNotEmpty) pdfNum(h.phone!),
+              ].join('  ·  '),
+              style: pw.TextStyle(fontSize: size * 0.5, color: pdfMuted),
+            ),
+          ),
+      ],
+    ),
+  ],
+);
+
+/// د لاسلیک ځای.
+pw.Widget pdfSign(String label, {double width = 130}) => pw.SizedBox(
+  width: width,
+  child: pw.Column(
+    children: [
+      pw.Container(height: 0.7, color: pdfMuted),
+      pw.SizedBox(height: 4),
+      pw.Text(
+        label,
+        textAlign: pw.TextAlign.center,
+        style: const pw.TextStyle(fontSize: 9, color: pdfMuted),
+      ),
+    ],
+  ),
+);

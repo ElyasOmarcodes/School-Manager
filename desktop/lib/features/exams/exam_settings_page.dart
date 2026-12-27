@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../core/widgets/date_field.dart';
+import '../../core/utils/clock.dart';
 import '../../core/l10n/strings.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_motion.dart';
@@ -387,9 +389,9 @@ class _ExamFormDialogState extends State<ExamFormDialog> {
 
   late String _type = widget.existing?.examType ?? 'midterm';
   late int _term = widget.existing?.term ?? 1;
-  late DateTime _from = widget.existing?.startsOn ?? DateTime.now();
+  late DateTime _from = widget.existing?.startsOn ?? appNow();
   late DateTime _to =
-      widget.existing?.endsOn ?? DateTime.now().add(const Duration(days: 7));
+      widget.existing?.endsOn ?? appNow().add(const Duration(days: 7));
 
   /// **تلواله: ټول ټولګي، ټول مضامین ټاکل شوي.**
   ///
@@ -444,11 +446,10 @@ class _ExamFormDialogState extends State<ExamFormDialog> {
       _selected.values.fold(0, (a, s) => a + s.length);
 
   Future<void> _pickDate(bool isFrom) async {
-    final picked = await showDatePicker(
-      context: context,
-      initialDate: isFrom ? _from : _to,
-      firstDate: DateTime(2020),
-      lastDate: DateTime(2100),
+    final picked = await pickDate(
+      context,
+      initial: isFrom ? _from : _to,
+      title: isFrom ? 'ازموینه کله پیلېږي؟' : 'ازموینه کله پای ته رسي؟',
     );
     if (picked == null) return;
     setState(() {

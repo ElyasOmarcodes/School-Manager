@@ -1,5 +1,6 @@
 import 'package:drift/drift.dart';
 
+import '../../core/utils/clock.dart';
 import '../../core/utils/numerals.dart';
 import '../../core/utils/qr_token.dart';
 import '../db/database.dart';
@@ -388,7 +389,7 @@ ORDER BY sub.name, g.level, sec.name
         )
         .get();
 
-    final at = month ?? from ?? DateTime.now();
+    final at = month ?? from ?? appNow();
     final start = from ?? DateTime(at.year, at.month, 1);
     final end = to ?? DateTime(at.year, at.month + 1, 0);
     final marks = await db
@@ -505,7 +506,7 @@ ORDER BY sub.name, g.level, sec.name
         updates: {db.sections},
       );
       await (db.update(db.teachers)..where((t) => t.id.equals(id))).write(
-        TeachersCompanion(deletedAt: Value(DateTime.now())),
+        TeachersCompanion(deletedAt: Value(appNow())),
       );
       await db
           .into(db.auditLogs)

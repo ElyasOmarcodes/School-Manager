@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 
 import '../../core/l10n/strings.dart';
 import '../../core/theme/app_colors.dart';
-import '../../data/repositories/user_repository.dart';
 import '../../core/theme/app_motion.dart';
 import 'nav_items.dart';
 
@@ -13,7 +12,9 @@ import 'nav_items.dart';
 /// چې سترګه ورپسې لار ومومي، نه چې ناڅاپه ټوپ وکړي.
 class Sidebar extends StatelessWidget {
   final String currentRoute;
-  final Permissions permissions;
+
+  /// هغه څه چې دا کارن يې ویني — اجازې او بندې برخې دمخه پلې شوې.
+  final List<NavGroup> nav;
   final bool expanded;
   final VoidCallback onToggle;
   final ValueChanged<String> onNavigate;
@@ -22,7 +23,7 @@ class Sidebar extends StatelessWidget {
   const Sidebar({
     super.key,
     required this.currentRoute,
-    required this.permissions,
+    required this.nav,
     required this.expanded,
     required this.onToggle,
     required this.onNavigate,
@@ -36,7 +37,7 @@ class Sidebar extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.palette;
     final s = S.of(context);
-    final groups = buildNav();
+    final groups = nav;
 
     return AnimatedContainer(
       duration: AppMotion.normal,
@@ -85,13 +86,12 @@ class Sidebar extends StatelessWidget {
                 if (g.title(s).isNotEmpty)
                   _GroupLabel(text: g.title(s), expanded: expanded),
                 for (final item in g.items)
-                  if (item.visibleTo(permissions))
-                    _NavBranch(
-                      item: item,
-                      currentRoute: currentRoute,
-                      expanded: expanded,
-                      onNavigate: onNavigate,
-                    ),
+                  _NavBranch(
+                    item: item,
+                    currentRoute: currentRoute,
+                    expanded: expanded,
+                    onNavigate: onNavigate,
+                  ),
                 const SizedBox(height: 6),
               ],
             ],
@@ -180,13 +180,15 @@ class _GroupLabel extends StatelessWidget {
           ? Padding(
               key: const ValueKey('label'),
               padding: const EdgeInsets.fromLTRB(20, 10, 20, 4),
-              child: Text(
-                text,
-                style: TextStyle(
-                  fontSize: 10.5,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: 0.9,
-                  color: p.faint,
+              child: Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: Text(
+                  text,
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    color: p.muted,
+                  ),
                 ),
               ),
             )
@@ -812,6 +814,7 @@ class _CollapseButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.palette;
     return InkWell(
+      key: const ValueKey('sidebar-collapse'),
       onTap: onToggle,
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 11),
@@ -823,7 +826,8 @@ class _CollapseButton extends StatelessWidget {
               curve: AppMotion.standard,
               turns: expanded ? 0 : 0.5,
               child: Icon(
-                Icons.chevron_right_rounded,
+                // غشی هغه لور ته ښیي چې سایډبار ورټولېږي.
+                Icons.chevron_left_rounded,
                 size: 20,
                 color: p.muted,
               ),

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../core/utils/clock.dart';
 import '../../core/l10n/strings.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_motion.dart';
@@ -35,7 +36,7 @@ class SessionsPage extends StatefulWidget {
     required this.onOpen,
     this.onCreate,
     this.holidays,
-    this.clock = DateTime.now,
+    this.clock = appNow,
   });
 
   @override
@@ -262,7 +263,7 @@ class _SessionCardState extends State<SessionCard> {
                   ...widget.actions,
                   if (widget.onTap != null && widget.actions.isEmpty)
                     Icon(
-                      Icons.chevron_left_rounded,
+                      Icons.chevron_right_rounded,
                       size: 22,
                       color: _hover ? c : p.faint,
                     ),

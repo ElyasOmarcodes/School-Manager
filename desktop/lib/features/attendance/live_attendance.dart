@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
+import '../../core/utils/clock.dart';
 import '../../data/db/database.dart';
 import '../../data/repositories/attendance_repository.dart';
 import '../../data/repositories/attendance_session_repository.dart';
@@ -41,7 +42,7 @@ class LiveAttendance extends ChangeNotifier {
     required this.sessions,
     required this.attendance,
     this.staff,
-    this.clock = DateTime.now,
+    this.clock = appNow,
     this.interval = const Duration(minutes: 1),
   });
 
@@ -288,7 +289,7 @@ class _GlobalScanListenerState extends State<GlobalScanListener> {
       return KeyEventResult.ignored;
     }
 
-    final now = DateTime.now();
+    final now = appNow();
     final gap = _lastKey == null ? null : now.difference(_lastKey!);
     _lastKey = now;
 
