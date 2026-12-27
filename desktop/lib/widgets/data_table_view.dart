@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 
+import '../core/utils/photo_image.dart';
 import '../core/l10n/strings.dart';
 import '../core/theme/app_colors.dart';
 import '../core/theme/app_motion.dart';
@@ -15,7 +16,7 @@ class TableColumn<T> {
   /// د پراخېدو وزن. که `width` ورکړل شي، دا نه کارېږي.
   final int flex;
   final double? width;
-  final Alignment align;
+  final AlignmentGeometry align;
   final Widget Function(BuildContext, T) cell;
 
   const TableColumn({
@@ -23,7 +24,7 @@ class TableColumn<T> {
     required this.cell,
     this.flex = 1,
     this.width,
-    this.align = Alignment.centerRight,
+    this.align = AlignmentDirectional.centerStart,
   });
 }
 
@@ -372,8 +373,8 @@ class AvatarCell extends StatelessWidget {
       ),
       alignment: Alignment.center,
       child: hasPhoto
-          ? Image.file(
-              File(path!),
+          ? Image(
+              image: sizedPhoto(File(path!), size: size),
               width: size,
               height: size,
               fit: BoxFit.cover,

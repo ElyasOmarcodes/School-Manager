@@ -131,7 +131,15 @@ class _EmployeeFormState extends State<EmployeeForm> {
       store: store,
       admissionNo: widget.employeeNo,
     );
-    if (path != null && mounted) setState(() => _photo = path);
+    if (path == null) return;
+    // فایل همدا اوس بدل شو (او زوړ `.png` ښايي ړنګ شوی وي) — نو پته هم
+    // همدا اوس ثبتېږي. که نه، «لغوه» به يې بې‌عکسه پرېښوده.
+    if (_t != null) {
+      await widget.onTeacher!(TeachersCompanion(photoPath: Value(path)));
+    } else if (_s != null) {
+      await widget.onStaff!(StaffMembersCompanion(photoPath: Value(path)));
+    }
+    if (mounted) setState(() => _photo = path);
   }
 
   Future<void> _save() async {

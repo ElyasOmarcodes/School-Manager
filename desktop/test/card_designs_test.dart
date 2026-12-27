@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:image/image.dart' as img;
 import 'package:school_manager/core/l10n/strings.dart';
 import 'package:school_manager/core/utils/calendars.dart';
 import 'package:school_manager/features/id_cards/card_art.dart'
@@ -507,6 +508,27 @@ void main() {
       expect(pages, 4);
     }, skip: !_hasPdfInfo());
 
+    test('د تلیفون لوی عکس چاپ نه دروند کوي', () async {
+      final big = img.Image(width: 4000, height: 3000);
+      final random = math.Random(1);
+      for (final px in big) {
+        px.setRgb(random.nextInt(256), px.x % 256, px.y % 256);
+      }
+      final f = File('build/card-test/phone.jpg')
+        ..createSync(recursive: true)
+        ..writeAsBytesSync(img.encodeJpg(big, quality: 95));
+      expect(f.lengthSync(), greaterThan(4 * 1024 * 1024));
+
+      Future<int> size(String photo) async => (await CardPdf.build(
+        cards: [_sample('student', photo: photo)],
+        layout: builtInCardTemplates('student').first.layout,
+        locale: AppLocale.ps,
+      )).length;
+      final extra = await size(f.path) - await size('test/fixtures/none.png');
+      expect(extra, lessThan(1024 * 1024));
+      expect(extra, greaterThan(20 * 1024), reason: 'انځور باید پکې وي');
+    });
+
     test('یو مخیز ډیزاین (زوړ) یوازې مخکنۍ پاڼې جوړوي', () async {
       final l = builtInCardTemplates(
         'student',
@@ -585,7 +607,11 @@ bool _hasPdfInfo() {
   }
 }
 
-CardValues _sample(String audience, {bool withImages = true}) => CardValues(
+CardValues _sample(
+  String audience, {
+  bool withImages = true,
+  String photo = 'test/fixtures/sample_photo.png',
+}) => CardValues(
   schoolName: 'دارالعلوم نور مدرسه',
   fullName: switch (audience) {
     'teacher' => 'مولوي محمد نعیم صافي',
@@ -606,7 +632,7 @@ CardValues _sample(String audience, {bool withImages = true}) => CardValues(
   },
   yearLabel: '1405',
   phone: '0700123456',
-  photoPath: withImages ? 'test/fixtures/sample_photo.png' : null,
+  photoPath: withImages ? photo : null,
   logoPath: withImages ? 'test/fixtures/sample_logo.png' : null,
   expiresOn: DateTime(2026, 12, 21),
   issuedOn: DateTime(2026, 11, 3),

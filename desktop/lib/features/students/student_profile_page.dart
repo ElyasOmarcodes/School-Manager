@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter/material.dart';
 
+import '../../core/utils/photo_image.dart';
 import '../../core/utils/clock.dart';
 import '../../core/data/afghanistan.dart';
 import '../../core/l10n/strings.dart';
@@ -325,7 +326,17 @@ class _StudentProfilePageState extends State<StudentProfilePage> {
       store: PhotoStore(widget.databasePath!),
       admissionNo: p.student.admissionNo,
     );
-    if (path != null && mounted) setState(() => _photoPath = path);
+    if (path == null) return;
+    // فایل همدا اوس بدل شو (او زوړ `.png` ښايي ړنګ شوی وي) — نو پته هم
+    // همدا اوس ثبتېږي. که نه، «لغوه» به يې بې‌عکسه پرېښوده.
+    await widget.students.updateProfile(
+      id: p.student.id,
+      byUserId: widget.session.userId,
+      byUserName: widget.session.fullName,
+      changesJson: '{"photo":"changed"}',
+      patch: StudentsCompanion(photoPath: Value(path)),
+    );
+    if (mounted) setState(() => _photoPath = path);
   }
 
   Future<void> _editDay(int day) async {
@@ -895,7 +906,10 @@ class _Header extends StatelessWidget {
               color: color.withValues(alpha: 0.13),
               borderRadius: BorderRadius.circular(15),
               image: hasPhoto
-                  ? DecorationImage(image: FileImage(file), fit: BoxFit.cover)
+                  ? DecorationImage(
+                      image: sizedPhoto(file, size: 54),
+                      fit: BoxFit.cover,
+                    )
                   : null,
             ),
             alignment: Alignment.center,

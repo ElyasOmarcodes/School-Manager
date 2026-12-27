@@ -1,7 +1,50 @@
 import 'dart:io';
+import 'dart:isolate';
+import 'dart:math' as math;
 import 'dart:typed_data';
 
+import 'package:image/image.dart' as img;
 import 'package:path/path.dart' as p;
+
+/// د ساتل شوي انځور **کوچنۍ** ضلع (پیکسل). د کارت انځور ۲۵ × ۳۲ mm دی — په
+/// ۶۰۰ DPI کې ۵۹۰ × ۷۵۶؛ نو تر دې لوی یوازې ځای نیسي. کوچنۍ ضلع ځکه چې
+/// د کیمرې پلن عکس له دواړو خواوو پرې کېږي.
+const photoShortSide = 800;
+
+/// لوی عکسونه کوچني کوي — د تلیفون یو عکس ۴–۸ MB دی، او د ۸۵۰ شاګردانو
+/// بیک‌اپ به ۵ GB شوی و. کوچني، یا هغه چې نه لوستل کېږي، هماغسې پاتې کېږي.
+///
+/// د تلیفون عکس ډېر وخت پروت وي او یوازې یوه EXIF نښه وايي چې ودروه يې؛
+/// دلته يې په رښتیا دروو، چې هر ځای (پرده، چاپ، موبایل) یو شان وي.
+({Uint8List bytes, String ext}) shrinkPhoto(Uint8List bytes, String ext) {
+  try {
+    final info = img.findDecoderForData(bytes)?.startDecode(bytes);
+    if (info == null ||
+        math.min(info.width, info.height) <= photoShortSide) {
+      return (bytes: bytes, ext: ext);
+    }
+    var full = img.decodeImage(bytes);
+    if (full == null) return (bytes: bytes, ext: ext);
+    if (full.hasPalette) full = full.convert(numChannels: full.numChannels);
+    final upright = img.bakeOrientation(full);
+    final wide = upright.width >= upright.height;
+    final small = img.copyResize(
+      upright,
+      width: wide ? null : photoShortSide,
+      height: wide ? photoShortSide : null,
+      interpolation: img.Interpolation.average,
+    );
+    // روڼ شالید (لوګو) یوازې PNG ساتي؛ عکس په JPEG کې لس ځله کوچنی دی.
+    final clear =
+        small.hasAlpha && small.any((px) => px.a < px.maxChannelValue);
+    return clear
+        ? (bytes: img.encodePng(small), ext: 'png')
+        : (bytes: img.encodeJpg(small, quality: 88), ext: 'jpg');
+  } on Object {
+    // نا اشنا فایل — پرته له بدلونه يې ساتو.
+    return (bytes: bytes, ext: ext);
+  }
+}
 
 /// د شاګردانو د انځورونو ذخیره — **د ډیټابیس تر څنګ**.
 ///
@@ -48,7 +91,7 @@ class PhotoStore {
   Future<String> saveFile(String admissionNo, File source) async {
     final ext = p.extension(source.path).toLowerCase().replaceFirst('.', '');
     final safe = const {'jpg', 'jpeg', 'png'}.contains(ext) ? ext : 'jpg';
-    return _write(admissionNo, safe, await source.readAsBytes());
+    return saveBytes(admissionNo, await source.readAsBytes(), ext: safe);
   }
 
   /// د ښوونځي لوګو — `photos/school/logo-<وخت>.png`.
@@ -58,12 +101,15 @@ class PhotoStore {
   Future<String> saveLogo(File source) async {
     final dir = Directory(p.join(p.dirname(databasePath), 'photos', 'school'));
     await dir.create(recursive: true);
-    final ext = p.extension(source.path).toLowerCase();
+    final logo = await _shrink(
+      await source.readAsBytes(),
+      p.extension(source.path).toLowerCase().replaceFirst('.', ''),
+    );
     final target = p.join(
       dir.path,
-      'logo-${DateTime.now().millisecondsSinceEpoch}$ext',
+      'logo-${DateTime.now().millisecondsSinceEpoch}.${logo.ext}',
     );
-    await source.copy(target);
+    await File(target).writeAsBytes(logo.bytes, flush: true);
     return target;
   }
 
@@ -72,7 +118,18 @@ class PhotoStore {
     String admissionNo,
     Uint8List bytes, {
     String ext = 'jpg',
-  }) => _write(admissionNo, ext, bytes);
+  }) async {
+    final photo = await _shrink(bytes, ext);
+    return _write(admissionNo, photo.ext, photo.bytes);
+  }
+
+  /// په جلا isolate کې — د لوی عکس لوستل به کړکۍ یوه ثانیه کنګل کړې وه.
+  static Future<({Uint8List bytes, String ext})> _shrink(
+    Uint8List bytes,
+    String ext,
+  ) => bytes.length < 60 * 1024
+      ? Future.value((bytes: bytes, ext: ext))
+      : Isolate.run(() => shrinkPhoto(bytes, ext));
 
   Future<String> _write(String admissionNo, String ext, List<int> bytes) async {
     await root.create(recursive: true);

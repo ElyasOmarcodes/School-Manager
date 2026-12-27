@@ -1521,7 +1521,7 @@ Future<String> _readme(AppDatabase db) async {
    • ${await n('grades')} درجې او ${await n('subjects')} کتابونه
    • ${await n('students')} شاګردان — ${await n('students', "status = 'active'")} فعال؛ پاتې فارغ، لېږدېدلي،
      پرېښي یا ځنډول شوي (د حالت د فلټر د ازموینې لپاره)
-   • ${await n('teachers')} استادان او ${await n('staff_members')} کارمندان
+   • ${await n('teachers')} استادان (${await n('teachers', "status = 'active'")} فعال) او ${await n('staff_members')} کارمندان (${await n('staff_members', "status = 'active'")} فعال)
    • مهالویش: ${await n('time_slots', 'is_break = 0')} ساعته (هر یو خپله اندازه) او یوه تفریح
    • د شاګردانو حاضري: ${await n('attendances')} کرښې؛ د استادانو او
      کارمندانو: ${await n('staff_attendances')}

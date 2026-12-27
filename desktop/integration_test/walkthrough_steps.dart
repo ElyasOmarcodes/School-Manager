@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:image/image.dart' as img;
 import 'package:school_manager/core/l10n/strings.dart';
 import 'package:school_manager/data/db/database.dart';
 import 'package:school_manager/data/repositories/card_repository.dart';
@@ -253,6 +254,35 @@ Future<void> _students(Walker w) async {
       }
     }
     w.expect(r, w.hasPart('ولد '), 'د پلار نوم');
+  });
+
+  await w.step('شاګردان', 'د تلیفون لوی عکس — کوچنی شو، «لغوه» يې نه ورکوي', (
+    r,
+  ) async {
+    final phone = File('${w.out.path}/phone.jpg');
+    final big = img.Image(width: 4000, height: 3000);
+    for (final px in big) {
+      px.setRgb(40 + px.x * 180 ~/ 4000, 90 + px.y * 120 ~/ 3000, 170);
+    }
+    phone.writeAsBytesSync(img.encodeJpg(big, quality: 95));
+    const q =
+        "SELECT photo_path FROM students WHERE deleted_at IS NULL "
+        "AND status = 'active' ORDER BY id LIMIT 1";
+    final before = '${w.sql(q)}';
+    await w.tapText('سمون', wait: 1200);
+    w.picker.next = phone.path;
+    await w.tap(find.byIcon(Icons.photo_camera_rounded), wait: 900);
+    await w.tapText('له فایل څخه', wait: 6000);
+    final after = '${w.sql(q)}';
+    w.expect(r, after != before && after.endsWith('.jpg'), 'پته ثبت شوه');
+    final saved = img.decodeImage(File(after).readAsBytesSync())!;
+    w.expect(
+      r,
+      saved.width == 1067 && saved.height == 800,
+      '۴۰۰۰×۳۰۰۰ ← ${saved.width}×${saved.height}',
+    );
+    await w.tapText('لغوه', wait: 1200);
+    w.expect(r, File('${w.sql(q)}').existsSync(), 'له لغوې وروسته هم شته');
   });
 
   await w.step('شاګردان', 'نوی شاګرد — د داخلې فورم', (r) async {

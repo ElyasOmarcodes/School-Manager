@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:isolate';
 import 'dart:typed_data';
 
 import 'package:flutter/services.dart' show rootBundle;
@@ -8,6 +9,7 @@ import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 
 import '../../core/l10n/strings.dart';
+import '../../core/utils/photo_store.dart';
 import 'card_art.dart';
 import 'card_canvas.dart';
 import 'card_glyphs.dart';
@@ -114,6 +116,15 @@ class CardPdf {
       } on Object {
         return null; // خراب انځور چاپ نه ودروي
       }
+    }
+
+    // هغه انځورونه چې د پروګرام له پخوانۍ نسخې یا بل ځایه راغلي، ښايي
+    // د تلیفون بشپړ عکس وي — د ۱۸۲ کارتونو PDF به ۷۰۰ MB شوی و.
+    for (final path in {for (final c in cards) ?c.photoPath}) {
+      final bytes = _read(path);
+      if (bytes == null || bytes.length < 1024 * 1024) continue;
+      final small = await Isolate.run(() => shrinkPhoto(bytes, 'jpg'));
+      images[path] = pw.MemoryImage(small.bytes);
     }
 
     // **دوه مخیز چاپ.** د هرې مخکنۍ پاڼې وروسته د شا پاڼه راځي،

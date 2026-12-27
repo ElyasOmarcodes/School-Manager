@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:image/image.dart' as img;
 import 'package:school_manager/core/utils/photo_store.dart';
 import 'package:school_manager/core/utils/calendars.dart';
 import 'package:school_manager/data/db/database.dart';
@@ -549,6 +550,60 @@ void main() {
       final files = store.root.listSync().whereType<File>().toList();
       expect(files, hasLength(1));
       expect(files.first.path, endsWith('.jpg'));
+    });
+
+    test('**د تلیفون لوی عکس کوچنی کېږي** — او سم لوری نیسي', () async {
+      // ۱۲ میګاپیکسله، پروت، له EXIF نښې سره: «ودروه مې».
+      final phone = img.Image(width: 4000, height: 3000);
+      for (final px in phone) {
+        px.setRgb(px.x * 255 ~/ 4000, px.y * 255 ~/ 3000, (px.x ^ px.y) & 255);
+      }
+      phone.exif.imageIfd.orientation = 6;
+      final src = File('${tmp.path}/phone.JPG')
+        ..writeAsBytesSync(img.encodeJpg(phone, quality: 95));
+
+      final path = await store.saveFile('1405-0005', src);
+      final saved = img.decodeImage(File(path).readAsBytesSync())!;
+      expect((saved.width, saved.height), (800, 1067));
+      expect(File(path).lengthSync(), lessThan(src.lengthSync() ~/ 5));
+      // کیڼ پاس کونج د پروت عکس کیڼ ښکته و: تور-سور کم، شین ډېر.
+      final corner = saved.getPixel(5, 5);
+      expect(corner.r, lessThan(40));
+      expect(corner.g, greaterThan(215));
+    });
+
+    test('روڼ لوګو PNG پاتې کېږي؛ کوچنی عکس نه بدلېږي', () async {
+      final logo = img.Image(width: 2000, height: 2000, numChannels: 4);
+      img.fillCircle(
+        logo,
+        x: 1000,
+        y: 1000,
+        radius: 900,
+        color: img.ColorRgba8(20, 60, 160, 255),
+      );
+      // یو څه نویز، چې فایل د کوچنیو له حده لوی وي.
+      for (var i = 0; i < 480000; i++) {
+        logo.setPixelRgba(
+          600 + i % 800,
+          700 + i ~/ 800,
+          (i * 7919 >> 3) & 255,
+          (i * 104729 >> 5) & 255,
+          i & 255,
+          255,
+        );
+      }
+      final src = File('${tmp.path}/logo.png')
+        ..writeAsBytesSync(img.encodePng(logo));
+      final path = await store.saveLogo(src);
+      final saved = img.decodeImage(File(path).readAsBytesSync())!;
+      expect(path, endsWith('.png'));
+      expect(saved.width, 800);
+      expect(saved.getPixel(2, 2).a, 0);
+      expect(saved.getPixel(400, 600).a, 255);
+
+      final small = File('test/fixtures/sample_photo.png');
+      final kept = await store.saveFile('1405-0006', small);
+      expect(File(kept).readAsBytesSync(), small.readAsBytesSync());
     });
 
     test('د نمبر بدلون سره انځور هم ځي', () async {

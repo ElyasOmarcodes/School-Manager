@@ -354,11 +354,8 @@ class _BulkEnrollPageState extends State<BulkEnrollPage> {
     );
   }
 
-  static TextStyle _headStyle(AppPalette p) => TextStyle(
-    fontSize: 11,
-    fontWeight: FontWeight.w700,
-    color: p.faint,
-  );
+  static TextStyle _headStyle(AppPalette p) =>
+      TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: p.faint);
 }
 
 class _RowEditor extends StatelessWidget {
@@ -392,30 +389,33 @@ class _RowEditor extends StatelessWidget {
         children: [
           SizedBox(
             width: 42,
-            child: AnimatedContainer(
-              duration: AppMotion.fast,
-              width: 24,
-              height: 24,
-              decoration: BoxDecoration(
-                color: ready
-                    ? AppColors.success.withValues(alpha: 0.14)
-                    : partial
-                    ? AppColors.warning.withValues(alpha: 0.14)
-                    : p.surfaceAlt,
-                borderRadius: BorderRadius.circular(7),
-              ),
-              alignment: Alignment.center,
-              child: Text(
-                locale.num(index + 1),
-                style: AppTheme.tabular(
-                  TextStyle(
-                    fontSize: 10.5,
-                    fontWeight: FontWeight.w700,
-                    color: ready
-                        ? AppColors.success
-                        : partial
-                        ? AppColors.warning
-                        : p.faint,
+            child: Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: AnimatedContainer(
+                duration: AppMotion.fast,
+                width: 24,
+                height: 24,
+                decoration: BoxDecoration(
+                  color: ready
+                      ? AppColors.success.withValues(alpha: 0.14)
+                      : partial
+                      ? AppColors.warning.withValues(alpha: 0.14)
+                      : p.surfaceAlt,
+                  borderRadius: BorderRadius.circular(7),
+                ),
+                alignment: Alignment.center,
+                child: Text(
+                  locale.num(index + 1),
+                  style: AppTheme.tabular(
+                    TextStyle(
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w700,
+                      color: ready
+                          ? AppColors.success
+                          : partial
+                          ? AppColors.warning
+                          : p.faint,
+                    ),
                   ),
                 ),
               ),

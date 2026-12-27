@@ -4,6 +4,7 @@ import 'package:drift/drift.dart' show Value;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../core/utils/photo_image.dart';
 import '../../core/widgets/date_field.dart';
 import '../../core/utils/clock.dart';
 import '../../core/data/afghanistan.dart';
@@ -722,7 +723,10 @@ class _PhotoBox extends StatelessWidget {
         borderRadius: BorderRadius.circular(AppTheme.radiusSm),
         border: Border.all(color: p.line),
         image: ok
-            ? DecorationImage(image: FileImage(file), fit: BoxFit.cover)
+            ? DecorationImage(
+                image: sizedPhoto(file, size: 106),
+                fit: BoxFit.cover,
+              )
             : null,
       ),
       child: ok ? null : Icon(Icons.person_rounded, size: 34, color: p.faint),

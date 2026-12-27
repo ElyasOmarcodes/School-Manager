@@ -4,6 +4,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
+import '../../core/utils/photo_image.dart';
 import '../../core/l10n/strings.dart';
 import '../../core/utils/calendars.dart';
 import '../../core/utils/numerals.dart';
@@ -250,8 +251,8 @@ class CardCanvas extends StatelessWidget {
         Positioned.fill(
           child: Opacity(
             opacity: layout.backgroundOpacity.clamp(0.0, 1.0),
-            child: Image.file(
-              file,
+            child: Image(
+              image: sizedPhoto(file, size: 400),
               fit: switch (layout.backgroundFit) {
                 'contain' => BoxFit.contain,
                 'fill' => BoxFit.fill,
@@ -868,11 +869,17 @@ class _Image extends StatelessWidget {
     if (!transparent) {
       // **انځور** — محرابي یا ګرد؛ که نه وي، یو نرم سېلویټ.
       final child = ok
-          ? Image.file(
-              file,
+          ? Image(
+              image: sizedPhoto(file, size: 260),
               fit: fit,
               width: double.infinity,
               height: double.infinity,
+              frameBuilder: _until(
+                const CustomPaint(
+                  size: Size.infinite,
+                  painter: _SilhouettePainter(),
+                ),
+              ),
               errorBuilder: (_, _, _) =>
                   const CustomPaint(painter: _SilhouettePainter()),
             )
@@ -916,11 +923,15 @@ class _Image extends StatelessWidget {
         child: Container(
           color: transparent ? null : const Color(0xFFE9ECF2),
           child: ok
-              ? Image.file(
-                  file,
+              ? Image(
+                  image: sizedPhoto(file, size: 200),
                   fit: fit,
                   width: double.infinity,
                   height: double.infinity,
+                  // تش سپین ګرد نه — تر لوستلو پورې یوه نښه.
+                  frameBuilder: _until(
+                    Center(child: Icon(fallback, color: iconColor)),
+                  ),
                   errorBuilder: (_, _, _) =>
                       Center(child: Icon(fallback, color: iconColor)),
                 )
@@ -938,6 +949,10 @@ class _Image extends StatelessWidget {
     );
   }
 }
+
+/// تر هغه چې انځور له ډیسکه لوستل کېږي، [placeholder] ښیي.
+ImageFrameBuilder _until(Widget placeholder) =>
+    (_, child, frame, sync) => sync || frame != null ? child : placeholder;
 
 class _ArchClipper extends CustomClipper<Path> {
   const _ArchClipper();

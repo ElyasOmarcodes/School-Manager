@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/services.dart';
 
+import '../../core/utils/photo_image.dart';
 import '../../core/widgets/form_kit.dart';
 import '../../core/utils/calendars.dart';
 import '../../core/config/app_config.dart';
@@ -1581,8 +1582,8 @@ class _LogoBox extends StatelessWidget {
               ),
               clipBehavior: Clip.antiAlias,
               child: exists
-                  ? Image.file(
-                      file,
+                  ? Image(
+                      image: sizedPhoto(file, size: 104),
                       fit: BoxFit.contain,
                       errorBuilder: (_, _, _) =>
                           Icon(Icons.broken_image_rounded, color: p.faint),
