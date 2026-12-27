@@ -101,7 +101,7 @@ jobs:
 
       - name: Analyze
         working-directory: ${{ env.DESKTOP_DIR }}
-        run: flutter analyze --no-fatal-infos
+        run: flutter analyze --no-fatal-infos lib test tool integration_test
 
       # د عکسونو ازموینه پرېښودل کېږي — د گولډن عکس پرتله د ماشین د
       # فونټ رینډر پورې اړه لري، نو په بل ماشین کې بې‌ځایه سره کېږي.
