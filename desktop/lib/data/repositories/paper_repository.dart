@@ -5,6 +5,7 @@ import 'package:drift/drift.dart';
 import '../../core/utils/clock.dart';
 import '../db/database.dart';
 import 'actor.dart';
+import '../../core/l10n/tr.dart';
 
 /// **د پوښتنې څلور ډولونه.** کارن لومړی ډول ټاکي، بیا یوازې د هماغه
 /// ډول انتخابونه ویني.
@@ -15,9 +16,11 @@ enum QuestionType {
   truefalse('truefalse', 'صحیح / غلط', 'جمله سمه ده که غلطه؟');
 
   final String key;
-  final String label;
-  final String hint;
-  const QuestionType(this.key, this.label, this.hint);
+  final String _label;
+  String get label => tr(_label);
+  final String _hint;
+  String get hint => tr(_hint);
+  const QuestionType(this.key, this._label, this._hint);
 
   /// زاړه ډولونه (`short`، `translate`) هم لیکل شوی ځواب غواړي ←
   /// تشریحي؛ کرښې يې ورسره پاتې کېږي.
@@ -32,8 +35,9 @@ enum MarkStyle {
   tick('tick', 'صحیح ☐  غلط ☐');
 
   final String key;
-  final String label;
-  const MarkStyle(this.key, this.label);
+  final String _label;
+  String get label => tr(_label);
+  const MarkStyle(this.key, this._label);
 
   static MarkStyle of(Object? k) =>
       values.where((v) => v.key == k).firstOrNull ?? MarkStyle.tick;
@@ -146,23 +150,23 @@ class PaperQuestion {
       answer == null
           ? ''
           : answer == 1
-          ? 'صحیح'
-          : 'غلط',
+          ? tr('صحیح')
+          : tr('غلط'),
     QuestionType.blank => [
       for (final (i, w) in words.indexed)
         if (blanks.contains(i)) coreOf(w),
-    ].join('، '),
+    ].join(tr('، ')),
   };
 
   /// څه پاتې دي؟ `null` = پوښتنه د چاپ وړ ده.
   String? get problem {
-    if (text.trim().isEmpty) return 'متن يې لا نه دی لیکل شوی';
+    if (text.trim().isEmpty) return tr('متن يې لا نه دی لیکل شوی');
     if (type == QuestionType.choice &&
         options.where((o) => o.trim().isNotEmpty).length < 2) {
-      return 'لږ تر لږه دوه ځوابونه ولیکئ';
+      return tr('لږ تر لږه دوه ځوابونه ولیکئ');
     }
     if (type == QuestionType.blank && !hasGap) {
-      return 'هغه کلمه وټاکئ چې باید خالي وي';
+      return tr('هغه کلمه وټاکئ چې باید خالي وي');
     }
     return null;
   }
@@ -194,7 +198,8 @@ class PaperQuestion {
     gap: (j['g'] as num?)?.toInt() ?? 0,
   );
 
-  static List<PaperQuestion> decode(String json) => PaperDoc.parse(json).questions;
+  static List<PaperQuestion> decode(String json) =>
+      PaperDoc.parse(json).questions;
 }
 
 /// د پاڼې د چاپ بڼه — د پوښتنو سره یوځای ساتل کېږي.
@@ -239,9 +244,8 @@ class PaperDoc {
   const PaperDoc(this.questions, [this.options = const PaperOptions()]);
 
   /// تشریحي پوښتنې چې پر پاڼه کرښې نه لري ← ځوابیه ورقه پکار ده.
-  bool get needsSheet => questions.any(
-    (q) => q.type == QuestionType.essay && q.lines == 0,
-  );
+  bool get needsSheet =>
+      questions.any((q) => q.type == QuestionType.essay && q.lines == 0);
 
   String encode() => jsonEncode({
     'v': 2,
@@ -325,12 +329,7 @@ ORDER BY p.updated_at DESC, p.id DESC
             if (examId != null) Variable<int>(examId),
             if (query.trim().isNotEmpty) Variable<String>(query),
           ],
-          readsFrom: {
-            db.questionPapers,
-            db.grades,
-            db.subjects,
-            db.exams,
-          },
+          readsFrom: {db.questionPapers, db.grades, db.subjects, db.exams},
         )
         .get();
     return [
@@ -359,7 +358,7 @@ ORDER BY p.updated_at DESC, p.id DESC
     required Actor by,
   }) async {
     final row = QuestionPapersCompanion(
-      title: Value(title.trim().isEmpty ? 'بې‌نومه پاڼه' : title.trim()),
+      title: Value(title.trim().isEmpty ? tr('بې‌نومه پاڼه') : title.trim()),
       examId: Value(examId),
       gradeId: Value(gradeId),
       subjectId: Value(subjectId),
@@ -434,7 +433,7 @@ ORDER BY p.updated_at DESC, p.id DESC
       db.questionPapers,
     )..where((x) => x.id.equals(id))).getSingle();
     return save(
-      title: '${p.title} (کاپي)',
+      title: tr('{0} (کاپي)', [p.title]),
       gradeId: p.gradeId,
       subjectId: p.subjectId,
       minutes: p.minutes,

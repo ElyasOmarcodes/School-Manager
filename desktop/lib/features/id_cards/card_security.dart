@@ -243,7 +243,7 @@ extension _Security on CardArtPainter {
 
   /// **مایکرو لیک** — له لرې یوه نرۍ کرښه، تر ذره‌بین لاندې د ښوونځي نوم.
   void _micro(_Brush b, double y, double x0, double x1, Color color) {
-    final word = micro.trim().isEmpty ? 'پېژندپاڼه' : micro.trim();
+    final word = micro.trim().isEmpty ? tr('پېژندپاڼه') : micro.trim();
     const em = 40.0;
     const mm = 0.72;
     final tp = TextPainter(

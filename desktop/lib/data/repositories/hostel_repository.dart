@@ -5,6 +5,7 @@ import '../../core/utils/clock.dart';
 import '../db/database.dart';
 import 'actor.dart';
 import 'attendance_repository.dart' show dateOnly;
+import '../../core/l10n/tr.dart';
 
 class Occupant {
   final int stayId;
@@ -29,11 +30,7 @@ class RoomRow {
   final HostelRoom room;
   final String? supervisor;
   final List<Occupant> occupants;
-  const RoomRow({
-    required this.room,
-    required this.occupants,
-    this.supervisor,
-  });
+  const RoomRow({required this.room, required this.occupants, this.supervisor});
   int get free => room.capacity - occupants.length;
   bool get isFull => free <= 0;
 
@@ -128,7 +125,9 @@ WHERE h.to_date IS NULL ORDER BY h.bed_no
       note: Value(_blank(note)),
     );
     if (id != null) {
-      await (db.update(db.hostelRooms)..where((r) => r.id.equals(id))).write(row);
+      await (db.update(
+        db.hostelRooms,
+      )..where((r) => r.id.equals(id))).write(row);
       return id;
     }
     final newId = await db.into(db.hostelRooms).insert(row);
@@ -153,7 +152,11 @@ WHERE h.to_date IS NULL ORDER BY h.bed_no
         )
         .getSingle();
     final c = n.read<int>('c');
-    if (c > 0) return 'په دې خونه کې ${Numerals.toEastern('$c')} شاګردان دي — لومړی يې بلې ته ولېږدوئ.';
+    if (c > 0) {
+      return tr('په دې خونه کې {0} شاګردان دي — لومړی يې بلې ته ولېږدوئ.', [
+        Numerals.local('$c'),
+      ]);
+    }
     await (db.update(db.hostelRooms)..where((r) => r.id.equals(id))).write(
       HostelRoomsCompanion(deletedAt: Value(appNow())),
     );
@@ -179,14 +182,14 @@ WHERE h.to_date IS NULL ORDER BY h.bed_no
     required Actor by,
   }) => db.transaction(() async {
     final room = (await rooms()).where((r) => r.room.id == roomId).firstOrNull;
-    if (room == null) return 'خونه نشته.';
+    if (room == null) return tr('خونه نشته.');
     final already = room.occupants.any((o) => o.studentId == studentId);
-    if (!already && room.isFull) return 'دا خونه ډکه ده.';
+    if (!already && room.isFull) return tr('دا خونه ډکه ده.');
     if (bedNo != null &&
         room.occupants.any(
           (o) => o.bedNo == bedNo && o.studentId != studentId,
         )) {
-      return 'دا بستر نیول شوی دی.';
+      return tr('دا بستر نیول شوی دی.');
     }
     final day = dateOnly(from ?? appNow());
     await (db.update(db.hostelStays)
@@ -224,9 +227,7 @@ WHERE h.to_date IS NULL ORDER BY h.bed_no
               ..where((h) => h.studentId.equals(studentId))
               ..where((h) => h.toDate.isNull()))
             .write(
-              HostelStaysCompanion(
-                toDate: Value(dateOnly(at ?? appNow())),
-              ),
+              HostelStaysCompanion(toDate: Value(dateOnly(at ?? appNow()))),
             );
         await (db.update(db.students)..where((s) => s.id.equals(studentId)))
             .write(const StudentsCompanion(residency: Value('day')));

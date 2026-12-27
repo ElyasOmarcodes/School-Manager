@@ -4,12 +4,12 @@ import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 
-import '../../core/l10n/strings.dart';
 import '../../core/utils/calendars.dart';
 import '../../core/utils/numerals.dart';
 import '../../core/utils/pashto_words.dart';
 import '../../core/utils/pdf_kit.dart';
 import '../../data/repositories/cash_repository.dart';
+import '../../core/l10n/tr.dart';
 
 Future<void> printVoucher({
   required LedgerRow row,
@@ -46,9 +46,9 @@ Future<Uint8List> buildVoucher({
       textDirection: pw.TextDirection.rtl,
       build: (_) => pw.Column(
         children: [
-          pw.Expanded(child: _half(row, head, 'د مشتري کاپي')),
+          pw.Expanded(child: _half(row, head, tr('د مشتري کاپي'))),
           cut,
-          pw.Expanded(child: _half(row, head, 'د دفتر کاپي')),
+          pw.Expanded(child: _half(row, head, tr('د دفتر کاپي'))),
         ],
       ),
     ),
@@ -109,7 +109,7 @@ pw.Widget _half(LedgerRow r, Letterhead head, String copy) {
               crossAxisAlignment: pw.CrossAxisAlignment.end,
               children: [
                 pw.Text(
-                  r.isIn ? 'د پیسو رسید' : 'د لګښت سند',
+                  r.isIn ? tr('د پیسو رسید') : tr('د لګښت سند'),
                   style: pw.TextStyle(
                     fontSize: 15,
                     fontWeight: pw.FontWeight.bold,
@@ -129,11 +129,11 @@ pw.Widget _half(LedgerRow r, Letterhead head, String copy) {
         pw.SizedBox(height: 10),
         pw.Container(height: 1.4, color: color),
         pw.SizedBox(height: 8),
-        line('نېټه', pdfNum(calendarDate(r.date))),
-        line(r.isIn ? 'له چا' : 'چا ته', r.party ?? '—'),
-        line('نوعه', '${r.category}$fund'),
-        line('طریقه', payMethods[r.method] ?? r.method),
-        if ((r.note ?? '').isNotEmpty) line('یادونه', pdfNum(r.note!)),
+        line(tr('نېټه'), pdfNum(calendarDate(r.date))),
+        line(r.isIn ? tr('له چا') : tr('چا ته'), r.party ?? '—'),
+        line(tr('نوعه'), '${r.category}$fund'),
+        line(tr('طریقه'), payMethods[r.method] ?? r.method),
+        if ((r.note ?? '').isNotEmpty) line(tr('یادونه'), pdfNum(r.note!)),
         pw.SizedBox(height: 8),
         pw.Container(
           padding: const pw.EdgeInsets.symmetric(horizontal: 14, vertical: 9),
@@ -144,7 +144,7 @@ pw.Widget _half(LedgerRow r, Letterhead head, String copy) {
           child: pw.Row(
             children: [
               pw.Text(
-                '${AppLocale.ps.grouped(r.amount)} افغانۍ',
+                tr('{0} افغانۍ', [appLocale.grouped(r.amount)]),
                 style: pw.TextStyle(
                   fontSize: 17,
                   fontWeight: pw.FontWeight.bold,
@@ -154,7 +154,7 @@ pw.Widget _half(LedgerRow r, Letterhead head, String copy) {
               pw.SizedBox(width: 18),
               pw.Expanded(
                 child: pw.Text(
-                  '${pashtoWords(r.amount)} افغانۍ',
+                  tr('{0} افغانۍ', [pashtoWords(r.amount)]),
                   style: const pw.TextStyle(fontSize: 10.5, color: pdfInk),
                 ),
               ),
@@ -165,9 +165,11 @@ pw.Widget _half(LedgerRow r, Letterhead head, String copy) {
         pw.Row(
           mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
           children: [
-            pdfSign(r.isIn ? 'د ورکوونکي لاسلیک' : 'د ترلاسه کوونکي لاسلیک'),
-            pdfSign('د صندوق مسوول'),
-            pdfSign('د مدیر لاسلیک او مهر'),
+            pdfSign(
+              r.isIn ? tr('د ورکوونکي لاسلیک') : tr('د ترلاسه کوونکي لاسلیک'),
+            ),
+            pdfSign(tr('د صندوق مسوول')),
+            pdfSign(tr('د مدیر لاسلیک او مهر')),
           ],
         ),
       ],

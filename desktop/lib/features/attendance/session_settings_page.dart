@@ -9,6 +9,7 @@ import '../../data/db/database.dart';
 import '../../data/repositories/academic_repository.dart';
 import '../../data/repositories/attendance_session_repository.dart';
 import 'sessions_page.dart';
+import '../../core/l10n/tr.dart';
 
 /// «د حاضریانو تنظیمات» — د ټولو ناستو لیست، هره یوه د سمون وړ.
 ///
@@ -97,13 +98,14 @@ class _SessionSettingsPageState extends State<SessionSettingsPage> {
   Future<void> _delete(AttendanceSession s) async {
     if (s.isDefault) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
+        SnackBar(
           behavior: SnackBarBehavior.floating,
           width: 460,
           backgroundColor: AppColors.warning,
           content: Text(
-            'تلواله ناسته ړنګېدی نه شي — یو ښوونځی تل یوې ته اړتیا لري. '
-            'خو بنده يې کولی شئ.',
+            tr(
+              'تلواله ناسته ړنګېدی نه شي — یو ښوونځی تل یوې ته اړتیا لري. خو بنده يې کولی شئ.',
+            ),
           ),
         ),
       );
@@ -113,9 +115,9 @@ class _SessionSettingsPageState extends State<SessionSettingsPage> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text('«${s.name}» ړنګه شي؟'),
-        content: const Text(
-          'د تېرو ورځو حاضري پاتې کېږي — یوازې دا ناسته له لیسټه پټېږي.',
+        title: Text(tr('«{0}» ړنګه شي؟', [s.name])),
+        content: Text(
+          tr('د تېرو ورځو حاضري پاتې کېږي — یوازې دا ناسته له لیسټه پټېږي.'),
         ),
         actions: [
           TextButton(
@@ -159,7 +161,7 @@ class _SessionSettingsPageState extends State<SessionSettingsPage> {
               const SizedBox(width: 12),
               Expanded(
                 child: Text(
-                  'هره ناسته خپل هدف، خپل وخت او خپل قواعد لري.',
+                  tr('هره ناسته خپل هدف، خپل وخت او خپل قواعد لري.'),
                   style: TextStyle(fontSize: 12.5, color: p.muted),
                 ),
               ),
@@ -260,10 +262,10 @@ class _SessionFormDialogState extends State<SessionFormDialog> {
       .whereType<int>()
       .toSet();
   late final _late = TextEditingController(
-    text: Numerals.toEastern('${widget.existing?.lateAfterMinutes ?? ''}'),
+    text: Numerals.local('${widget.existing?.lateAfterMinutes ?? ''}'),
   );
   late final _absent = TextEditingController(
-    text: Numerals.toEastern('${widget.existing?.absentAfterMinutes ?? ''}'),
+    text: Numerals.local('${widget.existing?.absentAfterMinutes ?? ''}'),
   );
   bool _busy = false;
 
@@ -348,7 +350,7 @@ class _SessionFormDialogState extends State<SessionFormDialog> {
 
     return AlertDialog(
       title: Text(
-        widget.existing == null ? s.newSession : 'د ناستې سمون',
+        widget.existing == null ? s.newSession : tr('د ناستې سمون'),
         style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
       ),
       content: SizedBox(
@@ -361,16 +363,16 @@ class _SessionFormDialogState extends State<SessionFormDialog> {
               TextField(
                 controller: _name,
                 autofocus: true,
-                decoration: const InputDecoration(
-                  labelText: 'د ناستې نوم',
-                  hintText: 'د لیلیه شاګردانو د شپې حاضري',
+                decoration: InputDecoration(
+                  labelText: tr('د ناستې نوم'),
+                  hintText: tr('د لیلیه شاګردانو د شپې حاضري'),
                   isDense: true,
                 ),
               ),
               const SizedBox(height: 16),
 
               Text(
-                'څوک يې هدف دی؟',
+                tr('څوک يې هدف دی؟'),
                 style: TextStyle(fontSize: 11.5, color: p.faint),
               ),
               const SizedBox(height: 7),
@@ -445,7 +447,7 @@ class _SessionFormDialogState extends State<SessionFormDialog> {
                 children: [
                   Expanded(
                     child: _TimeButton(
-                      label: 'له',
+                      label: tr('له'),
                       time: _fmt(_start),
                       onTap: () => _pickTime(true),
                     ),
@@ -453,7 +455,7 @@ class _SessionFormDialogState extends State<SessionFormDialog> {
                   const SizedBox(width: 10),
                   Expanded(
                     child: _TimeButton(
-                      label: 'تر',
+                      label: tr('تر'),
                       time: _fmt(_end),
                       onTap: () => _pickTime(false),
                     ),
@@ -464,14 +466,14 @@ class _SessionFormDialogState extends State<SessionFormDialog> {
               Text(
                 // د نیمې شپې تېرېدونکې کړکۍ عادي ده — «۲۲:۳۰ تر ۰۰:۳۰».
                 _fmt(_end).compareTo(_fmt(_start)) < 0
-                    ? 'دا کړکۍ نیمه شپه تېروي — سمه ده.'
-                    : 'له دې کړکۍ بهر سکینر د دې ناستې لپاره نه کار کوي.',
+                    ? tr('دا کړکۍ نیمه شپه تېروي — سمه ده.')
+                    : tr('له دې کړکۍ بهر سکینر د دې ناستې لپاره نه کار کوي.'),
                 style: TextStyle(fontSize: 11, color: p.faint),
               ),
 
               const SizedBox(height: 18),
               Text(
-                'د اونۍ ورځې',
+                tr('د اونۍ ورځې'),
                 style: TextStyle(fontSize: 11.5, color: p.faint),
               ),
               const SizedBox(height: 7),
@@ -479,14 +481,14 @@ class _SessionFormDialogState extends State<SessionFormDialog> {
                 spacing: 6,
                 runSpacing: 6,
                 children: [
-                  for (final e in const {
-                    6: 'شنبه',
-                    7: 'یکشنبه',
-                    1: 'دوشنبه',
-                    2: 'سه‌شنبه',
-                    3: 'چهارشنبه',
-                    4: 'پنجشنبه',
-                    5: 'جمعه',
+                  for (final e in {
+                    6: tr('شنبه'),
+                    7: tr('یکشنبه'),
+                    1: tr('دوشنبه'),
+                    2: tr('سه‌شنبه'),
+                    3: tr('چهارشنبه'),
+                    4: tr('پنجشنبه'),
+                    5: tr('جمعه'),
                   }.entries)
                     FilterChip(
                       label: Text(
@@ -511,9 +513,9 @@ class _SessionFormDialogState extends State<SessionFormDialog> {
                   Expanded(
                     child: TextField(
                       controller: _late,
-                      decoration: const InputDecoration(
-                        labelText: 'ناوخته وروسته (دقیقې)',
-                        hintText: 'د ښوونځي عام قاعده',
+                      decoration: InputDecoration(
+                        labelText: tr('ناوخته وروسته (دقیقې)'),
+                        hintText: tr('د ښوونځي عام قاعده'),
                         isDense: true,
                       ),
                     ),
@@ -522,9 +524,9 @@ class _SessionFormDialogState extends State<SessionFormDialog> {
                   Expanded(
                     child: TextField(
                       controller: _absent,
-                      decoration: const InputDecoration(
-                        labelText: 'غیرحاضر وروسته (دقیقې)',
-                        hintText: 'د ښوونځي عام قاعده',
+                      decoration: InputDecoration(
+                        labelText: tr('غیرحاضر وروسته (دقیقې)'),
+                        hintText: tr('د ښوونځي عام قاعده'),
                         isDense: true,
                       ),
                     ),
@@ -533,8 +535,9 @@ class _SessionFormDialogState extends State<SessionFormDialog> {
               ),
               const SizedBox(height: 6),
               Text(
-                'که تش پرېږدئ، د ښوونځي عام قواعد کارېږي — '
-                '${locale.num('نو یو ځای بدلون بس دی')}.',
+                tr('که تش پرېږدئ، د ښوونځي عام قواعد کارېږي — {0}.', [
+                  locale.num(tr('نو یو ځای بدلون بس دی')),
+                ]),
                 style: TextStyle(fontSize: 11, color: p.faint),
               ),
             ],

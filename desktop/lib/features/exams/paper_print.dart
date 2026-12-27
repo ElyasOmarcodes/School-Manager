@@ -14,6 +14,7 @@ import '../../core/widgets/form_kit.dart';
 import '../../core/widgets/panel.dart';
 import '../../data/repositories/paper_repository.dart';
 import 'paper_pdf.dart';
+import '../../core/l10n/tr.dart';
 
 /// **چاپ او کتنه په یوه کړکۍ کې.** کارن هغه پاڼې ویني چې چاپېږي — نه
 /// ورته یو څه، هماغه PDF — او ټاکي چې څه غواړي: سوالیه پاڼه، ځوابیه
@@ -201,10 +202,10 @@ class _PaperPrintDialogState extends State<PaperPrintDialog> {
     return AppDialog(
       icon: Icons.print_rounded,
       color: AppColors.modExams,
-      title: 'چاپ',
-      hint: 'هغه څه وټاکئ چې غواړئ — همدا پاڼې چاپېږي.',
+      title: tr('چاپ'),
+      hint: tr('هغه څه وټاکئ چې غواړئ — همدا پاڼې چاپېږي.'),
       width: 900,
-      saveLabel: 'چاپ يې کړه',
+      saveLabel: tr('چاپ يې کړه'),
       busy: _busy && _bytes == null,
       onSave: _bytes == null || _busy ? null : _print,
       child: SizedBox(
@@ -218,15 +219,17 @@ class _PaperPrintDialogState extends State<PaperPrintDialog> {
                 children: [
                   row(
                     _paper,
-                    'سوالیه پاڼه',
-                    '${l.num(widget.row.questions.length)} پوښتنې · '
-                        '${l.num(widget.row.total)} نمرې',
+                    tr('سوالیه پاڼه'),
+                    tr('{0} پوښتنې · {1} نمرې', [
+                      l.num(widget.row.questions.length),
+                      l.num(widget.row.total),
+                    ]),
                     (v) => _set(() => _paper = v),
                   ),
                   row(
                     _sheet,
-                    'ځوابیه ورقه',
-                    'سپینه پاڼه چې شاګرد پرې ځواب لیکي',
+                    tr('ځوابیه ورقه'),
+                    tr('سپینه پاڼه چې شاګرد پرې ځواب لیکي'),
                     (v) => _set(() => _sheet = v),
                     extra: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -235,7 +238,7 @@ class _PaperPrintDialogState extends State<PaperPrintDialog> {
                           children: [
                             Expanded(
                               child: Text(
-                                'د هر شاګرد پاڼې',
+                                tr('د هر شاګرد پاڼې'),
                                 style: TextStyle(
                                   fontSize: 12.5,
                                   color: p.inkSoft,
@@ -255,16 +258,16 @@ class _PaperPrintDialogState extends State<PaperPrintDialog> {
                         ChipChoice<bool>(
                           dense: true,
                           value: _o.dotted,
-                          options: const [
+                          options: [
                             (
                               value: true,
-                              label: 'نقطه‌يي کرښې',
+                              label: tr('نقطه‌يي کرښې'),
                               color: AppColors.modExams,
                               icon: Icons.more_horiz_rounded,
                             ),
                             (
                               value: false,
-                              label: 'بې کرښو',
+                              label: tr('بې کرښو'),
                               color: AppColors.modExams,
                               icon: Icons.crop_portrait_rounded,
                             ),
@@ -277,8 +280,8 @@ class _PaperPrintDialogState extends State<PaperPrintDialog> {
                   ),
                   row(
                     _key,
-                    'د ځوابونو کیلي',
-                    'یوازې د استاد لپاره — سم ځوابونه',
+                    tr('د ځوابونو کیلي'),
+                    tr('یوازې د استاد لپاره — سم ځوابونه'),
                     (v) => _set(() => _key = v),
                   ),
                 ],
@@ -302,14 +305,14 @@ class _PaperPrintDialogState extends State<PaperPrintDialog> {
     child: Stack(
       children: [
         if (!_any)
-          const EmptyState(
+          EmptyState(
             icon: Icons.print_disabled_rounded,
-            text: 'لږ تر لږه یو شی وټاکئ.',
+            text: tr('لږ تر لږه یو شی وټاکئ.'),
           )
         else if (_noPreview)
-          const EmptyState(
+          EmptyState(
             icon: Icons.image_not_supported_rounded,
-            text: 'کتنه پر دې کمپیوټر نشته — خو چاپ کار کوي.',
+            text: tr('کتنه پر دې کمپیوټر نشته — خو چاپ کار کوي.'),
           )
         else
           ListView.separated(
@@ -382,7 +385,7 @@ class Stepper2 extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           IconButton(
-            tooltip: 'کم',
+            tooltip: tr('کم'),
             visualDensity: VisualDensity.compact,
             onPressed: value <= min ? null : () => onChanged(value - 1),
             icon: const Icon(Icons.remove_rounded, size: 16),
@@ -400,7 +403,7 @@ class Stepper2 extends StatelessWidget {
             ),
           ),
           IconButton(
-            tooltip: 'ډېر',
+            tooltip: tr('ډېر'),
             visualDensity: VisualDensity.compact,
             onPressed: value >= max ? null : () => onChanged(value + 1),
             icon: const Icon(Icons.add_rounded, size: 16),

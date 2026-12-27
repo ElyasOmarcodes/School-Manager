@@ -8,6 +8,7 @@ import '../../core/utils/clock.dart';
 import 'attendance_repository.dart' show dateOnly;
 import '../db/database.dart';
 import 'student_repository.dart' show Paged;
+import '../../core/l10n/tr.dart';
 
 // ═══════════════════════════════════════════════════════════
 //  لېږونکي
@@ -56,7 +57,7 @@ class AppInboxSender implements MessageSender {
     Message? message,
   }) async {
     if (message?.guardianId == null) {
-      return const SendOutcome.failed('سرپرست نه دی ټاکل شوی');
+      return SendOutcome.failed(tr('سرپرست نه دی ټاکل شوی'));
     }
     final has =
         await (db.select(db.devices)
@@ -65,7 +66,7 @@ class AppInboxSender implements MessageSender {
               ..limit(1))
             .getSingleOrNull();
     if (has == null) {
-      return const SendOutcome.failed('د دې کور اپ لا نه دی تړل شوی');
+      return SendOutcome.failed(tr('د دې کور اپ لا نه دی تړل شوی'));
     }
     return const SendOutcome.ok();
   }
@@ -99,14 +100,14 @@ class SmsGatewaySender implements MessageSender {
     Message? message,
   }) async {
     if (endpoint == null || endpoint!.isEmpty) {
-      return const SendOutcome.failed('د SMS دروازه نه ده تنظیم شوې');
+      return SendOutcome.failed(tr('د SMS دروازه نه ده تنظیم شوې'));
     }
     if (to == null || to.trim().isEmpty) {
-      return const SendOutcome.failed('د تلیفون شمېره نشته');
+      return SendOutcome.failed(tr('د تلیفون شمېره نشته'));
     }
     final poster = _post;
     if (poster == null) {
-      return const SendOutcome.failed('د SMS دروازه نه ده وصل');
+      return SendOutcome.failed(tr('د SMS دروازه نه ده وصل'));
     }
     return poster(Uri.parse(endpoint!), {
       'to': to.trim(),
@@ -126,71 +127,68 @@ class SmsGatewaySender implements MessageSender {
 /// تش شي. که کینډۍ کې د لیکلو تېروتنه وي، مدیر يې په لیدو سره
 /// پېژني — نه دا چې یو تش ځای ولري او ونه پوهېږي څه ورک دي.
 String renderTemplate(String body, Map<String, String> vars) {
-  return body.replaceAllMapped(RegExp(r'\{(\w+)\}'), (m) {
-    final key = m.group(1)!;
-    final value = vars[key];
-    if (value == null) return m.group(0)!;
-    // «په د دارالعلوم… کې» ← «په دارالعلوم… کې».
-    if (key == 'school' &&
-        value.startsWith('د ') &&
-        body.substring(0, m.start).endsWith('په ')) {
-      return value.substring(2);
-    }
-    // پیغام پښتو متن دی — نېټه او شمېر يې هم په ختیځو شمېرو.
-    return key == 'date' || key == 'count' ? Numerals.toEastern(value) : value;
-    // «د {school}» + «د دارالعلوم…» = «د د دارالعلوم…» — یو «د» بس دی.
-  }).replaceAllMapped(RegExp(r'(^|\s)د د '), (m) => '${m[1]}د ');
+  return body
+      .replaceAllMapped(RegExp(r'\{(\w+)\}'), (m) {
+        final key = m.group(1)!;
+        final value = vars[key];
+        if (value == null) return m.group(0)!;
+        // «په د دارالعلوم… کې» ← «په دارالعلوم… کې».
+        if (key == 'school' &&
+            value.startsWith('د ') &&
+            body.substring(0, m.start).endsWith('په ')) {
+          return value.substring(2);
+        }
+        // پیغام پښتو متن دی — نېټه او شمېر يې هم په ختیځو شمېرو.
+        return key == 'date' || key == 'count' ? Numerals.local(value) : value;
+        // «د {school}» + «د دارالعلوم…» = «د د دارالعلوم…» — یو «د» بس دی.
+      })
+      .replaceAllMapped(RegExp(r'(^|\s)د د '), (m) => tr('{0}د ', [m[1]]));
 }
 
 /// هغه کینډۍ چې هر ښوونځی ورته اړتیا لري.
-const List<({String key, String title, String body, String channel})>
-builtInTemplates = [
+List<({String key, String title, String body, String channel})>
+get builtInTemplates => [
   (
     key: 'absence',
-    title: 'د غیرحاضرۍ خبرتیا',
-    body:
-        'ښاغلی/ښاغلې {guardian}، درناوی!\n'
-        'ستاسو زوی/لور {student} ({class}) نن — {date} — '
-        'په {school} کې غیرحاضر و.\n'
-        'که کوم عذر لرئ، مهرباني وکړئ ښوونځي ته خبر ورکړئ.',
+    title: tr('د غیرحاضرۍ خبرتیا'),
+    body: tr(
+      'ښاغلی/ښاغلې {guardian}، درناوی!\nستاسو زوی/لور {student} ({class}) نن — {date} — په {school} کې غیرحاضر و.\nکه کوم عذر لرئ، مهرباني وکړئ ښوونځي ته خبر ورکړئ.',
+    ),
     channel: 'any',
   ),
   (
     key: 'absence_repeat',
-    title: 'د پرله‌پسې غیرحاضرۍ خبرتیا',
-    body:
-        'ښاغلی/ښاغلې {guardian}، درناوی!\n'
-        '{student} ({class}) په دې میاشت کې {count} ورځې غیرحاضر دی.\n'
-        'مهرباني وکړئ د {school} مدیریت سره اړیکه ونیسئ.',
+    title: tr('د پرله‌پسې غیرحاضرۍ خبرتیا'),
+    body: tr(
+      'ښاغلی/ښاغلې {guardian}، درناوی!\n{student} ({class}) په دې میاشت کې {count} ورځې غیرحاضر دی.\nمهرباني وکړئ د {school} مدیریت سره اړیکه ونیسئ.',
+    ),
     channel: 'any',
   ),
   (
     key: 'leave_approved',
-    title: 'اجازه ومنل شوه',
-    body:
-        'د {student} د رخصتۍ غوښتنه له {date} څخه ومنل شوه.\n'
-        '{school}',
+    title: tr('اجازه ومنل شوه'),
+    body: tr('د {student} د رخصتۍ غوښتنه له {date} څخه ومنل شوه.\n{school}'),
     channel: 'any',
   ),
   (
     key: 'leave_rejected',
-    title: 'اجازه رد شوه',
-    body:
-        'د {student} د رخصتۍ غوښتنه ونه منل شوه.\n'
-        'د معلوماتو لپاره له ښوونځي سره اړیکه ونیسئ. — {school}',
+    title: tr('اجازه رد شوه'),
+    body: tr(
+      'د {student} د رخصتۍ غوښتنه ونه منل شوه.\nد معلوماتو لپاره له ښوونځي سره اړیکه ونیسئ. — {school}',
+    ),
     channel: 'any',
   ),
   (
     key: 'fee_due',
-    title: 'د فیس یادونه',
-    body:
-        'ښاغلی/ښاغلې {guardian}، د {student} فیس لا نه دی ورکړل شوی.\n'
-        'مهرباني وکړئ د {school} محاسبې برخې ته مراجعه وکړئ.',
+    title: tr('د فیس یادونه'),
+    body: tr(
+      'ښاغلی/ښاغلې {guardian}، د {student} فیس لا نه دی ورکړل شوی.\nمهرباني وکړئ د {school} محاسبې برخې ته مراجعه وکړئ.',
+    ),
     channel: 'any',
   ),
   (
     key: 'announcement',
-    title: 'عمومي اعلان',
+    title: tr('عمومي اعلان'),
     body: '{school}\n\n…',
     channel: 'any',
   ),
@@ -222,6 +220,7 @@ class MessageStats {
   });
 
   int get total => queued + sent + failed + read;
+
   /// «رسېدلي» = تللي + لوستل شوي.
   int get delivered => sent + read;
 }
@@ -294,10 +293,9 @@ class MessageRepository {
     }
   }
 
-  Future<List<MessageTemplate>> templates() =>
-      (db.select(db.messageTemplates)
-            ..orderBy([(t) => OrderingTerm.asc(t.id)]))
-          .get();
+  Future<List<MessageTemplate>> templates() => (db.select(
+    db.messageTemplates,
+  )..orderBy([(t) => OrderingTerm.asc(t.id)])).get();
 
   Future<MessageTemplate?> templateByKey(String key) =>
       (db.select(db.messageTemplates)
@@ -306,8 +304,7 @@ class MessageRepository {
           .getSingleOrNull();
 
   Future<void> saveTemplateBody(String key, String body) =>
-      (db.update(db.messageTemplates)
-            ..where((t) => t.templateKey.equals(key)))
+      (db.update(db.messageTemplates)..where((t) => t.templateKey.equals(key)))
           .write(MessageTemplatesCompanion(body: Value(body)));
 
   // ── د غیرحاضرۍ پیغامونه ─────────────────────────────────
@@ -335,12 +332,7 @@ class MessageRepository {
     final batchId = 'b${at.millisecondsSinceEpoch}';
 
     if (studentIds.isEmpty) {
-      return DispatchResult(
-        batchId: batchId,
-        queued: 0,
-        sent: 0,
-        failed: 0,
-      );
+      return DispatchResult(batchId: batchId, queued: 0, sent: 0, failed: 0);
     }
 
     final tpl = await templateByKey(templateKey);
@@ -358,7 +350,7 @@ class MessageRepository {
     for (final r in recipients) {
       final text = renderTemplate(body, {
         'student': r.studentName,
-        'guardian': r.guardianName ?? 'سرپرست',
+        'guardian': r.guardianName ?? tr('سرپرست'),
         'class': r.className ?? '—',
         // پیغام مور او پلار لولي — نو د هغوی کلیز، نه میلادي.
         'date': calendarDate(day),
@@ -442,7 +434,15 @@ class MessageRepository {
   /// یو آزاد پیغام — اعلان، د فیس یادونه، یا هر څه.
   Future<DispatchResult> sendCustom({
     required String kind,
-    required List<({int? studentId, int? guardianId, String? phone, String channel, String? name})>
+    required List<
+      ({
+        int? studentId,
+        int? guardianId,
+        String? phone,
+        String channel,
+        String? name,
+      })
+    >
     to,
     required String body,
     required int byUserId,
@@ -494,7 +494,7 @@ class MessageRepository {
 
     final sender = senders[msg.channel];
     final outcome = sender == null
-        ? SendOutcome.failed('د «${msg.channel}» کانال نه دی تنظیم شوی')
+        ? SendOutcome.failed(tr('د «{0}» کانال نه دی تنظیم شوی', [msg.channel]))
         : await sender.send(to: msg.toPhone, body: msg.body, message: msg);
 
     await (db.update(db.messages)..where((m) => m.id.equals(messageId))).write(
@@ -685,10 +685,7 @@ LIMIT ? OFFSET ?
       "UPDATE messages SET status = 'read', read_at = ? "
       'WHERE id IN (${List.filled(ids.length, '?').join(',')}) '
       "AND status = 'sent'",
-      variables: [
-        Variable<DateTime>(appNow()),
-        ...ids.map(Variable<int>.new),
-      ],
+      variables: [Variable<DateTime>(appNow()), ...ids.map(Variable<int>.new)],
       updates: {db.messages},
     );
   }

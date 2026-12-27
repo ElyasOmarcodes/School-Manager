@@ -4,6 +4,7 @@ import 'package:shamsi_date/shamsi_date.dart';
 
 import 'numerals.dart';
 import '../l10n/strings.dart';
+import '../l10n/tr.dart';
 
 /// ═══════════════════════════════════════════════════════════
 ///  **نېټه — هجري شمسي، هجري قمري، یا میلادي.**
@@ -131,7 +132,7 @@ class AppCalendar {
           year: j.year,
           month: j.month,
           day: j.day,
-          monthName: jalaliMonths[j.month - 1],
+          monthName: trIn(locale, jalaliMonths[j.month - 1]),
         );
       case CalendarSystem.hijri:
         final h = HijriCalendar.fromDate(g);
@@ -139,14 +140,14 @@ class AppCalendar {
           year: h.hYear,
           month: h.hMonth,
           day: h.hDay,
-          monthName: hijriMonths[(h.hMonth - 1).clamp(0, 11)],
+          monthName: trIn(locale, hijriMonths[(h.hMonth - 1).clamp(0, 11)]),
         );
       case CalendarSystem.gregorian:
         return DateParts(
           year: g.year,
           month: g.month,
           day: g.day,
-          monthName: gregorianMonths[g.month - 1],
+          monthName: trIn(locale, gregorianMonths[g.month - 1]),
         );
     }
   }
@@ -208,10 +209,10 @@ class AppCalendar {
   }
 
   /// د اونۍ ورځ — «دوشنبه».
-  String weekday(DateTime g) => weekdayNames[(g.weekday + 1) % 7];
+  String weekday(DateTime g) => trIn(locale, weekdayNames[(g.weekday + 1) % 7]);
 
   /// «۱۴ ثور، دوشنبه»
-  String full(DateTime g) => '${long(g)}، ${weekday(g)}';
+  String full(DateTime g) => trIn(locale, '{0}، {1}', [long(g), weekday(g)]);
 
   /// د یوې مودې بڼه — «۱ ثور – ۳۱ ثور ۱۴۰۵».
   String range(DateTime from, DateTime to) {
@@ -228,11 +229,11 @@ class AppCalendar {
   }
 
   /// د تقویم نوم — د تنظیماتو لپاره.
-  String get label => switch (system) {
+  String get label => trIn(locale, switch (system) {
     CalendarSystem.jalali => 'هجري شمسي',
     CalendarSystem.hijri => 'هجري قمري',
     CalendarSystem.gregorian => 'میلادي',
-  };
+  });
 }
 
 /// ═══════════════════════════════════════════════════════════
@@ -301,7 +302,7 @@ String periodLabel(String period, AppLocale locale) {
     CalendarSystem.hijri => hijriMonths,
     CalendarSystem.gregorian => gregorianMonths,
   };
-  return '${names[x.month - 1]} ${locale.num(x.year)}';
+  return '${trIn(locale, names[x.month - 1])} ${locale.num(x.year)}';
 }
 
 /// د دورې لومړۍ او وروستۍ ورځ (میلادي نېټې).
@@ -318,9 +319,8 @@ String periodLabel(String period, AppLocale locale) {
 /// **د یوې ورځې میاشت — د ادارې په کلیز.** «په دې میاشت کې ۳ ورځې
 /// غیرحاضر» باید له ۱ جدي وشمېرل شي، نه له ۱ دسمبر. که کلیز نه وي
 /// ټاکل شوی (ازموینې)، میلادي میاشت.
-({DateTime from, DateTime to}) calendarMonth(DateTime d) => periodRange(
-  periodOf(d, activeCalendarSystem ?? CalendarSystem.gregorian),
-)!;
+({DateTime from, DateTime to}) calendarMonth(DateTime d) =>
+    periodRange(periodOf(d, activeCalendarSystem ?? CalendarSystem.gregorian))!;
 
 /// څو میاشتې مخکې/وروسته دوره.
 String shiftPeriod(String period, int by) {
@@ -333,16 +333,10 @@ String shiftPeriod(String period, int by) {
 class CalendarScope extends InheritedWidget {
   final CalendarSystem system;
 
-  const CalendarScope({
-    super.key,
-    required this.system,
-    required super.child,
-  });
+  const CalendarScope({super.key, required this.system, required super.child});
 
   static CalendarSystem of(BuildContext context) =>
-      context
-          .dependOnInheritedWidgetOfExactType<CalendarScope>()
-          ?.system ??
+      context.dependOnInheritedWidgetOfExactType<CalendarScope>()?.system ??
       CalendarSystem.jalali;
 
   @override
@@ -351,8 +345,6 @@ class CalendarScope extends InheritedWidget {
 
 extension CalendarX on BuildContext {
   /// د اوسني تقویم نېټه‌جوړوونکی — `context.cal.long(date)`.
-  AppCalendar get cal => AppCalendar(
-    system: CalendarScope.of(this),
-    locale: S.of(this).locale,
-  );
+  AppCalendar get cal =>
+      AppCalendar(system: CalendarScope.of(this), locale: S.of(this).locale);
 }

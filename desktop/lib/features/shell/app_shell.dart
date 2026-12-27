@@ -87,6 +87,7 @@ import 'help_content.dart';
 import 'help_panel.dart';
 import 'nav_items.dart';
 import 'sidebar.dart';
+import '../../core/l10n/tr.dart';
 
 /// د پروګرام اصلي چوکاټ — سایډبار، پورتنۍ کرښه، او د منځ پاڼه.
 class AppShell extends StatefulWidget {
@@ -418,7 +419,10 @@ class _AppShellState extends State<AppShell> with LiveReload<AppShell> {
     if (location == null) return;
     await File(location.path).writeAsString(csv);
     if (!mounted) return;
-    _toast('فایل وساتل شو: ${ltrText(location.path)}', AppColors.success);
+    _toast(
+      tr('فایل وساتل شو: {0}', [ltrText(location.path)]),
+      AppColors.success,
+    );
   }
 
   void _toast(String text, Color color) {
@@ -534,13 +538,15 @@ class _AppShellState extends State<AppShell> with LiveReload<AppShell> {
       case null:
         unawaited(Tone.play(Tone.error));
         if (!mounted) return;
-        _toast('اوس هېڅ حاضري نه ده روانه.', AppColors.warning);
+        _toast(tr('اوس هېڅ حاضري نه ده روانه.'), AppColors.warning);
 
       case NoMatchingSession(name: final n):
         unawaited(Tone.play(Tone.error));
         if (!mounted) return;
         _toast(
-          n == null ? 'ونه پېژندل شو.' : '$n — د روانې حاضرۍ هدف نه دی.',
+          n == null
+              ? tr('ونه پېژندل شو.')
+              : tr('{0} — د روانې حاضرۍ هدف نه دی.', [n]),
           AppColors.warning,
         );
 
@@ -550,7 +556,7 @@ class _AppShellState extends State<AppShell> with LiveReload<AppShell> {
         unawaited(Tone.play(st == 'absent' ? Tone.warn : Tone.accept));
         if (!mounted) return;
         _toast(
-          '${person.fullName} (${person.isTeacher ? 'استاد' : 'کارمند'}) '
+          '${person.fullName} (${person.isTeacher ? tr('استاد') : tr('کارمند')}) '
           '— ${_statusWord(st)}',
           st == 'absent' ? AppColors.warning : AppColors.success,
         );
@@ -568,14 +574,20 @@ class _AppShellState extends State<AppShell> with LiveReload<AppShell> {
           switch (result) {
             CheckInOk(student: final s, status: final st) =>
               '${s.firstName} — ${_statusWord(st)}',
-            CheckInAlreadyDone(student: final s) =>
-              '${s.firstName} — مخکې ثبت شوی',
-            CheckInOnLeave(student: final s) => '${s.firstName} — رخصت دی',
-            CheckInCheckedOut(student: final s) => '${s.firstName} — وتلی',
-            CheckInRevokedCard(student: final s) =>
-              '${s.firstName} — کارت باطل دی',
-            CheckInInvalidCard() => 'ناسم کارت',
-            CheckInUnknown(input: final i) => 'ونه پېژندل شو: $i',
+            CheckInAlreadyDone(student: final s) => tr('{0} — مخکې ثبت شوی', [
+              s.firstName,
+            ]),
+            CheckInOnLeave(student: final s) => tr('{0} — رخصت دی', [
+              s.firstName,
+            ]),
+            CheckInCheckedOut(student: final s) => tr('{0} — وتلی', [
+              s.firstName,
+            ]),
+            CheckInRevokedCard(student: final s) => tr('{0} — کارت باطل دی', [
+              s.firstName,
+            ]),
+            CheckInInvalidCard() => tr('ناسم کارت'),
+            CheckInUnknown(input: final i) => tr('ونه پېژندل شو: {0}', [i]),
           },
           switch (result) {
             CheckInOk() || CheckInCheckedOut() => AppColors.success,
@@ -643,10 +655,10 @@ class _AppShellState extends State<AppShell> with LiveReload<AppShell> {
   }
 
   static String _statusWord(String status) => switch (status) {
-    'late' => 'ناوخته',
-    'absent' => 'غیرحاضر',
-    'leave' => 'رخصت',
-    _ => 'حاضر',
+    'late' => tr('ناوخته'),
+    'absent' => tr('غیرحاضر'),
+    'leave' => tr('رخصت'),
+    _ => tr('حاضر'),
   };
 
   Widget _buildPage() {
@@ -1158,7 +1170,7 @@ class _TopBar extends StatelessWidget {
 
           // **هر څه له یوه ځایه** — نوم، پاڼه، کار.
           Tooltip(
-            message: 'لټون — Ctrl+K',
+            message: tr('لټون — Ctrl+K'),
             child: InkWell(
               onTap: onSearch,
               borderRadius: BorderRadius.circular(10),
@@ -1177,7 +1189,7 @@ class _TopBar extends StatelessWidget {
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
-                        'شاګرد، پاڼه، کار…',
+                        tr('شاګرد، پاڼه، کار…'),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(fontSize: 12.5, color: p.muted),
@@ -1196,7 +1208,7 @@ class _TopBar extends StatelessWidget {
           const SizedBox(width: 8),
           if (onHelp != null)
             Tooltip(
-              message: 'د دې پاڼې لارښوونه',
+              message: tr('د دې پاڼې لارښوونه'),
               child: InkWell(
                 borderRadius: BorderRadius.circular(9),
                 onTap: onHelp,
@@ -1241,7 +1253,7 @@ class _TopBar extends StatelessWidget {
 
           // تیاره / روښانه
           Tooltip(
-            message: themeMode == ThemeMode.dark ? 'روښانه' : 'تیاره',
+            message: themeMode == ThemeMode.dark ? tr('روښانه') : tr('تیاره'),
             child: InkWell(
               borderRadius: BorderRadius.circular(9),
               onTap: () => onThemeChanged(
@@ -1373,7 +1385,7 @@ class _ComingSoon extends StatelessWidget {
             ),
             const SizedBox(height: 8),
             Text(
-              'دا ماډل په راتلونکي پړاو کې جوړېږي.',
+              tr('دا ماډل په راتلونکي پړاو کې جوړېږي.'),
               style: TextStyle(fontSize: 13, color: p.muted),
             ),
           ],

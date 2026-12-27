@@ -2,6 +2,7 @@ import 'package:drift/drift.dart';
 
 import '../../core/utils/clock.dart';
 import '../db/database.dart';
+import '../../core/l10n/tr.dart';
 
 /// د اونۍ هغه ورځې چې درس پکې کېږي.
 ///
@@ -12,13 +13,13 @@ const List<int> defaultTeachingDays = [6, 7, 1, 2, 3];
 
 /// د ورځې نوم — د Dart `weekday` له مخې (۱=دوشنبه … ۷=یکشنبه).
 String weekdayNamePs(int weekday) => switch (weekday) {
-  1 => 'دوشنبه',
-  2 => 'سه‌شنبه',
-  3 => 'چهارشنبه',
-  4 => 'پنجشنبه',
-  5 => 'جمعه',
-  6 => 'شنبه',
-  _ => 'یکشنبه',
+  1 => tr('دوشنبه'),
+  2 => tr('سه‌شنبه'),
+  3 => tr('چهارشنبه'),
+  4 => tr('پنجشنبه'),
+  5 => tr('جمعه'),
+  6 => tr('شنبه'),
+  _ => tr('یکشنبه'),
 };
 
 /// د جدول یوه خانه — یو درس له خپلو نومونو سره.
@@ -56,8 +57,6 @@ class TimetableCell {
     final b = book?.trim() ?? '';
     return b.isEmpty ? subjectName : b;
   }
-
-
 }
 
 /// د یوه بخش بشپړ اونیز جدول.
@@ -177,7 +176,6 @@ class SetEntryRoomBusy extends SetEntryResult {
   final String otherSection;
   const SetEntryRoomBusy({required this.room, required this.otherSection});
 }
-
 
 // ═══════════════════════════════════════════════════════════
 //  ځیرک ترتیب
@@ -316,10 +314,9 @@ class TimetableRepository {
 
   // ── ساعتونه ─────────────────────────────────────────────
 
-  Future<List<TimeSlot>> slots() =>
-      (db.select(db.timeSlots)
-            ..orderBy([(s) => OrderingTerm.asc(s.sortOrder)]))
-          .get();
+  Future<List<TimeSlot>> slots() => (db.select(
+    db.timeSlots,
+  )..orderBy([(s) => OrderingTerm.asc(s.sortOrder)])).get();
 
   /// د یوه عادي ښوونځي اته ساعته، له یوې تفریح سره.
   ///
@@ -349,7 +346,7 @@ class TimetableRepository {
           .into(db.timeSlots)
           .insert(
             TimeSlotsCompanion.insert(
-              name: '$i ساعت',
+              name: tr('{0} ساعت', [i]),
               startTime: fmt(minutes),
               endTime: fmt(minutes + lessonMinutes),
               sortOrder: Value(order++),
@@ -362,7 +359,7 @@ class TimetableRepository {
             .into(db.timeSlots)
             .insert(
               TimeSlotsCompanion.insert(
-                name: 'تفریح',
+                name: tr('تفریح'),
                 startTime: fmt(minutes),
                 endTime: fmt(minutes + breakMinutes),
                 isBreak: const Value(true),
@@ -376,10 +373,7 @@ class TimetableRepository {
 
   // ── جدول ────────────────────────────────────────────────
 
-  Future<TimetableGrid> grid({
-    required int sectionId,
-    List<int>? days,
-  }) async {
+  Future<TimetableGrid> grid({required int sectionId, List<int>? days}) async {
     final allSlots = await slots();
 
     final rows = await db
@@ -455,14 +449,15 @@ ORDER BY g.sort_order, g.level, sec.name
           // که یوه درجه یوازې یو بخش ولري، د بخش نوم بې‌ګټې تکرار
           // دی — «درجه رابعه — الف» له «درجه رابعه» څخه اوږد دی او
           // څه نه زیاتوي. خو کله چې دوه بخشونه وي، توپیر پکار دی.
-          label: sectionRows
-                          .where(
-                            (x) =>
-                                x.read<String>('grade_name') ==
-                                r.read<String>('grade_name'),
-                          )
-                          .length >
-                      1
+          label:
+              sectionRows
+                      .where(
+                        (x) =>
+                            x.read<String>('grade_name') ==
+                            r.read<String>('grade_name'),
+                      )
+                      .length >
+                  1
               ? '${r.read<String>('grade_name')} — '
                     '${r.read<String>('section_name')}'
               : r.read<String>('grade_name'),
@@ -565,9 +560,7 @@ WHERE t.day_of_week = ?
             (_) => TimetableEntriesCompanion(
               subjectId: Value(subjectId),
               teacherId: Value(teacherId),
-              room: Value(
-                room?.trim().isEmpty ?? true ? null : room!.trim(),
-              ),
+              room: Value(room?.trim().isEmpty ?? true ? null : room!.trim()),
               updatedAt: Value(appNow()),
             ),
             target: [
@@ -662,8 +655,9 @@ WHERE t.day_of_week = ?
     for (final r in outside) {
       if (rearranged.contains(r.read<int>('section_id'))) continue;
       busy['${r.read<int>('day_of_week')}/${r.read<int>('slot_id')}/'
-              '${r.read<int>('teacher_id')}'] =
-          r.read<int>('section_id');
+          '${r.read<int>('teacher_id')}'] = r.read<int>(
+        'section_id',
+      );
     }
 
     // د هر مضمون تلوالی استاد — هغه چې لا دمخه ورکوي، بیا هغه چې
@@ -832,7 +826,9 @@ WHERE t.day_of_week = ?
 
       // د یوه پلان نښه — که دوه ورته وي، دویم بې‌ګټې دی.
       final key = plan.cells
-          .map((c) => '${c.sectionId}.${c.dayOfWeek}.${c.slotId}.${c.subjectId}')
+          .map(
+            (c) => '${c.sectionId}.${c.dayOfWeek}.${c.slotId}.${c.subjectId}',
+          )
           .join('|');
       if (!seen.add(key)) continue;
 
@@ -854,13 +850,14 @@ WHERE t.day_of_week = ?
   /// `grade_id IS NULL` مضمونونه ټولو ته ګډ دي (ریاضي، پښتو).
   /// هغه چې درجه لري، یوازې هماغې درجې ته — همدا هغه کرښه ده چې
   /// د یوه ټولګي کتابونه بل ته تلو ته نه پرېږدي.
-  Future<List<Subject>> _gradeSubjects(int gradeId) => (db.select(db.subjects)
-        ..where((s) => s.gradeId.isNull() | s.gradeId.equals(gradeId))
-        ..orderBy([
-          (s) => OrderingTerm.asc(s.sortOrder),
-          (s) => OrderingTerm.asc(s.name),
-        ]))
-      .get();
+  Future<List<Subject>> _gradeSubjects(int gradeId) =>
+      (db.select(db.subjects)
+            ..where((s) => s.gradeId.isNull() | s.gradeId.equals(gradeId))
+            ..orderBy([
+              (s) => OrderingTerm.asc(s.sortOrder),
+              (s) => OrderingTerm.asc(s.name),
+            ]))
+          .get();
 
   /// د هر مضمون تلوالی استاد.
   ///
@@ -879,7 +876,10 @@ WHERE t.day_of_week = ?
         )
         .get();
     for (final r in existing) {
-      out.putIfAbsent(r.read<int>('subject_id'), () => r.read<int>('teacher_id'));
+      out.putIfAbsent(
+        r.read<int>('subject_id'),
+        () => r.read<int>('teacher_id'),
+      );
     }
 
     final bySpec = await db
@@ -895,7 +895,10 @@ GROUP BY sub.id
         )
         .get();
     for (final r in bySpec) {
-      out.putIfAbsent(r.read<int>('subject_id'), () => r.read<int>('teacher_id'));
+      out.putIfAbsent(
+        r.read<int>('subject_id'),
+        () => r.read<int>('teacher_id'),
+      );
     }
 
     return out;
@@ -921,11 +924,7 @@ GROUP BY sub.id
     // مضمونونه او ۳۰ ساعتونه وي، هر یو ۴ اخلي او دوه پاتې کېږي —
     // هغه دوه سختو ته ځي، ځکه چې سخت مضمون تکرار ته زیاته اړتیا
     // لري.
-    final ordered = [
-      ...?groups[0],
-      ...?groups[1],
-      ...?groups[2],
-    ];
+    final ordered = [...?groups[0], ...?groups[1], ...?groups[2]];
     if (ordered.isEmpty) return [];
 
     final base = capacity ~/ ordered.length;
@@ -1032,15 +1031,14 @@ GROUP BY sub.id
     }
     if (fromDay == toDay && fromSlotId == toSlotId) return MoveResult.ok;
 
-    Future<TimetableEntry?> at(int day, int slot) => (db.select(
-      db.timetableEntries,
-    )..where(
-          (t) =>
-              t.sectionId.equals(sectionId) &
-              t.dayOfWeek.equals(day) &
-              t.slotId.equals(slot),
-        ))
-        .getSingleOrNull();
+    Future<TimetableEntry?> at(int day, int slot) =>
+        (db.select(db.timetableEntries)..where(
+              (t) =>
+                  t.sectionId.equals(sectionId) &
+                  t.dayOfWeek.equals(day) &
+                  t.slotId.equals(slot),
+            ))
+            .getSingleOrNull();
 
     final src = await at(fromDay, fromSlotId);
     if (src == null) return MoveResult.emptySource;
@@ -1049,13 +1047,13 @@ GROUP BY sub.id
     await db.transaction(() async {
       // دواړه لومړی ړنګېږي — که نه، د یوځلي کلي ټکر به دویم
       // لیکل بند کړل.
-      await (db.delete(db.timetableEntries)
-            ..where((t) => t.id.equals(src.id)))
-          .go();
+      await (db.delete(
+        db.timetableEntries,
+      )..where((t) => t.id.equals(src.id))).go();
       if (dst != null) {
-        await (db.delete(db.timetableEntries)
-              ..where((t) => t.id.equals(dst.id)))
-            .go();
+        await (db.delete(
+          db.timetableEntries,
+        )..where((t) => t.id.equals(dst.id))).go();
       }
 
       await db
@@ -1108,8 +1106,9 @@ GROUP BY sub.id
     return [
       for (final r in rows)
         if (daily == null ||
-            (daily ? r.read<int>('day_of_week') == everyDay
-                   : r.read<int>('day_of_week') != everyDay))
+            (daily
+                ? r.read<int>('day_of_week') == everyDay
+                : r.read<int>('day_of_week') != everyDay))
           PlannedCell(
             sectionId: r.read<int>('section_id'),
             dayOfWeek: r.read<int>('day_of_week'),
@@ -1217,7 +1216,7 @@ GROUP BY sub.id
               .into(db.timeSlots)
               .insert(
                 TimeSlotsCompanion.insert(
-                  name: '$i ساعت',
+                  name: tr('{0} ساعت', [i]),
                   startTime: fmt(minutes),
                   endTime: fmt(minutes + len),
                   sortOrder: Value(order++),
@@ -1239,7 +1238,7 @@ GROUP BY sub.id
               .into(db.timeSlots)
               .insert(
                 TimeSlotsCompanion.insert(
-                  name: 'تفریح',
+                  name: tr('تفریح'),
                   startTime: fmt(minutes),
                   endTime: fmt(minutes + breakMinutes),
                   isBreak: const Value(true),
@@ -1363,12 +1362,7 @@ LIMIT 1
             Variable<int>(slotId),
             Variable<int>(exceptSectionId),
           ],
-          readsFrom: {
-            db.timetableEntries,
-            db.teachers,
-            db.sections,
-            db.grades,
-          },
+          readsFrom: {db.timetableEntries, db.teachers, db.sections, db.grades},
         )
         .getSingleOrNull();
 
@@ -1423,12 +1417,7 @@ JOIN grades g ON g.id = sec.grade_id
 WHERE t.teacher_id = ?
 ''',
           variables: [Variable<int>(teacherId)],
-          readsFrom: {
-            db.timetableEntries,
-            db.subjects,
-            db.sections,
-            db.grades,
-          },
+          readsFrom: {db.timetableEntries, db.subjects, db.sections, db.grades},
         )
         .get();
 
@@ -1505,8 +1494,6 @@ ORDER BY t.day_of_week, sl.sort_order
           readsFrom: {db.timetableEntries},
         )
         .get();
-    return {
-      for (final r in rows) r.read<int>('teacher_id'): r.read<int>('c'),
-    };
+    return {for (final r in rows) r.read<int>('teacher_id'): r.read<int>('c')};
   }
 }

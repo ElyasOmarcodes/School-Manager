@@ -15,6 +15,7 @@ import '../../data/repositories/notification_repository.dart';
 import '../../data/repositories/student_repository.dart' show Paged;
 import '../../widgets/data_table_view.dart';
 import '../auth/auth_service.dart';
+import '../../core/l10n/tr.dart';
 
 /// د پیغامونو پاڼه — د غیرحاضرۍ خبرتیا، تاریخچه، او کینډۍ.
 ///
@@ -162,9 +163,13 @@ class _MessagesPageState extends State<MessagesPage>
         backgroundColor: failed ? AppColors.warning : AppColors.success,
         content: Text(
           failed
-              ? '${locale.num(result.sent)} ولېږل شو، '
-                    '${locale.num(result.failed)} ناکام — «تاریخچه» کې لامل وګورئ.'
-              : '${locale.num(result.sent)} پیغامونه والدینو ته ولېږل شول.',
+              ? tr('{0} ولېږل شو، {1} ناکام — «تاریخچه» کې لامل وګورئ.', [
+                  locale.num(result.sent),
+                  locale.num(result.failed),
+                ])
+              : tr('{0} پیغامونه والدینو ته ولېږل شول.', [
+                  locale.num(result.sent),
+                ]),
         ),
       ),
     );
@@ -182,7 +187,10 @@ class _MessagesPageState extends State<MessagesPage>
         width: 460,
         backgroundColor: r.sent > 0 ? AppColors.success : AppColors.danger,
         content: Text(
-          '${locale.num(r.sent)} بریالي، ${locale.num(r.failed)} بیا ناکام.',
+          tr('{0} بریالي، {1} بیا ناکام.', [
+            locale.num(r.sent),
+            locale.num(r.failed),
+          ]),
         ),
       ),
     );
@@ -203,7 +211,7 @@ class _MessagesPageState extends State<MessagesPage>
         a.student.firstName,
         if (a.student.lastName?.isNotEmpty ?? false) a.student.lastName,
       ].join(' '),
-      'guardian': 'سرپرست',
+      'guardian': tr('سرپرست'),
       'class': a.className ?? '—',
       'date': calendarDate(_date),
       'school': widget.schoolName,
@@ -223,10 +231,10 @@ class _MessagesPageState extends State<MessagesPage>
           FadeSlideIn(
             child: Row(
               children: [
-                for (final t in const [
-                  (0, 'د غیرحاضرۍ خبرتیا'),
-                  (1, 'د لېږلو تاریخچه'),
-                  (2, 'کینډۍ'),
+                for (final t in [
+                  (0, tr('د غیرحاضرۍ خبرتیا')),
+                  (1, tr('د لېږلو تاریخچه')),
+                  (2, tr('کینډۍ')),
                 ]) ...[
                   _Tab(
                     label: t.$2,
@@ -237,13 +245,13 @@ class _MessagesPageState extends State<MessagesPage>
                 ],
                 const Spacer(),
                 _StatPill(
-                  label: 'رسېدلي',
+                  label: tr('رسېدلي'),
                   value: _stats.delivered,
                   color: AppColors.success,
                 ),
                 const SizedBox(width: 8),
                 _StatPill(
-                  label: 'ناکام',
+                  label: tr('ناکام'),
                   value: _stats.failed,
                   color: AppColors.danger,
                   onTap: _stats.failed == 0 ? null : _retry,
@@ -292,7 +300,7 @@ class _MessagesPageState extends State<MessagesPage>
               Row(
                 children: [
                   Text(
-                    'د ${context.cal.dayMonth(_date)} غیرحاضران',
+                    tr('د {0} غیرحاضران', [context.cal.dayMonth(_date)]),
                     style: TextStyle(
                       fontSize: 14,
                       fontWeight: FontWeight.w700,
@@ -338,8 +346,8 @@ class _MessagesPageState extends State<MessagesPage>
                       },
                       child: Text(
                         _selected.length == _absentees.length
-                            ? 'هېڅ مه ټاکه'
-                            : 'ټول وټاکه',
+                            ? tr('هېڅ مه ټاکه')
+                            : tr('ټول وټاکه'),
                         style: const TextStyle(fontSize: 12.5),
                       ),
                     ),
@@ -351,10 +359,10 @@ class _MessagesPageState extends State<MessagesPage>
                   loading: _loading,
                   rows: _absentees,
                   emptyIcon: Icons.mark_email_read_rounded,
-                  emptyTitle: 'هېڅوک نه دی پاتې',
-                  emptyHint:
-                      'یا نن څوک غیرحاضر نه دی، یا ټولو والدینو ته '
-                      'پیغام تللی. د «تاریخچه» ټب کې يې وګورئ.',
+                  emptyTitle: tr('هېڅوک نه دی پاتې'),
+                  emptyHint: tr(
+                    'یا نن څوک غیرحاضر نه دی، یا ټولو والدینو ته پیغام تللی. د «تاریخچه» ټب کې يې وګورئ.',
+                  ),
                   onRowTap: (a) => _toggle(a.student.id),
                   columns: [
                     TableColumn(
@@ -366,7 +374,7 @@ class _MessagesPageState extends State<MessagesPage>
                       ),
                     ),
                     TableColumn(
-                      title: 'شاګرد',
+                      title: tr('شاګرد'),
                       flex: 3,
                       cell: (context, a) => Row(
                         children: [
@@ -408,7 +416,7 @@ class _MessagesPageState extends State<MessagesPage>
                       ),
                     ),
                     TableColumn(
-                      title: 'د میاشتې غیرحاضري',
+                      title: tr('د میاشتې غیرحاضري'),
                       width: 150,
                       // درې یا ډېرې ورځې = سور. مدیر باید په یوه
                       // نظر وویني چې کوم کور ته زنګ وهل پکار دي.
@@ -443,7 +451,7 @@ class _MessagesPageState extends State<MessagesPage>
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Text(
-                  'کینډۍ',
+                  tr('کینډۍ'),
                   style: TextStyle(
                     fontSize: 12.5,
                     fontWeight: FontWeight.w700,
@@ -468,7 +476,7 @@ class _MessagesPageState extends State<MessagesPage>
                 ),
                 const SizedBox(height: 18),
                 Text(
-                  'د پیغام بېلګه',
+                  tr('د پیغام بېلګه'),
                   style: TextStyle(
                     fontSize: 12.5,
                     fontWeight: FontWeight.w700,
@@ -504,7 +512,7 @@ class _MessagesPageState extends State<MessagesPage>
                 Row(
                   children: [
                     Text(
-                      'لاسرسی',
+                      tr('لاسرسی'),
                       style: TextStyle(
                         fontSize: 12.5,
                         fontWeight: FontWeight.w700,
@@ -513,7 +521,7 @@ class _MessagesPageState extends State<MessagesPage>
                     ),
                     const Spacer(),
                     Text(
-                      '${locale.num(_selected.length)} کورونه ټاکل شوي',
+                      tr('{0} کورونه ټاکل شوي', [locale.num(_selected.length)]),
                       style: const TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w600,
@@ -525,19 +533,19 @@ class _MessagesPageState extends State<MessagesPage>
                 const SizedBox(height: 11),
                 _ReachRow(
                   icon: Icons.phone_iphone_rounded,
-                  label: 'د اپ له لارې',
+                  label: tr('د اپ له لارې'),
                   value: _reach.viaApp,
                   color: AppColors.success,
                 ),
                 _ReachRow(
                   icon: Icons.sms_rounded,
-                  label: 'د SMS له لارې',
+                  label: tr('د SMS له لارې'),
                   value: _reach.viaSms,
                   color: AppColors.modAttendance,
                 ),
                 _ReachRow(
                   icon: Icons.link_off_rounded,
-                  label: 'لار نشته — نه اپ، نه شمېره',
+                  label: tr('لار نشته — نه اپ، نه شمېره'),
                   value: _reach.unreachable,
                   color: AppColors.danger,
                 ),
@@ -554,7 +562,9 @@ class _MessagesPageState extends State<MessagesPage>
                           ),
                         )
                       : const Icon(Icons.send_rounded, size: 17),
-                  label: Text(_sending ? 'لېږل کېږي…' : 'والدینو ته ولېږه'),
+                  label: Text(
+                    _sending ? tr('لېږل کېږي…') : tr('والدینو ته ولېږه'),
+                  ),
                   style: FilledButton.styleFrom(
                     backgroundColor: AppColors.modMessages,
                     minimumSize: const Size.fromHeight(46),
@@ -567,9 +577,9 @@ class _MessagesPageState extends State<MessagesPage>
                 ),
                 const SizedBox(height: 10),
                 Text(
-                  'پیغام هغه کورونو ته ځي چې اپ يې تړلی، او هغو ته '
-                  'چې د SMS دروازه تنظیم شوې وي. ناکام پیغامونه '
-                  'له منځه نه ځي — په «تاریخچه» کې بیا هڅه کولی شئ.',
+                  tr(
+                    'پیغام هغه کورونو ته ځي چې اپ يې تړلی، او هغو ته چې د SMS دروازه تنظیم شوې وي. ناکام پیغامونه له منځه نه ځي — په «تاریخچه» کې بیا هڅه کولی شئ.',
+                  ),
                   style: TextStyle(fontSize: 11.5, height: 1.7, color: p.faint),
                 ),
               ],
@@ -590,11 +600,11 @@ class _MessagesPageState extends State<MessagesPage>
       loading: _loading,
       rows: _log.items,
       emptyIcon: Icons.forum_rounded,
-      emptyTitle: 'لا هېڅ پیغام نه دی تللی',
-      emptyHint: 'کله چې د غیرحاضرۍ خبرتیا ولېږئ، دلته به ښکاره شي.',
+      emptyTitle: tr('لا هېڅ پیغام نه دی تللی'),
+      emptyHint: tr('کله چې د غیرحاضرۍ خبرتیا ولېږئ، دلته به ښکاره شي.'),
       columns: [
         TableColumn(
-          title: 'شاګرد',
+          title: tr('شاګرد'),
           flex: 3,
           cell: (context, r) => Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -618,7 +628,7 @@ class _MessagesPageState extends State<MessagesPage>
           ),
         ),
         TableColumn(
-          title: 'چا ته',
+          title: tr('چا ته'),
           flex: 2,
           cell: (context, r) => Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -641,7 +651,7 @@ class _MessagesPageState extends State<MessagesPage>
           ),
         ),
         TableColumn(
-          title: 'کانال',
+          title: tr('کانال'),
           width: 92,
           cell: (context, r) => Row(
             children: [
@@ -654,23 +664,23 @@ class _MessagesPageState extends State<MessagesPage>
               ),
               const SizedBox(width: 6),
               Text(
-                r.message.channel == 'sms' ? 'SMS' : 'اپ',
+                r.message.channel == 'sms' ? 'SMS' : tr('اپ'),
                 style: TextStyle(fontSize: 12, color: p.inkSoft),
               ),
             ],
           ),
         ),
         TableColumn(
-          title: 'حالت',
+          title: tr('حالت'),
           width: 190,
           cell: (context, r) => Row(
             children: [
               StatusChip(
                 label: switch (r.message.status) {
-                  'sent' => 'ولېږل شو',
-                  'read' => 'ولوستل شو',
-                  'failed' => 'ناکام',
-                  _ => 'په قطار کې',
+                  'sent' => tr('ولېږل شو'),
+                  'read' => tr('ولوستل شو'),
+                  'failed' => tr('ناکام'),
+                  _ => tr('په قطار کې'),
                 },
                 color: switch (r.message.status) {
                   'read' => AppColors.success,
@@ -697,7 +707,7 @@ class _MessagesPageState extends State<MessagesPage>
           ),
         ),
         TableColumn(
-          title: 'کله',
+          title: tr('کله'),
           width: 118,
           cell: (context, r) => Text(
             locale.num(_stamp(r.message.createdAt)),
@@ -830,8 +840,9 @@ class _TemplateEditorState extends State<_TemplateEditor> {
           children: [
             Expanded(
               child: Text(
-                'ځای‌نیوونکي: {student} {guardian} {class} {date} '
-                '{school} {count}',
+                tr(
+                  'ځای‌نیوونکي: {student} {guardian} {class} {date} {school} {count}',
+                ),
                 style: TextStyle(fontSize: 11, color: p.faint),
               ),
             ),
@@ -854,7 +865,7 @@ class _TemplateEditorState extends State<_TemplateEditor> {
                     fontWeight: FontWeight.w700,
                   ),
                 ),
-                child: const Text('ثبت کړه'),
+                child: Text(tr('ثبت کړه')),
               ),
             ),
           ],

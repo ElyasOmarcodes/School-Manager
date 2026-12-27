@@ -4,14 +4,14 @@ import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 
-import '../../core/l10n/strings.dart';
 import '../../core/utils/calendars.dart';
 import '../../core/utils/numerals.dart';
 import '../../core/utils/pashto_words.dart';
 import '../../core/utils/pdf_kit.dart';
 import '../../data/db/database.dart';
+import '../../core/l10n/tr.dart';
 
-String _n(int v) => AppLocale.ps.grouped(v);
+String _n(int v) => appLocale.grouped(v);
 
 /// **د معاشاتو لیست** — ټول کارکوونکي په یوه جدول، د لاسلیک خانې سره.
 ///
@@ -24,21 +24,21 @@ Future<Uint8List> buildPayrollSheet({
   int sum(int Function(PayrollItem) f) => items.fold(0, (a, i) => a + f(i));
   return buildPdfDocument(
     schoolName: head.name,
-    title: 'د معاشاتو لیست — ${periodLabel(period, AppLocale.ps)}',
-    subtitle: '${pdfNum(items.length)} کارکوونکي',
+    title: tr('د معاشاتو لیست — {0}', [periodLabel(period, appLocale)]),
+    subtitle: tr('{0} کارکوونکي', [pdfNum(items.length)]),
     format: PdfPageFormat.a4.landscape,
     body: (_) => [
       pdfTable(
-        columns: const [
+        columns: [
           '#',
-          'نوم',
-          'دنده',
-          'اصلي معاش',
-          'اضافي',
-          'کسرونه',
-          'غیرحاضر',
-          'خالص',
-          'لاسلیک',
+          tr('نوم'),
+          tr('دنده'),
+          tr('اصلي معاش'),
+          tr('اضافي'),
+          tr('کسرونه'),
+          tr('غیرحاضر'),
+          tr('خالص'),
+          tr('لاسلیک'),
         ],
         rows: [
           for (final (n, i) in items.indexed)
@@ -58,7 +58,7 @@ Future<Uint8List> buildPayrollSheet({
         ],
         totals: [
           '',
-          'ټولټال',
+          tr('ټولټال'),
           '',
           _n(sum((i) => i.baseSalary)),
           _n(sum((i) => i.allowances)),
@@ -72,13 +72,16 @@ Future<Uint8List> buildPayrollSheet({
       ),
       pw.SizedBox(height: 10),
       pw.Text(
-        'خالص ورکړه: ${pashtoWords(sum((i) => i.netPay))} افغانۍ',
+        tr('خالص ورکړه: {0} افغانۍ', [pashtoWords(sum((i) => i.netPay))]),
         style: const pw.TextStyle(fontSize: 10, color: pdfInk),
       ),
       pw.SizedBox(height: 34),
       pw.Row(
         mainAxisAlignment: pw.MainAxisAlignment.spaceAround,
-        children: [pdfSign('د محاسب لاسلیک'), pdfSign('د مدیر لاسلیک او مهر')],
+        children: [
+          pdfSign(tr('د محاسب لاسلیک')),
+          pdfSign(tr('د مدیر لاسلیک او مهر')),
+        ],
       ),
     ],
   );
@@ -160,7 +163,7 @@ pw.Widget _slip(PayrollItem i, String period, Letterhead head) {
               ),
             ),
             pw.Text(
-              'د معاش پرچه — ${periodLabel(period, AppLocale.ps)}',
+              tr('د معاش پرچه — {0}', [periodLabel(period, appLocale)]),
               style: const pw.TextStyle(fontSize: 11, color: pdfMuted),
             ),
           ],
@@ -177,7 +180,8 @@ pw.Widget _slip(PayrollItem i, String period, Letterhead head) {
           ),
         ),
         pw.Text(
-          i.jobTitle ?? (i.employeeKind == 'teacher' ? 'استاد' : 'کارمند'),
+          i.jobTitle ??
+              (i.employeeKind == 'teacher' ? tr('استاد') : tr('کارمند')),
           style: const pw.TextStyle(fontSize: 10, color: pdfMuted),
         ),
         pw.SizedBox(height: 12),
@@ -189,21 +193,23 @@ pw.Widget _slip(PayrollItem i, String period, Letterhead head) {
           ),
           child: pw.Row(
             children: [
-              cell('اصلي معاش', _n(i.baseSalary)),
-              cell('اضافي', _n(i.allowances)),
-              cell('کسر', _n(i.deductions)),
+              cell(tr('اصلي معاش'), _n(i.baseSalary)),
+              cell(tr('اضافي'), _n(i.allowances)),
+              cell(tr('کسر'), _n(i.deductions)),
               cell(
-                'غیرحاضري (${pdfDays(i.absentDays)})',
+                tr('غیرحاضري ({0})', [pdfDays(i.absentDays)]),
                 _n(i.absenceDeduction),
               ),
-              cell('خالص', '${_n(i.netPay)} افغانۍ', strong: true),
+              cell(tr('خالص'), tr('{0} افغانۍ', [_n(i.netPay)]), strong: true),
             ],
           ),
         ),
         pw.SizedBox(height: 7),
         pw.Text(
-          '${pashtoWords(i.netPay)} افغانۍ'
-          '${i.note == null ? '' : '  ·  ${pdfNum(i.note!)}'}',
+          tr('{0} افغانۍ{1}', [
+            pashtoWords(i.netPay),
+            i.note == null ? '' : '  ·  ${pdfNum(i.note!)}',
+          ]),
           style: const pw.TextStyle(fontSize: 9.5, color: pdfInk),
         ),
         pw.Spacer(),
@@ -212,11 +218,11 @@ pw.Widget _slip(PayrollItem i, String period, Letterhead head) {
           children: [
             pw.Text(
               i.paidAt == null
-                  ? 'لا نه دی ورکړل شوی'
-                  : 'ورکړل شوی: ${pdfNum(calendarDate(i.paidAt!))}',
+                  ? tr('لا نه دی ورکړل شوی')
+                  : tr('ورکړل شوی: {0}', [pdfNum(calendarDate(i.paidAt!))]),
               style: const pw.TextStyle(fontSize: 9, color: pdfMuted),
             ),
-            pdfSign('د ترلاسه کوونکي لاسلیک'),
+            pdfSign(tr('د ترلاسه کوونکي لاسلیک')),
           ],
         ),
       ],

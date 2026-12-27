@@ -15,6 +15,7 @@ import '../../data/repositories/paper_repository.dart';
 import '../auth/auth_service.dart';
 import 'paper_pdf.dart';
 import 'paper_print.dart';
+import '../../core/l10n/tr.dart';
 
 IconData questionIcon(QuestionType t) => switch (t) {
   QuestionType.essay => Icons.notes_rounded,
@@ -46,15 +47,13 @@ class _Q {
   _Q(PaperQuestion q)
     : type = q.type,
       text = TextEditingController(text: q.text),
-      marks = TextEditingController(text: Numerals.toEastern('${q.marks}')),
+      marks = TextEditingController(text: Numerals.local('${q.marks}')),
       options = [
         for (var i = 0; i < (q.options.isEmpty ? 4 : q.options.length); i++)
           TextEditingController(text: i < q.options.length ? q.options[i] : ''),
       ],
       customLines = TextEditingController(
-        text: linePresets.contains(q.lines)
-            ? ''
-            : Numerals.toEastern('${q.lines}'),
+        text: linePresets.contains(q.lines) ? '' : Numerals.local('${q.lines}'),
       ),
       lines = q.lines,
       ownLines = !linePresets.contains(q.lines),
@@ -136,10 +135,10 @@ class _PaperEditorState extends State<PaperEditor> {
   late int? _id = p0?.id;
   late final _title = TextEditingController(text: p0?.title);
   late final _min = TextEditingController(
-    text: Numerals.toEastern('${p0?.minutes ?? 60}'),
+    text: Numerals.local('${p0?.minutes ?? 60}'),
   );
   late final _full = TextEditingController(
-    text: Numerals.toEastern('${p0?.fullMark ?? 100}'),
+    text: Numerals.local('${p0?.fullMark ?? 100}'),
   );
   late final _hint = TextEditingController(text: p0?.instructions);
   late int? _grade = p0?.gradeId;
@@ -258,8 +257,10 @@ class _PaperEditorState extends State<PaperEditor> {
       setState(() => _open = bad);
       showToast(
         context,
-        'پوښتنه ${S.of(context).locale.num(_qs.indexOf(bad) + 1)}: '
-        '${bad.value().problem}.',
+        tr('پوښتنه {0}: {1}.', [
+          S.of(context).locale.num(_qs.indexOf(bad) + 1),
+          bad.value().problem,
+        ]),
         color: AppColors.warning,
       );
       return;
@@ -283,7 +284,7 @@ class _PaperEditorState extends State<PaperEditor> {
       subjectId: _subject,
     );
     if (full == null || !mounted) return;
-    _touch(() => _full.text = Numerals.toEastern('$full'));
+    _touch(() => _full.text = Numerals.local('$full'));
   }
 
   /// د پوښتنو نمرې د پاڼې له بشپړې نمرې سره برابروي — **په خپل تناسب**:
@@ -307,7 +308,7 @@ class _PaperEditorState extends State<PaperEditor> {
     }
     _touch(() {
       for (final (i, q) in _qs.indexed) {
-        q.marks.text = Numerals.toEastern('${out[i]}');
+        q.marks.text = Numerals.local('${out[i]}');
       }
     });
   }
@@ -366,8 +367,8 @@ class _PaperEditorState extends State<PaperEditor> {
     // ناڅاپي ړنګول بېرته راګرځي.
     showToast(
       context,
-      'پوښتنه ړنګه شوه.',
-      actionLabel: 'بېرته يې راوړه',
+      tr('پوښتنه ړنګه شوه.'),
+      actionLabel: tr('بېرته يې راوړه'),
       onAction: () {
         if (mounted) _touch(() => _qs.insert(i.clamp(0, _qs.length), q));
       },
@@ -393,14 +394,14 @@ class _PaperEditorState extends State<PaperEditor> {
           child: Row(
             children: [
               IconButton(
-                tooltip: 'د پاڼو لیست ته',
+                tooltip: tr('د پاڼو لیست ته'),
                 onPressed: _back,
                 icon: const Icon(Icons.arrow_back_rounded, size: 20),
               ),
               const SizedBox(width: 6),
               Expanded(
                 child: Text(
-                  title.isEmpty ? 'نوې سوالیه پاڼه' : l.num(title),
+                  title.isEmpty ? tr('نوې سوالیه پاڼه') : l.num(title),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
@@ -414,18 +415,18 @@ class _PaperEditorState extends State<PaperEditor> {
                 Pill(
                   icon: ok ? Icons.check_circle_rounded : Icons.info_rounded,
                   color: ok ? AppColors.success : AppColors.warning,
-                  text: '${l.num(_total)} له ${l.num(full)} نمرو',
+                  text: tr('{0} له {1} نمرو', [l.num(_total), l.num(full)]),
                 ),
                 if (!ok)
                   TextButton(
                     onPressed: _spread,
-                    child: const Text('برابرې يې کړه'),
+                    child: Text(tr('برابرې يې کړه')),
                   ),
                 const SizedBox(width: 10),
                 Pill(
                   color: _dirty ? AppColors.warning : AppColors.success,
                   icon: _dirty ? Icons.sync_rounded : Icons.cloud_done_rounded,
-                  text: _dirty ? 'ثبتېږي…' : 'ثبت شوه',
+                  text: _dirty ? tr('ثبتېږي…') : tr('ثبت شوه'),
                 ),
               ],
               const SizedBox(width: 12),
@@ -435,7 +436,7 @@ class _PaperEditorState extends State<PaperEditor> {
                   backgroundColor: AppColors.modExams,
                 ),
                 icon: const Icon(Icons.print_rounded, size: 17),
-                label: const Text('کتنه او چاپ'),
+                label: Text(tr('کتنه او چاپ')),
               ),
             ],
           ),
@@ -505,14 +506,14 @@ class _PaperEditorState extends State<PaperEditor> {
       child: Panel(
         icon: Icons.description_rounded,
         color: AppColors.modExams,
-        title: 'د پاڼې معلومات',
+        title: tr('د پاڼې معلومات'),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             drop(
-              'ټولګی',
+              tr('ټولګی'),
               _grade,
-              'هر ټولګی',
+              tr('هر ټولګی'),
               [for (final g in widget.grades) (id: g.id, name: g.name)],
               (v) {
                 _touch(() => _grade = v);
@@ -521,9 +522,9 @@ class _PaperEditorState extends State<PaperEditor> {
             ),
             const SizedBox(height: 13),
             drop(
-              'کتاب',
+              tr('کتاب'),
               _subject,
-              'نه دی ټاکل شوی',
+              tr('نه دی ټاکل شوی'),
               [for (final s in _subjects) (id: s.id, name: _bookOf(s))],
               (v) {
                 _touch(() => _subject = v);
@@ -533,9 +534,9 @@ class _PaperEditorState extends State<PaperEditor> {
             ),
             const SizedBox(height: 13),
             drop(
-              'ازموینه',
+              tr('ازموینه'),
               _exam,
-              'اختیاري',
+              tr('اختیاري'),
               [for (final e in widget.exams) (id: e.id, name: e.name)],
               (v) {
                 _touch(() => _exam = v);
@@ -546,7 +547,7 @@ class _PaperEditorState extends State<PaperEditor> {
             FieldRow(
               children: [
                 LabeledField(
-                  label: 'وخت (دقیقې)',
+                  label: tr('وخت (دقیقې)'),
                   child: TextBox(
                     controller: _min,
                     number: true,
@@ -554,7 +555,7 @@ class _PaperEditorState extends State<PaperEditor> {
                   ),
                 ),
                 LabeledField(
-                  label: 'بشپړې نمرې',
+                  label: tr('بشپړې نمرې'),
                   child: TextBox(
                     controller: _full,
                     number: true,
@@ -565,33 +566,33 @@ class _PaperEditorState extends State<PaperEditor> {
             ),
             const SizedBox(height: 13),
             LabeledField(
-              label: 'سرلیک',
+              label: tr('سرلیک'),
               child: TextBox(
                 controller: _title,
-                hint: _autoTitle.isEmpty ? 'پخپله جوړېږي' : _autoTitle,
+                hint: _autoTitle.isEmpty ? tr('پخپله جوړېږي') : _autoTitle,
                 onChanged: (_) => _touch(),
               ),
             ),
             const SizedBox(height: 13),
             LabeledField(
-              label: 'لارښوونه',
+              label: tr('لارښوونه'),
               child: TextBox(
                 controller: _hint,
                 lines: 2,
-                hint: 'لکه: ټولې پوښتنې حل کړئ',
+                hint: tr('لکه: ټولې پوښتنې حل کړئ'),
                 onChanged: (_) => _touch(),
               ),
             ),
             const SizedBox(height: 16),
             LabeledField(
-              label: 'د لیک کچه',
+              label: tr('د لیک کچه'),
               child: ChipChoice<double>(
                 dense: true,
                 value: _opt.size,
-                options: const [
-                  (value: 11, label: 'وړه', color: null, icon: null),
-                  (value: 12, label: 'منځنۍ', color: null, icon: null),
-                  (value: 14, label: 'لویه', color: null, icon: null),
+                options: [
+                  (value: 11, label: tr('وړه'), color: null, icon: null),
+                  (value: 12, label: tr('منځنۍ'), color: null, icon: null),
+                  (value: 14, label: tr('لویه'), color: null, icon: null),
                 ],
                 onChanged: (v) => _touch(() => _opt = _opt.copyWith(size: v)),
               ),
@@ -599,10 +600,10 @@ class _PaperEditorState extends State<PaperEditor> {
             const SizedBox(height: 14),
             Row(
               children: [
-                const Expanded(
+                Expanded(
                   child: TwoLine(
-                    'د برخو سرلیکونه',
-                    '«لومړۍ برخه — صحیح / غلط»',
+                    tr('د برخو سرلیکونه'),
+                    tr('«لومړۍ برخه — صحیح / غلط»'),
                   ),
                 ),
                 Switch(
@@ -667,8 +668,10 @@ class _PaperEditorState extends State<PaperEditor> {
         child: Row(
           children: [
             Text(
-              '${k < paperOrdinals.length ? paperOrdinals[k] : l.num(k + 1)} '
-              'برخه — ${s.type.label}',
+              tr('{0} برخه — {1}', [
+                k < paperOrdinals.length ? paperOrdinals[k] : l.num(k + 1),
+                s.type.label,
+              ]),
               style: TextStyle(
                 fontSize: 13.5,
                 fontWeight: FontWeight.w800,
@@ -728,7 +731,7 @@ class _PaperEditorState extends State<PaperEditor> {
           Row(
             children: [
               Text(
-                'پوښتنه ${l.num(i + 1)}',
+                tr('پوښتنه {0}', [l.num(i + 1)]),
                 style: TextStyle(
                   fontSize: 13.5,
                   fontWeight: FontWeight.w800,
@@ -737,7 +740,7 @@ class _PaperEditorState extends State<PaperEditor> {
               ),
               const SizedBox(width: 10),
               PopupMenuButton<QuestionType>(
-                tooltip: 'ډول بدلول — متن پاتې کېږي',
+                tooltip: tr('ډول بدلول — متن پاتې کېږي'),
                 position: PopupMenuPosition.under,
                 onSelected: (t) => _touch(() => q.type = t),
                 itemBuilder: (_) => [
@@ -780,28 +783,28 @@ class _PaperEditorState extends State<PaperEditor> {
                 child: TextBox(
                   controller: q.marks,
                   number: true,
-                  suffix: 'نمرې',
+                  suffix: tr('نمرې'),
                   onChanged: (_) => _touch(),
                 ),
               ),
               const SizedBox(width: 4),
               IconButton(
-                tooltip: 'پورته يې یوسه',
+                tooltip: tr('پورته يې یوسه'),
                 onPressed: i == 0 ? null : () => _shift(i, -1),
                 icon: const Icon(Icons.arrow_upward_rounded, size: 17),
               ),
               IconButton(
-                tooltip: 'ښکته يې یوسه',
+                tooltip: tr('ښکته يې یوسه'),
                 onPressed: i == _qs.length - 1 ? null : () => _shift(i, 1),
                 icon: const Icon(Icons.arrow_downward_rounded, size: 17),
               ),
               IconButton(
-                tooltip: 'کاپي يې جوړه کړه',
+                tooltip: tr('کاپي يې جوړه کړه'),
                 onPressed: () => _copy(i),
                 icon: const Icon(Icons.copy_rounded, size: 16),
               ),
               IconButton(
-                tooltip: 'ړنګه يې کړه',
+                tooltip: tr('ړنګه يې کړه'),
                 onPressed: () => _delete(i),
                 icon: const Icon(
                   Icons.delete_outline_rounded,
@@ -822,10 +825,14 @@ class _PaperEditorState extends State<PaperEditor> {
             decoration: InputDecoration(
               isDense: true,
               hintText: switch (q.type) {
-                QuestionType.essay => 'لکه: د معرب او مبني توپیر بیان کړئ.',
-                QuestionType.choice => 'لکه: په لاندې کلمو کې کومه یوه فعل ده؟',
-                QuestionType.blank => 'بشپړه جمله ولیکئ: الحمد لله رب العالمین',
-                QuestionType.truefalse => 'لکه: فاعل تل مرفوع وي.',
+                QuestionType.essay => tr('لکه: د معرب او مبني توپیر بیان کړئ.'),
+                QuestionType.choice => tr(
+                  'لکه: په لاندې کلمو کې کومه یوه فعل ده؟',
+                ),
+                QuestionType.blank => tr(
+                  'بشپړه جمله ولیکئ: الحمد لله رب العالمین',
+                ),
+                QuestionType.truefalse => tr('لکه: فاعل تل مرفوع وي.'),
               },
             ),
           ),
@@ -842,7 +849,7 @@ class _PaperEditorState extends State<PaperEditor> {
               TextButton.icon(
                 onPressed: () => _add(q.type, at: i + 1),
                 icon: const Icon(Icons.add_rounded, size: 17),
-                label: Text('بله «${q.type.label}»'),
+                label: Text(tr('بله «{0}»', [q.type.label])),
               ),
               const Spacer(),
               if (v.problem case final String t)
@@ -858,7 +865,7 @@ class _PaperEditorState extends State<PaperEditor> {
                 ),
               FilledButton.tonal(
                 onPressed: () => setState(() => _open = null),
-                child: const Text('سمه ده'),
+                child: Text(tr('سمه ده')),
               ),
             ],
           ),
@@ -876,7 +883,7 @@ class _PaperEditorState extends State<PaperEditor> {
   // ── تشریحي: د ځواب ځای ───────────────────────────────────
 
   Widget _essay(_Q q, AppLocale l) => LabeledField(
-    label: 'ځواب چېرته لیکل کېږي؟',
+    label: tr('ځواب چېرته لیکل کېږي؟'),
     child: Wrap(
       spacing: 10,
       runSpacing: 8,
@@ -885,10 +892,10 @@ class _PaperEditorState extends State<PaperEditor> {
         ChipChoice<int>(
           value: q.ownLines ? -1 : q.lines,
           options: [
-            _chip(0, 'په ځوابیه ورقه کې', Icons.description_outlined),
+            _chip(0, tr('په ځوابیه ورقه کې'), Icons.description_outlined),
             for (final n in _Q.linePresets.skip(1))
-              _chip(n, '${l.num(n)} کرښې'),
-            _chip(-1, 'بله شمېره'),
+              _chip(n, tr('{0} کرښې', [l.num(n)])),
+            _chip(-1, tr('بله شمېره')),
           ],
           onChanged: (v) => _touch(() {
             q.ownLines = v == -1;
@@ -902,7 +909,7 @@ class _PaperEditorState extends State<PaperEditor> {
               controller: q.customLines,
               number: true,
               autofocus: true,
-              suffix: 'کرښې',
+              suffix: tr('کرښې'),
               onChanged: (t) =>
                   _touch(() => q.lines = (parseInt(t) ?? 0).clamp(0, 500)),
             ),
@@ -917,7 +924,7 @@ class _PaperEditorState extends State<PaperEditor> {
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       LabeledField(
-        label: 'ځوابونه — پر توري کېکاږئ چې سم ځواب په نښه شي',
+        label: tr('ځوابونه — پر توري کېکاږئ چې سم ځواب په نښه شي'),
         child: Column(
           children: [
             for (var i = 0; i < q.options.length; i++)
@@ -926,7 +933,9 @@ class _PaperEditorState extends State<PaperEditor> {
                 child: Row(
                   children: [
                     Tooltip(
-                      message: 'دا سم ځواب دی (یوازې د استاد په کیلي کې ښکاري)',
+                      message: tr(
+                        'دا سم ځواب دی (یوازې د استاد په کیلي کې ښکاري)',
+                      ),
                       child: _LetterDot(
                         letter: paperLetters[i % paperLetters.length],
                         on: q.answer == i,
@@ -938,7 +947,9 @@ class _PaperEditorState extends State<PaperEditor> {
                     Expanded(
                       child: TextBox(
                         controller: q.options[i],
-                        hint: 'ځواب ${paperLetters[i % paperLetters.length]}',
+                        hint: tr('ځواب {0}', [
+                          paperLetters[i % paperLetters.length],
+                        ]),
                         onChanged: (_) => _touch(),
                       ),
                     ),
@@ -947,7 +958,7 @@ class _PaperEditorState extends State<PaperEditor> {
                       child: q.options.length <= 2
                           ? null
                           : IconButton(
-                              tooltip: 'دا ځواب لرې کړه',
+                              tooltip: tr('دا ځواب لرې کړه'),
                               visualDensity: VisualDensity.compact,
                               onPressed: () => _touch(() {
                                 final c = q.options.removeAt(i);
@@ -976,11 +987,11 @@ class _PaperEditorState extends State<PaperEditor> {
               onPressed: () =>
                   _touch(() => q.options.add(TextEditingController())),
               icon: const Icon(Icons.add_rounded, size: 16),
-              label: const Text('بل ځواب'),
+              label: Text(tr('بل ځواب')),
             ),
           const Spacer(),
           Text(
-            'په یوه کرښه کې',
+            tr('په یوه کرښه کې'),
             style: TextStyle(fontSize: 12, color: p.muted),
           ),
           const SizedBox(width: 9),
@@ -988,7 +999,7 @@ class _PaperEditorState extends State<PaperEditor> {
             dense: true,
             value: q.columns,
             options: [
-              _chip(0, 'پخپله'),
+              _chip(0, tr('پخپله')),
               _chip(1, l.num(1)),
               _chip(2, l.num(2)),
               _chip(4, l.num(4)),
@@ -1006,10 +1017,10 @@ class _PaperEditorState extends State<PaperEditor> {
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       LabeledField(
-        label: 'پر هغه کلمه کېکاږئ چې باید خالي وي',
+        label: tr('پر هغه کلمه کېکاږئ چې باید خالي وي'),
         child: v.words.isEmpty
             ? Text(
-                'لومړی جمله ولیکئ — کلمې يې دلته راځي.',
+                tr('لومړی جمله ولیکئ — کلمې يې دلته راځي.'),
                 style: TextStyle(fontSize: 12.5, color: p.muted),
               )
             : Wrap(
@@ -1035,9 +1046,9 @@ class _PaperEditorState extends State<PaperEditor> {
       if (v.hasGap) ...[
         const SizedBox(height: 14),
         LabeledField(
-          label: 'پر پاڼه داسې ښکاري',
+          label: tr('پر پاڼه داسې ښکاري'),
           child: Text(
-            Numerals.toEastern(v.printed),
+            Numerals.local(v.printed),
             style: TextStyle(
               fontSize: 14.5,
               height: 1.7,
@@ -1048,15 +1059,15 @@ class _PaperEditorState extends State<PaperEditor> {
         ),
         const SizedBox(height: 14),
         LabeledField(
-          label: 'د خالي ځای اوږدوالی',
+          label: tr('د خالي ځای اوږدوالی'),
           child: ChipChoice<int>(
             dense: true,
             value: q.gap,
             options: [
-              _chip(0, 'د کلمې په اندازه'),
-              _chip(8, 'لنډ'),
-              _chip(16, 'منځنی'),
-              _chip(28, 'اوږد'),
+              _chip(0, tr('د کلمې په اندازه')),
+              _chip(8, tr('لنډ')),
+              _chip(16, tr('منځنی')),
+              _chip(28, tr('اوږد')),
             ],
             onChanged: (g) => _touch(() => q.gap = g),
           ),
@@ -1070,7 +1081,7 @@ class _PaperEditorState extends State<PaperEditor> {
   Widget _truefalse(_Q q, AppPalette p) => FieldRow(
     children: [
       LabeledField(
-        label: 'شاګرد خپل ځواب چېرته لیکي؟',
+        label: tr('شاګرد خپل ځواب چېرته لیکي؟'),
         child: Wrap(
           spacing: 8,
           runSpacing: 8,
@@ -1085,19 +1096,19 @@ class _PaperEditorState extends State<PaperEditor> {
         ),
       ),
       LabeledField(
-        label: 'سم ځواب (یوازې د استاد په کیلي کې)',
+        label: tr('سم ځواب (یوازې د استاد په کیلي کې)'),
         child: ChipChoice<int>(
           value: q.answer,
-          options: const [
+          options: [
             (
               value: 1,
-              label: 'صحیح',
+              label: tr('صحیح'),
               color: AppColors.success,
               icon: Icons.check_rounded,
             ),
             (
               value: 0,
-              label: 'غلط',
+              label: tr('غلط'),
               color: AppColors.danger,
               icon: Icons.close_rounded,
             ),
@@ -1117,8 +1128,8 @@ class _PaperEditorState extends State<PaperEditor> {
     children: [
       Text(
         _qs.isEmpty
-            ? 'لومړۍ پوښتنه — ډول يې وټاکئ'
-            : 'نوې پوښتنه — ډول يې وټاکئ',
+            ? tr('لومړۍ پوښتنه — ډول يې وټاکئ')
+            : tr('نوې پوښتنه — ډول يې وټاکئ'),
         style: TextStyle(
           fontSize: 14,
           fontWeight: FontWeight.w700,
@@ -1291,7 +1302,7 @@ class _PaperQuestionView extends StatelessWidget {
             ),
             Expanded(
               child: Text(
-                empty ? 'د پوښتنې متن…' : l.num(q.printed),
+                empty ? tr('د پوښتنې متن…') : l.num(q.printed),
                 style: TextStyle(
                   fontSize: fs,
                   height: 1.7,
@@ -1364,7 +1375,7 @@ class _PaperQuestionView extends StatelessWidget {
                 ),
                 const SizedBox(width: 10),
                 Text(
-                  '${l.num(q.lines)} کرښې',
+                  tr('{0} کرښې', [l.num(q.lines)]),
                   style: TextStyle(fontSize: 11.5, color: p.muted),
                 ),
               ],
@@ -1444,7 +1455,11 @@ class MarkPlace extends StatelessWidget {
       ),
       MarkStyle.tick => Row(
         mainAxisSize: MainAxisSize.min,
-        children: [square('صحیح'), const SizedBox(width: 12), square('غلط')],
+        children: [
+          square(tr('صحیح')),
+          const SizedBox(width: 12),
+          square(tr('غلط')),
+        ],
       ),
     };
   }

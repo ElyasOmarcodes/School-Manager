@@ -6,6 +6,7 @@ import 'package:drift/drift.dart';
 
 import '../../core/utils/clock.dart';
 import '../db/database.dart';
+import '../../core/l10n/tr.dart';
 
 /// د تړل شوي وسیلې پېژندنه — چې API ته ورکړل شوې غوښتنه چا کړې.
 class DeviceIdentity {
@@ -120,8 +121,9 @@ class DeviceRepository {
               createdByUserId: Value(createdByUserId),
             ),
           );
-      return (db.select(db.pairingCodes)..where((c) => c.id.equals(id)))
-          .getSingle();
+      return (db.select(
+        db.pairingCodes,
+      )..where((c) => c.id.equals(id))).getSingle();
     }
     throw StateError('د تړلو کوډ ونه جوړېد — ډېر ټکرونه.');
   }
@@ -164,7 +166,7 @@ class DeviceRepository {
           .into(db.devices)
           .insert(
             DevicesCompanion.insert(
-              name: deviceName.trim().isEmpty ? 'وسیله' : deviceName.trim(),
+              name: deviceName.trim().isEmpty ? tr('وسیله') : deviceName.trim(),
               platform: Value(platform),
               role: row.role,
               userId: Value(row.userId),
@@ -177,13 +179,11 @@ class DeviceRepository {
             ),
           );
 
-      await (db.update(db.pairingCodes)..where((c) => c.id.equals(row.id)))
-          .write(
-            PairingCodesCompanion(
-              usedAt: Value(at),
-              usedByDeviceId: Value(id),
-            ),
-          );
+      await (db.update(
+        db.pairingCodes,
+      )..where((c) => c.id.equals(row.id))).write(
+        PairingCodesCompanion(usedAt: Value(at), usedByDeviceId: Value(id)),
+      );
 
       await db
           .into(db.auditLogs)
@@ -204,10 +204,9 @@ class DeviceRepository {
 
     String? guardianName;
     if (device.guardianId != null) {
-      final g =
-          await (db.select(db.guardians)
-                ..where((g) => g.id.equals(device.guardianId!)))
-              .getSingleOrNull();
+      final g = await (db.select(
+        db.guardians,
+      )..where((g) => g.id.equals(device.guardianId!))).getSingleOrNull();
       guardianName = g?.fullName;
     }
 

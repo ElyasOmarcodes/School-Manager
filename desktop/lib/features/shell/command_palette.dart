@@ -11,6 +11,7 @@ import '../../data/db/database.dart';
 import '../../data/repositories/people_search.dart';
 import '../../widgets/data_table_view.dart';
 import 'nav_items.dart';
+import '../../core/l10n/tr.dart';
 
 /// د چټک لټون یوه پایله.
 sealed class PaletteHit {
@@ -43,104 +44,104 @@ class PalettePerson extends PaletteHit {
 
 /// د هرې پاڼې نور نومونه — کارن هغه لیکي چې په ژبه يې راځي، نه هغه
 /// چې پر منو لیکل شوي.
-const Map<String, String> _synonyms = {
-  '/students/enroll': 'داخله نوی شاګرد ثبت راجستر',
-  '/students/certificates': 'سند تصدیق سه پارچه تبدیلي فراغت شهادتنامه',
-  '/students/logs': 'جزا مکافات انضباط اخلاق ناروغي سرغړونه ستاینه',
-  '/classes/years': 'ارتقا کال نوی کال تړل فراغت پاس صنف',
-  '/attendance': 'غیرحاضر حاضر سکین غیابت',
-  '/attendance/holidays': 'رخصتي اختر تقویم غونډه پېښه',
-  '/timetable': 'تقسیم اوقات جدول درسونه',
-  '/timetable/substitutes': 'عوضي غیرحاضر استاد',
-  '/exams': 'نمرې پایلې کارنامه امتحان',
-  '/exams/papers': 'سوالونه پوښتنې پارچه امتحان',
-  '/hifz': 'قرآن سبق سبقي منزل پاره حافظ',
-  '/fees': 'پیسې بل رسید پور پوروړي',
-  '/payroll': 'تنخوا معاش بونس',
-  '/cash': 'لګښت مصرف عاید مرسته زکات صدقه حساب بیلانس خزانه',
-  '/library': 'کتاب',
-  '/library/loans': 'امانت کتاب بېرته',
-  '/hostel': 'خونه اطاق بستر شپه',
-  '/inventory': 'جنس شیان سامان ګدام شمېر',
-  '/users/audit': 'تاریخچه لاګ چا کړي',
-  '/settings/database': 'بیک اپ بیکاپ backup روغتیا',
-  '/settings/school': 'لوګو نوم پته',
-  '/settings/modules': 'پټول برخې',
-  '/id-cards': 'کارت چاپ qr',
+Map<String, String> get _synonyms => {
+  '/students/enroll': tr('داخله نوی شاګرد ثبت راجستر'),
+  '/students/certificates': tr('سند تصدیق سه پارچه تبدیلي فراغت شهادتنامه'),
+  '/students/logs': tr('جزا مکافات انضباط اخلاق ناروغي سرغړونه ستاینه'),
+  '/classes/years': tr('ارتقا کال نوی کال تړل فراغت پاس صنف'),
+  '/attendance': tr('غیرحاضر حاضر سکین غیابت'),
+  '/attendance/holidays': tr('رخصتي اختر تقویم غونډه پېښه'),
+  '/timetable': tr('تقسیم اوقات جدول درسونه'),
+  '/timetable/substitutes': tr('عوضي غیرحاضر استاد'),
+  '/exams': tr('نمرې پایلې کارنامه امتحان'),
+  '/exams/papers': tr('سوالونه پوښتنې پارچه امتحان'),
+  '/hifz': tr('قرآن سبق سبقي منزل پاره حافظ'),
+  '/fees': tr('پیسې بل رسید پور پوروړي'),
+  '/payroll': tr('تنخوا معاش بونس'),
+  '/cash': tr('لګښت مصرف عاید مرسته زکات صدقه حساب بیلانس خزانه'),
+  '/library': tr('کتاب'),
+  '/library/loans': tr('امانت کتاب بېرته'),
+  '/hostel': tr('خونه اطاق بستر شپه'),
+  '/inventory': tr('جنس شیان سامان ګدام شمېر'),
+  '/users/audit': tr('تاریخچه لاګ چا کړي'),
+  '/settings/database': tr('بیک اپ بیکاپ backup روغتیا'),
+  '/settings/school': tr('لوګو نوم پته'),
+  '/settings/modules': tr('پټول برخې'),
+  '/id-cards': tr('کارت چاپ qr'),
 };
 
 /// **کارونه، نه پاڼې.** کارن په «فیس اخیستل» فکر کوي، نه په «د فیس
 /// ماډل». (لار، نښه، نوم، تفصیل، نور نومونه)
-const List<(String, IconData, String, String, String)> _actions = [
+List<(String, IconData, String, String, String)> get _actions => [
   (
     '/attendance',
     Icons.how_to_reg_rounded,
-    'د نن حاضري اخیستل',
-    'ناسته پرانیزئ او شاګردان نښه کړئ',
-    'حاضر غیرحاضر سکین',
+    tr('د نن حاضري اخیستل'),
+    tr('ناسته پرانیزئ او شاګردان نښه کړئ'),
+    tr('حاضر غیرحاضر سکین'),
   ),
   (
     '/students/enroll',
     Icons.person_add_alt_1_rounded,
-    'نوی شاګرد داخلول',
-    'د داخلې فورمه',
-    'نوم لیکنه راجستر ثبت',
+    tr('نوی شاګرد داخلول'),
+    tr('د داخلې فورمه'),
+    tr('نوم لیکنه راجستر ثبت'),
   ),
   (
     '/fees',
     Icons.payments_rounded,
-    'فیس اخیستل',
-    'د شاګرد نوم ومومئ او «ورکړه» کېکاږئ',
-    'پیسې بل رسید تادیه',
+    tr('فیس اخیستل'),
+    tr('د شاګرد نوم ومومئ او «ورکړه» کېکاږئ'),
+    tr('پیسې بل رسید تادیه'),
   ),
   (
     '/fees/debtors',
     Icons.money_off_rounded,
-    'د فیس پوروړي',
-    'چا فیس نه دی ورکړی',
-    'پور پاتې باقي',
+    tr('د فیس پوروړي'),
+    tr('چا فیس نه دی ورکړی'),
+    tr('پور پاتې باقي'),
   ),
   (
     '/cash',
     Icons.receipt_long_rounded,
-    'لګښت یا عاید ثبتول',
-    'د صندوق نوی ثبت',
-    'مصرف مرسته زکات خرڅ',
+    tr('لګښت یا عاید ثبتول'),
+    tr('د صندوق نوی ثبت'),
+    tr('مصرف مرسته زکات خرڅ'),
   ),
   (
     '/payroll',
     Icons.account_balance_wallet_rounded,
-    'معاش ورکول',
-    'د میاشتې د معاشاتو لیست',
-    'تنخوا',
+    tr('معاش ورکول'),
+    tr('د میاشتې د معاشاتو لیست'),
+    tr('تنخوا'),
   ),
   (
     '/exams',
     Icons.edit_note_rounded,
-    'نمرې لیکل',
-    'ازموینه پرانیزئ او نمرې ولیکئ',
-    'پایلې کارنامه',
+    tr('نمرې لیکل'),
+    tr('ازموینه پرانیزئ او نمرې ولیکئ'),
+    tr('پایلې کارنامه'),
   ),
   (
     '/students/certificates',
     Icons.workspace_premium_rounded,
-    'سند یا تصدیق ورکول',
-    'تصدیق‌پاڼه، سه‌پارچه، د فراغت سند',
-    'شهادتنامه تبدیلي',
+    tr('سند یا تصدیق ورکول'),
+    tr('تصدیق‌پاڼه، سه‌پارچه، د فراغت سند'),
+    tr('شهادتنامه تبدیلي'),
   ),
   (
     '/library/loans',
     Icons.menu_book_rounded,
-    'کتاب په امانت ورکول',
-    'یا امانت بېرته اخیستل',
-    'کتابتون',
+    tr('کتاب په امانت ورکول'),
+    tr('یا امانت بېرته اخیستل'),
+    tr('کتابتون'),
   ),
   (
     '/settings/database',
     Icons.backup_rounded,
-    'بیک‌اپ اخیستل',
-    'د ټولې ډیټا خوندي کاپي',
-    'backup ساتل خوندي',
+    tr('بیک‌اپ اخیستل'),
+    tr('د ټولې ډیټا خوندي کاپي'),
+    tr('backup ساتل خوندي'),
   ),
 ];
 
@@ -362,14 +363,14 @@ class _PaletteState extends State<_Palette> {
                     }
                   },
                   style: TextStyle(fontSize: 16, color: p.ink),
-                  decoration: const InputDecoration(
-                    hintText: 'د شاګرد، استاد، پاڼې یا کار نوم ولیکئ…',
-                    prefixIcon: Icon(Icons.search_rounded, size: 21),
+                  decoration: InputDecoration(
+                    hintText: tr('د شاګرد، استاد، پاڼې یا کار نوم ولیکئ…'),
+                    prefixIcon: const Icon(Icons.search_rounded, size: 21),
                     filled: false,
                     border: InputBorder.none,
                     enabledBorder: InputBorder.none,
                     focusedBorder: InputBorder.none,
-                    contentPadding: EdgeInsets.symmetric(
+                    contentPadding: const EdgeInsets.symmetric(
                       horizontal: 18,
                       vertical: 19,
                     ),
@@ -383,7 +384,7 @@ class _PaletteState extends State<_Palette> {
                     ? Padding(
                         padding: const EdgeInsets.all(34),
                         child: Text(
-                          'هېڅ ونه موندل شول.',
+                          tr('هېڅ ونه موندل شول.'),
                           style: TextStyle(color: p.muted),
                         ),
                       )
@@ -407,19 +408,19 @@ class _PaletteState extends State<_Palette> {
                     // نښې، نه توري — Vazirmatn د غشو توري نه لري.
                     _key2(p),
                     Text(
-                      '  ټاکل',
+                      tr('  ټاکل'),
                       style: TextStyle(fontSize: 11.5, color: p.muted),
                     ),
                     const SizedBox(width: 16),
                     _k('Enter', p),
                     Text(
-                      '  پرانیستل',
+                      tr('  پرانیستل'),
                       style: TextStyle(fontSize: 11.5, color: p.muted),
                     ),
                     const SizedBox(width: 16),
                     _k('Esc', p),
                     Text(
-                      '  بندول',
+                      tr('  بندول'),
                       style: TextStyle(fontSize: 11.5, color: p.muted),
                     ),
                   ],
@@ -473,16 +474,16 @@ class _PaletteState extends State<_Palette> {
         ),
         h.title,
         h.hint,
-        h.isAction ? 'کار' : 'پاڼه',
+        h.isAction ? tr('کار') : tr('پاڼه'),
       ),
       PalettePerson(person: final x) => (
         AvatarCell(name: x.name, photoPath: x.photoPath),
         x.name,
         '${x.detail} · ${l.serial(x.code)}',
         switch (x.kind) {
-          'student' => 'شاګرد',
-          'teacher' => 'استاد',
-          _ => 'کارمند',
+          'student' => tr('شاګرد'),
+          'teacher' => tr('استاد'),
+          _ => tr('کارمند'),
         },
       ),
     };

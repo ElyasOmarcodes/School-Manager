@@ -27,6 +27,7 @@ import '../certificates/certificates_page.dart' show certificateLook;
 import '../fees/fees_page.dart' show invoiceLook;
 import '../hifz/hifz_page.dart' show hifzGradeColor, pageNo;
 import '../logs/logs_page.dart' show LogDialog, levelColor, logLook;
+import '../../core/l10n/tr.dart';
 
 /// **د شاګرد ټوله کیسه په یوه ځای کې.**
 ///
@@ -207,16 +208,24 @@ class _StudentStoryState extends State<StudentStory>
   Widget build(BuildContext context) {
     final l = S.of(context).locale;
     final tabs = <({String value, String label, IconData? icon})>[
-      (value: 'overview', label: 'پېژندنه او حاضري', icon: Icons.badge_rounded),
+      (
+        value: 'overview',
+        label: tr('پېژندنه او حاضري'),
+        icon: Icons.badge_rounded,
+      ),
       if (_showExams)
-        (value: 'exams', label: 'ازموینې', icon: Icons.assignment_rounded),
+        (value: 'exams', label: tr('ازموینې'), icon: Icons.assignment_rounded),
       if (_showFees)
-        (value: 'fees', label: 'فیس', icon: Icons.payments_rounded),
+        (value: 'fees', label: tr('فیس'), icon: Icons.payments_rounded),
       if (_showHifz)
-        (value: 'hifz', label: 'حفظ', icon: Icons.auto_stories_rounded),
+        (value: 'hifz', label: tr('حفظ'), icon: Icons.auto_stories_rounded),
       if (_showLogs)
-        (value: 'logs', label: 'یادښتونه', icon: Icons.thumbs_up_down_rounded),
-      (value: 'more', label: 'نور او تاریخچه', icon: Icons.history_rounded),
+        (
+          value: 'logs',
+          label: tr('یادښتونه'),
+          icon: Icons.thumbs_up_down_rounded,
+        ),
+      (value: 'more', label: tr('نور او تاریخچه'), icon: Icons.history_rounded),
     ];
     final current = tabs.any((t) => t.value == _tab) ? _tab : 'overview';
 
@@ -267,11 +276,11 @@ class _StudentStoryState extends State<StudentStory>
               : pct >= 70
               ? AppColors.warning
               : AppColors.danger,
-          value: pct == null ? '—' : '${l.num(pct)}٪',
-          label: 'سږنۍ حاضري',
+          value: pct == null ? '—' : tr('{0}٪', [l.num(pct)]),
+          label: tr('سږنۍ حاضري'),
           note: a.marked == 0
-              ? 'لا نه ده اخیستل شوې'
-              : '${l.num(a.present)} له ${l.num(a.marked)} ورځو',
+              ? tr('لا نه ده اخیستل شوې')
+              : tr('{0} له {1} ورځو', [l.num(a.present), l.num(a.marked)]),
           onTap: () => go('overview'),
         ),
         if (_showExams)
@@ -282,25 +291,28 @@ class _StudentStoryState extends State<StudentStory>
                 : outcomeColor(last.result.outcome),
             value: last == null
                 ? '—'
-                : '${l.num(last.result.percent.round())}٪',
-            label: 'وروستۍ ازموینه',
+                : tr('{0}٪', [l.num(last.result.percent.round())]),
+            label: tr('وروستۍ ازموینه'),
             note: last == null
-                ? 'لا نمرې نشته'
+                ? tr('لا نمرې نشته')
                 : last.result.isComplete
-                ? '${last.result.band.label} · '
-                      '${l.num(last.result.rank)}م له ${l.num(last.result.outOf)}'
-                : 'نمرې لا نیمګړې دي',
+                ? tr('{0} · {1}م له {2}', [
+                    last.result.band.label,
+                    l.num(last.result.rank),
+                    l.num(last.result.outOf),
+                  ])
+                : tr('نمرې لا نیمګړې دي'),
             onTap: () => go('exams'),
           ),
         if (_showFees)
           StatTile(
             icon: Icons.payments_rounded,
             color: _debt > 0 ? AppColors.danger : AppColors.success,
-            value: _debt == 0 ? 'پاک' : money(l, _debt),
-            label: 'د فیس پور',
+            value: _debt == 0 ? tr('پاک') : money(l, _debt),
+            label: tr('د فیس پور'),
             note: _invoices.isEmpty
-                ? 'لا بل نه لري'
-                : '${l.num(_invoices.length)} بلونه',
+                ? tr('لا بل نه لري')
+                : tr('{0} بلونه', [l.num(_invoices.length)]),
             onTap: () => go('fees'),
           ),
         if (_showHifz)
@@ -308,8 +320,10 @@ class _StudentStoryState extends State<StudentStory>
             icon: Icons.auto_stories_rounded,
             color: AppColors.modHifz,
             value: '${l.num(_progress.done.length)} / ${l.num(30)}',
-            label: 'یاد کړې پارې',
-            note: 'دا میاشت ${l.num(pageNo(_progress.pagesThisMonth))} مخه',
+            label: tr('یاد کړې پارې'),
+            note: tr('دا میاشت {0} مخه', [
+              l.num(pageNo(_progress.pagesThisMonth)),
+            ]),
             onTap: () => go('hifz'),
           ),
         if (_showLogs)
@@ -319,8 +333,8 @@ class _StudentStoryState extends State<StudentStory>
                 ? AppColors.danger
                 : AppColors.modSettings,
             value: l.num(_logs.length),
-            label: 'یادښتونه',
-            note: '${l.num(good)} ستاینې · ${l.num(bad)} سرغړونې',
+            label: tr('یادښتونه'),
+            note: tr('{0} ستاینې · {1} سرغړونې', [l.num(good), l.num(bad)]),
             onTap: () => go('logs'),
           ),
       ],
@@ -332,11 +346,11 @@ class _StudentStoryState extends State<StudentStory>
   Widget _examsTab(AppLocale l) {
     final p = context.palette;
     if (_exams.isEmpty) {
-      return const Panel(
+      return Panel(
         child: EmptyState(
           icon: Icons.assignment_outlined,
-          text: 'لا هېڅ نمره نه ده لیکل شوې',
-          hint: 'کله چې د ازموینې نمرې ثبت شي، کارنامه يې دلته راځي.',
+          text: tr('لا هېڅ نمره نه ده لیکل شوې'),
+          hint: tr('کله چې د ازموینې نمرې ثبت شي، کارنامه يې دلته راځي.'),
         ),
       );
     }
@@ -352,13 +366,13 @@ class _StudentStoryState extends State<StudentStory>
               subtitle: context.cal.range(x.exam.startsOn, x.exam.endsOn),
               actions: [
                 if (!x.exam.isPublished) ...[
-                  const Pill(color: AppColors.warning, text: 'لا خپره نه ده'),
+                  Pill(color: AppColors.warning, text: tr('لا خپره نه ده')),
                   const SizedBox(width: 8),
                 ],
                 Pill(
                   color: outcomeColor(x.result.outcome),
                   text: x.result.outcome == ExamOutcome.failed
-                      ? 'په ${l.num(x.result.failed.length)} کې پاتې'
+                      ? tr('په {0} کې پاتې', [l.num(x.result.failed.length)])
                       : outcomeLabel(x.result.outcome),
                 ),
                 const SizedBox(width: 8),
@@ -369,7 +383,7 @@ class _StudentStoryState extends State<StudentStory>
                     studentIds: [widget.studentId],
                   ),
                   icon: const Icon(Icons.print_rounded, size: 16),
-                  label: const Text('کارنامه'),
+                  label: Text(tr('کارنامه')),
                 ),
               ],
               child: Column(
@@ -380,15 +394,21 @@ class _StudentStoryState extends State<StudentStory>
                     runSpacing: 8,
                     children: [
                       _fact(
-                        'مجموعه',
+                        tr('مجموعه'),
                         '${l.num(_mark(x.result.obtainedTotal))} / '
-                            '${l.num(x.result.enteredFull)}',
+                        '${l.num(x.result.enteredFull)}',
                       ),
-                      _fact('فیصدي', '${l.num(x.result.percent.round())}٪'),
-                      _fact('ارزونه', x.result.band.label),
                       _fact(
-                        'په ټولګي کې',
-                        '${l.num(x.result.rank)}م له ${l.num(x.result.outOf)}',
+                        tr('فیصدي'),
+                        tr('{0}٪', [l.num(x.result.percent.round())]),
+                      ),
+                      _fact(tr('ارزونه'), x.result.band.label),
+                      _fact(
+                        tr('په ټولګي کې'),
+                        tr('{0}م له {1}', [
+                          l.num(x.result.rank),
+                          l.num(x.result.outOf),
+                        ]),
                       ),
                     ],
                   ),
@@ -463,9 +483,9 @@ class _StudentStoryState extends State<StudentStory>
               const SizedBox(width: 8),
               Text(
                 s.isAbsent
-                    ? 'غیرحاضر'
+                    ? tr('غیرحاضر')
                     : s.obtained == null
-                    ? 'نه ده لیکل شوې'
+                    ? tr('نه ده لیکل شوې')
                     : '${l.num(_mark(s.obtained!))} / ${l.num(s.fullMark)}',
                 style: TextStyle(
                   fontSize: 12.5,
@@ -493,15 +513,17 @@ class _StudentStoryState extends State<StudentStory>
   // ── فیس ─────────────────────────────────────────────────
 
   Widget _feesTab(AppLocale l) => Panel(
-    title: 'بلونه او ورکړې',
+    title: tr('بلونه او ورکړې'),
     icon: Icons.payments_rounded,
     color: AppColors.modFees,
-    subtitle: _debt == 0 ? 'هېڅ پور نه لري' : 'پاتې پور: ${money(l, _debt)}',
+    subtitle: _debt == 0
+        ? tr('هېڅ پور نه لري')
+        : tr('پاتې پور: {0}', [money(l, _debt)]),
     child: _invoices.isEmpty
-        ? const EmptyState(
+        ? EmptyState(
             icon: Icons.receipt_long_outlined,
-            text: 'لا هېڅ بل نه لري',
-            hint: 'د «فیس» په پاڼه کې د میاشتې بلونه جوړ کړئ.',
+            text: tr('لا هېڅ بل نه لري'),
+            hint: tr('د «فیس» په پاڼه کې د میاشتې بلونه جوړ کړئ.'),
           )
         : _rows([
             for (final r in _invoices)
@@ -516,14 +538,16 @@ class _StudentStoryState extends State<StudentStory>
                   sub: [
                     if (r.invoice.period.isNotEmpty)
                       periodLabel(r.invoice.period, l),
-                    'وروستۍ نېټه ${context.cal.short(r.invoice.dueDate)}',
+                    tr('وروستۍ نېټه {0}', [
+                      context.cal.short(r.invoice.dueDate),
+                    ]),
                     if (r.invoice.discount > 0)
-                      'تخفیف ${money(l, r.invoice.discount)}',
+                      tr('تخفیف {0}', [money(l, r.invoice.discount)]),
                   ].join(' · '),
                   value: money(l, r.invoice.amount - r.invoice.discount),
                   valueSub: left == 0 || r.invoice.status == 'waived'
                       ? null
-                      : 'پاتې ${money(l, left)}',
+                      : tr('پاتې {0}', [money(l, left)]),
                   chip: (label, color),
                 );
               }(),
@@ -537,13 +561,15 @@ class _StudentStoryState extends State<StudentStory>
     return Column(
       children: [
         Panel(
-          title: 'پارې',
+          title: tr('پارې'),
           icon: Icons.auto_stories_rounded,
           color: AppColors.modHifz,
-          subtitle:
-              '${l.num(_progress.done.length)} له ${l.num(30)} پارو یادې دي · '
-              'اوسط درجه ${l.num(_progress.averageScore.toStringAsFixed(1))} '
-              'له ${l.num(5)}',
+          subtitle: tr('{0} له {1} پارو یادې دي · اوسط درجه {2} له {3}', [
+            l.num(_progress.done.length),
+            l.num(30),
+            l.num(_progress.averageScore.toStringAsFixed(1)),
+            l.num(5),
+          ]),
           child: Wrap(
             spacing: 7,
             runSpacing: 7,
@@ -577,27 +603,33 @@ class _StudentStoryState extends State<StudentStory>
         ),
         const SizedBox(height: 14),
         Panel(
-          title: 'وروستي درسونه',
+          title: tr('وروستي درسونه'),
           icon: Icons.history_rounded,
           color: AppColors.modHifz,
           child: _records.isEmpty
-              ? const EmptyState(
+              ? EmptyState(
                   icon: Icons.menu_book_outlined,
-                  text: 'لا هېڅ سبق نه دی ثبت شوی',
+                  text: tr('لا هېڅ سبق نه دی ثبت شوی'),
                 )
               : _rows([
                   for (final r in _records)
                     () {
                       final g = HifzGrade.of(r.grade);
                       return _line(
-                        title:
-                            '${HifzKind.of(r.kind).label} — پاره ${l.num(r.para)}'
-                            '${r.fromPage == null ? '' : '، مخ ${l.num(pageNo(r.fromPage!))}'
-                                      '–${l.num(pageNo(r.toPage ?? r.fromPage!))}'}',
+                        title: tr('{0} — پاره {1}{2}', [
+                          HifzKind.of(r.kind).label,
+                          l.num(r.para),
+                          r.fromPage == null
+                              ? ''
+                              : tr('، مخ {0}–{1}', [
+                                  l.num(pageNo(r.fromPage!)),
+                                  l.num(pageNo(r.toPage ?? r.fromPage!)),
+                                ]),
+                        ]),
                         sub: context.cal.long(r.date),
                         value: r.mistakes == 0
-                            ? 'بې غلطۍ'
-                            : '${l.num(r.mistakes)} غلطۍ',
+                            ? tr('بې غلطۍ')
+                            : tr('{0} غلطۍ', [l.num(r.mistakes)]),
                         chip: (g.label, hifzGradeColor(g)),
                       );
                     }(),
@@ -610,7 +642,7 @@ class _StudentStoryState extends State<StudentStory>
   // ── یادښتونه ────────────────────────────────────────────
 
   Widget _logsTab(AppLocale l) => Panel(
-    title: 'سلوک او یادښتونه',
+    title: tr('سلوک او یادښتونه'),
     icon: Icons.thumbs_up_down_rounded,
     color: AppColors.modStudents,
     actions: [
@@ -618,14 +650,14 @@ class _StudentStoryState extends State<StudentStory>
         FilledButton.icon(
           onPressed: _addLog,
           icon: const Icon(Icons.add_rounded, size: 17),
-          label: const Text('نوی یادښت'),
+          label: Text(tr('نوی یادښت')),
         ),
     ],
     child: _logs.isEmpty
-        ? const EmptyState(
+        ? EmptyState(
             icon: Icons.sticky_note_2_outlined,
-            text: 'لا هېڅ یادښت نشته',
-            hint: 'ستاینه، سرغړونه، طبي یا درسي یادښت ورته ولیکئ.',
+            text: tr('لا هېڅ یادښت نشته'),
+            hint: tr('ستاینه، سرغړونه، طبي یا درسي یادښت ورته ولیکئ.'),
           )
         : _rows([
             for (final r in _logs)
@@ -638,7 +670,7 @@ class _StudentStoryState extends State<StudentStory>
                   sub: r.log.detail,
                   value: context.cal.short(r.log.date),
                   valueSub: r.kind == LogKind.violation
-                      ? (r.isOpen ? 'تعقیب غواړي' : null)
+                      ? (r.isOpen ? tr('تعقیب غواړي') : null)
                       : null,
                   chip: r.kind == LogKind.violation
                       ? (logLevelLabel(r.log.level), levelColor(r.log.level))
@@ -655,13 +687,13 @@ class _StudentStoryState extends State<StudentStory>
     final now = appNow();
     final panels = <Widget>[
       Panel(
-        title: 'درسي کلونه',
+        title: tr('درسي کلونه'),
         icon: Icons.upgrade_rounded,
         color: AppColors.modClasses,
         child: _years.isEmpty
-            ? const EmptyState(
+            ? EmptyState(
                 icon: Icons.school_outlined,
-                text: 'په هېڅ ټولګي کې نه دی',
+                text: tr('په هېڅ ټولګي کې نه دی'),
               )
             : _rows([
                 for (final y in _years)
@@ -669,9 +701,9 @@ class _StudentStoryState extends State<StudentStory>
                     final o = YearOutcome.of(y.outcome);
                     return _line(
                       title: y.section,
-                      sub: 'درسي کال ${l.num(y.year)}',
+                      sub: tr('درسي کال {0}', [l.num(y.year)]),
                       chip: y.active
-                          ? ('اوس پکې دی', AppColors.success)
+                          ? (tr('اوس پکې دی'), AppColors.success)
                           : switch (o) {
                               YearOutcome.promoted => (
                                 o!.label,
@@ -689,7 +721,7 @@ class _StudentStoryState extends State<StudentStory>
                                 o!.label,
                                 AppColors.modSettings,
                               ),
-                              null => ('بل ټولګي ته تللی', AppColors.info),
+                              null => (tr('بل ټولګي ته تللی'), AppColors.info),
                             },
                     );
                   }(),
@@ -697,28 +729,28 @@ class _StudentStoryState extends State<StudentStory>
       ),
       if (_on('library'))
         Panel(
-          title: 'د کتابتون کتابونه',
+          title: tr('د کتابتون کتابونه'),
           icon: Icons.local_library_rounded,
           color: AppColors.modLibrary,
           child: _loans.isEmpty
-              ? const EmptyState(
+              ? EmptyState(
                   icon: Icons.menu_book_outlined,
-                  text: 'هېڅ کتاب يې نه دی اخیستی',
+                  text: tr('هېڅ کتاب يې نه دی اخیستی'),
                 )
               : _rows([
                   for (final r in _loans)
                     _line(
                       title: r.bookTitle,
-                      sub: 'ورکړل شوی ${cal.short(r.loan.loanedOn)}',
+                      sub: tr('ورکړل شوی {0}', [cal.short(r.loan.loanedOn)]),
                       chip: !r.isOpen
-                          ? ('بېرته راغلی', AppColors.success)
+                          ? (tr('بېرته راغلی'), AppColors.success)
                           : r.isLate(now)
                           ? (
-                              '${l.days(r.daysLate(now))} ناوخته',
+                              tr('{0} ناوخته', [l.days(r.daysLate(now))]),
                               AppColors.danger,
                             )
                           : (
-                              'تر ${cal.dayMonth(r.loan.dueOn)}',
+                              tr('تر {0}', [cal.dayMonth(r.loan.dueOn)]),
                               AppColors.info,
                             ),
                     ),
@@ -726,38 +758,38 @@ class _StudentStoryState extends State<StudentStory>
         ),
       if (_on('hostel'))
         Panel(
-          title: 'لیلیه',
+          title: tr('لیلیه'),
           icon: Icons.night_shelter_rounded,
           color: AppColors.modHostel,
           child: _stays.isEmpty
-              ? const EmptyState(
+              ? EmptyState(
                   icon: Icons.bed_outlined,
-                  text: 'په لیلیه کې نه دی اوسېدلی',
+                  text: tr('په لیلیه کې نه دی اوسېدلی'),
                 )
               : _rows([
                   for (final s in _stays)
                     _line(
                       title: s.bed == null
                           ? s.room
-                          : '${s.room} — بستر ${l.num(s.bed!)}',
+                          : tr('{0} — بستر {1}', [s.room, l.num(s.bed!)]),
                       sub: s.to == null
-                          ? 'له ${cal.short(s.from)} راهیسې'
+                          ? tr('له {0} راهیسې', [cal.short(s.from)])
                           : cal.range(s.from, s.to!),
                       chip: s.to == null
-                          ? ('اوس پکې دی', AppColors.success)
-                          : ('تللی', AppColors.modSettings),
+                          ? (tr('اوس پکې دی'), AppColors.success)
+                          : (tr('تللی'), AppColors.modSettings),
                     ),
                 ]),
         ),
       if (_on('certificates'))
         Panel(
-          title: 'اسناد',
+          title: tr('اسناد'),
           icon: Icons.workspace_premium_rounded,
           color: AppColors.modStudents,
           child: _certs.isEmpty
-              ? const EmptyState(
+              ? EmptyState(
                   icon: Icons.workspace_premium_outlined,
-                  text: 'لا هېڅ سند نه دی ورکړل شوی',
+                  text: tr('لا هېڅ سند نه دی ورکړل شوی'),
                 )
               : _rows([
                   for (final c in _certs)
@@ -769,8 +801,8 @@ class _StudentStoryState extends State<StudentStory>
                           '${l.serial(c.cert.serialNo)} · '
                           '${cal.short(c.cert.issuedOn)}',
                       chip: c.isVoid
-                          ? ('باطل', AppColors.danger)
-                          : ('ورکړل شوی', AppColors.success),
+                          ? (tr('باطل'), AppColors.danger)
+                          : (tr('ورکړل شوی'), AppColors.success),
                     ),
                 ]),
         ),

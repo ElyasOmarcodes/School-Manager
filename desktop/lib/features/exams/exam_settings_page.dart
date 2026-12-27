@@ -9,6 +9,7 @@ import '../../core/utils/numerals.dart';
 import '../../core/widgets/form_kit.dart';
 import '../../core/widgets/panel.dart';
 import '../../data/repositories/exam_repository.dart';
+import '../../core/l10n/tr.dart';
 
 /// **د نمرو طرحه** — کومې ازموینې لرئ، هره څو نمرې، او د بریا حد.
 ///
@@ -32,7 +33,7 @@ class _KindRow {
   _KindRow(ExamKind k)
     : key = k.key,
       name = TextEditingController(text: k.name),
-      full = TextEditingController(text: Numerals.toEastern('${k.fullMark}')),
+      full = TextEditingController(text: Numerals.local('${k.fullMark}')),
       counts = k.counts;
 
   void dispose() {
@@ -88,8 +89,8 @@ class _ExamSettingsPageState extends State<ExamSettingsPage> {
       r.dispose();
     }
     _rows = [for (final k in s.kinds) _KindRow(k)];
-    _pass.text = Numerals.toEastern('${s.passPercent}');
-    _top.text = Numerals.toEastern('${s.topPercent}');
+    _pass.text = Numerals.local('${s.passPercent}');
+    _top.text = Numerals.local('${s.topPercent}');
   }
 
   /// ناسمه یا تشه خانه پخوانی ارزښت ساتي — نیمه لیکل شوې شمېره طرحه نه
@@ -128,7 +129,7 @@ class _ExamSettingsPageState extends State<ExamSettingsPage> {
   void _add() {
     _rows.add(
       _KindRow(
-        ExamKind(key: _scheme.nextKey(), name: 'نوې ازموینه', fullMark: 20),
+        ExamKind(key: _scheme.nextKey(), name: tr('نوې ازموینه'), fullMark: 20),
       ),
     );
     _changed();
@@ -143,11 +144,11 @@ class _ExamSettingsPageState extends State<ExamSettingsPage> {
   Future<void> _reset() async {
     final ok = await confirmDialog(
       context,
-      title: 'معیاري طرحې ته بېرته ولاړ شو؟',
-      detail:
-          'څلورنیم‌میاشتنۍ ۴۰ + کلنۍ ۶۰ = ۱۰۰، د بریا حد ۴۰٪. لیکل شوې نمرې '
-          'نه بدلېږي.',
-      yes: 'هو، بېرته يې راوړه',
+      title: tr('معیاري طرحې ته بېرته ولاړ شو؟'),
+      detail: tr(
+        'څلورنیم‌میاشتنۍ ۴۰ + کلنۍ ۶۰ = ۱۰۰، د بریا حد ۴۰٪. لیکل شوې نمرې نه بدلېږي.',
+      ),
+      yes: tr('هو، بېرته يې راوړه'),
       danger: false,
       icon: Icons.restart_alt_rounded,
     );
@@ -159,7 +160,8 @@ class _ExamSettingsPageState extends State<ExamSettingsPage> {
             ...ExamScheme.standard.kinds,
             // هغه خپل ډولونه چې ازموینې لري، پاتې کېږي.
             for (final k in _scheme.kinds)
-              if (!k.isBuiltIn && _used.contains(k.key)) k.copyWith(counts: false),
+              if (!k.isBuiltIn && _used.contains(k.key))
+                k.copyWith(counts: false),
           ],
         ),
       ),
@@ -191,9 +193,10 @@ class _ExamSettingsPageState extends State<ExamSettingsPage> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Panel(
-                    title: 'د ازموینو ډولونه او نمرې',
-                    subtitle:
-                        'هره نوې ازموینه خپله بشپړه نمره له دې ځایه اخلي.',
+                    title: tr('د ازموینو ډولونه او نمرې'),
+                    subtitle: tr(
+                      'هره نوې ازموینه خپله بشپړه نمره له دې ځایه اخلي.',
+                    ),
                     icon: Icons.assignment_rounded,
                     color: AppColors.modExams,
                     actions: [
@@ -202,7 +205,7 @@ class _ExamSettingsPageState extends State<ExamSettingsPage> {
                         icon: _dirty
                             ? Icons.sync_rounded
                             : Icons.cloud_done_rounded,
-                        text: _dirty ? 'ثبتېږي…' : 'پخپله ثبتېږي',
+                        text: _dirty ? tr('ثبتېږي…') : tr('پخپله ثبتېږي'),
                       ),
                     ],
                     child: Column(
@@ -216,7 +219,7 @@ class _ExamSettingsPageState extends State<ExamSettingsPage> {
                             OutlinedButton.icon(
                               onPressed: _add,
                               icon: const Icon(Icons.add_rounded, size: 17),
-                              label: const Text('بل ډول زیات کړه'),
+                              label: Text(tr('بل ډول زیات کړه')),
                             ),
                             const Spacer(),
                             TextButton.icon(
@@ -225,7 +228,7 @@ class _ExamSettingsPageState extends State<ExamSettingsPage> {
                                 Icons.restart_alt_rounded,
                                 size: 17,
                               ),
-                              label: const Text('معیاري طرحه (۴۰ + ۶۰)'),
+                              label: Text(tr('معیاري طرحه (۴۰ + ۶۰)')),
                             ),
                           ],
                         ),
@@ -236,32 +239,34 @@ class _ExamSettingsPageState extends State<ExamSettingsPage> {
                   ),
                   const SizedBox(height: 16),
                   Panel(
-                    title: 'کامیاب، ناکام او ممتاز',
+                    title: tr('کامیاب، ناکام او ممتاز'),
                     icon: Icons.rule_rounded,
                     color: AppColors.success,
                     child: FieldRow(
                       children: [
                         LabeledField(
-                          label: 'د بریا حد (سلنه)',
+                          label: tr('د بریا حد (سلنه)'),
                           help: [
                             for (final k in _scheme.counted)
-                              'په ${l.num(k.fullMark)} کې '
-                                  '${l.num(_scheme.passMarkFor(k.fullMark))}',
-                          ].join('، '),
+                              tr('په {0} کې {1}', [
+                                l.num(k.fullMark),
+                                l.num(_scheme.passMarkFor(k.fullMark)),
+                              ]),
+                          ].join(tr('، ')),
                           child: TextBox(
                             controller: _pass,
                             number: true,
-                            suffix: '٪',
+                            suffix: tr('٪'),
                             onChanged: (_) => _changed(),
                           ),
                         ),
                         LabeledField(
-                          label: 'ممتاز له کومې سلنې پیلېږي؟',
-                          help: 'او هېڅ مضمون يې ناکام نه وي',
+                          label: tr('ممتاز له کومې سلنې پیلېږي؟'),
+                          help: tr('او هېڅ مضمون يې ناکام نه وي'),
                           child: TextBox(
                             controller: _top,
                             number: true,
-                            suffix: '٪',
+                            suffix: tr('٪'),
                             onChanged: (_) => _changed(),
                           ),
                         ),
@@ -270,9 +275,9 @@ class _ExamSettingsPageState extends State<ExamSettingsPage> {
                   ),
                   const SizedBox(height: 14),
                   Text(
-                    'د طرحې بدلون یوازې پر هغو ازموینو پلی کېږي چې لا هېڅ نمره '
-                    'نه لري. د لیکل شویو نمرو ازموینه د خپل «سمون» له لارې '
-                    'بدلېږي.',
+                    tr(
+                      'د طرحې بدلون یوازې پر هغو ازموینو پلی کېږي چې لا هېڅ نمره نه لري. د لیکل شویو نمرو ازموینه د خپل «سمون» له لارې بدلېږي.',
+                    ),
                     style: TextStyle(fontSize: 12.5, color: p.muted),
                   ),
                 ],
@@ -294,17 +299,14 @@ class _ExamSettingsPageState extends State<ExamSettingsPage> {
       padding: const EdgeInsets.only(bottom: 8),
       child: Row(
         children: [
-          Expanded(child: Text('د ازموینې ډول', style: style)),
+          Expanded(child: Text(tr('د ازموینې ډول'), style: style)),
           const SizedBox(width: 12),
-          SizedBox(
-            width: 130,
-            child: Text('بشپړه نمره', style: style),
-          ),
+          SizedBox(width: 130, child: Text(tr('بشپړه نمره'), style: style)),
           SizedBox(
             width: 210,
             child: Padding(
               padding: const EdgeInsetsDirectional.only(start: 16),
-              child: Text('د کال په نمره کې شمېرل کېږي؟', style: style),
+              child: Text(tr('د کال په نمره کې شمېرل کېږي؟'), style: style),
             ),
           ),
           const SizedBox(width: 40),
@@ -330,7 +332,7 @@ class _ExamSettingsPageState extends State<ExamSettingsPage> {
             child: TextBox(
               controller: r.full,
               number: true,
-              suffix: 'نمرې',
+              suffix: tr('نمرې'),
               onChanged: (_) => _changed(),
             ),
           ),
@@ -350,7 +352,7 @@ class _ExamSettingsPageState extends State<ExamSettingsPage> {
                   ),
                   const SizedBox(width: 8),
                   Text(
-                    r.counts ? 'هو' : 'نه — غیر رسمي',
+                    r.counts ? tr('هو') : tr('نه — غیر رسمي'),
                     style: TextStyle(
                       fontSize: 12.5,
                       color: r.counts ? p.ink : p.muted,
@@ -366,8 +368,8 @@ class _ExamSettingsPageState extends State<ExamSettingsPage> {
                 ? null
                 : IconButton(
                     tooltip: locked
-                        ? 'دا ډول ازموینې لري — ړنګېدی نه شي'
-                        : 'ړنګ يې کړه',
+                        ? tr('دا ډول ازموینې لري — ړنګېدی نه شي')
+                        : tr('ړنګ يې کړه'),
                     onPressed: locked ? null : () => _remove(r),
                     icon: const Icon(Icons.delete_outline_rounded, size: 18),
                     color: AppColors.danger,
@@ -378,13 +380,7 @@ class _ExamSettingsPageState extends State<ExamSettingsPage> {
     );
   }
 
-  Widget _totalBar(
-    bool ok,
-    int total,
-    String sum,
-    AppLocale l,
-    AppPalette p,
-  ) {
+  Widget _totalBar(bool ok, int total, String sum, AppLocale l, AppPalette p) {
     final c = ok ? AppColors.success : AppColors.warning;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
@@ -404,9 +400,12 @@ class _ExamSettingsPageState extends State<ExamSettingsPage> {
           Expanded(
             child: Text(
               sum.isEmpty
-                  ? 'هېڅ ازموینه د کال په نمره کې نه شمېرل کېږي.'
-                  : 'د کال نمره: $sum = ${l.num(total)}'
-                        '${ok ? '' : ' — معمولاً باید ۱۰۰ وي'}',
+                  ? tr('هېڅ ازموینه د کال په نمره کې نه شمېرل کېږي.')
+                  : tr('د کال نمره: {0} = {1}{2}', [
+                      sum,
+                      l.num(total),
+                      ok ? '' : tr(' — معمولاً باید ۱۰۰ وي'),
+                    ]),
               style: TextStyle(
                 fontSize: 13,
                 fontWeight: FontWeight.w700,

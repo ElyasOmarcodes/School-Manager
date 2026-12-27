@@ -23,6 +23,7 @@ import '../auth/auth_service.dart';
 import 'card_canvas.dart';
 import 'card_layout.dart';
 import 'card_pdf.dart';
+import '../../core/l10n/tr.dart';
 
 /// **د آی‌ډي کارتونو پاڼه** — د یوې ډلې لپاره.
 ///
@@ -253,13 +254,13 @@ class _CardsPageState extends State<CardsPage> with LiveReload<CardsPage> {
           FadeSlideIn(
             child: FilterBar(
               searchController: _search,
-              searchHint: 'نوم یا نمبر…',
+              searchHint: tr('نوم یا نمبر…'),
               searchWidth: 240,
               onSearchChanged: _onSearch,
               primary: [
                 if (widget.audience == 'student' && _sections.isNotEmpty)
                   QuickFilter<int>(
-                    label: 'ټول ${s.classes}',
+                    label: tr('ټول {0}', [s.classes]),
                     icon: Icons.school_rounded,
                     value: _sectionId,
                     options: [
@@ -272,14 +273,14 @@ class _CardsPageState extends State<CardsPage> with LiveReload<CardsPage> {
                     },
                   ),
                 QuickFilter<String>(
-                  label: 'ټول کارتونه',
+                  label: tr('ټول کارتونه'),
                   icon: Icons.badge_rounded,
                   value: _state,
-                  options: const [
-                    (value: 'none', label: 'کارت نه لري'),
-                    (value: 'valid', label: 'روان'),
-                    (value: 'soon', label: 'نژدې پای'),
-                    (value: 'expired', label: 'باطل'),
+                  options: [
+                    (value: 'none', label: tr('کارت نه لري')),
+                    (value: 'valid', label: tr('روان')),
+                    (value: 'soon', label: tr('نژدې پای')),
+                    (value: 'expired', label: tr('باطل')),
                   ],
                   onChanged: (v) {
                     setState(() => _state = v);
@@ -287,7 +288,7 @@ class _CardsPageState extends State<CardsPage> with LiveReload<CardsPage> {
                   },
                 ),
               ],
-              countLabel: '${locale.grouped(_holders.length)} کسان',
+              countLabel: tr('{0} کسان', [locale.grouped(_holders.length)]),
               actions: [
                 // **مخ / شا** — دوه مخیز کارت دواړه مخونه لري؛ مدیر
                 // باید مخکې له چاپه شا هم ووینې.
@@ -295,11 +296,15 @@ class _CardsPageState extends State<CardsPage> with LiveReload<CardsPage> {
                   SegmentedChoice<String>(
                     value: _side,
                     color: AppColors.modIdCards,
-                    options: const [
-                      (value: 'front', label: 'مخ', icon: Icons.badge_rounded),
+                    options: [
+                      (
+                        value: 'front',
+                        label: tr('مخ'),
+                        icon: Icons.badge_rounded,
+                      ),
                       (
                         value: 'back',
-                        label: 'شا',
+                        label: tr('شا'),
                         icon: Icons.qr_code_2_rounded,
                       ),
                     ],
@@ -307,15 +312,15 @@ class _CardsPageState extends State<CardsPage> with LiveReload<CardsPage> {
                   ),
                 SegmentedChoice<String>(
                   value: _view,
-                  options: const [
+                  options: [
                     (
                       value: 'grid',
-                      label: 'کارتونه',
+                      label: tr('کارتونه'),
                       icon: Icons.grid_view_rounded,
                     ),
                     (
                       value: 'list',
-                      label: 'لیست',
+                      label: tr('لیست'),
                       icon: Icons.view_list_rounded,
                     ),
                   ],
@@ -334,7 +339,7 @@ class _CardsPageState extends State<CardsPage> with LiveReload<CardsPage> {
                 Icon(Icons.palette_rounded, size: 17, color: p.muted),
                 const SizedBox(width: 9),
                 Text(
-                  'ډیزاین: ',
+                  tr('ډیزاین: '),
                   style: TextStyle(fontSize: 12.5, color: p.muted),
                 ),
                 for (final t in _templates.take(4))
@@ -361,7 +366,7 @@ class _CardsPageState extends State<CardsPage> with LiveReload<CardsPage> {
                   OutlinedButton.icon(
                     onPressed: () => widget.onDesign!(null),
                     icon: const Icon(Icons.brush_rounded, size: 16),
-                    label: const Text('نوی ډیزاین'),
+                    label: Text(tr('نوی ډیزاین')),
                     style: OutlinedButton.styleFrom(
                       minimumSize: const Size(0, 36),
                     ),
@@ -369,8 +374,10 @@ class _CardsPageState extends State<CardsPage> with LiveReload<CardsPage> {
 
                 const Spacer(),
                 Text(
-                  '${locale.num(_selected.length)} له '
-                  '${locale.num(_holders.length)} ټاکل شوي',
+                  tr('{0} له {1} ټاکل شوي', [
+                    locale.num(_selected.length),
+                    locale.num(_holders.length),
+                  ]),
                   style: TextStyle(fontSize: 12.5, color: p.muted),
                 ),
                 const SizedBox(width: 10),
@@ -388,8 +395,8 @@ class _CardsPageState extends State<CardsPage> with LiveReload<CardsPage> {
                         }),
                   child: Text(
                     _selected.length == _holders.length && _holders.isNotEmpty
-                        ? 'هېڅ مه ټاکه'
-                        : 'ټول وټاکه',
+                        ? tr('هېڅ مه ټاکه')
+                        : tr('ټول وټاکه'),
                   ),
                 ),
                 const SizedBox(width: 8),
@@ -405,7 +412,7 @@ class _CardsPageState extends State<CardsPage> with LiveReload<CardsPage> {
                           ),
                         )
                       : const Icon(Icons.print_rounded, size: 17),
-                  label: const Text('چاپ'),
+                  label: Text(tr('چاپ')),
                   style: FilledButton.styleFrom(
                     backgroundColor: AppColors.modIdCards,
                     minimumSize: const Size(0, 42),
@@ -420,9 +427,9 @@ class _CardsPageState extends State<CardsPage> with LiveReload<CardsPage> {
             child: _loading
                 ? const Center(child: CircularProgressIndicator())
                 : _holders.isEmpty
-                ? const EmptyState(
+                ? EmptyState(
                     icon: Icons.badge_rounded,
-                    text: 'هېڅ کس ونه موندل شو.',
+                    text: tr('هېڅ کس ونه موندل شو.'),
                   )
                 : _view == 'grid'
                 ? _grid(now, locale)
@@ -543,11 +550,11 @@ class _CardsPageState extends State<CardsPage> with LiveReload<CardsPage> {
                     ),
                   ),
                   if (!h.hasKey)
-                    const Padding(
-                      padding: EdgeInsetsDirectional.only(end: 8),
+                    Padding(
+                      padding: const EdgeInsetsDirectional.only(end: 8),
                       child: Tooltip(
-                        message: 'پټ کلید نشته — QR به کار ونه کړي',
-                        child: Icon(
+                        message: tr('پټ کلید نشته — QR به کار ونه کړي'),
+                        child: const Icon(
                           Icons.key_off_rounded,
                           size: 15,
                           color: AppColors.warning,
@@ -583,22 +590,22 @@ class _StatePill extends StatelessWidget {
   static ({String label, Color color, IconData icon}) styleOf(String state) =>
       switch (state) {
         'valid' => (
-          label: 'روان',
+          label: tr('روان'),
           color: AppColors.success,
           icon: Icons.verified_rounded,
         ),
         'soon' => (
-          label: 'نژدې پای',
+          label: tr('نژدې پای'),
           color: AppColors.warning,
           icon: Icons.timelapse_rounded,
         ),
         'expired' => (
-          label: 'باطل',
+          label: tr('باطل'),
           color: AppColors.danger,
           icon: Icons.event_busy_rounded,
         ),
         _ => (
-          label: 'کارت نه لري',
+          label: tr('کارت نه لري'),
           color: AppColors.modSettings,
           icon: Icons.credit_card_off_rounded,
         ),
@@ -610,8 +617,8 @@ class _StatePill extends StatelessWidget {
 
     return Tooltip(
       message: expiresOn == null
-          ? 'لا نه دی چاپ شوی'
-          : 'تر ${context.cal.short(expiresOn!)} پورې',
+          ? tr('لا نه دی چاپ شوی')
+          : tr('تر {0} پورې', [context.cal.short(expiresOn!)]),
       child: Pill(color: st.color, icon: st.icon, text: st.label),
     );
   }
@@ -707,7 +714,7 @@ class _TemplateChip extends StatelessWidget {
       onTap: onTap,
       onDoubleTap: onEdit,
       child: Tooltip(
-        message: '${template.name} — دوه ځله کلیک يې سموي',
+        message: tr('{0} — دوه ځله کلیک يې سموي', [template.name]),
         child: AnimatedContainer(
           duration: AppMotion.fast,
           padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 7),

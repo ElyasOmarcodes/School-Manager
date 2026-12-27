@@ -8,6 +8,7 @@ import '../core/theme/app_colors.dart';
 import '../core/theme/app_motion.dart';
 import '../core/theme/app_theme.dart';
 import '../core/utils/numerals.dart';
+import '../core/l10n/tr.dart';
 
 /// د یوې ستنې تعریف.
 class TableColumn<T> {
@@ -422,7 +423,7 @@ class PagerBar extends StatelessWidget {
       children: [
         Text(
           '${locale.num(from)}–${locale.num(to)} '
-          '${locale == AppLocale.en ? 'of' : 'له'} ${locale.grouped(total)}',
+          '${locale == AppLocale.en ? 'of' : tr('له')} ${locale.grouped(total)}',
           style: TextStyle(fontSize: 12.5, color: p.muted),
         ),
         const Spacer(),

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
 import 'help_content.dart';
+import '../../core/l10n/tr.dart';
 
 /// «؟» — د همدې پاڼې لنډه لارښوونه.
 Future<void> showPageHelp(
@@ -55,7 +56,7 @@ Future<void> showPageHelp(
                         ),
                       ),
                       IconButton(
-                        tooltip: 'بندول',
+                        tooltip: tr('بندول'),
                         onPressed: () => Navigator.of(dialog).pop(),
                         icon: Icon(
                           Icons.close_rounded,
@@ -90,7 +91,7 @@ Future<void> showPageHelp(
                               shape: BoxShape.circle,
                             ),
                             child: Text(
-                              '۱۲۳۴۵۶۷۸۹'[i],
+                              tr('۱۲۳۴۵۶۷۸۹')[i],
                               style: TextStyle(
                                 fontSize: 12,
                                 fontWeight: FontWeight.w800,

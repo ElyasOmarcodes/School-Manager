@@ -4,13 +4,14 @@ import '../../core/utils/clock.dart';
 import '../db/database.dart';
 import 'actor.dart';
 import 'attendance_repository.dart' show dateOnly;
+import '../../core/l10n/tr.dart';
 
-const List<({String key, String label})> eventKinds = [
-  (key: 'meeting', label: 'غونډه'),
-  (key: 'ceremony', label: 'مراسم'),
-  (key: 'activity', label: 'فعالیت'),
-  (key: 'deadline', label: 'وروستۍ نېټه'),
-  (key: 'other', label: 'بل'),
+List<({String key, String label})> get eventKinds => [
+  (key: 'meeting', label: tr('غونډه')),
+  (key: 'ceremony', label: tr('مراسم')),
+  (key: 'activity', label: tr('فعالیت')),
+  (key: 'deadline', label: tr('وروستۍ نېټه')),
+  (key: 'other', label: tr('بل')),
 ];
 
 String eventKindLabel(String k) =>

@@ -12,6 +12,7 @@ import '../../data/db/database.dart';
 import '../../data/repositories/academic_repository.dart';
 import '../../data/repositories/teacher_repository.dart';
 import '../../widgets/filter_bar.dart';
+import '../../core/l10n/tr.dart';
 
 /// د مضامینو اداره — د مکتب او مدرسې دواړو لپاره.
 ///
@@ -171,10 +172,11 @@ class _SubjectsPageState extends State<SubjectsPage>
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text('«${subjectTitle(s)}» ړنګ شي؟'),
-        content: const Text(
-          'دا کار بېرته نه ګرځي. که مضمون په ازموینو کې کارېدلی وي، '
-          'ړنګېدی نه شي.',
+        title: Text(tr('«{0}» ړنګ شي؟', [subjectTitle(s)])),
+        content: Text(
+          tr(
+            'دا کار بېرته نه ګرځي. که مضمون په ازموینو کې کارېدلی وي، ړنګېدی نه شي.',
+          ),
         ),
         actions: [
           TextButton(
@@ -238,12 +240,12 @@ class _SubjectsPageState extends State<SubjectsPage>
               FilterBar(
                 searchController: _search,
                 onSearchChanged: (v) => setState(() => _query = v),
-                searchHint: 'د کتاب نوم، فن یا استاد…',
+                searchHint: tr('د کتاب نوم، فن یا استاد…'),
                 searchWidth: 280,
                 primary: [
                   if (_grades.isNotEmpty)
                     QuickFilter<int>(
-                      label: _madrasa ? 'ټولې درجې' : 'ټول ټولګي',
+                      label: _madrasa ? tr('ټولې درجې') : tr('ټول ټولګي'),
                       icon: Icons.class_rounded,
                       value: _gradeFilter,
                       options: [
@@ -256,9 +258,11 @@ class _SubjectsPageState extends State<SubjectsPage>
                 open: _showFilters,
                 onToggle: () => setState(() => _showFilters = !_showFilters),
                 countLabel: visible.length == _subjects.length
-                    ? '${locale.num(_subjects.length)} کتابونه'
-                    : '${locale.num(visible.length)} له '
-                          '${locale.num(_subjects.length)}',
+                    ? tr('{0} کتابونه', [locale.num(_subjects.length)])
+                    : tr('{0} له {1}', [
+                        locale.num(visible.length),
+                        locale.num(_subjects.length),
+                      ]),
                 actions: [
                   if (widget.canEdit)
                     FilledButton.icon(
@@ -283,15 +287,15 @@ class _SubjectsPageState extends State<SubjectsPage>
                 }),
                 children: [
                   FilterDropdown<String>(
-                    label: 'فن',
-                    allLabel: 'ټول فنون',
+                    label: tr('فن'),
+                    allLabel: tr('ټول فنون'),
                     value: _fanFilter,
                     options: [for (final f in _fans) (value: f, label: f)],
                     onChanged: (v) => setState(() => _fanFilter = v),
                   ),
                   FilterDropdown<String>(
                     label: s.difficulty,
-                    allLabel: 'هر سختوالی',
+                    allLabel: tr('هر سختوالی'),
                     value: _difficultyFilter,
                     options: [
                       (value: 'easy', label: s.diffEasy),
@@ -302,8 +306,8 @@ class _SubjectsPageState extends State<SubjectsPage>
                   ),
                   if (_teachers.isNotEmpty)
                     FilterDropdown<int>(
-                      label: 'مدرس استاد',
-                      allLabel: 'ټول استادان',
+                      label: tr('مدرس استاد'),
+                      allLabel: tr('ټول استادان'),
                       value: _teacherFilter,
                       options: [
                         for (final t in _teachers)
@@ -312,13 +316,13 @@ class _SubjectsPageState extends State<SubjectsPage>
                       onChanged: (v) => setState(() => _teacherFilter = v),
                     ),
                   FilterDropdown<bool>(
-                    label: 'ډول',
-                    allLabel: 'دیني او عصري',
+                    label: tr('ډول'),
+                    allLabel: tr('دیني او عصري'),
                     icon: Icons.auto_stories_rounded,
                     value: _religiousFilter,
-                    options: const [
-                      (value: true, label: 'دیني'),
-                      (value: false, label: 'عصري'),
+                    options: [
+                      (value: true, label: tr('دیني')),
+                      (value: false, label: tr('عصري')),
                     ],
                     onChanged: (v) => setState(() => _religiousFilter = v),
                   ),
@@ -333,10 +337,12 @@ class _SubjectsPageState extends State<SubjectsPage>
               ? EmptyState(
                   icon: Icons.menu_book_rounded,
                   text: _subjects.isEmpty
-                      ? 'لا هېڅ مضمون نه دی ثبت شوی.'
-                      : 'د دې فلټر سره هېڅ مضمون ونه موندل شو.',
+                      ? tr('لا هېڅ مضمون نه دی ثبت شوی.')
+                      : tr('د دې فلټر سره هېڅ مضمون ونه موندل شو.'),
                   hint: _madrasa
-                      ? 'د هرې درجې فنون د پوهنې وزارت له نصاب څخه وړاندیز کېږي.'
+                      ? tr(
+                          'د هرې درجې فنون د پوهنې وزارت له نصاب څخه وړاندیز کېږي.',
+                        )
                       : null,
                   action: widget.canEdit
                       ? FilledButton.icon(
@@ -355,10 +361,12 @@ class _SubjectsPageState extends State<SubjectsPage>
                         child: Padding(
                           padding: const EdgeInsets.only(bottom: 16),
                           child: Panel(
-                            title: _gradeName(keys[i]) ?? 'عام مضامین',
+                            title: _gradeName(keys[i]) ?? tr('عام مضامین'),
                             subtitle: keys[i] == null
-                                ? 'ټولو ټولګیو ته ګډ'
-                                : '${locale.num(groups[keys[i]]!.length)} کتابونه',
+                                ? tr('ټولو ټولګیو ته ګډ')
+                                : tr('{0} کتابونه', [
+                                    locale.num(groups[keys[i]]!.length),
+                                  ]),
                             icon: keys[i] == null
                                 ? Icons.public_rounded
                                 : Icons.school_rounded,
@@ -367,7 +375,7 @@ class _SubjectsPageState extends State<SubjectsPage>
                             actions: [
                               if (widget.canEdit)
                                 IconButton(
-                                  tooltip: 'دې ټولګي ته مضمون زیات کړه',
+                                  tooltip: tr('دې ټولګي ته مضمون زیات کړه'),
                                   onPressed: () =>
                                       _openEditor(presetGrade: keys[i]),
                                   icon: const Icon(
@@ -393,7 +401,7 @@ class _SubjectsPageState extends State<SubjectsPage>
                         ),
                       ),
                     Text(
-                      'ټول: ${locale.num(_subjects.length)} کتابونه',
+                      tr('ټول: {0} کتابونه', [locale.num(_subjects.length)]),
                       style: TextStyle(fontSize: 11.5, color: p.faint),
                     ),
                   ],
@@ -512,7 +520,7 @@ class _SubjectRowState extends State<_SubjectRow> {
             ),
             if (sub.pages != null) ...[
               Text(
-                '${s.locale.num(sub.pages!)} مخه',
+                tr('{0} مخه', [s.locale.num(sub.pages!)]),
                 style: AppTheme.tabular(
                   TextStyle(fontSize: 11.5, color: p.faint),
                 ),
@@ -593,7 +601,7 @@ class _SubjectDialogState extends State<_SubjectDialog> {
     text: widget.existing == null ? '' : subjectTitle(widget.existing!),
   );
   late final _pages = TextEditingController(
-    text: Numerals.toEastern('${widget.existing?.pages ?? ''}'),
+    text: Numerals.local('${widget.existing?.pages ?? ''}'),
   );
   int? _teacherId;
   late final _code = TextEditingController(text: widget.existing?.code ?? '');
@@ -680,7 +688,7 @@ class _SubjectDialogState extends State<_SubjectDialog> {
 
     return AlertDialog(
       title: Text(
-        widget.existing == null ? 'نوی کتاب' : 'د کتاب سمون',
+        widget.existing == null ? tr('نوی کتاب') : tr('د کتاب سمون'),
         style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
       ),
       content: SizedBox(
@@ -695,15 +703,15 @@ class _SubjectDialogState extends State<_SubjectDialog> {
                 isExpanded: true,
                 isDense: true,
                 decoration: InputDecoration(
-                  labelText: widget.madrasa ? 'درجه' : s.grade,
+                  labelText: widget.madrasa ? tr('درجه') : s.grade,
                   helperText: widget.madrasa
-                      ? 'د درجې په ټاکلو سره، د هغې رسمي فنون وړاندیز کېږي.'
+                      ? tr('د درجې په ټاکلو سره، د هغې رسمي فنون وړاندیز کېږي.')
                       : null,
                 ),
                 items: [
-                  const DropdownMenuItem(
+                  DropdownMenuItem(
                     value: null,
-                    child: Text('عام — ټولو ته'),
+                    child: Text(tr('عام — ټولو ته')),
                   ),
                   for (final g in widget.grades)
                     DropdownMenuItem(value: g.id, child: Text(g.name)),
@@ -721,8 +729,10 @@ class _SubjectDialogState extends State<_SubjectDialog> {
                 controller: _book,
                 autofocus: true,
                 decoration: InputDecoration(
-                  labelText: 'د کتاب نوم',
-                  hintText: widget.madrasa ? 'لکه: اصول الشاشي' : 'لکه: ریاضي',
+                  labelText: tr('د کتاب نوم'),
+                  hintText: widget.madrasa
+                      ? tr('لکه: اصول الشاشي')
+                      : tr('لکه: ریاضي'),
                   isDense: true,
                   prefixIcon: const Icon(Icons.menu_book_rounded, size: 18),
                 ),
@@ -733,7 +743,7 @@ class _SubjectDialogState extends State<_SubjectDialog> {
               if (_suggestions.isNotEmpty) ...[
                 const SizedBox(height: 10),
                 Text(
-                  widget.madrasa ? 'د دې درجې نصاب:' : 'عام مضامین:',
+                  widget.madrasa ? tr('د دې درجې نصاب:') : tr('عام مضامین:'),
                   style: TextStyle(fontSize: 11.5, color: p.faint),
                 ),
                 const SizedBox(height: 6),
@@ -763,11 +773,11 @@ class _SubjectDialogState extends State<_SubjectDialog> {
               // **۲ — فن.** اختیاري: یوه کورنۍ چې کتاب پکې راځي.
               TextField(
                 controller: _fan,
-                decoration: const InputDecoration(
-                  labelText: 'د مضمون فن (اختیاري)',
-                  hintText: 'لکه: اصول فقه',
+                decoration: InputDecoration(
+                  labelText: tr('د مضمون فن (اختیاري)'),
+                  hintText: tr('لکه: اصول فقه'),
                   isDense: true,
-                  prefixIcon: Icon(Icons.category_rounded, size: 18),
+                  prefixIcon: const Icon(Icons.category_rounded, size: 18),
                 ),
               ),
 
@@ -775,8 +785,8 @@ class _SubjectDialogState extends State<_SubjectDialog> {
                 const SizedBox(height: 14),
                 TextField(
                   controller: _code,
-                  decoration: const InputDecoration(
-                    labelText: 'کوډ (اختیاري)',
+                  decoration: InputDecoration(
+                    labelText: tr('کوډ (اختیاري)'),
                     hintText: 'MTH',
                     isDense: true,
                   ),
@@ -785,7 +795,7 @@ class _SubjectDialogState extends State<_SubjectDialog> {
 
               const SizedBox(height: 16),
               Text(
-                '${s.difficulty} — اختیاري',
+                tr('{0} — اختیاري', [s.difficulty]),
                 style: TextStyle(fontSize: 11.5, color: p.faint),
               ),
               const SizedBox(height: 7),
@@ -812,15 +822,15 @@ class _SubjectDialogState extends State<_SubjectDialog> {
                   initialValue: _teacherId,
                   isExpanded: true,
                   isDense: true,
-                  decoration: const InputDecoration(
-                    labelText: 'مدرس استاد (اختیاري)',
+                  decoration: InputDecoration(
+                    labelText: tr('مدرس استاد (اختیاري)'),
                     isDense: true,
-                    prefixIcon: Icon(Icons.person_rounded, size: 18),
+                    prefixIcon: const Icon(Icons.person_rounded, size: 18),
                   ),
                   items: [
-                    const DropdownMenuItem(
+                    DropdownMenuItem(
                       value: null,
-                      child: Text('نه دی ټاکل شوی'),
+                      child: Text(tr('نه دی ټاکل شوی')),
                     ),
                     for (final t in widget.teachers)
                       DropdownMenuItem(value: t.id, child: Text(t.fullName)),
@@ -834,10 +844,10 @@ class _SubjectDialogState extends State<_SubjectDialog> {
               // «۱۲۰ مخه په اووه میاشتو کې» یوه ریښتینې پوښتنه ده.
               TextField(
                 controller: _pages,
-                decoration: const InputDecoration(
-                  labelText: 'د صفحو تعداد (اختیاري)',
+                decoration: InputDecoration(
+                  labelText: tr('د صفحو تعداد (اختیاري)'),
                   isDense: true,
-                  prefixIcon: Icon(Icons.description_rounded, size: 18),
+                  prefixIcon: const Icon(Icons.description_rounded, size: 18),
                 ),
               ),
 
@@ -855,9 +865,12 @@ class _SubjectDialogState extends State<_SubjectDialog> {
                 dense: true,
                 contentPadding: EdgeInsets.zero,
                 controlAffinity: ListTileControlAffinity.leading,
-                title: const Text('دیني مضمون', style: TextStyle(fontSize: 13)),
+                title: Text(
+                  tr('دیني مضمون'),
+                  style: const TextStyle(fontSize: 13),
+                ),
                 subtitle: Text(
-                  'د کارنامې پر مخ دیني او عصري اوسط جلا ښکاري.',
+                  tr('د کارنامې پر مخ دیني او عصري اوسط جلا ښکاري.'),
                   style: TextStyle(fontSize: 11, color: p.faint),
                 ),
               ),

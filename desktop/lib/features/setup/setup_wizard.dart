@@ -11,6 +11,7 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_motion.dart';
 import '../../core/theme/app_theme.dart';
 import '../../data/db/database.dart';
+import '../../core/l10n/tr.dart';
 
 /// د لومړي ران ویزارډ.
 ///
@@ -415,7 +416,7 @@ class _SetupWizardState extends State<SetupWizard> {
             color: AppColors.danger,
             icon: Icons.error_outline_rounded,
             text: _pathError == 'notASqliteFile'
-                ? 'دا فایل د SQLite ډیټابیس نه دی.'
+                ? tr('دا فایل د SQLite ډیټابیس نه دی.')
                 : s.errorFor(_pathError!),
           ),
         ],
@@ -478,7 +479,7 @@ class _SetupWizardState extends State<SetupWizard> {
                   ),
                   const SizedBox(height: 9),
                   Text(
-                    'له ډیټابیسه ولوستل شول:',
+                    tr('له ډیټابیسه ولوستل شول:'),
                     style: TextStyle(
                       fontSize: 11,
                       fontWeight: FontWeight.w700,
@@ -498,28 +499,37 @@ class _SetupWizardState extends State<SetupWizard> {
                       _PeekChip(
                         icon: Icons.category_rounded,
                         text: _peek!.schoolKind == 'madrasa'
-                            ? 'مدرسه'
-                            : 'ښوونځی',
+                            ? tr('مدرسه')
+                            : tr('ښوونځی'),
                       ),
                       if (_peek!.studentCount > 0)
                         _PeekChip(
                           icon: Icons.school_rounded,
-                          text: '${s.locale.num(_peek!.studentCount)} شاګردان',
+                          text: tr('{0} شاګردان', [
+                            s.locale.num(_peek!.studentCount),
+                          ]),
                         ),
                       if (_peek!.hasUsers)
                         _PeekChip(
                           icon: Icons.people_alt_rounded,
-                          text: '${s.locale.num(_peek!.userCount)} کاروونکي',
+                          text: tr('{0} کاروونکي', [
+                            s.locale.num(_peek!.userCount),
+                          ]),
                         ),
                     ],
                   ),
                   if (_peek!.hasUsers) ...[
                     const SizedBox(height: 8),
                     Text(
-                      'د مدیر ګام پرېښودل کېږي — له خپل پخواني نوم '
-                      'او پټ‌نوم سره ننوځئ'
-                      '${_peek!.adminUsername == null ? '' : ' '
-                                '(«${_peek!.adminUsername}»)'}.',
+                      tr(
+                        'د مدیر ګام پرېښودل کېږي — له خپل پخواني نوم او پټ‌نوم سره ننوځئ{0}.',
+                        [
+                          _peek!.adminUsername == null
+                              ? ''
+                              : ' '
+                                    '(«${_peek!.adminUsername}»)',
+                        ],
+                      ),
                       style: TextStyle(fontSize: 11.5, color: pal.inkSoft),
                     ),
                   ],
@@ -613,7 +623,13 @@ class _SetupWizardState extends State<SetupWizard> {
               child: _Dropdown<int>(
                 label: s.lateAfter,
                 value: _lateAfter,
-                items: const {5: '۵', 10: '۱۰', 15: '۱۵', 20: '۲۰', 30: '۳۰'},
+                items: {
+                  5: tr('۵'),
+                  10: tr('۱۰'),
+                  15: tr('۱۵'),
+                  20: tr('۲۰'),
+                  30: tr('۳۰'),
+                },
                 onChanged: (v) => setState(() => _lateAfter = v),
               ),
             ),
@@ -966,7 +982,7 @@ Future<String> copyDatabase({
 
   if (!DatabaseFile.isValidSqlite(target)) {
     await File(target).delete();
-    throw const FileSystemException('د کاپي شوي ډیټابیس بشپړتیا سمه نه ده');
+    throw FileSystemException(tr('د کاپي شوي ډیټابیس بشپړتیا سمه نه ده'));
   }
   return target;
 }

@@ -16,6 +16,7 @@ import '../../data/repositories/dashboard_repository.dart';
 import '../../widgets/data_table_view.dart';
 import '../attendance/live_attendance.dart';
 import '../attendance/live_badge.dart';
+import '../../core/l10n/tr.dart';
 
 /// **د ډاشبورډ یو کلیک — چېرته ځي.**
 ///
@@ -270,7 +271,7 @@ class _LiveStrip extends StatelessWidget {
             ),
             const SizedBox(width: 16),
             Text(
-              'سکینر روان دی — پر هره پاڼه کار کوي.',
+              tr('سکینر روان دی — پر هره پاڼه کار کوي.'),
               style: TextStyle(fontSize: 12, color: p.muted),
             ),
           ],
@@ -294,40 +295,44 @@ class _Greeting extends StatelessWidget {
     final d = page.data;
     final h = page.now.hour;
     final hello = h < 11
-        ? 'سهار مو په خیر'
+        ? tr('سهار مو په خیر')
         : h < 16
-        ? 'ورځ مو په خیر'
-        : 'ماښام مو په خیر';
+        ? tr('ورځ مو په خیر')
+        : tr('ماښام مو په خیر');
     final (String day, Color c, IconData icon) = d.holiday != null
-        ? ('رخصتي: ${d.holiday}', AppColors.danger, Icons.celebration_rounded)
+        ? (
+            tr('رخصتي: {0}', [d.holiday]),
+            AppColors.danger,
+            Icons.celebration_rounded,
+          )
         : d.isWeekend
-        ? ('د اونۍ رخصتي', AppColors.warning, Icons.weekend_rounded)
-        : ('درسي ورځ', AppColors.success, Icons.school_rounded);
+        ? (tr('د اونۍ رخصتي'), AppColors.warning, Icons.weekend_rounded)
+        : (tr('درسي ورځ'), AppColors.success, Icons.school_rounded);
 
     final actions = <(String, IconData, Color, String, String)>[
       (
-        'حاضري',
+        tr('حاضري'),
         Icons.fact_check_rounded,
         AppColors.modAttendance,
         '/attendance',
         'attendance',
       ),
       (
-        'نوی شاګرد',
+        tr('نوی شاګرد'),
         Icons.person_add_rounded,
         AppColors.modStudents,
         '/students/enroll',
         'students',
       ),
       (
-        'فیس اخیستل',
+        tr('فیس اخیستل'),
         Icons.payments_rounded,
         AppColors.modFees,
         '/fees',
         'fees',
       ),
       (
-        'پیغام',
+        tr('پیغام'),
         Icons.campaign_rounded,
         AppColors.modMessages,
         '/messages',
@@ -341,7 +346,7 @@ class _Greeting extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              '$hello، ${page.userName}',
+              tr('{0}، {1}', [hello, page.userName]),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
@@ -423,30 +428,38 @@ class _KpiRow extends StatelessWidget {
     final cards = <Widget>[
       if (page.canView('students'))
         _Kpi(
-          label: 'شاګردان',
+          label: tr('شاګردان'),
           value: l.grouped(d.students),
-          note: '${l.num(d.teachers)} استادان · ${l.num(d.staff)} کارمندان',
+          note: tr('{0} استادان · {1} کارمندان', [
+            l.num(d.teachers),
+            l.num(d.staff),
+          ]),
           icon: Icons.school_rounded,
           color: AppColors.primary,
           onTap: () => page._open('/students'),
         ),
       if (page.canView('attendance')) ...[
         _Kpi(
-          label: 'نن حاضر',
+          label: tr('نن حاضر'),
           value: taken ? l.num(d.here) : '—',
           note: taken
-              ? '${l.num(d.presentPercent.round())}٪ له ${l.num(d.marked)} نښه شویو'
-              : 'لا نه ده اخیستل شوې',
+              ? tr('{0}٪ له {1} نښه شویو', [
+                  l.num(d.presentPercent.round()),
+                  l.num(d.marked),
+                ])
+              : tr('لا نه ده اخیستل شوې'),
           icon: Icons.check_circle_rounded,
           color: AppColors.success,
           progress: taken ? d.presentPercent / 100 : null,
           onTap: () => page._open('/attendance/today', status: 'present'),
         ),
         _Kpi(
-          label: 'نن غیرحاضر',
+          label: tr('نن غیرحاضر'),
           value: taken ? l.num(d.today.absent) : '—',
-          note:
-              '${l.num(d.today.late)} ناوخته · ${l.num(d.today.onLeave)} رخصت',
+          note: tr('{0} ناوخته · {1} رخصت', [
+            l.num(d.today.late),
+            l.num(d.today.onLeave),
+          ]),
           icon: Icons.cancel_rounded,
           color: AppColors.danger,
           onTap: () => page._open('/attendance/today', status: 'absent'),
@@ -454,11 +467,16 @@ class _KpiRow extends StatelessWidget {
       ],
       if (page.canView('fees'))
         _Kpi(
-          label: 'راټول شوی فیس',
-          value: d.feesPayable == 0 ? '—' : '${l.num(d.feePercent.round())}٪',
+          label: tr('راټول شوی فیس'),
+          value: d.feesPayable == 0
+              ? '—'
+              : tr('{0}٪', [l.num(d.feePercent.round())]),
           note: d.feesPayable == 0
-              ? 'د دې میاشتې بلونه نشته'
-              : '${l.grouped(d.feesCollected)} له ${l.grouped(d.feesPayable)} ؋',
+              ? tr('د دې میاشتې بلونه نشته')
+              : tr('{0} له {1} ؋', [
+                  l.grouped(d.feesCollected),
+                  l.grouped(d.feesPayable),
+                ]),
           icon: Icons.payments_rounded,
           color: AppColors.warning,
           progress: d.feesPayable == 0 ? null : d.feePercent / 100,
@@ -466,9 +484,9 @@ class _KpiRow extends StatelessWidget {
         ),
       if (page.canView('cash'))
         _Kpi(
-          label: 'په صندوق کې',
+          label: tr('په صندوق کې'),
           value: l.grouped(d.balance),
-          note: 'افغانۍ — تر نن پورې',
+          note: tr('افغانۍ — تر نن پورې'),
           icon: Icons.savings_rounded,
           color: AppColors.info,
           valueColor: d.balance < 0 ? AppColors.danger : p.ink,
@@ -653,10 +671,10 @@ class _TasksCard extends StatelessWidget {
     final l = S.of(context).locale;
     return Panel(
       icon: Icons.checklist_rounded,
-      title: 'اوس څه وکړم؟',
+      title: tr('اوس څه وکړم؟'),
       subtitle: tasks.isEmpty
           ? null
-          : 'پر هر کار کېکاږئ — سم هغه پاڼه پرانیستل کېږي',
+          : tr('پر هر کار کېکاږئ — سم هغه پاڼه پرانیستل کېږي'),
       actions: [
         if (tasks.isNotEmpty)
           Pill(color: AppColors.primary, text: l.num(tasks.length)),
@@ -674,7 +692,7 @@ class _TasksCard extends StatelessWidget {
                   ),
                   const SizedBox(height: 9),
                   Text(
-                    'اوس هېڅ کار ستاسو په تمه نه دی.',
+                    tr('اوس هېڅ کار ستاسو په تمه نه دی.'),
                     style: TextStyle(fontSize: 13, color: p.muted),
                   ),
                 ],
@@ -697,7 +715,7 @@ class _TasksCard extends StatelessWidget {
                             text: l.num(t.count),
                           )
                         : t.priority == 'high'
-                        ? const Pill(color: AppColors.danger, text: 'مهم')
+                        ? Pill(color: AppColors.danger, text: tr('مهم'))
                         : null,
                   ),
               ],
@@ -802,9 +820,12 @@ class _SetupCard extends StatelessWidget {
     return Panel(
       icon: Icons.rocket_launch_rounded,
       color: AppColors.accent,
-      title: 'د پیل ګامونه',
-      subtitle:
-          '${l.num(done)} له ${l.num(data.setup.length)} بشپړ شوي — بل ګام: ${next.title}',
+      title: tr('د پیل ګامونه'),
+      subtitle: tr('{0} له {1} بشپړ شوي — بل ګام: {2}', [
+        l.num(done),
+        l.num(data.setup.length),
+        next.title,
+      ]),
       actions: [
         SizedBox(
           width: 110,
@@ -830,9 +851,9 @@ class _SetupCard extends StatelessWidget {
               detail: s.hint,
               onTap: () => open(s.route),
               trailing: s == next
-                  ? const Pill(
+                  ? Pill(
                       color: AppColors.primary,
-                      text: 'له دې پیل وکړئ',
+                      text: tr('له دې پیل وکړئ'),
                       filled: true,
                     )
                   : null,
@@ -865,18 +886,18 @@ class _WeekCard extends StatelessWidget {
     return Panel(
       icon: Icons.bar_chart_rounded,
       color: AppColors.modAttendance,
-      title: 'د وروستیو درسي ورځو حاضري',
-      subtitle: any ? 'منځنۍ کچه ${l.num(avg.round())}٪' : null,
+      title: tr('د وروستیو درسي ورځو حاضري'),
+      subtitle: any ? tr('منځنۍ کچه {0}٪', [l.num(avg.round())]) : null,
       actions: [
         TextButton(
           onPressed: () => open('/reports'),
-          child: const Text('بشپړ راپور', style: TextStyle(fontSize: 12.5)),
+          child: Text(tr('بشپړ راپور'), style: const TextStyle(fontSize: 12.5)),
         ),
       ],
       child: !any
-          ? const EmptyState(
+          ? EmptyState(
               icon: Icons.bar_chart_rounded,
-              text: 'لا حاضري نه ده ثبت شوې',
+              text: tr('لا حاضري نه ده ثبت شوې'),
             )
           : SizedBox(
               height: 190,
@@ -897,8 +918,11 @@ class _WeekCard extends StatelessWidget {
     final low = b.taken && b.percent < 75;
     return Tooltip(
       message: b.taken
-          ? '${cal.full(b.date)} — ${l.num(b.percent.toStringAsFixed(1))}٪'
-          : '${cal.full(b.date)} — حاضري نه ده اخیستل شوې',
+          ? tr('{0} — {1}٪', [
+              cal.full(b.date),
+              l.num(b.percent.toStringAsFixed(1)),
+            ])
+          : tr('{0} — حاضري نه ده اخیستل شوې', [cal.full(b.date)]),
       child: Column(
         mainAxisAlignment: MainAxisAlignment.end,
         children: [
@@ -912,7 +936,7 @@ class _WeekCard extends StatelessWidget {
                   color: AppColors.danger,
                 ),
               Text(
-                b.taken ? '${l.num(b.percent.round())}٪' : '—',
+                b.taken ? tr('{0}٪', [l.num(b.percent.round())]) : '—',
                 style: TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w700,
@@ -988,20 +1012,20 @@ class _UpcomingCard extends StatelessWidget {
     String when(DateTime d) {
       final n = DateTime(d.year, d.month, d.day).difference(today).inDays;
       return n <= 0
-          ? 'نن'
+          ? tr('نن')
           : n == 1
-          ? 'سبا'
-          : '${l.days(n)} پاتې';
+          ? tr('سبا')
+          : tr('{0} پاتې', [l.days(n)]);
     }
 
     return Panel(
       icon: Icons.event_rounded,
       color: AppColors.modCalendar,
-      title: 'راتلونکې ورځې',
+      title: tr('راتلونکې ورځې'),
       actions: [
         TextButton(
           onPressed: () => open('/attendance/holidays'),
-          child: const Text('کلیز', style: TextStyle(fontSize: 12.5)),
+          child: Text(tr('کلیز'), style: const TextStyle(fontSize: 12.5)),
         ),
       ],
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
@@ -1009,7 +1033,7 @@ class _UpcomingCard extends StatelessWidget {
           ? Padding(
               padding: const EdgeInsets.symmetric(vertical: 24),
               child: Text(
-                'په راتلونکو ۳۰ ورځو کې هېڅ نشته.',
+                tr('په راتلونکو ۳۰ ورځو کې هېڅ نشته.'),
                 textAlign: TextAlign.center,
                 style: TextStyle(fontSize: 12.5, color: p.muted),
               ),
@@ -1027,19 +1051,19 @@ class _UpcomingCard extends StatelessWidget {
                       'holiday' => (
                         Icons.celebration_rounded,
                         AppColors.danger,
-                        'رخصتي',
+                        tr('رخصتي'),
                         '/attendance/holidays',
                       ),
                       'exam' => (
                         Icons.assignment_rounded,
                         AppColors.modExams,
-                        'ازموینه',
+                        tr('ازموینه'),
                         '/exams',
                       ),
                       _ => (
                         Icons.groups_rounded,
                         AppColors.modCalendar,
-                        'پېښه',
+                        tr('پېښه'),
                         '/attendance/holidays',
                       ),
                     };
@@ -1124,31 +1148,34 @@ class _MoneyCard extends StatelessWidget {
     return Panel(
       icon: Icons.account_balance_wallet_rounded,
       color: AppColors.modFees,
-      title: 'د دې میاشتې پیسې',
+      title: tr('د دې میاشتې پیسې'),
       subtitle: context.cal.monthYear(now),
       actions: [
         TextButton(
           onPressed: () => open('/cash'),
-          child: const Text('صندوق', style: TextStyle(fontSize: 12.5)),
+          child: Text(tr('صندوق'), style: const TextStyle(fontSize: 12.5)),
         ),
       ],
       child: Column(
         children: [
           line(
-            'راغلې',
+            tr('راغلې'),
             data.cashIn,
             AppColors.success,
             Icons.south_west_rounded,
           ),
           line(
-            'تللې',
+            tr('تللې'),
             data.cashOut,
             AppColors.danger,
             Icons.north_east_rounded,
           ),
           Row(
             children: [
-              Text('پاتې', style: TextStyle(fontSize: 12.5, color: p.muted)),
+              Text(
+                tr('پاتې'),
+                style: TextStyle(fontSize: 12.5, color: p.muted),
+              ),
               const Spacer(),
               Text(
                 money(l, net),
@@ -1183,14 +1210,14 @@ class _ChronicCard extends StatelessWidget {
     return Panel(
       icon: Icons.event_busy_rounded,
       color: AppColors.danger,
-      title: 'ډېر غیرحاضر شاګردان',
-      subtitle: 'په دې میاشت کې درې ورځې یا زیات',
+      title: tr('ډېر غیرحاضر شاګردان'),
+      subtitle: tr('په دې میاشت کې درې ورځې یا زیات'),
       actions: [
         if (list.length > 5)
           TextButton(
             onPressed: () => open('/reports'),
             child: Text(
-              'ټول (${l.num(list.length)})',
+              tr('ټول ({0})', [l.num(list.length)]),
               style: const TextStyle(fontSize: 12.5),
             ),
           ),
@@ -1200,7 +1227,7 @@ class _ChronicCard extends StatelessWidget {
           ? Padding(
               padding: const EdgeInsets.symmetric(vertical: 24),
               child: Text(
-                'هېڅوک نشته — ډېره ښه.',
+                tr('هېڅوک نشته — ډېره ښه.'),
                 textAlign: TextAlign.center,
                 style: TextStyle(fontSize: 12.5, color: p.muted),
               ),

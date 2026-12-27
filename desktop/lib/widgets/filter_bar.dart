@@ -6,6 +6,7 @@ import '../core/theme/app_motion.dart';
 import '../core/theme/app_theme.dart';
 import '../core/utils/numerals.dart';
 import '../core/widgets/panel.dart';
+import '../core/l10n/tr.dart';
 
 /// ═══════════════════════════════════════════════════════════
 ///  **د فلټرونو معیاري بڼه — د ټول پروګرام لپاره یوه قاعده.**
@@ -139,9 +140,7 @@ class FilterBar extends StatelessWidget {
         final twoLines = needed > c.maxWidth * 1.18;
 
         if (!twoLines) {
-          return Row(
-            children: [...head, const Spacer(), ...tail],
-          );
+          return Row(children: [...head, const Spacer(), ...tail]);
         }
 
         return Column(
@@ -149,10 +148,7 @@ class FilterBar extends StatelessWidget {
           children: [
             Row(children: [...head, const Spacer()]),
             const SizedBox(height: 10),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.end,
-              children: tail,
-            ),
+            Row(mainAxisAlignment: MainAxisAlignment.end, children: tail),
           ],
         );
       },
@@ -177,10 +173,7 @@ class FilterBar extends StatelessWidget {
               },
             ),
       isDense: true,
-      contentPadding: const EdgeInsets.symmetric(
-        horizontal: 14,
-        vertical: 13,
-      ),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
     ),
   );
 }
@@ -216,14 +209,10 @@ class AdvancedFiltersButton extends StatelessWidget {
           duration: AppMotion.fast,
           padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 11),
           decoration: BoxDecoration(
-            color: lit
-                ? AppColors.primary.withValues(alpha: 0.09)
-                : p.surface,
+            color: lit ? AppColors.primary.withValues(alpha: 0.09) : p.surface,
             borderRadius: BorderRadius.circular(AppTheme.radiusSm),
             border: Border.all(
-              color: lit
-                  ? AppColors.primary.withValues(alpha: 0.4)
-                  : p.line,
+              color: lit ? AppColors.primary.withValues(alpha: 0.4) : p.line,
             ),
           ),
           child: Row(
@@ -332,8 +321,10 @@ class FilterSheet extends StatelessWidget {
                       children: [
                         Text(
                           activeCount == 0
-                              ? 'هېڅ فلټر فعال نه دی'
-                              : '${s.locale.num(activeCount)} فلټرونه فعال دي',
+                              ? tr('هېڅ فلټر فعال نه دی')
+                              : tr('{0} فلټرونه فعال دي', [
+                                  s.locale.num(activeCount),
+                                ]),
                           style: TextStyle(fontSize: 12, color: p.muted),
                         ),
                         const Spacer(),
@@ -441,10 +432,7 @@ class QuickFilter<T> extends StatelessWidget {
     final p = context.palette;
     final active = value != null;
     final current = active
-        ? options
-              .where((o) => o.value == value)
-              .map((o) => o.label)
-              .firstOrNull
+        ? options.where((o) => o.value == value).map((o) => o.label).firstOrNull
         : null;
 
     if (dimmed) return _shell(context, current, dim: true);
@@ -471,29 +459,30 @@ class QuickFilter<T> extends StatelessWidget {
       onSelected: (picked) =>
           onChanged(picked == _clearAll ? null : picked as T),
       itemBuilder: (_) => [
-        if (clearable) PopupMenuItem<Object>(
-          value: _clearAll,
-          height: 38,
-          child: Row(
-            children: [
-              Icon(
-                Icons.clear_all_rounded,
-                size: 15,
-                color: value == null ? AppColors.primary : p.muted,
-              ),
-              const SizedBox(width: 9),
-              Text(
-                label,
-                style: TextStyle(
-                  fontWeight: value == null
-                      ? FontWeight.w700
-                      : FontWeight.w500,
-                  color: value == null ? AppColors.primary : p.inkSoft,
+        if (clearable)
+          PopupMenuItem<Object>(
+            value: _clearAll,
+            height: 38,
+            child: Row(
+              children: [
+                Icon(
+                  Icons.clear_all_rounded,
+                  size: 15,
+                  color: value == null ? AppColors.primary : p.muted,
                 ),
-              ),
-            ],
+                const SizedBox(width: 9),
+                Text(
+                  label,
+                  style: TextStyle(
+                    fontWeight: value == null
+                        ? FontWeight.w700
+                        : FontWeight.w500,
+                    color: value == null ? AppColors.primary : p.inkSoft,
+                  ),
+                ),
+              ],
+            ),
           ),
-        ),
         if (clearable) const PopupMenuDivider(),
         for (final o in options)
           PopupMenuItem<Object>(
@@ -519,9 +508,7 @@ class QuickFilter<T> extends StatelessWidget {
   Widget _shell(BuildContext context, String? current, {bool dim = false}) {
     final p = context.palette;
     final active = value != null && !dim;
-    final ink = dim
-        ? p.faint
-        : (active ? AppColors.primary : p.inkSoft);
+    final ink = dim ? p.faint : (active ? AppColors.primary : p.inkSoft);
 
     return Container(
       width: expand ? maxWidth : null,
@@ -540,7 +527,11 @@ class QuickFilter<T> extends StatelessWidget {
         mainAxisSize: expand ? MainAxisSize.max : MainAxisSize.min,
         children: [
           if (icon != null) ...[
-            Icon(icon, size: 15, color: dim ? p.faint : (active ? AppColors.primary : p.muted)),
+            Icon(
+              icon,
+              size: 15,
+              color: dim ? p.faint : (active ? AppColors.primary : p.muted),
+            ),
             const SizedBox(width: 6),
           ],
           Flexible(

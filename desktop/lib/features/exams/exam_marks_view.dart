@@ -16,6 +16,7 @@ import '../../data/repositories/exam_repository.dart';
 import '../../data/repositories/report_repository.dart' show ReportTable;
 import '../../widgets/data_table_view.dart' show AvatarCell;
 import 'exam_filters.dart';
+import '../../core/l10n/tr.dart';
 
 /// **د یوه ټولګي د یوه مضمون نمرې** — لیکل او کتل په یوه پاڼه کې.
 ///
@@ -146,7 +147,7 @@ class ExamMarksViewState extends State<ExamMarksView>
       // هغه خانه چې کارن يې **اوس** لیکي، نه لمسېږي.
       final clean = !_stored.containsKey(id) || _typed(id) == _stored[id];
       if (clean) {
-        final show = Numerals.toEastern(now.$1);
+        final show = Numerals.local(now.$1);
         if (c.text != show && Numerals.toLatin(c.text) != now.$1) c.text = show;
         _absent[id] = now.$2;
       }
@@ -236,7 +237,9 @@ class ExamMarksViewState extends State<ExamMarksView>
     if (bad == null) return true;
     showToast(
       context,
-      'یوه نمره سمه نه ده — باید له ۰ تر ${S.of(context).locale.num(_full)} وي.',
+      tr('یوه نمره سمه نه ده — باید له ۰ تر {0} وي.', [
+        S.of(context).locale.num(_full),
+      ]),
       color: AppColors.danger,
     );
     // که د فلټر له امله پټه وي، لومړی يې ښکاره کړه.
@@ -268,19 +271,19 @@ class ExamMarksViewState extends State<ExamMarksView>
   ReportTable _table() {
     final r0 = _board.all.first;
     return ReportTable(
-      title: 'د نمرو پاڼه — ${widget.exam.name}',
+      title: tr('د نمرو پاڼه — {0}', [widget.exam.name]),
       subtitle: [
         r0.className,
         r0.subjects.first.subjectName,
-        'بشپړه نمره $_full',
-        '${_visible.length} شاګردان',
+        tr('بشپړه نمره {0}', [_full]),
+        tr('{0} شاګردان', [_visible.length]),
       ].join(' · '),
-      columns: const [
-        'د حاضرۍ نمبر',
-        'د داخلې نمبر',
-        'نوم',
-        'د پلار نوم',
-        'نمره',
+      columns: [
+        tr('د حاضرۍ نمبر'),
+        tr('د داخلې نمبر'),
+        tr('نوم'),
+        tr('د پلار نوم'),
+        tr('نمره'),
       ],
       rows: [
         for (final r in _visible)
@@ -290,7 +293,7 @@ class ExamMarksViewState extends State<ExamMarksView>
             r.fullName,
             r.student.fatherName,
             _absent[r.student.id] == true
-                ? 'غیرحاضر'
+                ? tr('غیرحاضر')
                 : Numerals.toLatin(_text[r.student.id]!.text),
           ],
       ],
@@ -303,9 +306,9 @@ class ExamMarksViewState extends State<ExamMarksView>
     final l = S.of(context).locale;
     if (_loading) return const Center(child: CircularProgressIndicator());
     if (_board.all.isEmpty) {
-      return const EmptyState(
+      return EmptyState(
         icon: Icons.groups_rounded,
-        text: 'په دې ټولګي کې لا شاګرد نشته.',
+        text: tr('په دې ټولګي کې لا شاګرد نشته.'),
       );
     }
 
@@ -325,7 +328,7 @@ class ExamMarksViewState extends State<ExamMarksView>
           onChanged: _setFilter,
           defaultSort: 'roll',
           fullMark: _full,
-          countLabel: '${l.num(_visible.length)} شاګردان',
+          countLabel: tr('{0} شاګردان', [l.num(_visible.length)]),
           actions: [
             _SaveState(saving: _saving || _dirty.length > bad, bad: bad),
             ExportButton(
@@ -355,7 +358,7 @@ class ExamMarksViewState extends State<ExamMarksView>
                 label: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 150),
                   child: Text(
-                    'بل: ${next.label}',
+                    tr('بل: {0}', [next.label]),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
@@ -366,9 +369,9 @@ class ExamMarksViewState extends State<ExamMarksView>
         const SizedBox(height: 14),
         Expanded(
           child: _visible.isEmpty
-              ? const EmptyState(
+              ? EmptyState(
                   icon: Icons.search_off_rounded,
-                  text: 'له دې فلټر سره هېڅ شاګرد نشته.',
+                  text: tr('له دې فلټر سره هېڅ شاګرد نشته.'),
                 )
               : Container(
                   clipBehavior: Clip.antiAlias,
@@ -426,16 +429,16 @@ class ExamMarksViewState extends State<ExamMarksView>
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
       child: Row(
         children: [
-          t('نمبر', width: 34, center: false),
-          t('شاګرد', center: false),
+          t(tr('نمبر'), width: 34, center: false),
+          t(tr('شاګرد'), center: false),
           const SizedBox(width: 56),
-          t('نمره', width: 148),
+          t(tr('نمره'), width: 148),
           const SizedBox(width: 112),
           t(''),
           const SizedBox(width: 8),
-          t('سلنه', width: 54),
-          t('پایله', width: 100),
-          t('مقام', width: 44),
+          t(tr('سلنه'), width: 54),
+          t(tr('پایله'), width: 100),
+          t(tr('مقام'), width: 44),
         ],
       ),
     );
@@ -476,7 +479,10 @@ class ExamMarksViewState extends State<ExamMarksView>
             flex: 3,
             child: TwoLine(
               r.fullName,
-              'ولد ${r.student.fatherName} · ${l.serial(r.student.admissionNo)}',
+              tr('ولد {0} · {1}', [
+                r.student.fatherName,
+                l.serial(r.student.admissionNo),
+              ]),
             ),
           ),
           const SizedBox(width: 12),
@@ -490,9 +496,9 @@ class ExamMarksViewState extends State<ExamMarksView>
                       color: AppColors.danger.withValues(alpha: 0.07),
                       borderRadius: BorderRadius.circular(AppTheme.radiusSm),
                     ),
-                    child: const Text(
-                      'غیرحاضر',
-                      style: TextStyle(
+                    child: Text(
+                      tr('غیرحاضر'),
+                      style: const TextStyle(
                         fontSize: 12.5,
                         fontWeight: FontWeight.w700,
                         color: AppColors.danger,
@@ -516,9 +522,9 @@ class ExamMarksViewState extends State<ExamMarksView>
                     decoration: InputDecoration(
                       isDense: true,
                       hintText: '—',
-                      suffixText: 'له ${l.num(_full)}',
+                      suffixText: tr('له {0}', [l.num(_full)]),
                       suffixStyle: TextStyle(fontSize: 11, color: p.faint),
-                      errorText: bad ? 'تر ${l.num(_full)} پورې' : null,
+                      errorText: bad ? tr('تر {0} پورې', [l.num(_full)]) : null,
                       contentPadding: const EdgeInsets.symmetric(
                         horizontal: 10,
                         vertical: 11,
@@ -544,13 +550,11 @@ class ExamMarksViewState extends State<ExamMarksView>
                         _touched();
                       },
                       icon: Icon(
-                        absent
-                            ? Icons.undo_rounded
-                            : Icons.person_off_outlined,
+                        absent ? Icons.undo_rounded : Icons.person_off_outlined,
                         size: 15,
                       ),
                       label: Text(
-                        absent ? 'حاضر و' : 'غیرحاضر',
+                        absent ? tr('حاضر و') : tr('غیرحاضر'),
                         style: const TextStyle(fontSize: 12),
                       ),
                       style: TextButton.styleFrom(
@@ -572,7 +576,7 @@ class ExamMarksViewState extends State<ExamMarksView>
           SizedBox(
             width: 54,
             child: Text(
-              pct == null ? '' : '${l.num(pct.round())}٪',
+              pct == null ? '' : tr('{0}٪', [l.num(pct.round())]),
               textAlign: TextAlign.center,
               style: AppTheme.tabular(
                 TextStyle(
@@ -587,24 +591,24 @@ class ExamMarksViewState extends State<ExamMarksView>
             width: 100,
             child: Center(
               child: absent
-                  ? const Pill(color: AppColors.danger, text: 'ناکام')
+                  ? Pill(color: AppColors.danger, text: tr('ناکام'))
                   : v == null || bad
-                  ? const Pill(color: AppColors.modSettings, text: 'لا نشته')
+                  ? Pill(color: AppColors.modSettings, text: tr('لا نشته'))
                   : pct! >= _board.scheme.topPercent && v >= pass
-                  ? const Pill(
+                  ? Pill(
                       color: gold,
                       icon: Icons.emoji_events_rounded,
-                      text: 'ممتاز',
+                      text: tr('ممتاز'),
                     )
                   : v >= pass
-                  ? const Pill(color: AppColors.success, text: 'کامیاب')
-                  : const Pill(color: AppColors.danger, text: 'ناکام'),
+                  ? Pill(color: AppColors.success, text: tr('کامیاب'))
+                  : Pill(color: AppColors.danger, text: tr('ناکام')),
             ),
           ),
           SizedBox(
             width: 44,
             child: Tooltip(
-              message: 'په ټولګي کې مقام',
+              message: tr('په ټولګي کې مقام'),
               child: Center(child: RankBadge(live.rank)),
             ),
           ),
@@ -670,18 +674,18 @@ class _SaveState extends StatelessWidget {
         ? Pill(
             color: AppColors.danger,
             icon: Icons.error_outline_rounded,
-            text: '${l.num(bad)} ناسمه نمره',
+            text: tr('{0} ناسمه نمره', [l.num(bad)]),
           )
         : saving
-        ? const Pill(
+        ? Pill(
             color: AppColors.warning,
             icon: Icons.sync_rounded,
-            text: 'ثبتېږي…',
+            text: tr('ثبتېږي…'),
           )
-        : const Pill(
+        : Pill(
             color: AppColors.success,
             icon: Icons.cloud_done_rounded,
-            text: 'پخپله ثبتېږي',
+            text: tr('پخپله ثبتېږي'),
           );
   }
 }

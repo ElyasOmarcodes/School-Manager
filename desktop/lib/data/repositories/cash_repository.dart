@@ -5,6 +5,7 @@ import '../../core/utils/clock.dart';
 import '../db/database.dart';
 import 'actor.dart';
 import 'attendance_repository.dart' show dateOnly;
+import '../../core/l10n/tr.dart';
 
 /// د صندوق یوه کرښه — که لاسي وي، که له فیس یا معاش څخه راغلې.
 class LedgerRow {
@@ -57,16 +58,16 @@ class CashSummary {
   int get net => income - expense;
 }
 
-const Map<String, String> fundLabels = {
-  'general': 'عامه مرسته',
-  'zakat': 'زکات',
-  'sadaqa': 'صدقه',
+Map<String, String> get fundLabels => {
+  'general': tr('عامه مرسته'),
+  'zakat': tr('زکات'),
+  'sadaqa': tr('صدقه'),
 };
 
-const Map<String, String> payMethods = {
-  'cash': 'نغدې',
-  'bank': 'بانک',
-  'mobile': 'مبایل پیسې',
+Map<String, String> get payMethods => {
+  'cash': tr('نغدې'),
+  'bank': tr('بانک'),
+  'mobile': tr('مبایل پیسې'),
 };
 
 /// **صندوق — د ادارې ټولې پیسې په یوه کتاب کې.**
@@ -79,19 +80,19 @@ class CashRepository {
   final AppDatabase db;
   CashRepository(this.db);
 
-  static const _seed = <(String, String)>[
-    ('مرسته / خیرات', 'in'),
-    ('د دولت بودجه', 'in'),
-    ('د کتابونو پلور', 'in'),
-    ('نور عواید', 'in'),
-    ('د ودانۍ کرایه', 'out'),
-    ('برېښنا او اوبه', 'out'),
-    ('خواړه', 'out'),
-    ('قرطاسیه', 'out'),
-    ('ترمیم', 'out'),
-    ('ترانسپورټ', 'out'),
-    ('د لمونځ‌ځای لګښت', 'out'),
-    ('نور لګښتونه', 'out'),
+  static List<(String, String)> get _seed => [
+    (tr('مرسته / خیرات'), 'in'),
+    (tr('د دولت بودجه'), 'in'),
+    (tr('د کتابونو پلور'), 'in'),
+    (tr('نور عواید'), 'in'),
+    (tr('د ودانۍ کرایه'), 'out'),
+    (tr('برېښنا او اوبه'), 'out'),
+    (tr('خواړه'), 'out'),
+    (tr('قرطاسیه'), 'out'),
+    (tr('ترمیم'), 'out'),
+    (tr('ترانسپورټ'), 'out'),
+    (tr('د لمونځ‌ځای لګښت'), 'out'),
+    (tr('نور لګښتونه'), 'out'),
   ];
 
   /// د لومړي ځل لپاره تیار ډولونه.

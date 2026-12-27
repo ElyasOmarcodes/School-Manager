@@ -5,6 +5,7 @@ import 'package:path/path.dart' as p;
 import 'package:sqlite3/sqlite3.dart' show sqlite3;
 
 import 'database.dart';
+import '../../core/l10n/tr.dart';
 
 /// یو ساتل شوی بیک‌اپ فایل.
 class BackupFile {
@@ -85,7 +86,7 @@ class DatabaseBackup {
     try {
       final source = File(databasePath);
       if (!await source.exists()) {
-        return const BackupFailed('د ډیټابیس فایل ونه موندل شو.');
+        return BackupFailed(tr('د ډیټابیس فایل ونه موندل شو.'));
       }
 
       // **تر ټولو مهم ګام.** پرته له دې، وروستي بدلونونه له
@@ -104,8 +105,8 @@ class DatabaseBackup {
       // بیک‌اپ ګاڼه. نو دلته يې ازمویو.
       if (!DatabaseFile.isValidSqlite(target)) {
         await File(target).delete();
-        return const BackupFailed(
-          'کاپي نیمګړې وه — ښايي ځای نه وي یا ډرایو وایستل شوی.',
+        return BackupFailed(
+          tr('کاپي نیمګړې وه — ښايي ځای نه وي یا ډرایو وایستل شوی.'),
         );
       }
 
@@ -114,7 +115,9 @@ class DatabaseBackup {
       final stat = await File(target).stat();
       return BackupOk(BackupFile(path: target, takenAt: at, bytes: stat.size));
     } on FileSystemException catch (e) {
-      return BackupFailed('لیکل ونه شول: ${e.osError?.message ?? e.message}');
+      return BackupFailed(
+        tr('لیکل ونه شول: {0}', [e.osError?.message ?? e.message]),
+      );
     } on Object catch (e) {
       return BackupFailed('$e');
     }
@@ -224,14 +227,16 @@ class DatabaseBackup {
 
   /// ایا دا فایل پرانیستل کېدای شي؟ `null` = هو؛ که نه، علت.
   static String? problemOf(String path) {
-    if (!File(path).existsSync()) return 'فایل ونه موندل شو.';
+    if (!File(path).existsSync()) return tr('فایل ونه موندل شو.');
     final peek = DatabaseFile.peek(path);
-    if (peek == null) return 'دا فایل روغ ډیټابیس نه دی.';
+    if (peek == null) return tr('دا فایل روغ ډیټابیس نه دی.');
     if (!peek.hasSchool || !peek.hasUsers) {
-      return 'دا د دې پروګرام ډیټابیس نه دی، یا تش دی.';
+      return tr('دا د دې پروګرام ډیټابیس نه دی، یا تش دی.');
     }
     if (peek.version > AppDatabase.version) {
-      return 'دا فایل د پروګرام په نوې نسخه جوړ شوی — لومړی پروګرام نوی کړئ.';
+      return tr(
+        'دا فایل د پروګرام په نوې نسخه جوړ شوی — لومړی پروګرام نوی کړئ.',
+      );
     }
     return null;
   }
@@ -247,7 +252,7 @@ class DatabaseBackup {
     DateTime? now,
   }) async {
     if (p.equals(backupPath, databasePath)) {
-      return const RestoreFailed('دا هماغه ډیټابیس دی چې اوس پرانیستی دی.');
+      return RestoreFailed(tr('دا هماغه ډیټابیس دی چې اوس پرانیستی دی.'));
     }
     final problem = problemOf(backupPath);
     if (problem != null) return RestoreFailed(problem);
@@ -268,9 +273,7 @@ class DatabaseBackup {
       await File(backupPath).copy(fresh.path);
       if (!DatabaseFile.isValidSqlite(fresh.path)) {
         await fresh.delete();
-        return const RestoreFailed(
-          'کاپي نیمګړې وه — ښايي په ډیسک کې ځای نه وي.',
-        );
+        return RestoreFailed(tr('کاپي نیمګړې وه — ښايي په ډیسک کې ځای نه وي.'));
       }
       // د زاړه فایل WAL باید پر نوي ونه لګېږي — ډیټابیس به خراب شي.
       for (final base in [databasePath, fresh.path]) {
@@ -288,7 +291,9 @@ class DatabaseBackup {
       return RestoreOk(safety);
     } on FileSystemException catch (e) {
       if (await fresh.exists()) await fresh.delete();
-      return RestoreFailed('لیکل ونه شول: ${e.osError?.message ?? e.message}');
+      return RestoreFailed(
+        tr('لیکل ونه شول: {0}', [e.osError?.message ?? e.message]),
+      );
     }
   }
 

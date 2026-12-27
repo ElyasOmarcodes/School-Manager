@@ -9,6 +9,7 @@ import '../../data/db/database.dart';
 import '../../data/repositories/user_repository.dart';
 import '../auth/auth_service.dart';
 import '../shell/nav_items.dart';
+import '../../core/l10n/tr.dart';
 
 /// **د پروګرام برخې** — هغه څه چې نه يې کاروئ، مه يې وینئ.
 ///
@@ -81,9 +82,10 @@ class _ModulesPageState extends State<ModulesPage>
       child: Panel(
         icon: Icons.widgets_rounded,
         color: AppColors.modSettings,
-        title: 'د پروګرام برخې',
-        subtitle:
-            'هغه برخې بندې کړئ چې نه يې کاروئ — ډیټا نه ړنګېږي، یوازې پټېږي',
+        title: tr('د پروګرام برخې'),
+        subtitle: tr(
+          'هغه برخې بندې کړئ چې نه يې کاروئ — ډیټا نه ړنګېږي، یوازې پټېږي',
+        ),
         child: LayoutBuilder(
           builder: (_, c) {
             final per = (c.maxWidth / 330).floor().clamp(1, 4);

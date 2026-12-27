@@ -14,6 +14,7 @@ import '../../data/repositories/student_repository.dart' show Paged;
 import '../../widgets/data_table_view.dart';
 import '../../widgets/filter_bar.dart';
 import '../auth/auth_service.dart';
+import '../../core/l10n/tr.dart';
 
 /// د اجازت‌نامو پاڼه — تصویب او ردول.
 ///
@@ -46,12 +47,12 @@ class _LeavePageState extends State<LeavePage> with LiveReload<LeavePage> {
   List<Grade> _grades = const [];
   bool _madrasa = false;
 
-  static const _reasons = {
-    'sick': 'ناروغي',
-    'family': 'کورنۍ چاره',
-    'travel': 'سفر',
-    'official': 'رسمي',
-    'other': 'بل',
+  static Map<String, String> get _reasons => {
+    'sick': tr('ناروغي'),
+    'family': tr('کورنۍ چاره'),
+    'travel': tr('سفر'),
+    'official': tr('رسمي'),
+    'other': tr('بل'),
   };
 
   int get _advanced => (_gradeId == null ? 0 : 1) + (_reason == null ? 0 : 1);
@@ -130,8 +131,8 @@ class _LeavePageState extends State<LeavePage> with LiveReload<LeavePage> {
         backgroundColor: approve ? AppColors.success : AppColors.modSettings,
         content: Text(
           approve
-              ? 'اجازه ومنل شوه — د هغو ورځو حاضري «رخصت» ته واوښته.'
-              : 'اجازه رد شوه.',
+              ? tr('اجازه ومنل شوه — د هغو ورځو حاضري «رخصت» ته واوښته.')
+              : tr('اجازه رد شوه.'),
         ),
       ),
     );
@@ -150,17 +151,17 @@ class _LeavePageState extends State<LeavePage> with LiveReload<LeavePage> {
           FadeSlideIn(
             child: FilterBar(
               searchController: _search,
-              searchHint: 'د شاګرد نوم یا نمبر…',
+              searchHint: tr('د شاګرد نوم یا نمبر…'),
               onSearchChanged: (v) => _set(() => _query = v),
               primary: [
                 QuickFilter<String>(
-                  label: 'ټول حالتونه',
+                  label: tr('ټول حالتونه'),
                   icon: Icons.flag_rounded,
                   value: _status,
-                  options: const [
-                    (value: 'pending', label: 'د تمې په حال'),
-                    (value: 'approved', label: 'منل شوې'),
-                    (value: 'rejected', label: 'رد شوې'),
+                  options: [
+                    (value: 'pending', label: tr('د تمې په حال')),
+                    (value: 'approved', label: tr('منل شوې')),
+                    (value: 'rejected', label: tr('رد شوې')),
                   ],
                   onChanged: (v) => _set(() => _status = v),
                 ),
@@ -168,7 +169,7 @@ class _LeavePageState extends State<LeavePage> with LiveReload<LeavePage> {
               activeCount: _advanced,
               open: _open,
               onToggle: () => setState(() => _open = !_open),
-              countLabel: '${locale.grouped(_page.total)} غوښتنې',
+              countLabel: tr('{0} غوښتنې', [locale.grouped(_page.total)]),
             ),
           ),
           FilterSheet(
@@ -180,9 +181,9 @@ class _LeavePageState extends State<LeavePage> with LiveReload<LeavePage> {
             }),
             children: [
               FilterField(
-                label: _madrasa ? 'درجه' : 'ټولګی',
+                label: _madrasa ? tr('درجه') : tr('ټولګی'),
                 child: QuickFilter<int>(
-                  label: _madrasa ? 'ټولې درجې' : 'ټول ټولګي',
+                  label: _madrasa ? tr('ټولې درجې') : tr('ټول ټولګي'),
                   expand: true,
                   value: _gradeId,
                   options: [
@@ -192,9 +193,9 @@ class _LeavePageState extends State<LeavePage> with LiveReload<LeavePage> {
                 ),
               ),
               FilterField(
-                label: 'لامل',
+                label: tr('لامل'),
                 child: QuickFilter<String>(
-                  label: 'ټول لاملونه',
+                  label: tr('ټول لاملونه'),
                   expand: true,
                   value: _reason,
                   options: [
@@ -213,12 +214,12 @@ class _LeavePageState extends State<LeavePage> with LiveReload<LeavePage> {
               rows: _page.items,
               emptyIcon: Icons.event_available_rounded,
               emptyTitle: _status == 'pending'
-                  ? 'هېڅ غوښتنه د تمې په حال کې نشته'
-                  : 'هېڅ غوښتنه نشته',
-              emptyHint: 'د ریسیپشن یا د والدینو له اپ څخه راځي.',
+                  ? tr('هېڅ غوښتنه د تمې په حال کې نشته')
+                  : tr('هېڅ غوښتنه نشته'),
+              emptyHint: tr('د ریسیپشن یا د والدینو له اپ څخه راځي.'),
               columns: [
                 TableColumn(
-                  title: 'شاګرد',
+                  title: tr('شاګرد'),
                   flex: 3,
                   cell: (context, r) => Row(
                     children: [
@@ -257,20 +258,21 @@ class _LeavePageState extends State<LeavePage> with LiveReload<LeavePage> {
                   ),
                 ),
                 TableColumn(
-                  title: 'لامل',
+                  title: tr('لامل'),
                   flex: 2,
                   cell: (context, r) => Text(
-                    _reasons[r.request.reasonType] ?? 'بل',
+                    _reasons[r.request.reasonType] ?? tr('بل'),
                     style: TextStyle(fontSize: 12.5, color: p.inkSoft),
                   ),
                 ),
                 TableColumn(
-                  title: 'موده',
+                  title: tr('موده'),
                   flex: 2,
                   cell: (context, r) => Text(
                     [
                       context.cal.short(r.request.fromDate),
-                      if (r.days > 1) '– ${context.cal.short(r.request.toDate)}',
+                      if (r.days > 1)
+                        '– ${context.cal.short(r.request.toDate)}',
                       ' (${locale.days(r.days)})',
                     ].join(' '),
                     style: AppTheme.tabular(
@@ -279,14 +281,14 @@ class _LeavePageState extends State<LeavePage> with LiveReload<LeavePage> {
                   ),
                 ),
                 TableColumn(
-                  title: 'حالت',
+                  title: tr('حالت'),
                   width: 104,
                   cell: (context, r) => StatusChip(
                     label: switch (r.request.status) {
-                      'pending' => 'د تمې په حال',
-                      'approved' => 'منل شوې',
-                      'rejected' => 'رد شوې',
-                      _ => 'لغوه',
+                      'pending' => tr('د تمې په حال'),
+                      'approved' => tr('منل شوې'),
+                      'rejected' => tr('رد شوې'),
+                      _ => tr('لغوه'),
                     },
                     color: switch (r.request.status) {
                       'pending' => AppColors.warning,
@@ -317,7 +319,7 @@ class _LeavePageState extends State<LeavePage> with LiveReload<LeavePage> {
                                   fontWeight: FontWeight.w700,
                                 ),
                               ),
-                              child: const Text('ومنه'),
+                              child: Text(tr('ومنه')),
                             ),
                             const SizedBox(width: 8),
                             OutlinedButton(
@@ -328,7 +330,7 @@ class _LeavePageState extends State<LeavePage> with LiveReload<LeavePage> {
                                   horizontal: 14,
                                 ),
                               ),
-                              child: const Text('رد'),
+                              child: Text(tr('رد')),
                             ),
                           ],
                         ),

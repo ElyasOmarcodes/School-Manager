@@ -12,6 +12,7 @@ import '../../data/db/database.dart';
 import '../../data/repositories/academic_repository.dart';
 import '../../data/repositories/timetable_repository.dart';
 import 'timetable_page.dart' show CellColorMode, colorModeKey, colorModeOptions;
+import '../../core/l10n/tr.dart';
 
 /// **د مهالویش تنظیمات** — د ورځې جوړښت.
 ///
@@ -142,14 +143,14 @@ class _TimetableSettingsPageState extends State<TimetableSettingsPage> {
   /// د یوې رنګ‌بڼې کیلي — کوچنۍ رنګینې نښې.
   List<({Color color, String label})> _legendFor(CellColorMode m) =>
       switch (m) {
-        CellColorMode.difficulty => const [
-          (color: AppColors.danger, label: 'سخت'),
-          (color: AppColors.warning, label: 'منځنی'),
-          (color: AppColors.success, label: 'اسان'),
+        CellColorMode.difficulty => [
+          (color: AppColors.danger, label: tr('سخت')),
+          (color: AppColors.warning, label: tr('منځنی')),
+          (color: AppColors.success, label: tr('اسان')),
         ],
-        CellColorMode.kind => const [
-          (color: AppColors.modHifz, label: 'دیني'),
-          (color: AppColors.modTimetable, label: 'عصري'),
+        CellColorMode.kind => [
+          (color: AppColors.modHifz, label: tr('دیني')),
+          (color: AppColors.modTimetable, label: tr('عصري')),
         ],
         // فن او استاد ثابته کیلي نه لري: رنګ يې د نامه/شمېرې له
         // مخې دی. یوه دروغجنه کیلي به له هېڅ کیلي بدتره وه.
@@ -241,9 +242,11 @@ class _TimetableSettingsPageState extends State<TimetableSettingsPage> {
         backgroundColor: lost > 0 ? AppColors.warning : AppColors.success,
         content: Text(
           lost > 0
-              ? 'ساعتونه له سره جوړ شول — ${locale.num(lost)} درسونه '
-                    'ځای نه لري، نو ړنګ شول.'
-              : 'ساعتونه له سره جوړ شول. ټول درسونه خپل ځای کې پاتې دي.',
+              ? tr(
+                  'ساعتونه له سره جوړ شول — {0} درسونه ځای نه لري، نو ړنګ شول.',
+                  [locale.num(lost)],
+                )
+              : tr('ساعتونه له سره جوړ شول. ټول درسونه خپل ځای کې پاتې دي.'),
         ),
       ),
     );
@@ -258,12 +261,16 @@ class _TimetableSettingsPageState extends State<TimetableSettingsPage> {
     return showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('ځینې درسونه به ړنګ شي'),
+        title: Text(tr('ځینې درسونه به ړنګ شي')),
         content: Text(
-          'اوس ${locale.num(oldTeaching)} درسي ساعتونه شته، نوی جوړښت '
-          '${locale.num(_periods)} لري. هغه درسونه چې د '
-          '${locale.num(_periods)} څخه وروسته دي، ځای نه لري او '
-          'ړنګېږي.',
+          tr(
+            'اوس {0} درسي ساعتونه شته، نوی جوړښت {1} لري. هغه درسونه چې د {2} څخه وروسته دي، ځای نه لري او ړنګېږي.',
+            [
+              locale.num(oldTeaching),
+              locale.num(_periods),
+              locale.num(_periods),
+            ],
+          ),
         ),
         actions: [
           OutlinedButton(
@@ -273,7 +280,7 @@ class _TimetableSettingsPageState extends State<TimetableSettingsPage> {
           FilledButton(
             style: FilledButton.styleFrom(backgroundColor: AppColors.warning),
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('دوام ورکړه'),
+            child: Text(tr('دوام ورکړه')),
           ),
         ],
       ),
@@ -313,18 +320,18 @@ class _TimetableSettingsPageState extends State<TimetableSettingsPage> {
           children: [
             FadeSlideIn(
               child: Panel(
-                title: 'د ورځې جوړښت',
+                title: tr('د ورځې جوړښت'),
                 icon: Icons.schedule_rounded,
                 color: AppColors.modTimetable,
-                subtitle:
-                    'دا شمېرې د جدول ستنې جوړوي. بدلون يې ساعتونه له '
-                    'سره جوړوي — درسونه خپل ځایونه ساتي.',
+                subtitle: tr(
+                  'دا شمېرې د جدول ستنې جوړوي. بدلون يې ساعتونه له سره جوړوي — درسونه خپل ځایونه ساتي.',
+                ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     _Field(
-                      label: 'د درس پیل',
-                      hint: 'لومړی ساعت له کوم وخته پیلېږي',
+                      label: tr('د درس پیل'),
+                      hint: tr('لومړی ساعت له کوم وخته پیلېږي'),
                       child: OutlinedButton.icon(
                         onPressed: widget.canEdit ? _pickStart : null,
                         icon: const Icon(Icons.access_time_rounded, size: 17),
@@ -335,8 +342,8 @@ class _TimetableSettingsPageState extends State<TimetableSettingsPage> {
                       ),
                     ),
                     _Field(
-                      label: 'د ورځې ساعتونه',
-                      hint: 'څو درسي ساعته په یوه ورځ کې',
+                      label: tr('د ورځې ساعتونه'),
+                      hint: tr('څو درسي ساعته په یوه ورځ کې'),
                       child: _Stepper(
                         value: _periods,
                         min: 1,
@@ -349,16 +356,16 @@ class _TimetableSettingsPageState extends State<TimetableSettingsPage> {
                       ),
                     ),
                     _Field(
-                      label: 'د ساعتونو اوږدوالی',
+                      label: tr('د ساعتونو اوږدوالی'),
                       hint: _uniform
-                          ? 'ټول ساعتونه یو شان دي'
-                          : 'هر ساعت خپله اندازه لري',
+                          ? tr('ټول ساعتونه یو شان دي')
+                          : tr('هر ساعت خپله اندازه لري'),
                       child: SegmentedChoice<bool>(
                         value: _uniform,
                         color: AppColors.modTimetable,
-                        options: const [
-                          (value: true, label: 'ټول یو شان', icon: null),
-                          (value: false, label: 'هر یو خپل', icon: null),
+                        options: [
+                          (value: true, label: tr('ټول یو شان'), icon: null),
+                          (value: false, label: tr('هر یو خپل'), icon: null),
                         ],
                         onChanged: widget.canEdit
                             ? (v) {
@@ -378,7 +385,7 @@ class _TimetableSettingsPageState extends State<TimetableSettingsPage> {
                     ),
                     if (_uniform)
                       _Field(
-                        label: 'د یوه ساعت دقیقې',
+                        label: tr('د یوه ساعت دقیقې'),
                         child: _Stepper(
                           value: _minutes,
                           min: 20,
@@ -416,30 +423,30 @@ class _TimetableSettingsPageState extends State<TimetableSettingsPage> {
             FadeSlideIn.staggered(
               index: 1,
               child: Panel(
-                title: 'د جدول بڼه',
+                title: tr('د جدول بڼه'),
                 icon: Icons.palette_rounded,
                 color: AppColors.modTimetable,
-                subtitle: 'دا دواړه سمدستي ساتل کېږي.',
+                subtitle: tr('دا دواړه سمدستي ساتل کېږي.'),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     _Field(
-                      label: 'د مهالویش ډول',
+                      label: tr('د مهالویش ډول'),
                       hint: _mode == 'daily'
-                          ? 'یو جدول، ټولې درجې — هره ورځ هماغه.'
-                          : 'هره ورځ خپل جدول لري.',
+                          ? tr('یو جدول، ټولې درجې — هره ورځ هماغه.')
+                          : tr('هره ورځ خپل جدول لري.'),
                       child: SegmentedChoice<String>(
                         value: _mode,
                         color: AppColors.modTimetable,
-                        options: const [
+                        options: [
                           (
                             value: 'weekly',
-                            label: 'اونیز (مکتب)',
+                            label: tr('اونیز (مکتب)'),
                             icon: Icons.calendar_view_week_rounded,
                           ),
                           (
                             value: 'daily',
-                            label: 'درجې (مدرسه)',
+                            label: tr('درجې (مدرسه)'),
                             icon: Icons.table_rows_rounded,
                           ),
                         ],
@@ -453,7 +460,7 @@ class _TimetableSettingsPageState extends State<TimetableSettingsPage> {
                     ),
                     const Divider(height: 26),
                     Text(
-                      'رنګ څه ښیي',
+                      tr('رنګ څه ښیي'),
                       style: TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.w600,
@@ -466,8 +473,9 @@ class _TimetableSettingsPageState extends State<TimetableSettingsPage> {
                       // «د رنګونو اهمیت څه دی؟». پخوا هېڅ نه و — یو
                       // hash و. اوس رنګ یوه پوښتنه ځوابوي، او دا کرښه
                       // وايي کومه.
-                      'د خانو رنګ پخپله معنا لري. لاندې يې وټاکئ چې '
-                      'کومه پوښتنه ځواب کړي.',
+                      tr(
+                        'د خانو رنګ پخپله معنا لري. لاندې يې وټاکئ چې کومه پوښتنه ځواب کړي.',
+                      ),
                       style: TextStyle(fontSize: 11.5, color: p.muted),
                     ),
                     const SizedBox(height: 10),
@@ -495,15 +503,15 @@ class _TimetableSettingsPageState extends State<TimetableSettingsPage> {
             FadeSlideIn.staggered(
               index: 2,
               child: Panel(
-                title: 'تفریح',
+                title: tr('تفریح'),
                 icon: Icons.free_breakfast_rounded,
                 color: AppColors.warning,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     _Field(
-                      label: 'له څو ساعتونو وروسته',
-                      hint: 'د هرو دومره ساعتونو وروسته یوه تفریح',
+                      label: tr('له څو ساعتونو وروسته'),
+                      hint: tr('د هرو دومره ساعتونو وروسته یوه تفریح'),
                       child: _Stepper(
                         value: _breakAfter,
                         min: 1,
@@ -516,7 +524,7 @@ class _TimetableSettingsPageState extends State<TimetableSettingsPage> {
                       ),
                     ),
                     _Field(
-                      label: 'د تفریح دقیقې',
+                      label: tr('د تفریح دقیقې'),
                       child: _Stepper(
                         value: _breakMinutes,
                         min: 5,
@@ -530,10 +538,10 @@ class _TimetableSettingsPageState extends State<TimetableSettingsPage> {
                       ),
                     ),
                     _Field(
-                      label: 'په ورځ کې تفریحې',
-                      hint:
-                          'له دې شمېرې زیاتې نه ورکول کېږي، که څه هم '
-                          'ځای يې راشي',
+                      label: tr('په ورځ کې تفریحې'),
+                      hint: tr(
+                        'له دې شمېرې زیاتې نه ورکول کېږي، که څه هم ځای يې راشي',
+                      ),
                       child: _Stepper(
                         value: _breaksPerDay,
                         min: 0,
@@ -555,11 +563,12 @@ class _TimetableSettingsPageState extends State<TimetableSettingsPage> {
             FadeSlideIn.staggered(
               index: 3,
               child: Panel(
-                title: 'مخکتنه',
+                title: tr('مخکتنه'),
                 icon: Icons.visibility_rounded,
-                subtitle:
-                    'ورځ ${locale.num(_dayStart)} پیلېږي او '
-                    '${locale.num(_dayEnd)} پای ته رسېږي.',
+                subtitle: tr('ورځ {0} پیلېږي او {1} پای ته رسېږي.', [
+                  locale.num(_dayStart),
+                  locale.num(_dayEnd),
+                ]),
                 child: _Preview(
                   dayStart: _dayStart,
                   periods: _periods,
@@ -615,7 +624,7 @@ class _TimetableSettingsPageState extends State<TimetableSettingsPage> {
                     ),
                   const SizedBox(width: 10),
                   Text(
-                    _saving ? 'ساتل کېږي…' : 'پخپله ساتل کېږي…',
+                    _saving ? tr('ساتل کېږي…') : tr('پخپله ساتل کېږي…'),
                     style: TextStyle(
                       fontSize: 12.5,
                       fontWeight: FontWeight.w600,
@@ -625,7 +634,7 @@ class _TimetableSettingsPageState extends State<TimetableSettingsPage> {
                   const Spacer(),
                   TextButton(
                     onPressed: _busy ? null : _load,
-                    child: const Text('بدلونونه لغوه کړه'),
+                    child: Text(tr('بدلونونه لغوه کړه')),
                   ),
                 ],
               ),
@@ -810,7 +819,7 @@ class _PerPeriodEditor extends StatelessWidget {
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(
-                    '${locale.num(i + 1)}م ساعت',
+                    tr('{0}م ساعت', [locale.num(i + 1)]),
                     style: TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w600,
@@ -818,7 +827,10 @@ class _PerPeriodEditor extends StatelessWidget {
                     ),
                   ),
                 ),
-                Text('دقیقې', style: TextStyle(fontSize: 11.5, color: p.muted)),
+                Text(
+                  tr('دقیقې'),
+                  style: TextStyle(fontSize: 11.5, color: p.muted),
+                ),
                 const SizedBox(width: 8),
                 _Stepper(
                   value: lengths[i],
@@ -834,8 +846,9 @@ class _PerPeriodEditor extends StatelessWidget {
         Padding(
           padding: const EdgeInsets.only(top: 2),
           child: Text(
-            'د درسونو ټول وخت ${locale.num(total)} دقیقې '
-            '(پرته له تفریح).',
+            tr('د درسونو ټول وخت {0} دقیقې (پرته له تفریح).', [
+              locale.num(total),
+            ]),
             style: TextStyle(fontSize: 11.5, color: p.muted),
           ),
         ),
@@ -887,7 +900,7 @@ class _Preview extends StatelessWidget {
         perPeriod: perPeriod,
       );
       items.add((
-        name: '${locale.num(i)} ساعت',
+        name: tr('{0} ساعت', [locale.num(i)]),
         from: fmt(m),
         to: fmt(m + len),
         isBreak: false,
@@ -899,7 +912,7 @@ class _Preview extends StatelessWidget {
           breaksUsed < breaksPerDay) {
         breaksUsed++;
         items.add((
-          name: 'تفریح',
+          name: tr('تفریح'),
           from: fmt(m),
           to: fmt(m + breakMinutes),
           isBreak: true,

@@ -14,6 +14,7 @@ import '../../core/widgets/panel.dart';
 import '../../data/repositories/academic_repository.dart';
 import '../../data/repositories/report_repository.dart';
 import 'report_table_view.dart';
+import '../../core/l10n/tr.dart';
 
 /// **د کسانو راپور** — شاګردان، استادان یا کارمندان.
 ///
@@ -212,7 +213,7 @@ class _PeopleReportPageState extends State<PeopleReportPage>
     final picked = await pickDateRange(
       context,
       initial: DateTimeRange(start: _filter.from, end: _filter.to),
-      title: 'د راپور موده',
+      title: tr('د راپور موده'),
     );
     if (picked == null || !mounted) return;
     _set(
@@ -234,9 +235,9 @@ class _PeopleReportPageState extends State<PeopleReportPage>
   }
 
   String get _title => switch (widget.audience) {
-    'teacher' => 'د استادانو راپور',
-    'staff' => 'د کارمندانو راپور',
-    _ => 'د شاګردانو راپور',
+    'teacher' => tr('د استادانو راپور'),
+    'staff' => tr('د کارمندانو راپور'),
+    _ => tr('د شاګردانو راپور'),
   };
 
   /// **دا پاڼه څه کار کوي؟**
@@ -244,15 +245,15 @@ class _PeopleReportPageState extends State<PeopleReportPage>
   /// یوه کرښه، ځکه چې یو کارن چې لومړی ځل دلته راځي، د فلټرونو له
   /// یوې قطارې سره مخ کېږي او نه پوهېږي چې پوښتنه يې څه ده.
   String get _hint => switch (widget.audience) {
-    'teacher' =>
-      'کوم استاد په ټاکلې موده کې څومره راغلی او څومره يې پرېښې ده؟ '
-          'موده وټاکئ، بیا ډله‌ییز لیست وګورئ یا یو تن ونیسئ.',
-    'staff' =>
-      'کوم کارمند په ټاکلې موده کې څومره راغلی؟ '
-          'موده وټاکئ، بیا ډله‌ییز لیست وګورئ یا یو تن ونیسئ.',
-    _ =>
-      'کوم شاګرد په ټاکلې موده کې څومره راغلی او څومره يې غیرحاضري ده؟ '
-          'موده وټاکئ، بیا ډله‌ییز لیست وګورئ یا یو تن ونیسئ.',
+    'teacher' => tr(
+      'کوم استاد په ټاکلې موده کې څومره راغلی او څومره يې پرېښې ده؟ موده وټاکئ، بیا ډله‌ییز لیست وګورئ یا یو تن ونیسئ.',
+    ),
+    'staff' => tr(
+      'کوم کارمند په ټاکلې موده کې څومره راغلی؟ موده وټاکئ، بیا ډله‌ییز لیست وګورئ یا یو تن ونیسئ.',
+    ),
+    _ => tr(
+      'کوم شاګرد په ټاکلې موده کې څومره راغلی او څومره يې غیرحاضري ده؟ موده وټاکئ، بیا ډله‌ییز لیست وګورئ یا یو تن ونیسئ.',
+    ),
   };
 
   Color get _accent => switch (widget.audience) {
@@ -338,15 +339,15 @@ class _PeopleReportPageState extends State<PeopleReportPage>
                     SegmentedChoice<ReportScope>(
                       value: _filter.scope,
                       color: _accent,
-                      options: const [
+                      options: [
                         (
                           value: ReportScope.group,
-                          label: 'ډله‌ییز',
+                          label: tr('ډله‌ییز'),
                           icon: Icons.groups_rounded,
                         ),
                         (
                           value: ReportScope.individual,
-                          label: 'انفرادي',
+                          label: tr('انفرادي'),
                           icon: Icons.person_rounded,
                         ),
                       ],
@@ -358,7 +359,7 @@ class _PeopleReportPageState extends State<PeopleReportPage>
                         controller: _search,
                         onSubmitted: (v) => _set(_filter.copyWith(query: v)),
                         decoration: InputDecoration(
-                          hintText: '${s.search} — نوم یا نمبر',
+                          hintText: tr('{0} — نوم یا نمبر', [s.search]),
                           prefixIcon: const Icon(
                             Icons.search_rounded,
                             size: 17,
@@ -383,8 +384,8 @@ class _PeopleReportPageState extends State<PeopleReportPage>
                           initialValue: _filter.personId ?? _people.first.id,
                           isDense: true,
                           isExpanded: true,
-                          decoration: const InputDecoration(
-                            labelText: 'کوم کس',
+                          decoration: InputDecoration(
+                            labelText: tr('کوم کس'),
                             isDense: true,
                           ),
                           items: [
@@ -432,7 +433,7 @@ class _PeopleReportPageState extends State<PeopleReportPage>
               ? EmptyState(
                   icon: Icons.summarize_rounded,
                   text: t == null
-                      ? 'هېڅ معلومات نشته.'
+                      ? tr('هېڅ معلومات نشته.')
                       : S.of(context).locale.num(t.subtitle),
                 )
               : ReportTableView(table: t, accent: _accent),
@@ -479,7 +480,7 @@ class _RangeNav extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           IconButton(
-            tooltip: 'پخوانۍ دوره',
+            tooltip: tr('پخوانۍ دوره'),
             onPressed: onPrev,
             visualDensity: VisualDensity.compact,
             icon: const Icon(Icons.chevron_left_rounded, size: 19),
@@ -495,7 +496,7 @@ class _RangeNav extends StatelessWidget {
             ),
           ),
           IconButton(
-            tooltip: 'راتلونکې دوره',
+            tooltip: tr('راتلونکې دوره'),
             onPressed: onNext,
             visualDensity: VisualDensity.compact,
             icon: const Icon(Icons.chevron_right_rounded, size: 19),
@@ -541,7 +542,7 @@ class _FilterToggle extends StatelessWidget {
             Icon(Icons.tune_rounded, size: 16, color: on ? color : p.muted),
             const SizedBox(width: 6),
             Text(
-              'پرمختللي فلټرونه',
+              tr('پرمختللي فلټرونه'),
               style: TextStyle(
                 fontSize: 12.5,
                 fontWeight: count > 0 ? FontWeight.w700 : FontWeight.w500,
@@ -642,8 +643,8 @@ class _FilterPanel extends StatelessWidget {
                     isExpanded: true,
                     decoration: InputDecoration(
                       labelText: filter.audience == 'teacher'
-                          ? 'تخصص'
-                          : 'څانګه',
+                          ? tr('تخصص')
+                          : tr('څانګه'),
                       isDense: true,
                     ),
                     items: [
@@ -667,8 +668,8 @@ class _FilterPanel extends StatelessWidget {
                 value: filter.gender,
                 options: [
                   (value: null, label: s.all, icon: null),
-                  (value: 'male', label: 'نارینه', icon: null),
-                  (value: 'female', label: 'ښځینه', icon: null),
+                  (value: 'male', label: tr('نارینه'), icon: null),
+                  (value: 'female', label: tr('ښځینه'), icon: null),
                 ],
                 onChanged: (v) => onChanged(
                   v == null
@@ -707,11 +708,11 @@ class _FilterPanel extends StatelessWidget {
               SegmentedChoice<int?>(
                 value: filter.belowPercent,
                 color: AppColors.warning,
-                options: const [
-                  (value: null, label: 'ټول', icon: null),
-                  (value: 90, label: 'له ۹۰٪ ټیټ', icon: null),
-                  (value: 75, label: 'له ۷۵٪ ټیټ', icon: null),
-                  (value: 50, label: 'له ۵۰٪ ټیټ', icon: null),
+                options: [
+                  (value: null, label: tr('ټول'), icon: null),
+                  (value: 90, label: tr('له ۹۰٪ ټیټ'), icon: null),
+                  (value: 75, label: tr('له ۷۵٪ ټیټ'), icon: null),
+                  (value: 50, label: tr('له ۵۰٪ ټیټ'), icon: null),
                 ],
                 onChanged: (v) => onChanged(
                   v == null
@@ -726,7 +727,7 @@ class _FilterPanel extends StatelessWidget {
             Row(
               children: [
                 Text(
-                  '${s.locale.num(filter.activeCount)} فلټرونه فعال دي',
+                  tr('{0} فلټرونه فعال دي', [s.locale.num(filter.activeCount)]),
                   style: TextStyle(fontSize: 12, color: p.muted),
                 ),
                 const Spacer(),

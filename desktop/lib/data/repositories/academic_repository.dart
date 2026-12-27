@@ -2,12 +2,12 @@ import 'package:drift/drift.dart';
 
 import '../../core/data/madrasa_curriculum.dart';
 import '../db/database.dart';
+import '../../core/l10n/tr.dart';
 
 /// `'4,5'` → `{4, 5}` — د ډارټ د `weekday` شمېرې (۱ = دوشنبه … ۷ = یکشنبه).
 Set<int> weekendSet(String? days) => {
   for (final e in (days ?? '4,5').split(',')) ?int.tryParse(e.trim()),
 };
-
 
 /// یو بخش له خپل ټولګي سره — د غوره کولو لیستونو لپاره.
 class SectionOption {
@@ -39,12 +39,10 @@ class SectionOption {
   /// شمېر ډېر شي او مدیر يې په اجزاوو ووېشي، بیا نوم ورسره ملګری
   /// کېږي. نو یو تش نوم دلته «هېڅ جز نشته» معنا لري، نه یوه ورکه
   /// ډیټا.
-  String get label =>
-      sectionLabel(gradeName, sectionName);
+  String get label => sectionLabel(gradeName, sectionName);
 
   /// یو لنډ نوم چې د نښې دننه ځای ونیسي — بې‌نومه جز «ټول» شي.
-  String get partLabel =>
-      sectionName.trim().isEmpty ? 'ټوله' : sectionName;
+  String get partLabel => sectionName.trim().isEmpty ? tr('ټوله') : sectionName;
 
   /// ایا دا درجه/ټولګی په اجزاوو وېشل شوی دی؟
   bool get isWhole => sectionName.trim().isEmpty;
@@ -150,7 +148,7 @@ ORDER BY g.level, sec.name
     required DateTime endsOn,
     int fromLevel = 1,
     int toLevel = 12,
-    List<String> sectionNames = const ['الف', 'ب'],
+    List<String>? sectionNames,
 
     /// که مدرسه وي، د ټولګیو پر ځای درجې جوړېږي — او د هرې درجې
     /// خپل کتابونه. دا هغه توپیر دی چې د پوهنې وزارت نصاب ټاکي.
@@ -184,19 +182,19 @@ ORDER BY g.level, sec.name
             ),
           );
 
-      const names = [
-        'لومړی',
-        'دویم',
-        'دریم',
-        'څلورم',
-        'پنځم',
-        'شپږم',
-        'اووم',
-        'اتم',
-        'نهم',
-        'لسم',
-        'یوولسم',
-        'دوولسم',
+      final names = [
+        tr('لومړی'),
+        tr('دویم'),
+        tr('دریم'),
+        tr('څلورم'),
+        tr('پنځم'),
+        tr('شپږم'),
+        tr('اووم'),
+        tr('اتم'),
+        tr('نهم'),
+        tr('لسم'),
+        tr('یوولسم'),
+        tr('دوولسم'),
       ];
 
       for (var level = fromLevel; level <= toLevel; level++) {
@@ -209,7 +207,7 @@ ORDER BY g.level, sec.name
                 sortOrder: Value(level),
               ),
             );
-        for (final s in sectionNames) {
+        for (final s in sectionNames ?? [tr('الف'), tr('ب')]) {
           await db
               .into(db.sections)
               .insert(
@@ -237,6 +235,7 @@ ORDER BY g.level, sec.name
     required String yearLabel,
     required DateTime startsOn,
     required DateTime endsOn,
+
     /// **تلواله: یو بې‌نومه جز** — یعنې «ټوله درجه».
     ///
     /// مخکې «الف» جوړېده او هره درجه به «درجه اولی — الف» ښکارېده،
@@ -434,10 +433,9 @@ ORDER BY g.level, sec.name
         );
   }
 
-  Future<void> renameGrade(int id, String name) =>
-      (db.update(db.grades)..where((g) => g.id.equals(id))).write(
-        GradesCompanion(name: Value(name)),
-      );
+  Future<void> renameGrade(int id, String name) => (db.update(
+    db.grades,
+  )..where((g) => g.id.equals(id))).write(GradesCompanion(name: Value(name)));
 
   /// یو ټولګی یوازې هغه وخت ړنګېږي چې تش وي.
   ///
@@ -451,18 +449,24 @@ ORDER BY g.level, sec.name
 
     for (final s in secs) {
       final n = await _enrolledCount(s.id);
-      if (n > 0) return 'دې ټولګي کې لا شاګردان شته — لومړی يې بل ځای ته واړوه.';
+      if (n > 0) {
+        return tr('دې ټولګي کې لا شاګردان شته — لومړی يې بل ځای ته واړوه.');
+      }
       final why = await _sectionHistory(s.id);
       if (why != null) return why;
     }
     if (await _count('exam_subjects', 'grade_id', id) > 0) {
-      return 'دا ټولګی په ازموینو کې راغلی — نمرې يې باید پاتې شي، نو نه ړنګېږي.';
+      return tr(
+        'دا ټولګی په ازموینو کې راغلی — نمرې يې باید پاتې شي، نو نه ړنګېږي.',
+      );
     }
     if (await _count('fee_types', 'grade_id', id) > 0) {
-      return 'د دې ټولګي لپاره د فیس ډول ټاکل شوی — لومړی هغه لرې کړئ.';
+      return tr('د دې ټولګي لپاره د فیس ډول ټاکل شوی — لومړی هغه لرې کړئ.');
     }
     if (await _count('attendance_sessions', 'grade_id', id) > 0) {
-      return 'د حاضرۍ یوه ناسته په دې ټولګي پورې تړلې ده — لومړی هغه لرې کړئ.';
+      return tr(
+        'د حاضرۍ یوه ناسته په دې ټولګي پورې تړلې ده — لومړی هغه لرې کړئ.',
+      );
     }
 
     await db.transaction(() async {
@@ -489,10 +493,12 @@ ORDER BY g.level, sec.name
   Future<String?> _sectionHistory(int id) async {
     if (await _count('enrollments', 'section_id', id) > 0 ||
         await _count('attendances', 'section_id', id) > 0) {
-      return 'دلته پخواني شاګردان ثبت دي — تاریخچه يې باید پاتې شي، نو نه ړنګېږي.';
+      return tr(
+        'دلته پخواني شاګردان ثبت دي — تاریخچه يې باید پاتې شي، نو نه ړنګېږي.',
+      );
     }
     if (await _count('attendance_sessions', 'section_id', id) > 0) {
-      return 'د حاضرۍ یوه ناسته ورپورې تړلې ده — لومړی هغه لرې کړئ.';
+      return tr('د حاضرۍ یوه ناسته ورپورې تړلې ده — لومړی هغه لرې کړئ.');
     }
     return null;
   }
@@ -556,7 +562,7 @@ ORDER BY g.level, sec.name
               .getSingleOrNull();
       if (whole != null) {
         await (db.update(db.sections)..where((x) => x.id.equals(whole.id)))
-            .write(const SectionsCompanion(name: Value('الف')));
+            .write(SectionsCompanion(name: Value(tr('الف'))));
       }
     }
 
@@ -598,7 +604,7 @@ ORDER BY g.level, sec.name
 
   Future<String?> deleteSection(int id) async {
     if (await _enrolledCount(id) > 0) {
-      return 'دې بخش کې لا شاګردان شته — لومړی يې بل بخش ته واړوه.';
+      return tr('دې بخش کې لا شاګردان شته — لومړی يې بل بخش ته واړوه.');
     }
     final why = await _sectionHistory(id);
     if (why != null) return why;
@@ -649,11 +655,9 @@ ORDER BY g.level, sec.name
               weekendDays: Value((days.toList()..sort()).join(',')),
             ),
           );
-      await (db.update(
-        db.attendanceSessions,
-      )..where((s) => s.days.equals(teaching(old)))).write(
-        AttendanceSessionsCompanion(days: Value(teaching(days))),
-      );
+      await (db.update(db.attendanceSessions)
+            ..where((s) => s.days.equals(teaching(old))))
+          .write(AttendanceSessionsCompanion(days: Value(teaching(days))));
     });
   }
 
@@ -691,9 +695,8 @@ ORDER BY g.level, sec.name
   }
 
   /// د یوه مضمون بشپړ حال — نوم، کتاب، سختوالی او ټولګی.
-  Future<Subject?> subject(int id) => (db.select(
-    db.subjects,
-  )..where((s) => s.id.equals(id))).getSingleOrNull();
+  Future<Subject?> subject(int id) =>
+      (db.select(db.subjects)..where((s) => s.id.equals(id))).getSingleOrNull();
 
   Future<int> addSubject({
     required String name,
@@ -792,11 +795,14 @@ ORDER BY g.level, sec.name
         )
         .getSingle();
     if (row.read<int>('c') > 0) {
-      return 'دا مضمون په ازموینو کې کارېدلی — ړنګېدی نه شي، خو نوم يې بدلولی شې.';
+      return tr(
+        'دا مضمون په ازموینو کې کارېدلی — ړنګېدی نه شي، خو نوم يې بدلولی شې.',
+      );
     }
 
-    await (db.delete(db.timetableEntries)..where((t) => t.subjectId.equals(id)))
-        .go();
+    await (db.delete(
+      db.timetableEntries,
+    )..where((t) => t.subjectId.equals(id))).go();
     await (db.delete(db.subjects)..where((s) => s.id.equals(id))).go();
     return null;
   }
@@ -806,9 +812,8 @@ ORDER BY g.level, sec.name
   /// مدرسه: د هماغې درجې رسمي فنون له کتابونو سره. مکتب: عام
   /// مضمونونه. په دواړو حالتونو کې کارن خپل نوم هم لیکلی شي —
   /// وړاندیز دی، نه بندیز.
-  Future<List<({String name, String? book, bool religious})>> subjectSuggestions(
-    String? gradeName,
-  ) async {
+  Future<List<({String name, String? book, bool religious})>>
+  subjectSuggestions(String? gradeName) async {
     if (await isMadrasa() && gradeName != null) {
       final fans = madrasaSubjectsOf(gradeName);
       if (fans.isNotEmpty) {
@@ -847,23 +852,23 @@ ORDER BY g.level, sec.name
     // شوي وای، هغه ځانګړتیا به تر هغې بې‌ګټې وه چې مدیر يې د
     // شپاړسو مضمونونو درجه په لاس ټاکلې وای — او هېڅوک يې نه
     // کوي. نو د یوه معقول پیل سره راځي، او سمېدونکې ده.
-    const list = [
-      ('قرآن کریم', 'QRN', true, 'medium'),
-      ('اسلامیات', 'ISL', true, 'medium'),
-      ('عربي', 'ARB', true, 'hard'),
-      ('حدیث', 'HDS', true, 'medium'),
-      ('فقه', 'FQH', true, 'hard'),
-      ('پښتو', 'PSH', false, 'medium'),
-      ('دري', 'DRI', false, 'medium'),
-      ('انګلیسي', 'ENG', false, 'hard'),
-      ('ریاضي', 'MTH', false, 'hard'),
-      ('فزیک', 'PHY', false, 'hard'),
-      ('کیمیا', 'CHM', false, 'hard'),
-      ('بیولوژي', 'BIO', false, 'medium'),
-      ('تاریخ', 'HIS', false, 'easy'),
-      ('جغرافیه', 'GEO', false, 'easy'),
-      ('کمپیوټر', 'CMP', false, 'easy'),
-      ('ورزش', 'SPT', false, 'easy'),
+    final list = [
+      (tr('قرآن کریم'), 'QRN', true, 'medium'),
+      (tr('اسلامیات'), 'ISL', true, 'medium'),
+      (tr('عربي'), 'ARB', true, 'hard'),
+      (tr('حدیث'), 'HDS', true, 'medium'),
+      (tr('فقه'), 'FQH', true, 'hard'),
+      (tr('پښتو'), 'PSH', false, 'medium'),
+      (tr('دري'), 'DRI', false, 'medium'),
+      (tr('انګلیسي'), 'ENG', false, 'hard'),
+      (tr('ریاضي'), 'MTH', false, 'hard'),
+      (tr('فزیک'), 'PHY', false, 'hard'),
+      (tr('کیمیا'), 'CHM', false, 'hard'),
+      (tr('بیولوژي'), 'BIO', false, 'medium'),
+      (tr('تاریخ'), 'HIS', false, 'easy'),
+      (tr('جغرافیه'), 'GEO', false, 'easy'),
+      (tr('کمپیوټر'), 'CMP', false, 'easy'),
+      (tr('ورزش'), 'SPT', false, 'easy'),
     ];
 
     var order = 0;

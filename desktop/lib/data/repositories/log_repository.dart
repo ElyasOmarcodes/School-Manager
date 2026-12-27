@@ -4,6 +4,7 @@ import '../../core/utils/clock.dart';
 import '../db/database.dart';
 import 'actor.dart';
 import 'attendance_repository.dart' show dateOnly;
+import '../../core/l10n/tr.dart';
 
 /// د یادښت ډول.
 enum LogKind {
@@ -14,41 +15,52 @@ enum LogKind {
   note('note', 'عام یادښت');
 
   final String key;
-  final String label;
-  const LogKind(this.key, this.label);
+  final String _label;
+  String get label => tr(_label);
+  const LogKind(this.key, this._label);
   static LogKind of(String k) =>
       values.where((v) => v.key == k).firstOrNull ?? LogKind.note;
 }
 
 /// **د هر ډول تیارې کټګورۍ** — چې کارکوونکی ټایپ ته اړ نه وي.
-const Map<LogKind, List<String>> logCategories = {
+Map<LogKind, List<String>> get logCategories => {
   LogKind.praise: [
-    'ښه اخلاق',
-    'منظمه حاضري',
-    'په درس کې ممتاز',
-    'له نورو سره مرسته',
-    'د ښوونځي خدمت',
-    'سیالي ګټل',
+    tr('ښه اخلاق'),
+    tr('منظمه حاضري'),
+    tr('په درس کې ممتاز'),
+    tr('له نورو سره مرسته'),
+    tr('د ښوونځي خدمت'),
+    tr('سیالي ګټل'),
   ],
   LogKind.violation: [
-    'بې‌ځایه غیرحاضري',
-    'ناوخته راتګ',
-    'د کار نه راوړل',
-    'جنګ جګړه',
-    'سپکې خبرې',
-    'د جامو نه رعایت',
-    'د مبایل کارول',
-    'د وسایلو خرابول',
+    tr('بې‌ځایه غیرحاضري'),
+    tr('ناوخته راتګ'),
+    tr('د کار نه راوړل'),
+    tr('جنګ جګړه'),
+    tr('سپکې خبرې'),
+    tr('د جامو نه رعایت'),
+    tr('د مبایل کارول'),
+    tr('د وسایلو خرابول'),
   ],
-  LogKind.medical: ['ناروغي', 'حساسیت', 'ټپ', 'دوا اخلي', 'د سترګو ستونزه'],
-  LogKind.academic: ['په درس کې کمزوری', 'مرستې ته اړتیا', 'ښه پرمختګ'],
-  LogKind.note: ['د والدینو سره خبره', 'کورنی حالت', 'نور'],
+  LogKind.medical: [
+    tr('ناروغي'),
+    tr('حساسیت'),
+    tr('ټپ'),
+    tr('دوا اخلي'),
+    tr('د سترګو ستونزه'),
+  ],
+  LogKind.academic: [
+    tr('په درس کې کمزوری'),
+    tr('مرستې ته اړتیا'),
+    tr('ښه پرمختګ'),
+  ],
+  LogKind.note: [tr('د والدینو سره خبره'), tr('کورنی حالت'), tr('نور')],
 };
 
 String logLevelLabel(int level) => switch (level) {
-  3 => 'جدي',
-  2 => 'منځنۍ',
-  _ => 'وړه',
+  3 => tr('جدي'),
+  2 => tr('منځنۍ'),
+  _ => tr('وړه'),
 };
 
 class LogRow {
@@ -200,9 +212,7 @@ ORDER BY l.date DESC, l.id DESC LIMIT $limit
   /// تعقیب شوه — له کارونو لرې کېږي. `false` يې بېرته پرانیزي.
   Future<void> setResolved(int id, bool resolved) =>
       (db.update(db.studentLogs)..where((l) => l.id.equals(id))).write(
-        StudentLogsCompanion(
-          resolvedAt: Value(resolved ? appNow() : null),
-        ),
+        StudentLogsCompanion(resolvedAt: Value(resolved ? appNow() : null)),
       );
 
   Future<void> remove(int id, {required Actor by}) async {
@@ -235,7 +245,8 @@ ORDER BY l.date DESC, l.id DESC LIMIT $limit
         )
         .get();
     return {
-      for (final r in rows) LogKind.of(r.read<String>('kind')): r.read<int>('c'),
+      for (final r in rows)
+        LogKind.of(r.read<String>('kind')): r.read<int>('c'),
     };
   }
 

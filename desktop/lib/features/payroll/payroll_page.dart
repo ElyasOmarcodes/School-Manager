@@ -15,11 +15,12 @@ import '../../data/repositories/user_repository.dart';
 import '../../widgets/data_table_view.dart';
 import '../auth/auth_service.dart';
 import 'payroll_pdf.dart';
+import '../../core/l10n/tr.dart';
 
 (String, Color) _runLook(String status) => switch (status) {
-  'paid' => ('ورکړل شوی', AppColors.success),
-  'approved' => ('تصویب شوی', AppColors.info),
-  _ => ('مسوده', AppColors.warning),
+  'paid' => (tr('ورکړل شوی'), AppColors.success),
+  'approved' => (tr('تصویب شوی'), AppColors.info),
+  _ => (tr('مسوده'), AppColors.warning),
 };
 
 /// د معاشاتو پاڼه — **درې ګامه:** جوړ کړه ← وګوره او تصویب ← ورکړه.
@@ -103,8 +104,10 @@ class _PayrollPageState extends State<PayrollPage>
     showToast(
       context,
       n == 0
-          ? 'هر څه لا دمخه سم دي — هېڅ بدلون پکار نه و.'
-          : 'د ${S.of(context).locale.num(n)} کارکوونکو غیرحاضرۍ نوې شوې.',
+          ? tr('هر څه لا دمخه سم دي — هېڅ بدلون پکار نه و.')
+          : tr('د {0} کارکوونکو غیرحاضرۍ نوې شوې.', [
+              S.of(context).locale.num(n),
+            ]),
     );
   }
 
@@ -112,11 +115,11 @@ class _PayrollPageState extends State<PayrollPage>
     final l = S.of(context).locale;
     final ok = await confirmDialog(
       context,
-      title: 'لیست تصویب شي؟',
-      detail:
-          'خالص ورکړه ${money(l, r.summary.netTotal)} ده. وروسته له تصویبه '
-          'کرښې نه سمېږي.',
-      yes: 'تصویب يې کړه',
+      title: tr('لیست تصویب شي؟'),
+      detail: tr('خالص ورکړه {0} ده. وروسته له تصویبه کرښې نه سمېږي.', [
+        money(l, r.summary.netTotal),
+      ]),
+      yes: tr('تصویب يې کړه'),
       danger: false,
     );
     if (ok) {
@@ -128,11 +131,11 @@ class _PayrollPageState extends State<PayrollPage>
     final l = S.of(context).locale;
     final ok = await confirmDialog(
       context,
-      title: 'معاشونه ورکړل شول؟',
-      detail:
-          '${money(l, r.summary.netTotal)} به د نن په نېټه د صندوق له '
-          'لګښتونو سره ولیکل شي.',
-      yes: 'هو، ورکړل شول',
+      title: tr('معاشونه ورکړل شول؟'),
+      detail: tr('{0} به د نن په نېټه د صندوق له لګښتونو سره ولیکل شي.', [
+        money(l, r.summary.netTotal),
+      ]),
+      yes: tr('هو، ورکړل شول'),
       danger: false,
     );
     if (ok) await widget.payroll.markPaid(r.run.id);
@@ -141,11 +144,11 @@ class _PayrollPageState extends State<PayrollPage>
   Future<void> _remove(PayrollRunRow r) async {
     final ok = await confirmDialog(
       context,
-      title: 'مسوده ړنګه شي؟',
-      detail:
-          'د ${periodLabel(r.run.period, S.of(context).locale)} لیست به ورک '
-          'شي. وروسته يې بیا جوړولی شئ.',
-      yes: 'ړنګه يې کړه',
+      title: tr('مسوده ړنګه شي؟'),
+      detail: tr('د {0} لیست به ورک شي. وروسته يې بیا جوړولی شئ.', [
+        periodLabel(r.run.period, S.of(context).locale),
+      ]),
+      yes: tr('ړنګه يې کړه'),
     );
     if (!ok) return;
     await widget.payroll.removeDraft(r.run.id, by: widget.session.actor);
@@ -169,7 +172,9 @@ class _PayrollPageState extends State<PayrollPage>
           children: [
             Expanded(
               child: Text(
-                'هره میاشت درې ګامه: لیست جوړ کړئ، بیا يې وګورئ او تصویب کړئ، بیا ورکړه ثبت کړئ.',
+                tr(
+                  'هره میاشت درې ګامه: لیست جوړ کړئ، بیا يې وګورئ او تصویب کړئ، بیا ورکړه ثبت کړئ.',
+                ),
                 style: TextStyle(fontSize: 13, color: p.muted),
               ),
             ),
@@ -177,7 +182,7 @@ class _PayrollPageState extends State<PayrollPage>
               FilledButton.icon(
                 onPressed: _newRun,
                 icon: const Icon(Icons.add_rounded, size: 18),
-                label: const Text('د میاشتې لیست جوړ کړه'),
+                label: Text(tr('د میاشتې لیست جوړ کړه')),
               ),
           ],
         ),
@@ -189,21 +194,21 @@ class _PayrollPageState extends State<PayrollPage>
                 icon: Icons.account_balance_wallet_rounded,
                 color: AppColors.modPayroll,
                 value: money(l, last.summary.netTotal),
-                label: 'وروستی لیست',
+                label: tr('وروستی لیست'),
                 note: periodLabel(last.run.period, l),
               ),
               StatTile(
                 icon: Icons.groups_rounded,
                 color: AppColors.info,
                 value: l.num(last.summary.headcount),
-                label: 'کارکوونکي',
+                label: tr('کارکوونکي'),
               ),
               StatTile(
                 icon: Icons.pending_actions_rounded,
                 color: AppColors.warning,
                 value: l.num(_runs.where((r) => r.run.status != 'paid').length),
-                label: 'ناتمام لیستونه',
-                note: 'چې لا نه دي ورکړل شوي',
+                label: tr('ناتمام لیستونه'),
+                note: tr('چې لا نه دي ورکړل شوي'),
               ),
             ],
           ),
@@ -214,22 +219,22 @@ class _PayrollPageState extends State<PayrollPage>
             loading: _loading,
             rows: _runs,
             emptyIcon: Icons.account_balance_wallet_rounded,
-            emptyTitle: 'لا هېڅ لیست نه دی جوړ شوی',
-            emptyHint:
-                '«د میاشتې لیست جوړ کړه» کېکاږئ — د ټولو فعالو استادانو او '
-                'کارمندانو معاشونه پخپله راځي.',
+            emptyTitle: tr('لا هېڅ لیست نه دی جوړ شوی'),
+            emptyHint: tr(
+              '«د میاشتې لیست جوړ کړه» کېکاږئ — د ټولو فعالو استادانو او کارمندانو معاشونه پخپله راځي.',
+            ),
             onRowTap: (r) => _show(r.run.id),
             columns: [
               TableColumn(
-                title: 'میاشت',
+                title: tr('میاشت'),
                 flex: 3,
                 cell: (_, r) => TwoLine(
                   periodLabel(r.run.period, l),
-                  '${l.num(r.summary.headcount)} کارکوونکي',
+                  tr('{0} کارکوونکي', [l.num(r.summary.headcount)]),
                 ),
               ),
               TableColumn(
-                title: 'اصلي معاش',
+                title: tr('اصلي معاش'),
                 flex: 2,
                 cell: (_, r) => Text(
                   l.grouped(r.summary.baseTotal),
@@ -237,7 +242,7 @@ class _PayrollPageState extends State<PayrollPage>
                 ),
               ),
               TableColumn(
-                title: 'کسرونه',
+                title: tr('کسرونه'),
                 flex: 2,
                 cell: (_, r) => Text(
                   r.summary.deductionTotal == 0
@@ -247,7 +252,7 @@ class _PayrollPageState extends State<PayrollPage>
                 ),
               ),
               TableColumn(
-                title: 'خالص',
+                title: tr('خالص'),
                 flex: 2,
                 cell: (_, r) => Text(
                   money(l, r.summary.netTotal),
@@ -259,7 +264,7 @@ class _PayrollPageState extends State<PayrollPage>
                 ),
               ),
               TableColumn(
-                title: 'حالت',
+                title: tr('حالت'),
                 width: 130,
                 cell: (_, r) {
                   final (label, color) = _runLook(r.run.status);
@@ -289,11 +294,11 @@ class _PayrollPageState extends State<PayrollPage>
             IconButton(
               onPressed: () => _show(null),
               icon: const Icon(Icons.arrow_back_rounded, size: 20),
-              tooltip: 'ټول لیستونه',
+              tooltip: tr('ټول لیستونه'),
             ),
             const SizedBox(width: 6),
             Text(
-              'د ${periodLabel(row.run.period, l)} معاشونه',
+              tr('د {0} معاشونه', [periodLabel(row.run.period, l)]),
               style: TextStyle(
                 fontSize: 16,
                 fontWeight: FontWeight.w800,
@@ -307,27 +312,27 @@ class _PayrollPageState extends State<PayrollPage>
               items: [
                 (
                   key: 'sheet',
-                  label: 'د لاسلیک لیست چاپول',
+                  label: tr('د لاسلیک لیست چاپول'),
                   icon: Icons.table_view_rounded,
                   danger: false,
                 ),
                 (
                   key: 'slips',
-                  label: 'د معاش پرچې چاپول',
+                  label: tr('د معاش پرچې چاپول'),
                   icon: Icons.receipt_rounded,
                   danger: false,
                 ),
                 if (draft && _canEdit)
                   (
                     key: 'absence',
-                    label: 'غیرحاضرۍ له سره وشمېره',
+                    label: tr('غیرحاضرۍ له سره وشمېره'),
                     icon: Icons.sync_rounded,
                     danger: false,
                   ),
                 if (draft && _canEdit)
                   (
                     key: 'delete',
-                    label: 'مسوده ړنګول',
+                    label: tr('مسوده ړنګول'),
                     icon: Icons.delete_outline_rounded,
                     danger: true,
                   ),
@@ -352,13 +357,13 @@ class _PayrollPageState extends State<PayrollPage>
               FilledButton.icon(
                 onPressed: () => _approve(row),
                 icon: const Icon(Icons.verified_rounded, size: 17),
-                label: const Text('تصویب کړه'),
+                label: Text(tr('تصویب کړه')),
               ),
             if (row.run.status == 'approved' && _canEdit)
               FilledButton.icon(
                 onPressed: () => _pay(row),
                 icon: const Icon(Icons.payments_rounded, size: 17),
-                label: const Text('ورکړه ثبت کړه'),
+                label: Text(tr('ورکړه ثبت کړه')),
               ),
           ],
         ),
@@ -369,28 +374,31 @@ class _PayrollPageState extends State<PayrollPage>
               icon: Icons.payments_rounded,
               color: AppColors.info,
               value: money(l, s.baseTotal),
-              label: 'اصلي معاش',
+              label: tr('اصلي معاش'),
             ),
             StatTile(
               icon: Icons.add_circle_rounded,
               color: AppColors.success,
               value: money(l, s.allowanceTotal),
-              label: 'اضافي',
+              label: tr('اضافي'),
             ),
             StatTile(
               icon: Icons.remove_circle_rounded,
               color: AppColors.danger,
               value: money(l, s.deductionTotal),
-              label: 'کسرونه',
+              label: tr('کسرونه'),
             ),
             StatTile(
               icon: Icons.account_balance_wallet_rounded,
               color: AppColors.modPayroll,
               value: money(l, s.netTotal),
-              label: 'خالص ورکړه',
+              label: tr('خالص ورکړه'),
               note: s.paidCount == 0
                   ? null
-                  : '${l.num(s.paidCount)} له ${l.num(s.headcount)} ورکړل شوي',
+                  : tr('{0} له {1} ورکړل شوي', [
+                      l.num(s.paidCount),
+                      l.num(s.headcount),
+                    ]),
             ),
           ],
         ),
@@ -400,8 +408,8 @@ class _PayrollPageState extends State<PayrollPage>
             loading: _loading,
             rows: _items,
             emptyIcon: Icons.person_off_rounded,
-            emptyTitle: 'هېڅ کارکوونکی نشته',
-            emptyHint: 'لومړی استادان یا کارمندان ثبت کړئ.',
+            emptyTitle: tr('هېڅ کارکوونکی نشته'),
+            emptyHint: tr('لومړی استادان یا کارمندان ثبت کړئ.'),
             onRowTap: draft && _canEdit
                 ? (i) => showDialog<void>(
                     context: context,
@@ -411,24 +419,26 @@ class _PayrollPageState extends State<PayrollPage>
                 : null,
             columns: [
               TableColumn(
-                title: 'کارکوونکی',
+                title: tr('کارکوونکی'),
                 flex: 4,
                 cell: (_, i) => PersonCell(
                   name: i.employeeName,
                   detail:
                       i.jobTitle ??
-                      (i.employeeKind == 'teacher' ? 'استاد' : 'کارمند'),
+                      (i.employeeKind == 'teacher'
+                          ? tr('استاد')
+                          : tr('کارمند')),
                   color: i.employeeKind == 'teacher'
                       ? AppColors.modTeachers
                       : AppColors.modStaff,
                 ),
               ),
               TableColumn(
-                title: 'اصلي',
+                title: tr('اصلي'),
                 flex: 2,
                 cell: (_, i) => i.baseSalary == 0
-                    ? const StatusChip(
-                        label: 'معاش نه دی ټاکل شوی',
+                    ? StatusChip(
+                        label: tr('معاش نه دی ټاکل شوی'),
                         color: AppColors.warning,
                       )
                     : Text(
@@ -437,7 +447,7 @@ class _PayrollPageState extends State<PayrollPage>
                       ),
               ),
               TableColumn(
-                title: 'اضافي',
+                title: tr('اضافي'),
                 flex: 2,
                 cell: (_, i) => Text(
                   i.allowances == 0 ? '—' : l.grouped(i.allowances),
@@ -445,7 +455,7 @@ class _PayrollPageState extends State<PayrollPage>
                 ),
               ),
               TableColumn(
-                title: 'کسرونه',
+                title: tr('کسرونه'),
                 flex: 2,
                 cell: (_, i) {
                   final t = i.deductions + i.absenceDeduction;
@@ -453,12 +463,12 @@ class _PayrollPageState extends State<PayrollPage>
                     t == 0 ? '—' : l.grouped(t),
                     i.absentDays == 0
                         ? null
-                        : '${l.days(i.absentDays)} غیرحاضر',
+                        : tr('{0} غیرحاضر', [l.days(i.absentDays)]),
                   );
                 },
               ),
               TableColumn(
-                title: 'خالص',
+                title: tr('خالص'),
                 flex: 2,
                 cell: (_, i) => Text(
                   money(l, i.netPay),
@@ -488,8 +498,9 @@ class _PayrollPageState extends State<PayrollPage>
         if (draft) ...[
           const SizedBox(height: 10),
           Text(
-            'پر یوه کس کېکاږئ چې اضافي یا کسر ورته ولیکئ. غیرحاضرۍ له حاضرۍ '
-            'راځي؛ د یوې ورځې کسر د معاش دېرشمه برخه ده.',
+            tr(
+              'پر یوه کس کېکاږئ چې اضافي یا کسر ورته ولیکئ. غیرحاضرۍ له حاضرۍ راځي؛ د یوې ورځې کسر د معاش دېرشمه برخه ده.',
+            ),
             style: TextStyle(fontSize: 12, color: p.muted),
           ),
         ],
@@ -515,11 +526,11 @@ class _PeriodDialogState extends State<_PeriodDialog> {
     return AppDialog(
       icon: Icons.account_balance_wallet_rounded,
       color: AppColors.modPayroll,
-      title: 'د میاشتې معاشونه',
-      hint:
-          'د ټولو فعالو استادانو او کارمندانو کرښې پخپله جوړېږي، د غیرحاضرۍ '
-          'کسر سره.',
-      saveLabel: taken ? 'هغه لیست پرانیزه' : 'لیست جوړ کړه',
+      title: tr('د میاشتې معاشونه'),
+      hint: tr(
+        'د ټولو فعالو استادانو او کارمندانو کرښې پخپله جوړېږي، د غیرحاضرۍ کسر سره.',
+      ),
+      saveLabel: taken ? tr('هغه لیست پرانیزه') : tr('لیست جوړ کړه'),
       onSave: () => Navigator.pop(context, _period),
       width: 460,
       child: Column(
@@ -531,7 +542,7 @@ class _PeriodDialogState extends State<_PeriodDialog> {
           if (taken) ...[
             const SizedBox(height: 12),
             Text(
-              'د دې میاشتې لیست لا دمخه شته.',
+              tr('د دې میاشتې لیست لا دمخه شته.'),
               style: TextStyle(fontSize: 12.5, color: context.palette.muted),
             ),
           ],
@@ -551,7 +562,7 @@ class _ItemDialog extends StatefulWidget {
 }
 
 class _ItemDialogState extends State<_ItemDialog> {
-  static String _e(int v) => Numerals.toEastern('$v');
+  static String _e(int v) => Numerals.local('$v');
   late final _i = widget.item;
   late final _allow = TextEditingController(text: _e(_i.allowances));
   late final _deduct = TextEditingController(text: _e(_i.deductions));
@@ -592,7 +603,7 @@ class _ItemDialogState extends State<_ItemDialog> {
           child: TextBox(
             controller: c,
             number: true,
-            suffix: also == null ? '؋' : 'ورځې',
+            suffix: also == null ? tr('؋') : tr('ورځې'),
             onChanged: (_) => setState(() => also?.call()),
           ),
         );
@@ -600,32 +611,35 @@ class _ItemDialogState extends State<_ItemDialog> {
       icon: Icons.person_rounded,
       color: AppColors.modPayroll,
       title: _i.employeeName,
-      hint: 'اصلي معاش: ${money(l, _i.baseSalary)}',
+      hint: tr('اصلي معاش: {0}', [money(l, _i.baseSalary)]),
       onSave: _save,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           FieldRow(
-            children: [box('اضافي (انعام…)', _allow), box('کسر', _deduct)],
+            children: [
+              box(tr('اضافي (انعام…)'), _allow),
+              box(tr('کسر'), _deduct),
+            ],
           ),
           const SizedBox(height: 16),
           FieldRow(
             children: [
               box(
-                'غیرحاضرې ورځې',
+                tr('غیرحاضرې ورځې'),
                 _days,
                 // ورځې بدلې شوې → کسر پخپله حسابېږي.
                 also: () => _absence.text = _e(
                   PayrollRepository.absenceCut(_i.baseSalary, _n(_days)),
                 ),
               ),
-              box('د غیرحاضرۍ کسر', _absence),
+              box(tr('د غیرحاضرۍ کسر'), _absence),
             ],
           ),
           const SizedBox(height: 16),
           LabeledField(
-            label: 'یادونه',
-            child: TextBox(controller: _note, hint: 'لکه: د اختر انعام'),
+            label: tr('یادونه'),
+            child: TextBox(controller: _note, hint: tr('لکه: د اختر انعام')),
           ),
           const SizedBox(height: 16),
           Container(
@@ -637,7 +651,7 @@ class _ItemDialogState extends State<_ItemDialog> {
             child: Row(
               children: [
                 Text(
-                  'خالص معاش',
+                  tr('خالص معاش'),
                   style: TextStyle(fontSize: 13, color: p.inkSoft),
                 ),
                 const Spacer(),

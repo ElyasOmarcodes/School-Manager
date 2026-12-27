@@ -5,6 +5,7 @@ import 'package:drift/drift.dart';
 import '../../core/utils/clock.dart';
 import '../../core/utils/password.dart';
 import '../db/database.dart';
+import '../../core/l10n/tr.dart';
 
 // ═══════════════════════════════════════════════════════════
 //  رولونه او اجازې
@@ -16,10 +17,10 @@ enum Perm { view, create, edit, delete }
 extension PermLabel on Perm {
   String get key => name;
   String get label => switch (this) {
-    Perm.view => 'کتل',
-    Perm.create => 'زیاتول',
-    Perm.edit => 'سمول',
-    Perm.delete => 'ړنګول',
+    Perm.view => tr('کتل'),
+    Perm.create => tr('زیاتول'),
+    Perm.edit => tr('سمول'),
+    Perm.delete => tr('ړنګول'),
   };
 }
 
@@ -29,30 +30,30 @@ extension PermLabel on Perm {
 /// لیدو لپاره دی؛ دا د واک لپاره. مثلاً «ډاشبورډ» دلته نشته — هر
 /// څوک يې ویني، ځکه چې هغه یوازې د هغو شمېرو لنډیز دی چې کارن يې
 /// لا وړاندې لیدلی شي.
-const List<({String key, String label})> permModules = [
-  (key: 'students', label: 'شاګردان'),
-  (key: 'attendance', label: 'حاضري'),
-  (key: 'leave', label: 'اجازت‌نامې'),
-  (key: 'behaviour', label: 'سلوک او یادښتونه'),
-  (key: 'certificates', label: 'اسناد'),
-  (key: 'classes', label: 'ټولګي او کالونه'),
-  (key: 'subjects', label: 'مضامین'),
-  (key: 'timetable', label: 'مهالویش'),
-  (key: 'exams', label: 'ازموینې'),
-  (key: 'hifz', label: 'حفظ'),
-  (key: 'teachers', label: 'استادان'),
-  (key: 'staff', label: 'کارمندان'),
-  (key: 'id_cards', label: 'آی‌ډي کارتونه'),
-  (key: 'messages', label: 'پیغامونه'),
-  (key: 'fees', label: 'فیس'),
-  (key: 'payroll', label: 'معاشونه'),
-  (key: 'cash', label: 'صندوق'),
-  (key: 'library', label: 'کتابتون'),
-  (key: 'hostel', label: 'لیلیه'),
-  (key: 'inventory', label: 'ګدام'),
-  (key: 'reports', label: 'رپوټونه'),
-  (key: 'users', label: 'کاروونکي'),
-  (key: 'settings', label: 'تنظیمات'),
+List<({String key, String label})> get permModules => [
+  (key: 'students', label: tr('شاګردان')),
+  (key: 'attendance', label: tr('حاضري')),
+  (key: 'leave', label: tr('اجازت‌نامې')),
+  (key: 'behaviour', label: tr('سلوک او یادښتونه')),
+  (key: 'certificates', label: tr('اسناد')),
+  (key: 'classes', label: tr('ټولګي او کالونه')),
+  (key: 'subjects', label: tr('مضامین')),
+  (key: 'timetable', label: tr('مهالویش')),
+  (key: 'exams', label: tr('ازموینې')),
+  (key: 'hifz', label: tr('حفظ')),
+  (key: 'teachers', label: tr('استادان')),
+  (key: 'staff', label: tr('کارمندان')),
+  (key: 'id_cards', label: tr('آی‌ډي کارتونه')),
+  (key: 'messages', label: tr('پیغامونه')),
+  (key: 'fees', label: tr('فیس')),
+  (key: 'payroll', label: tr('معاشونه')),
+  (key: 'cash', label: tr('صندوق')),
+  (key: 'library', label: tr('کتابتون')),
+  (key: 'hostel', label: tr('لیلیه')),
+  (key: 'inventory', label: tr('ګدام')),
+  (key: 'reports', label: tr('رپوټونه')),
+  (key: 'users', label: tr('کاروونکي')),
+  (key: 'settings', label: tr('تنظیمات')),
 ];
 
 /// د هر رول تلوالې اجازې.
@@ -61,8 +62,10 @@ const List<({String key, String label})> permModules = [
 /// ښايي شپږ کاروونکي ولري او مدیر يې د څوارلسو ماډلونو × څلورو
 /// کړنو جدول ډکولو ته وخت نه لري. رول ۹۵٪ کار کوي؛ هر کارن بیا
 /// خپل استثناوې لري.
-const Map<String, Map<String, List<String>>> roleDefaults = {
-  'admin': {'*': ['view', 'create', 'edit', 'delete']},
+Map<String, Map<String, List<String>>> roleDefaults = {
+  'admin': {
+    '*': ['view', 'create', 'edit', 'delete'],
+  },
   'deputy': {
     'students': ['view', 'create', 'edit'],
     'attendance': ['view', 'create', 'edit'],
@@ -114,12 +117,12 @@ const Map<String, Map<String, List<String>>> roleDefaults = {
   },
 };
 
-const List<({String key, String label})> appRoles = [
-  (key: 'admin', label: 'مدیر'),
-  (key: 'deputy', label: 'مرستیال'),
-  (key: 'teacher', label: 'استاد'),
-  (key: 'accountant', label: 'محاسب'),
-  (key: 'reception', label: 'ریسیپشن'),
+List<({String key, String label})> get appRoles => [
+  (key: 'admin', label: tr('مدیر')),
+  (key: 'deputy', label: tr('مرستیال')),
+  (key: 'teacher', label: tr('استاد')),
+  (key: 'accountant', label: tr('محاسب')),
+  (key: 'reception', label: tr('ریسیپشن')),
 ];
 
 String roleLabel(String key) =>
@@ -151,10 +154,8 @@ class Permissions {
       if (canView(m.key)) m.key,
   };
 
-  static Permissions of(AppUser user) => Permissions(
-    role: user.role,
-    explicit: decode(user.permissionsJson),
-  );
+  static Permissions of(AppUser user) =>
+      Permissions(role: user.role, explicit: decode(user.permissionsJson));
 
   static Map<String, Set<String>> decode(String? json) {
     if (json == null || json.trim().isEmpty) return {};
@@ -197,10 +198,10 @@ enum UpdateProfileResult {
   usernameTaken;
 
   String get message => switch (this) {
-    UpdateProfileResult.ok => 'وساتل شو.',
-    UpdateProfileResult.emptyName => 'نوم نه شي تش پاتې کېدی.',
-    UpdateProfileResult.shortUsername => 'کارن‌نوم لږ تر لږه درې توري.',
-    UpdateProfileResult.usernameTaken => 'دا کارن‌نوم لا دمخه نیول شوی.',
+    UpdateProfileResult.ok => tr('وساتل شو.'),
+    UpdateProfileResult.emptyName => tr('نوم نه شي تش پاتې کېدی.'),
+    UpdateProfileResult.shortUsername => tr('کارن‌نوم لږ تر لږه درې توري.'),
+    UpdateProfileResult.usernameTaken => tr('دا کارن‌نوم لا دمخه نیول شوی.'),
   };
 }
 
@@ -286,10 +287,7 @@ class UserRepository {
       // رول چې بدل شي، شخصي استثناوې پاکېږي — که نه، د زوړ رول
       // پاتې اجازې به د نوي رول سره ګډې وې او څوک به نه پوهېده
       // چې کارن څه کولی شي.
-      AppUsersCompanion(
-        role: Value(role),
-        permissionsJson: const Value(null),
-      ),
+      AppUsersCompanion(role: Value(role), permissionsJson: const Value(null)),
     );
     await _audit('update', userId, byUserId, byUserName, {'role': role});
   }
@@ -328,9 +326,7 @@ class UserRepository {
     );
     // **پاسورډ هېڅکله په تفتیش کې نه لیکل کېږي** — یوازې دا چې
     // بدل شو، چا يې بدل کړ، او کله.
-    await _audit('update', userId, byUserId, byUserName, {
-      'password': 'reset',
-    });
+    await _audit('update', userId, byUserId, byUserName, {'password': 'reset'});
   }
 
   /// **د یوه کارونکي پېژندنه سمول** — نوم، کارن‌نوم.

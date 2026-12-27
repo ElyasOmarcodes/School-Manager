@@ -9,6 +9,7 @@ import '../../core/widgets/panel.dart';
 import '../../data/db/database.dart';
 import '../../data/repositories/actor.dart';
 import '../../data/repositories/health_repository.dart';
+import '../../core/l10n/tr.dart';
 
 /// **د ډیټابیس روغتیا** — یوه تڼۍ چې وايي «هر څه سم دي» یا دقیقاً
 /// ښیي چې څه نه جوړېږي، او که بې‌خطره وي پخپله يې سموي.
@@ -60,7 +61,9 @@ class _HealthCardState extends State<HealthCard> {
     final left = _report!.issues.where((i) => i.fixable).length;
     showToast(
       context,
-      left == 0 ? 'سم شول — ډیټابیس اوس همغږی دی.' : 'ځینې موندنې لا پاتې دي.',
+      left == 0
+          ? tr('سم شول — ډیټابیس اوس همغږی دی.')
+          : tr('ځینې موندنې لا پاتې دي.'),
       color: left == 0 ? AppColors.success : AppColors.warning,
     );
   }
@@ -72,32 +75,33 @@ class _HealthCardState extends State<HealthCard> {
     final r = _report;
     final fixable = [...?r?.issues.where((i) => i.fixable)];
     final (Color c, IconData icon, String title) = r == null
-        ? (p.muted, Icons.health_and_safety_rounded, 'کتل کېږي…')
+        ? (p.muted, Icons.health_and_safety_rounded, tr('کتل کېږي…'))
         : !r.fileOk
         ? (
             AppColors.danger,
             Icons.dangerous_rounded,
-            'فایل زیانمن دی — وروستی بیک‌اپ بېرته راولئ',
+            tr('فایل زیانمن دی — وروستی بیک‌اپ بېرته راولئ'),
           )
         : r.healthy
-        ? (AppColors.success, Icons.verified_rounded, 'هر څه سم دي')
+        ? (AppColors.success, Icons.verified_rounded, tr('هر څه سم دي'))
         : (
             AppColors.warning,
             Icons.build_circle_rounded,
-            '${l.num(r.issues.where((i) => i.severity != 'info').length)} '
-                'موندنې پاملرنه غواړي',
+            tr('{0} موندنې پاملرنه غواړي', [
+              l.num(r.issues.where((i) => i.severity != 'info').length),
+            ]),
           );
 
     return Panel(
-      title: 'د ډیټابیس روغتیا',
+      title: tr('د ډیټابیس روغتیا'),
       icon: Icons.health_and_safety_rounded,
       color: AppColors.modSettings,
-      subtitle: 'ګوري چې ټولې برخې یوه له بلې سره سمون خوري',
+      subtitle: tr('ګوري چې ټولې برخې یوه له بلې سره سمون خوري'),
       actions: [
         TextButton.icon(
           onPressed: _busy ? null : _check,
           icon: const Icon(Icons.refresh_rounded, size: 17),
-          label: const Text('بیا وګوره'),
+          label: Text(tr('بیا وګوره')),
         ),
       ],
       child: Column(
@@ -127,8 +131,10 @@ class _HealthCardState extends State<HealthCard> {
                       ),
                       if (r != null)
                         Text(
-                          '${l.num(r.tables)} جدولونه · '
-                          '${l.grouped(r.rows)} کرښې وکتل شوې',
+                          tr('{0} جدولونه · {1} کرښې وکتل شوې', [
+                            l.num(r.tables),
+                            l.grouped(r.rows),
+                          ]),
                           style: TextStyle(fontSize: 12, color: p.muted),
                         ),
                     ],
@@ -138,7 +144,7 @@ class _HealthCardState extends State<HealthCard> {
                   FilledButton.icon(
                     onPressed: _busy ? null : () => _fix(fixable),
                     icon: const Icon(Icons.auto_fix_high_rounded, size: 17),
-                    label: const Text('ټول سم کړه'),
+                    label: Text(tr('ټول سم کړه')),
                   ),
               ],
             ),
@@ -196,7 +202,7 @@ class _HealthCardState extends State<HealthCard> {
           if (i.fixable && widget.canFix)
             TextButton(
               onPressed: _busy ? null : () => _fix([i]),
-              child: const Text('سم يې کړه'),
+              child: Text(tr('سم يې کړه')),
             ),
         ],
       ),

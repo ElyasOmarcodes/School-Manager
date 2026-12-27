@@ -9,6 +9,7 @@ import '../../core/widgets/form_kit.dart';
 import '../../data/db/database.dart';
 import '../../data/repositories/actor.dart';
 import '../../data/repositories/event_repository.dart';
+import '../../core/l10n/tr.dart';
 
 /// د پېښې رنګ — په کلیز، لیست او ډاشبورډ کې یو شان.
 Color eventColor(String kind) => switch (kind) {
@@ -86,7 +87,7 @@ class _EventDialogState extends State<EventDialog> {
 
   Future<void> _save() async {
     if (_title.text.trim().isEmpty) {
-      return setState(() => _error = 'د پېښې نوم ولیکئ.');
+      return setState(() => _error = tr('د پېښې نوم ولیکئ.'));
     }
     setState(() => _busy = true);
     await widget.events.save(
@@ -106,9 +107,9 @@ class _EventDialogState extends State<EventDialog> {
     final e = widget.existing!;
     final ok = await confirmDialog(
       context,
-      title: 'پېښه ړنګه شي؟',
-      detail: '«${e.title}» به له کلیز او ډاشبورډ څخه ولاړه شي.',
-      yes: 'هو، ړنګه يې کړه',
+      title: tr('پېښه ړنګه شي؟'),
+      detail: tr('«{0}» به له کلیز او ډاشبورډ څخه ولاړه شي.', [e.title]),
+      yes: tr('هو، ړنګه يې کړه'),
     );
     if (!ok) return;
     await widget.events.remove(e.id, by: widget.by);
@@ -121,8 +122,8 @@ class _EventDialogState extends State<EventDialog> {
     return AppDialog(
       icon: eventIcon(_kind),
       color: eventColor(_kind),
-      title: widget.existing == null ? 'نوې پېښه' : 'د پېښې سمون',
-      hint: 'حاضري نه بندوي — په کلیز او ډاشبورډ کې یادونه کوي.',
+      title: widget.existing == null ? tr('نوې پېښه') : tr('د پېښې سمون'),
+      hint: tr('حاضري نه بندوي — په کلیز او ډاشبورډ کې یادونه کوي.'),
       error: _error,
       busy: _busy,
       onSave: _save,
@@ -132,19 +133,19 @@ class _EventDialogState extends State<EventDialog> {
             onPressed: _remove,
             style: TextButton.styleFrom(foregroundColor: AppColors.danger),
             icon: const Icon(Icons.delete_outline_rounded, size: 17),
-            label: const Text('ړنګول'),
+            label: Text(tr('ړنګول')),
           ),
       ],
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           LabeledField(
-            label: 'د پېښې نوم',
+            label: tr('د پېښې نوم'),
             required: true,
             child: TextBox(
               controller: _title,
               autofocus: true,
-              hint: 'لکه: د والدینو غونډه',
+              hint: tr('لکه: د والدینو غونډه'),
               onChanged: (_) {
                 if (_error != null) setState(() => _error = null);
               },
@@ -152,7 +153,7 @@ class _EventDialogState extends State<EventDialog> {
           ),
           const SizedBox(height: 14),
           LabeledField(
-            label: 'ډول',
+            label: tr('ډول'),
             child: ChipChoice<String>(
               value: _kind,
               onChanged: (v) => setState(() => _kind = v),
@@ -171,7 +172,7 @@ class _EventDialogState extends State<EventDialog> {
           FieldRow(
             children: [
               LabeledField(
-                label: 'نېټه',
+                label: tr('نېټه'),
                 required: true,
                 help: context.cal.weekday(_date),
                 child: DateField(
@@ -180,11 +181,11 @@ class _EventDialogState extends State<EventDialog> {
                 ),
               ),
               LabeledField(
-                label: 'ساعت (اختیاري)',
+                label: tr('ساعت (اختیاري)'),
                 child: PickerBox(
                   icon: Icons.schedule_rounded,
                   text: _time == null ? null : l.num(_time!),
-                  hint: 'ټوله ورځ',
+                  hint: tr('ټوله ورځ'),
                   onTap: _pickTime,
                   onClear: () => setState(() => _time = null),
                 ),
@@ -193,12 +194,12 @@ class _EventDialogState extends State<EventDialog> {
           ),
           const SizedBox(height: 14),
           LabeledField(
-            label: 'ځای (اختیاري)',
-            child: TextBox(controller: _place, hint: 'لکه: لوی تالار'),
+            label: tr('ځای (اختیاري)'),
+            child: TextBox(controller: _place, hint: tr('لکه: لوی تالار')),
           ),
           const SizedBox(height: 14),
           LabeledField(
-            label: 'یادونه (اختیاري)',
+            label: tr('یادونه (اختیاري)'),
             child: TextBox(controller: _note, lines: 2),
           ),
         ],

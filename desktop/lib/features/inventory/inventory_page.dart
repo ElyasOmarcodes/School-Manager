@@ -16,6 +16,7 @@ import '../../data/repositories/user_repository.dart';
 import '../../widgets/data_table_view.dart';
 import '../../widgets/filter_bar.dart';
 import '../auth/auth_service.dart';
+import '../../core/l10n/tr.dart';
 
 /// **ګدام** — څه لرو، څو دي، او چېرته لاړل.
 class InventoryPage extends StatefulWidget {
@@ -120,14 +121,14 @@ class _InventoryPageState extends State<InventoryPage>
                 icon: Icons.inventory_2_rounded,
                 color: AppColors.modInventory,
                 value: l.num(all.length),
-                label: 'توکي',
+                label: tr('توکي'),
               ),
               StatTile(
                 icon: Icons.warning_amber_rounded,
                 color: AppColors.warning,
                 value: l.num(low),
-                label: 'کم پاتې دي',
-                note: low > 0 ? 'پېرودل غواړي' : null,
+                label: tr('کم پاتې دي'),
+                note: low > 0 ? tr('پېرودل غواړي') : null,
                 selected: _onlyLow,
                 onTap: () => setState(() => _onlyLow = !_onlyLow),
               ),
@@ -135,7 +136,7 @@ class _InventoryPageState extends State<InventoryPage>
                 icon: Icons.category_rounded,
                 color: AppColors.info,
                 value: l.num(_cats.length),
-                label: 'کټګورۍ',
+                label: tr('کټګورۍ'),
               ),
             ],
           ),
@@ -143,10 +144,10 @@ class _InventoryPageState extends State<InventoryPage>
           FilterBar(
             searchController: _search,
             onSearchChanged: (_) => _load(),
-            searchHint: 'د توکي نوم یا ځای…',
+            searchHint: tr('د توکي نوم یا ځای…'),
             primary: [
               QuickFilter<String>(
-                label: 'ټولې کټګورۍ',
+                label: tr('ټولې کټګورۍ'),
                 icon: Icons.category_rounded,
                 value: _cat,
                 options: [for (final c in _cats) (value: c, label: c)],
@@ -156,22 +157,22 @@ class _InventoryPageState extends State<InventoryPage>
                 },
               ),
             ],
-            countLabel: '${l.num(rows.length)} توکي',
+            countLabel: tr('{0} توکي', [l.num(rows.length)]),
             actions: [
               OutlinedButton.icon(
                 onPressed: rows.isEmpty
                     ? null
                     : () => widget.onPrint(
                         ReportTable(
-                          title: 'د ګدام لیست',
+                          title: tr('د ګدام لیست'),
                           subtitle: context.cal.long(appNow()),
-                          columns: const [
-                            'توکی',
-                            'کټګوري',
-                            'ځای',
-                            'شمېر',
-                            'واحد',
-                            'لږ تر لږه',
+                          columns: [
+                            tr('توکی'),
+                            tr('کټګوري'),
+                            tr('ځای'),
+                            tr('شمېر'),
+                            tr('واحد'),
+                            tr('لږ تر لږه'),
                           ],
                           rows: [
                             for (final r in rows)
@@ -187,13 +188,13 @@ class _InventoryPageState extends State<InventoryPage>
                         ),
                       ),
                 icon: const Icon(Icons.print_rounded, size: 17),
-                label: const Text('لیست'),
+                label: Text(tr('لیست')),
               ),
               if (_canAdd)
                 FilledButton.icon(
                   onPressed: _edit,
                   icon: const Icon(Icons.add_rounded, size: 18),
-                  label: const Text('نوی توکی'),
+                  label: Text(tr('نوی توکی')),
                 ),
             ],
           ),
@@ -203,18 +204,22 @@ class _InventoryPageState extends State<InventoryPage>
               rows: rows,
               onRowTap: _history,
               emptyIcon: Icons.inventory_2_rounded,
-              emptyTitle: all.isEmpty ? 'ګدام تش دی' : 'هېڅ توکی ونه موندل شو',
+              emptyTitle: all.isEmpty
+                  ? tr('ګدام تش دی')
+                  : tr('هېڅ توکی ونه موندل شو'),
               emptyHint: all.isEmpty
-                  ? 'هغه شیان ولیکئ چې شمېر يې مهم دی: مېزونه، کتابچې، کمپلې…'
+                  ? tr(
+                      'هغه شیان ولیکئ چې شمېر يې مهم دی: مېزونه، کتابچې، کمپلې…',
+                    )
                   : null,
               columns: [
                 TableColumn(
-                  title: 'توکی',
+                  title: tr('توکی'),
                   flex: 3,
                   cell: (_, r) => TwoLine(r.item.name, r.item.category),
                 ),
                 TableColumn(
-                  title: 'ځای',
+                  title: tr('ځای'),
                   flex: 2,
                   cell: (_, r) => Text(
                     r.item.location ?? '—',
@@ -224,7 +229,7 @@ class _InventoryPageState extends State<InventoryPage>
                   ),
                 ),
                 TableColumn(
-                  title: 'په لاس کې',
+                  title: tr('په لاس کې'),
                   flex: 2,
                   cell: (_, r) => Row(
                     children: [
@@ -243,16 +248,16 @@ class _InventoryPageState extends State<InventoryPage>
                       ),
                       const SizedBox(width: 10),
                       if (r.isLow)
-                        const Pill(
+                        Pill(
                           icon: Icons.warning_amber_rounded,
                           color: AppColors.warning,
-                          text: 'کم دی',
+                          text: tr('کم دی'),
                         ),
                     ],
                   ),
                 ),
                 TableColumn(
-                  title: 'وروستی خوځښت',
+                  title: tr('وروستی خوځښت'),
                   flex: 2,
                   cell: (_, r) => Text(
                     r.lastMove == null ? '—' : context.cal.long(r.lastMove!),
@@ -270,9 +275,9 @@ class _InventoryPageState extends State<InventoryPage>
                             TextButton.icon(
                               onPressed: () => _move(r, 'purchase'),
                               icon: const Icon(Icons.add_rounded, size: 16),
-                              label: const Text(
-                                'راغلل',
-                                style: TextStyle(fontSize: 12.5),
+                              label: Text(
+                                tr('راغلل'),
+                                style: const TextStyle(fontSize: 12.5),
                               ),
                             ),
                             TextButton.icon(
@@ -280,34 +285,34 @@ class _InventoryPageState extends State<InventoryPage>
                                   ? null
                                   : () => _move(r, 'use'),
                               icon: const Icon(Icons.remove_rounded, size: 16),
-                              label: const Text(
-                                'ووتل',
-                                style: TextStyle(fontSize: 12.5),
+                              label: Text(
+                                tr('ووتل'),
+                                style: const TextStyle(fontSize: 12.5),
                               ),
                             ),
                             RowMenu(
-                              items: const [
+                              items: [
                                 (
                                   key: 'count',
-                                  label: 'له سره شمېرل',
+                                  label: tr('له سره شمېرل'),
                                   icon: Icons.fact_check_rounded,
                                   danger: false,
                                 ),
                                 (
                                   key: 'history',
-                                  label: 'تاریخچه',
+                                  label: tr('تاریخچه'),
                                   icon: Icons.history_rounded,
                                   danger: false,
                                 ),
                                 (
                                   key: 'edit',
-                                  label: 'سمول',
+                                  label: tr('سمول'),
                                   icon: Icons.edit_rounded,
                                   danger: false,
                                 ),
                                 (
                                   key: 'delete',
-                                  label: 'ړنګول',
+                                  label: tr('ړنګول'),
                                   icon: Icons.delete_outline_rounded,
                                   danger: true,
                                 ),
@@ -323,10 +328,11 @@ class _InventoryPageState extends State<InventoryPage>
                                   case 'delete':
                                     final ok = await confirmDialog(
                                       context,
-                                      title: '«${r.item.name}» ړنګ شي؟',
-                                      detail:
-                                          'له لیسته وځي؛ تاریخچه يې پاتې کېږي.',
-                                      yes: 'ړنګ يې کړه',
+                                      title: tr('«{0}» ړنګ شي؟', [r.item.name]),
+                                      detail: tr(
+                                        'له لیسته وځي؛ تاریخچه يې پاتې کېږي.',
+                                      ),
+                                      yes: tr('ړنګ يې کړه'),
                                     );
                                     if (ok) {
                                       await _repo.remove(
@@ -369,10 +375,10 @@ class _ItemDialogState extends State<_ItemDialog> {
   late final i = widget.row?.item;
   late final _name = TextEditingController(text: i?.name);
   late final _cat = TextEditingController(text: i?.category);
-  late final _unit = TextEditingController(text: i?.unit ?? 'دانه');
+  late final _unit = TextEditingController(text: i?.unit ?? tr('دانه'));
   late final _loc = TextEditingController(text: i?.location);
   late final _min = TextEditingController(
-    text: Numerals.toEastern('${i?.minQuantity ?? 0}'),
+    text: Numerals.local('${i?.minQuantity ?? 0}'),
   );
   final _open = TextEditingController();
   String? _error;
@@ -387,7 +393,7 @@ class _ItemDialogState extends State<_ItemDialog> {
 
   Future<void> _save() async {
     if (_name.text.trim().isEmpty) {
-      return setState(() => _error = 'د توکي نوم ولیکئ.');
+      return setState(() => _error = tr('د توکي نوم ولیکئ.'));
     }
     await widget.repo.save(
       id: i?.id,
@@ -407,7 +413,7 @@ class _ItemDialogState extends State<_ItemDialog> {
   Widget build(BuildContext context) => AppDialog(
     icon: Icons.inventory_2_rounded,
     color: AppColors.modInventory,
-    title: i == null ? 'نوی توکی' : 'توکی سمول',
+    title: i == null ? tr('نوی توکی') : tr('توکی سمول'),
     error: _error,
     onSave: _save,
     child: Column(
@@ -417,27 +423,30 @@ class _ItemDialogState extends State<_ItemDialog> {
           flex: const [2, 1],
           children: [
             LabeledField(
-              label: 'نوم',
+              label: tr('نوم'),
               required: true,
               child: TextBox(
                 controller: _name,
                 autofocus: true,
-                hint: 'لکه: مېز، کتابچه، کمپله',
+                hint: tr('لکه: مېز، کتابچه، کمپله'),
               ),
             ),
             LabeledField(
-              label: 'واحد',
-              child: TextBox(controller: _unit, hint: 'دانه، کارتن، کیلو'),
+              label: tr('واحد'),
+              child: TextBox(controller: _unit, hint: tr('دانه، کارتن، کیلو')),
             ),
           ],
         ),
         const SizedBox(height: 14),
         LabeledField(
-          label: 'کټګوري',
+          label: tr('کټګوري'),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              TextBox(controller: _cat, hint: 'لکه: فرنیچر، قرطاسیه، پخلنځی'),
+              TextBox(
+                controller: _cat,
+                hint: tr('لکه: فرنیچر، قرطاسیه، پخلنځی'),
+              ),
               if (widget.categories.isNotEmpty)
                 Padding(
                   padding: const EdgeInsets.only(top: 8),
@@ -456,19 +465,19 @@ class _ItemDialogState extends State<_ItemDialog> {
         ),
         const SizedBox(height: 14),
         LabeledField(
-          label: 'ځای',
-          child: TextBox(controller: _loc, hint: 'لکه: د اول پوړ ګدام'),
+          label: tr('ځای'),
+          child: TextBox(controller: _loc, hint: tr('لکه: د اول پوړ ګدام')),
         ),
         const SizedBox(height: 14),
         FieldRow(
           children: [
             if (i == null)
               LabeledField(
-                label: 'اوس څو دي؟',
-                child: TextBox(controller: _open, number: true, hint: '۰'),
+                label: tr('اوس څو دي؟'),
+                child: TextBox(controller: _open, number: true, hint: tr('۰')),
               ),
             LabeledField(
-              label: 'خبرداری، کله چې تر دې کم شي',
+              label: tr('خبرداری، کله چې تر دې کم شي'),
               child: TextBox(controller: _min, number: true),
             ),
           ],
@@ -519,7 +528,7 @@ class _MoveDialogState extends State<_MoveDialog> {
   Future<void> _save() async {
     final l = S.of(context).locale;
     final q = parseInt(_qty.text);
-    if (q == null) return setState(() => _error = 'شمېر ولیکئ.');
+    if (q == null) return setState(() => _error = tr('شمېر ولیکئ.'));
     final err = await widget.repo.move(
       itemId: widget.row.item.id,
       quantity: q,
@@ -548,12 +557,14 @@ class _MoveDialogState extends State<_MoveDialog> {
       color: AppColors.modInventory,
       title:
           '${widget.row.item.name} — ${count
-              ? 'له سره شمېرل'
+              ? tr('له سره شمېرل')
               : out
-              ? 'وتل'
-              : 'راتلل'}',
-      hint:
-          'اوس په ګدام کې: ${l.grouped(widget.row.quantity)} ${widget.row.item.unit}',
+              ? tr('وتل')
+              : tr('راتلل')}',
+      hint: tr('اوس په ګدام کې: {0} {1}', [
+        l.grouped(widget.row.quantity),
+        widget.row.item.unit,
+      ]),
       error: _error,
       onSave: _save,
       child: Column(
@@ -561,7 +572,7 @@ class _MoveDialogState extends State<_MoveDialog> {
         children: [
           if (_reasons.length > 1) ...[
             LabeledField(
-              label: 'ولې؟',
+              label: tr('ولې؟'),
               child: ChipChoice<String>(
                 value: _reason,
                 onChanged: (v) => setState(() => _reason = v),
@@ -581,7 +592,7 @@ class _MoveDialogState extends State<_MoveDialog> {
           FieldRow(
             children: [
               LabeledField(
-                label: count ? 'ریښتینی شمېر' : 'څو',
+                label: count ? tr('ریښتینی شمېر') : tr('څو'),
                 required: true,
                 child: TextBox(
                   controller: _qty,
@@ -591,7 +602,7 @@ class _MoveDialogState extends State<_MoveDialog> {
                 ),
               ),
               LabeledField(
-                label: 'نېټه',
+                label: tr('نېټه'),
                 child: DateField(
                   value: _date,
                   last: appNow(),
@@ -602,13 +613,13 @@ class _MoveDialogState extends State<_MoveDialog> {
           ),
           const SizedBox(height: 14),
           LabeledField(
-            label: out ? 'چا یووړل' : 'له چا / چېرته',
-            child: TextBox(controller: _person, hint: 'اختیاري'),
+            label: out ? tr('چا یووړل') : tr('له چا / چېرته'),
+            child: TextBox(controller: _person, hint: tr('اختیاري')),
           ),
           const SizedBox(height: 14),
           LabeledField(
-            label: 'یادونه',
-            child: TextBox(controller: _note, hint: 'اختیاري'),
+            label: tr('یادونه'),
+            child: TextBox(controller: _note, hint: tr('اختیاري')),
           ),
         ],
       ),
@@ -630,8 +641,8 @@ class _HistoryDialog extends StatelessWidget {
       icon: Icons.history_rounded,
       color: AppColors.modInventory,
       viewOnly: true,
-      title: 'د ${row.item.name} تاریخچه',
-      hint: 'اوس: ${l.grouped(row.quantity)} ${row.item.unit}',
+      title: tr('د {0} تاریخچه', [row.item.name]),
+      hint: tr('اوس: {0} {1}', [l.grouped(row.quantity), row.item.unit]),
       width: 560,
       child: FutureBuilder<List<InventoryMove>>(
         future: repo.moves(row.item.id),
@@ -639,9 +650,9 @@ class _HistoryDialog extends StatelessWidget {
           final m = snap.data;
           if (m == null) return const SizedBox(height: 80);
           if (m.isEmpty) {
-            return const EmptyState(
+            return EmptyState(
               icon: Icons.history_rounded,
-              text: 'لا هېڅ خوځښت نشته',
+              text: tr('لا هېڅ خوځښت نشته'),
             );
           }
           return Column(

@@ -17,6 +17,7 @@ import '../../data/repositories/user_repository.dart';
 import '../../widgets/data_table_view.dart';
 import '../../widgets/filter_bar.dart';
 import '../auth/auth_service.dart';
+import '../../core/l10n/tr.dart';
 
 /// **کتابتون** — [loans] = د امانتونو پاڼه، که نه د کتابونو.
 class LibraryPage extends StatefulWidget {
@@ -134,8 +135,8 @@ class _LibraryPageState extends State<LibraryPage>
                 icon: Icons.menu_book_rounded,
                 color: AppColors.modLibrary,
                 value: l.num(s.titles),
-                label: 'کتابونه',
-                note: '${l.num(s.copies)} نسخې',
+                label: tr('کتابونه'),
+                note: tr('{0} نسخې', [l.num(s.copies)]),
                 selected: !widget.loans,
                 onTap: () => widget.onSwitch(false),
               ),
@@ -143,7 +144,7 @@ class _LibraryPageState extends State<LibraryPage>
                 icon: Icons.outbound_rounded,
                 color: AppColors.info,
                 value: l.num(s.out),
-                label: 'په امانت کې',
+                label: tr('په امانت کې'),
                 selected: widget.loans && !_onlyLate,
                 onTap: () {
                   _onlyLate = false;
@@ -159,7 +160,7 @@ class _LibraryPageState extends State<LibraryPage>
                 icon: Icons.alarm_rounded,
                 color: AppColors.danger,
                 value: l.num(s.late),
-                label: 'موده يې تېره شوې',
+                label: tr('موده يې تېره شوې'),
                 selected: widget.loans && _onlyLate,
                 onTap: () {
                   _onlyLate = !_onlyLate || !widget.loans;
@@ -178,12 +179,12 @@ class _LibraryPageState extends State<LibraryPage>
             searchController: _search,
             onSearchChanged: (_) => _load(),
             searchHint: widget.loans
-                ? 'د کتاب یا کس نوم…'
-                : 'د کتاب نوم، لیکوال یا کوډ…',
+                ? tr('د کتاب یا کس نوم…')
+                : tr('د کتاب نوم، لیکوال یا کوډ…'),
             primary: [
               if (!widget.loans)
                 QuickFilter<String>(
-                  label: 'ټول فنون',
+                  label: tr('ټول فنون'),
                   icon: Icons.category_rounded,
                   value: _cat,
                   options: [for (final c in _cats) (value: c, label: c)],
@@ -194,10 +195,10 @@ class _LibraryPageState extends State<LibraryPage>
                 ),
               if (!widget.loans)
                 QuickFilter<bool>(
-                  label: 'ټول کتابونه',
+                  label: tr('ټول کتابونه'),
                   icon: Icons.event_available_rounded,
                   value: _onlyFree ? true : null,
-                  options: const [(value: true, label: 'یوازې موجود')],
+                  options: [(value: true, label: tr('یوازې موجود'))],
                   onChanged: (v) {
                     _onlyFree = v ?? false;
                     _load();
@@ -205,16 +206,16 @@ class _LibraryPageState extends State<LibraryPage>
                 ),
               if (widget.loans)
                 QuickFilter<String>(
-                  label: 'خلاص امانتونه',
+                  label: tr('خلاص امانتونه'),
                   icon: Icons.history_rounded,
                   value: _history
                       ? 'all'
                       : _onlyLate
                       ? 'late'
                       : null,
-                  options: const [
-                    (value: 'late', label: 'یوازې ناوخته'),
-                    (value: 'all', label: 'بشپړه تاریخچه'),
+                  options: [
+                    (value: 'late', label: tr('یوازې ناوخته')),
+                    (value: 'all', label: tr('بشپړه تاریخچه')),
                   ],
                   onChanged: (v) {
                     _history = v == 'all';
@@ -224,20 +225,20 @@ class _LibraryPageState extends State<LibraryPage>
                 ),
             ],
             countLabel: widget.loans
-                ? '${l.num(_loans.length)} امانتونه'
-                : '${l.num(_books.length)} کتابونه',
+                ? tr('{0} امانتونه', [l.num(_loans.length)])
+                : tr('{0} کتابونه', [l.num(_books.length)]),
             actions: [
               if (_canAdd && !widget.loans)
                 OutlinedButton.icon(
                   onPressed: _book,
                   icon: const Icon(Icons.add_rounded, size: 18),
-                  label: const Text('نوی کتاب'),
+                  label: Text(tr('نوی کتاب')),
                 ),
               if (_canAdd)
                 FilledButton.icon(
                   onPressed: s.titles == 0 ? null : _lend,
                   icon: const Icon(Icons.outbound_rounded, size: 18),
-                  label: const Text('امانت ورکول'),
+                  label: Text(tr('امانت ورکول')),
                 ),
             ],
           ),
@@ -254,20 +255,20 @@ class _LibraryPageState extends State<LibraryPage>
       rows: _books,
       emptyIcon: Icons.local_library_rounded,
       emptyTitle: _search.text.isEmpty && _cat == null
-          ? 'کتابتون تش دی'
-          : 'کتاب ونه موندل شو',
+          ? tr('کتابتون تش دی')
+          : tr('کتاب ونه موندل شو'),
       emptyHint: _search.text.isEmpty && _cat == null
-          ? 'لومړی کتابونه زیات کړئ، بیا يې امانت ورکولی شئ.'
+          ? tr('لومړی کتابونه زیات کړئ، بیا يې امانت ورکولی شئ.')
           : null,
       onRowTap: _canEdit ? (r) => _book(r.book) : null,
       columns: [
         TableColumn(
-          title: 'کتاب',
+          title: tr('کتاب'),
           flex: 4,
           cell: (_, r) => TwoLine(r.book.title, r.book.author),
         ),
         TableColumn(
-          title: 'فن',
+          title: tr('فن'),
           flex: 2,
           cell: (_, r) => Text(
             r.book.category ?? '—',
@@ -277,7 +278,7 @@ class _LibraryPageState extends State<LibraryPage>
           ),
         ),
         TableColumn(
-          title: 'ځای',
+          title: tr('ځای'),
           flex: 2,
           cell: (_, r) => TwoLine(
             r.book.shelf == null ? '—' : l.num(r.book.shelf!),
@@ -285,12 +286,12 @@ class _LibraryPageState extends State<LibraryPage>
           ),
         ),
         TableColumn(
-          title: 'موجود',
+          title: tr('موجود'),
           width: 140,
           cell: (_, r) => StatusChip(
             label: r.available <= 0
-                ? 'ټول امانت دي'
-                : '${l.num(r.available)} له ${l.num(r.book.copies)}',
+                ? tr('ټول امانت دي')
+                : tr('{0} له {1}', [l.num(r.available), l.num(r.book.copies)]),
             color: r.available <= 0 ? AppColors.warning : AppColors.success,
           ),
         ),
@@ -304,20 +305,23 @@ class _LibraryPageState extends State<LibraryPage>
                 TextButton.icon(
                   onPressed: () => _lend(r),
                   icon: const Icon(Icons.outbound_rounded, size: 16),
-                  label: const Text('امانت', style: TextStyle(fontSize: 12.5)),
+                  label: Text(
+                    tr('امانت'),
+                    style: const TextStyle(fontSize: 12.5),
+                  ),
                 ),
               if (_canEdit)
                 RowMenu(
-                  items: const [
+                  items: [
                     (
                       key: 'edit',
-                      label: 'سمول',
+                      label: tr('سمول'),
                       icon: Icons.edit_rounded,
                       danger: false,
                     ),
                     (
                       key: 'delete',
-                      label: 'ړنګول',
+                      label: tr('ړنګول'),
                       icon: Icons.delete_outline_rounded,
                       danger: true,
                     ),
@@ -326,9 +330,9 @@ class _LibraryPageState extends State<LibraryPage>
                     if (k == 'edit') return _book(r.book);
                     final ok = await confirmDialog(
                       context,
-                      title: '«${r.book.title}» ړنګ شي؟',
-                      detail: 'د دې کتاب د امانتونو تاریخچه پاتې کېږي.',
-                      yes: 'ړنګ يې کړه',
+                      title: tr('«{0}» ړنګ شي؟', [r.book.title]),
+                      detail: tr('د دې کتاب د امانتونو تاریخچه پاتې کېږي.'),
+                      yes: tr('ړنګ يې کړه'),
                     );
                     if (!ok) return;
                     final err = await _repo.removeBook(
@@ -354,21 +358,21 @@ class _LibraryPageState extends State<LibraryPage>
       rows: _loans,
       emptyIcon: Icons.task_alt_rounded,
       emptyTitle: _onlyLate
-          ? 'هېڅ امانت ناوخته نه دی'
-          : 'هېڅ کتاب په امانت کې نه دی',
+          ? tr('هېڅ امانت ناوخته نه دی')
+          : tr('هېڅ کتاب په امانت کې نه دی'),
       columns: [
         TableColumn(
-          title: 'کتاب',
+          title: tr('کتاب'),
           flex: 4,
           cell: (_, r) => TwoLine(r.bookTitle, r.loan.note),
         ),
         TableColumn(
-          title: 'له چا سره',
+          title: tr('له چا سره'),
           flex: 3,
           cell: (_, r) => TwoLine(r.borrower, l.num(r.borrowerDetail)),
         ),
         TableColumn(
-          title: 'ورکړل شوی',
+          title: tr('ورکړل شوی'),
           flex: 2,
           cell: (_, r) => Text(
             cal.dayMonth(r.loan.loanedOn),
@@ -376,7 +380,7 @@ class _LibraryPageState extends State<LibraryPage>
           ),
         ),
         TableColumn(
-          title: 'بېرته راوړل',
+          title: tr('بېرته راوړل'),
           flex: 3,
           cell: (_, r) => r.isOpen
               ? Align(
@@ -387,15 +391,15 @@ class _LibraryPageState extends State<LibraryPage>
                         : Icons.schedule_rounded,
                     color: r.isLate(now) ? AppColors.danger : AppColors.info,
                     text: r.isLate(now)
-                        ? '${l.days(r.daysLate(now))} ناوخته'
+                        ? tr('{0} ناوخته', [l.days(r.daysLate(now))])
                         : cal.dayMonth(r.loan.dueOn),
                   ),
                 )
               : TwoLine(
-                  'راغلی — ${cal.dayMonth(r.loan.returnedOn!)}',
+                  tr('راغلی — {0}', [cal.dayMonth(r.loan.returnedOn!)]),
                   switch (r.loan.returnState) {
-                    'damaged' => 'خراب شوی و',
-                    'lost' => 'ورک شو',
+                    'damaged' => tr('خراب شوی و'),
+                    'lost' => tr('ورک شو'),
                     _ => null,
                   },
                 ),
@@ -412,28 +416,28 @@ class _LibraryPageState extends State<LibraryPage>
                       onPressed: () =>
                           _repo.giveBack(r.loan.id, by: widget.session.actor),
                       icon: const Icon(Icons.check_rounded, size: 16),
-                      label: const Text(
-                        'بېرته راغی',
-                        style: TextStyle(fontSize: 12.5),
+                      label: Text(
+                        tr('بېرته راغی'),
+                        style: const TextStyle(fontSize: 12.5),
                       ),
                     ),
                     RowMenu(
-                      items: const [
+                      items: [
                         (
                           key: 'extend',
-                          label: 'موده زیاتول',
+                          label: tr('موده زیاتول'),
                           icon: Icons.more_time_rounded,
                           danger: false,
                         ),
                         (
                           key: 'damaged',
-                          label: 'خراب راغی',
+                          label: tr('خراب راغی'),
                           icon: Icons.healing_rounded,
                           danger: false,
                         ),
                         (
                           key: 'lost',
-                          label: 'ورک شو',
+                          label: tr('ورک شو'),
                           icon: Icons.search_off_rounded,
                           danger: true,
                         ),
@@ -456,7 +460,7 @@ class _LibraryPageState extends State<LibraryPage>
             ? r.loan.dueOn
             : today.add(const Duration(days: 7)),
         first: today,
-        title: 'نوې نېټه',
+        title: tr('نوې نېټه'),
       );
       if (d != null) await _repo.extend(r.loan.id, d);
       return;
@@ -464,9 +468,9 @@ class _LibraryPageState extends State<LibraryPage>
     if (k == 'lost') {
       final ok = await confirmDialog(
         context,
-        title: 'کتاب ورک شو؟',
-        detail: '«${r.bookTitle}» یوه نسخه به له کتابتونه کمه شي.',
-        yes: 'هو، ورک دی',
+        title: tr('کتاب ورک شو؟'),
+        detail: tr('«{0}» یوه نسخه به له کتابتونه کمه شي.', [r.bookTitle]),
+        yes: tr('هو، ورک دی'),
       );
       if (!ok) return;
     }
@@ -498,7 +502,7 @@ class _BookDialogState extends State<_BookDialog> {
   late final _code = TextEditingController(text: b?.code);
   late final _shelf = TextEditingController(text: b?.shelf);
   late final _copies = TextEditingController(
-    text: Numerals.toEastern('${b?.copies ?? 1}'),
+    text: Numerals.local('${b?.copies ?? 1}'),
   );
   String? _error;
 
@@ -512,7 +516,7 @@ class _BookDialogState extends State<_BookDialog> {
 
   Future<void> _save() async {
     if (_title.text.trim().isEmpty) {
-      return setState(() => _error = 'د کتاب نوم ولیکئ.');
+      return setState(() => _error = tr('د کتاب نوم ولیکئ.'));
     }
     await widget.repo.saveBook(
       id: b?.id,
@@ -532,7 +536,7 @@ class _BookDialogState extends State<_BookDialog> {
   Widget build(BuildContext context) => AppDialog(
     icon: Icons.menu_book_rounded,
     color: AppColors.modLibrary,
-    title: b == null ? 'نوی کتاب' : 'کتاب سمول',
+    title: b == null ? tr('نوی کتاب') : tr('کتاب سمول'),
     error: _error,
     onSave: _save,
     child: Column(
@@ -542,28 +546,28 @@ class _BookDialogState extends State<_BookDialog> {
           flex: const [3, 1],
           children: [
             LabeledField(
-              label: 'د کتاب نوم',
+              label: tr('د کتاب نوم'),
               required: true,
               child: TextBox(controller: _title, autofocus: true),
             ),
             LabeledField(
-              label: 'نسخې',
+              label: tr('نسخې'),
               child: TextBox(controller: _copies, number: true),
             ),
           ],
         ),
         const SizedBox(height: 14),
         LabeledField(
-          label: 'لیکوال',
+          label: tr('لیکوال'),
           child: TextBox(controller: _author),
         ),
         const SizedBox(height: 14),
         LabeledField(
-          label: 'فن',
+          label: tr('فن'),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              TextBox(controller: _cat, hint: 'لکه: فقه، نحوه، تفسیر، ادب'),
+              TextBox(controller: _cat, hint: tr('لکه: فقه، نحوه، تفسیر، ادب')),
               if (widget.categories.isNotEmpty)
                 Padding(
                   padding: const EdgeInsets.only(top: 8),
@@ -584,11 +588,11 @@ class _BookDialogState extends State<_BookDialog> {
         FieldRow(
           children: [
             LabeledField(
-              label: 'الماري / ځای',
-              child: TextBox(controller: _shelf, hint: 'لکه: الف-۳'),
+              label: tr('الماري / ځای'),
+              child: TextBox(controller: _shelf, hint: tr('لکه: الف-۳')),
             ),
             LabeledField(
-              label: 'کوډ',
+              label: tr('کوډ'),
               child: TextBox(controller: _code),
             ),
           ],
@@ -641,8 +645,8 @@ class _LendDialogState extends State<_LendDialog> {
   }
 
   Future<void> _save() async {
-    if (_book == null) return setState(() => _error = 'کتاب وټاکئ.');
-    if (_who == null) return setState(() => _error = 'چا ته يې ورکوئ؟');
+    if (_book == null) return setState(() => _error = tr('کتاب وټاکئ.'));
+    if (_who == null) return setState(() => _error = tr('چا ته يې ورکوئ؟'));
     final l = S.of(context).locale;
     final err = await _repo.lend(
       bookId: _book!.book.id,
@@ -657,7 +661,7 @@ class _LendDialogState extends State<_LendDialog> {
     Navigator.of(context).pop();
     showToast(
       context,
-      'امانت ثبت شو — ${context.cal.long(_due)} يې بېرته راوړي.',
+      tr('امانت ثبت شو — {0} يې بېرته راوړي.', [context.cal.long(_due)]),
     );
   }
 
@@ -669,15 +673,15 @@ class _LendDialogState extends State<_LendDialog> {
     return AppDialog(
       icon: Icons.outbound_rounded,
       color: AppColors.modLibrary,
-      title: 'امانت ورکول',
-      saveLabel: 'ورکړه',
+      title: tr('امانت ورکول'),
+      saveLabel: tr('ورکړه'),
       error: _error,
       onSave: _save,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           LabeledField(
-            label: 'کتاب',
+            label: tr('کتاب'),
             required: true,
             child: b != null
                 ? Container(
@@ -697,11 +701,14 @@ class _LendDialogState extends State<_LendDialog> {
                         Expanded(
                           child: TwoLine(
                             b.book.title,
-                            '${b.book.author ?? '—'} · ${l.num(b.available)} موجود',
+                            tr('{0} · {1} موجود', [
+                              b.book.author ?? '—',
+                              l.num(b.available),
+                            ]),
                           ),
                         ),
                         IconButton(
-                          tooltip: 'بل کتاب',
+                          tooltip: tr('بل کتاب'),
                           onPressed: () => setState(() => _book = null),
                           icon: const Icon(Icons.close_rounded, size: 17),
                         ),
@@ -715,7 +722,7 @@ class _LendDialogState extends State<_LendDialog> {
                         controller: _q,
                         autofocus: true,
                         icon: Icons.search_rounded,
-                        hint: 'د کتاب نوم…',
+                        hint: tr('د کتاب نوم…'),
                         onChanged: (_) => _find(),
                       ),
                       const SizedBox(height: 6),
@@ -729,7 +736,10 @@ class _LendDialogState extends State<_LendDialog> {
                             style: TextStyle(fontSize: 13, color: p.ink),
                           ),
                           subtitle: Text(
-                            '${f.book.author ?? '—'} · ${l.num(f.available)} موجود',
+                            tr('{0} · {1} موجود', [
+                              f.book.author ?? '—',
+                              l.num(f.available),
+                            ]),
                             style: TextStyle(fontSize: 11.5, color: p.muted),
                           ),
                         ),
@@ -738,20 +748,20 @@ class _LendDialogState extends State<_LendDialog> {
           ),
           const SizedBox(height: 16),
           LabeledField(
-            label: 'چا ته',
+            label: tr('چا ته'),
             required: true,
             child: PersonPicker(
               db: widget.db,
               value: _who,
               kinds: const {'student', 'teacher', 'staff'},
-              hint: 'شاګرد، استاد یا کارمند…',
+              hint: tr('شاګرد، استاد یا کارمند…'),
               autofocus: b != null,
               onChanged: (v) => setState(() => _who = v),
             ),
           ),
           const SizedBox(height: 16),
           LabeledField(
-            label: 'د څو ورځو لپاره',
+            label: tr('د څو ورځو لپاره'),
             child: Row(
               children: [
                 ChipChoice<int>(

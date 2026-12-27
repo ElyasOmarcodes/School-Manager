@@ -6,6 +6,7 @@ import '../../core/utils/calendars.dart';
 import '../../core/utils/clock.dart';
 import '../db/database.dart';
 import 'attendance_repository.dart' show dateOnly;
+import '../../core/l10n/tr.dart';
 
 /// د خبرتیا هغه برخه چې تڼۍ ورباندې ولاړه ده.
 class AbsenceDigest {
@@ -141,16 +142,20 @@ ORDER BY s.first_name
     final names = rows.map((r) => r.read<String>('name')).toList();
 
     // متن باید یو نظر کې پوه شي — نو تر دریو نومونو، بیا «او نور».
-    final preview = names.take(3).join('، ');
+    final preview = names.take(3).join(tr('، '));
     final body = names.length <= 3
-        ? '$preview غیرحاضر ${names.length == 1 ? 'دی' : 'دي'}. '
-              'ایا غواړئ والدینو ته پیغام ولېږئ؟'
-        : '$preview او ${names.length - 3} نور غیرحاضر دي. '
-              'ایا غواړئ والدینو ته پیغام ولېږئ؟';
+        ? tr('{0} غیرحاضر {1}. ایا غواړئ والدینو ته پیغام ولېږئ؟', [
+            preview,
+            names.length == 1 ? tr('دی') : tr('دي'),
+          ])
+        : tr('{0} او {1} نور غیرحاضر دي. ایا غواړئ والدینو ته پیغام ولېږئ؟', [
+            preview,
+            names.length - 3,
+          ]);
 
     final n = await push(
       kind: 'absence_digest',
-      title: '${names.length} تنه نن غیرحاضر دي',
+      title: tr('{0} تنه نن غیرحاضر دي', [names.length]),
       body: body,
       dedupeKey: key,
       payload: {
@@ -179,10 +184,12 @@ ORDER BY s.first_name
   }) {
     return push(
       kind: 'leave_request',
-      title: 'د رخصتۍ نوې غوښتنه',
-      body:
-          'د $studentName لپاره له ${calendarDate(fromDate)} تر ${calendarDate(toDate)} '
-          'د رخصتۍ غوښتنه راغلې.',
+      title: tr('د رخصتۍ نوې غوښتنه'),
+      body: tr('د {0} لپاره له {1} تر {2} د رخصتۍ غوښتنه راغلې.', [
+        studentName,
+        calendarDate(fromDate),
+        calendarDate(toDate),
+      ]),
       dedupeKey: 'leave_request:$leaveId',
       payload: {'leaveId': leaveId, 'student': studentName},
     );

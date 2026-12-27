@@ -5,6 +5,7 @@ import '../../core/utils/clock.dart';
 import 'attendance_repository.dart' show dateOnly;
 import 'actor.dart';
 import 'student_repository.dart' show Paged;
+import '../../core/l10n/tr.dart';
 
 /// یو بل له خپل شاګرد او د تادیو له مجموعې سره.
 class InvoiceRow {
@@ -119,11 +120,11 @@ class FeeRepository {
   /// د یوه عادي ښوونځي عام فیسونه.
   Future<void> seedDefaultTypes() async {
     if ((await db.select(db.feeTypes).get()).isNotEmpty) return;
-    const list = [
-      ('میاشتنی فیس', 500, 'monthly'),
-      ('د داخلې فیس', 1000, 'one_time'),
-      ('د کتابونو پیسې', 800, 'annual'),
-      ('د ازموینې فیس', 200, 'term'),
+    final list = [
+      (tr('میاشتنی فیس'), 500, 'monthly'),
+      (tr('د داخلې فیس'), 1000, 'one_time'),
+      (tr('د کتابونو پیسې'), 800, 'annual'),
+      (tr('د ازموینې فیس'), 200, 'term'),
     ];
     var order = 0;
     for (final (name, amount, freq) in list) {
@@ -360,7 +361,9 @@ LIMIT ? OFFSET ?
 
     var next = 1;
     if (row != null) {
-      next = (int.tryParse(row.read<String>('receipt_no').split('-').last) ?? 0) + 1;
+      next =
+          (int.tryParse(row.read<String>('receipt_no').split('-').last) ?? 0) +
+          1;
     }
     return 'R-${next.toString().padLeft(6, '0')}';
   }
@@ -404,25 +407,27 @@ LIMIT ? OFFSET ?
     required int discount,
     String? reason,
   }) async {
-    await (db.update(db.feeInvoices)..where((i) => i.id.equals(invoiceId)))
-        .write(
-          FeeInvoicesCompanion(
-            discount: Value(discount),
-            discountReason: Value(reason),
-          ),
-        );
+    await (db.update(
+      db.feeInvoices,
+    )..where((i) => i.id.equals(invoiceId))).write(
+      FeeInvoicesCompanion(
+        discount: Value(discount),
+        discountReason: Value(reason),
+      ),
+    );
     await _refreshStatus(invoiceId);
   }
 
   /// بل بښل — د یتیم یا د بېوزلې کورنۍ لپاره.
   Future<void> waive(int invoiceId, {String? reason, int? byUserId}) async {
-    await (db.update(db.feeInvoices)..where((i) => i.id.equals(invoiceId)))
-        .write(
-          FeeInvoicesCompanion(
-            status: const Value('waived'),
-            discountReason: Value(reason),
-          ),
-        );
+    await (db.update(
+      db.feeInvoices,
+    )..where((i) => i.id.equals(invoiceId))).write(
+      FeeInvoicesCompanion(
+        status: const Value('waived'),
+        discountReason: Value(reason),
+      ),
+    );
     await db
         .into(db.auditLogs)
         .insert(
@@ -476,7 +481,7 @@ LIMIT ? OFFSET ?
   Future<String?> removeInvoice(int id, {required Actor by}) =>
       db.transaction(() async {
         if ((await paymentsOf(id)).isNotEmpty) {
-          return 'دا بل تادیه لري — لومړی تادیه لرې کړئ یا يې وبښئ.';
+          return tr('دا بل تادیه لري — لومړی تادیه لرې کړئ یا يې وبښئ.');
         }
         await (db.delete(db.feeInvoices)..where((i) => i.id.equals(id))).go();
         await logAudit(
@@ -533,18 +538,19 @@ WHERE i.student_id = ? ORDER BY i.due_date DESC, i.id DESC
     final paid = row.read<int>('paid');
     final payable = invoice.amount - invoice.discount;
 
-    await (db.update(db.feeInvoices)..where((i) => i.id.equals(invoiceId)))
-        .write(
-          FeeInvoicesCompanion(
-            status: Value(
-              paid <= 0
-                  ? 'unpaid'
-                  : paid >= payable
-                  ? 'paid'
-                  : 'partial',
-            ),
-          ),
-        );
+    await (db.update(
+      db.feeInvoices,
+    )..where((i) => i.id.equals(invoiceId))).write(
+      FeeInvoicesCompanion(
+        status: Value(
+          paid <= 0
+              ? 'unpaid'
+              : paid >= payable
+              ? 'paid'
+              : 'partial',
+        ),
+      ),
+    );
   }
 
   Future<List<FeePayment>> paymentsOf(int invoiceId) =>
@@ -628,8 +634,7 @@ LIMIT ?
 ''',
           variables: [
             if (sectionId != null) Variable<int>(sectionId),
-            if (query.trim().isNotEmpty)
-              Variable<String>(query),
+            if (query.trim().isNotEmpty) Variable<String>(query),
             Variable<int>(limit),
           ],
           readsFrom: {

@@ -11,6 +11,7 @@ import '../../data/db/database.dart';
 import '../../data/repositories/card_repository.dart';
 import 'card_canvas.dart';
 import 'card_layout.dart';
+import '../../core/l10n/tr.dart';
 
 /// **د کارت ډیزاینر.**
 ///
@@ -146,7 +147,7 @@ class _CardDesignerPageState extends State<CardDesignerPage> {
             // متن تر کیڼې څنډې پورې غځېږي؛ بکس خپله اندازه لري.
             w: kind.isBox ? 0.18 : 0,
             h: kind.isBox ? 0.3 : 0,
-            text: kind == CardFieldKind.text ? 'نوی متن' : null,
+            text: kind == CardFieldKind.text ? tr('نوی متن') : null,
           ),
         ],
       ),
@@ -178,11 +179,11 @@ class _CardDesignerPageState extends State<CardDesignerPage> {
 
   /// د شالید انځور ټاکل.
   Future<void> _pickBackground() async {
-    const group = XTypeGroup(
-      label: 'انځورونه',
-      extensions: ['png', 'jpg', 'jpeg', 'webp'],
+    final group = XTypeGroup(
+      label: tr('انځورونه'),
+      extensions: const ['png', 'jpg', 'jpeg', 'webp'],
     );
-    final file = await openFile(acceptedTypeGroups: const [group]);
+    final file = await openFile(acceptedTypeGroups: [group]);
     if (file == null || !mounted) return;
     _mutate(
       _layout.copyWith(
@@ -202,8 +203,10 @@ class _CardDesignerPageState extends State<CardDesignerPage> {
     // پروګرام سره راځي او هر ځل تازه کېږي؛ که پر هغې لیکل شوي وای،
     // د کارن سمونونه به په راتلونکي پرانیستلو کې ورک شوي وای.
     final builtIn = widget.template?.isBuiltIn ?? false;
-    var name = _name.text.trim().isEmpty ? 'بې‌نومه' : _name.text.trim();
-    if (builtIn && name == widget.template!.name) name = '$name (سمون شوی)';
+    var name = _name.text.trim().isEmpty ? tr('بې‌نومه') : _name.text.trim();
+    if (builtIn && name == widget.template!.name) {
+      name = tr('{0} (سمون شوی)', [name]);
+    }
     await widget.cards.saveTemplate(
       id: builtIn ? null : widget.template?.id,
       name: name,
@@ -224,7 +227,9 @@ class _CardDesignerPageState extends State<CardDesignerPage> {
         width: 480,
         backgroundColor: AppColors.success,
         content: Text(
-          activate ? 'ډیزاین وساتل شو او اوس کارېږي.' : 'ډیزاین وساتل شو.',
+          activate
+              ? tr('ډیزاین وساتل شو او اوس کارېږي.')
+              : tr('ډیزاین وساتل شو.'),
         ),
       ),
     );
@@ -234,26 +239,26 @@ class _CardDesignerPageState extends State<CardDesignerPage> {
   CardValues get _sample => CardValues(
     schoolName: widget.schoolName,
     fullName: switch (widget.audience) {
-      'teacher' => 'استاد محمد نعیم',
-      'staff' => 'عبدالغفار محاسب',
-      _ => 'احمد ولي کریمي',
+      'teacher' => tr('استاد محمد نعیم'),
+      'staff' => tr('عبدالغفار محاسب'),
+      _ => tr('احمد ولي کریمي'),
     },
-    fatherName: 'عبدالرحمن',
+    fatherName: tr('عبدالرحمن'),
     idNo: switch (widget.audience) {
       'teacher' => 'T-0001',
       'staff' => 'S-0001',
       _ => '1405-0042',
     },
-    className: 'لسم — الف',
+    className: tr('لسم — الف'),
     jobTitle: switch (widget.audience) {
-      'teacher' => 'د ریاضي استاد',
-      'staff' => 'محاسب',
+      'teacher' => tr('د ریاضي استاد'),
+      'staff' => tr('محاسب'),
       _ => '',
     },
     yearLabel: '1405',
     phone: '0700123456',
     bloodGroup: 'O+',
-    schoolAddress: 'کابل، د خیرخانې مېنه',
+    schoolAddress: tr('کابل، د خیرخانې مېنه'),
     schoolPhone: '0788123456',
     issuedOn: DateTime(2026, 11, 3),
     expiresOn: DateTime(2026, 12, 21),
@@ -335,15 +340,15 @@ class _CardDesignerPageState extends State<CardDesignerPage> {
                               SegmentedChoice<String>(
                                 value: _side,
                                 color: AppColors.modIdCards,
-                                options: const [
+                                options: [
                                   (
                                     value: 'front',
-                                    label: 'مخ',
+                                    label: tr('مخ'),
                                     icon: Icons.badge_rounded,
                                   ),
                                   (
                                     value: 'back',
-                                    label: 'شا',
+                                    label: tr('شا'),
                                     icon: Icons.qr_code_2_rounded,
                                   ),
                                 ],
@@ -366,8 +371,8 @@ class _CardDesignerPageState extends State<CardDesignerPage> {
                                 ),
                                 label: Text(
                                   _full.hasBack
-                                      ? 'شا مخ لرې کړه'
-                                      : 'شا مخ زیات کړه',
+                                      ? tr('شا مخ لرې کړه')
+                                      : tr('شا مخ زیات کړه'),
                                 ),
                               ),
                           ],
@@ -513,7 +518,7 @@ class _Toolbar extends StatelessWidget {
         children: [
           if (onBack != null)
             IconButton(
-              tooltip: 'بېرته',
+              tooltip: tr('بېرته'),
               onPressed: onBack,
               icon: const Icon(Icons.arrow_back_rounded, size: 19),
             ),
@@ -522,15 +527,15 @@ class _Toolbar extends StatelessWidget {
             child: TextField(
               controller: name,
               enabled: canEdit,
-              decoration: const InputDecoration(
-                labelText: 'د ډیزاین نوم',
+              decoration: InputDecoration(
+                labelText: tr('د ډیزاین نوم'),
                 isDense: true,
               ),
             ),
           ),
           const SizedBox(width: 14),
           IconButton(
-            tooltip: 'بېرته (انډو)',
+            tooltip: tr('بېرته (انډو)'),
             onPressed: onUndo,
             icon: Icon(
               Icons.undo_rounded,
@@ -539,7 +544,7 @@ class _Toolbar extends StatelessWidget {
             ),
           ),
           IconButton(
-            tooltip: 'بیا (ریډو)',
+            tooltip: tr('بیا (ریډو)'),
             onPressed: onRedo,
             icon: Icon(
               Icons.redo_rounded,
@@ -557,7 +562,7 @@ class _Toolbar extends StatelessWidget {
           FilledButton.icon(
             onPressed: saving || !canEdit ? null : onSaveAndUse,
             icon: const Icon(Icons.check_circle_rounded, size: 17),
-            label: const Text('وساته او وکاروه'),
+            label: Text(tr('وساته او وکاروه')),
             style: FilledButton.styleFrom(
               backgroundColor: AppColors.modIdCards,
               minimumSize: const Size(0, 42),
@@ -603,7 +608,7 @@ class _LeftPanel extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.fromLTRB(14, 16, 14, 24),
       children: [
-        const _Head(text: 'کینډۍ'),
+        _Head(text: tr('کینډۍ')),
         for (final t in templates)
           Padding(
             padding: const EdgeInsets.only(bottom: 7),
@@ -615,7 +620,7 @@ class _LeftPanel extends StatelessWidget {
 
         if (layout.art case final art?) ...[
           const SizedBox(height: 14),
-          const _Head(text: 'رنګونه'),
+          _Head(text: tr('رنګونه')),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
@@ -630,7 +635,7 @@ class _LeftPanel extends StatelessWidget {
         ],
 
         const SizedBox(height: 18),
-        const _Head(text: 'ساحې'),
+        _Head(text: tr('ساحې')),
         for (var i = 0; i < layout.fields.length; i++)
           _FieldRow(
             field: layout.fields[i],
@@ -669,14 +674,18 @@ class _LeftPanel extends StatelessWidget {
                 color: AppColors.modIdCards.withValues(alpha: 0.35),
               ),
             ),
-            child: const Row(
+            child: Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Icon(Icons.add_rounded, size: 17, color: AppColors.modIdCards),
-                SizedBox(width: 8),
+                const Icon(
+                  Icons.add_rounded,
+                  size: 17,
+                  color: AppColors.modIdCards,
+                ),
+                const SizedBox(width: 8),
                 Text(
-                  'ساحه زیاته کړه',
-                  style: TextStyle(
+                  tr('ساحه زیاته کړه'),
+                  style: const TextStyle(
                     fontSize: 12.5,
                     fontWeight: FontWeight.w700,
                     color: AppColors.modIdCards,
@@ -932,7 +941,7 @@ class _FieldRow extends StatelessWidget {
               ),
             ),
             IconButton(
-              tooltip: field.visible ? 'پټ کړه' : 'ښکاره کړه',
+              tooltip: field.visible ? tr('پټ کړه') : tr('ښکاره کړه'),
               onPressed: canEdit ? onToggle : null,
               visualDensity: VisualDensity.compact,
               icon: Icon(
@@ -944,7 +953,7 @@ class _FieldRow extends StatelessWidget {
               ),
             ),
             IconButton(
-              tooltip: 'لرې کړه',
+              tooltip: tr('لرې کړه'),
               onPressed: canEdit ? onRemove : null,
               visualDensity: VisualDensity.compact,
               icon: const Icon(
@@ -1174,12 +1183,12 @@ class _RightPanel extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.fromLTRB(14, 16, 14, 24),
       children: [
-        const _Head(text: 'د کارت اندازه'),
+        _Head(text: tr('د کارت اندازه')),
         Row(
           children: [
             Expanded(
               child: _Num(
-                label: 'پلنوالی mm',
+                label: tr('پلنوالی mm'),
                 value: widthMm,
                 enabled: canEdit,
                 onChanged: (v) => onSize(v, heightMm),
@@ -1188,7 +1197,7 @@ class _RightPanel extends StatelessWidget {
             const SizedBox(width: 10),
             Expanded(
               child: _Num(
-                label: 'لوړوالی mm',
+                label: tr('لوړوالی mm'),
                 value: heightMm,
                 enabled: canEdit,
                 onChanged: (v) => onSize(widthMm, v),
@@ -1201,10 +1210,10 @@ class _RightPanel extends StatelessWidget {
           spacing: 7,
           runSpacing: 7,
           children: [
-            for (final preset in const [
+            for (final preset in [
               ('CR80', cr80WidthMm, cr80HeightMm),
-              ('عمودي', cr80HeightMm, cr80WidthMm),
-              ('لوی', 105.0, 74.0),
+              (tr('عمودي'), cr80HeightMm, cr80WidthMm),
+              (tr('لوی'), 105.0, 74.0),
             ])
               OutlinedButton(
                 onPressed: canEdit ? () => onSize(preset.$2, preset.$3) : null,
@@ -1243,10 +1252,13 @@ class _RightPanel extends StatelessWidget {
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    'دا له معیاري کارت (CR80) کوچنی دی. د چاپ پر مهال '
-                    'به ${locale.num(print.width.toStringAsFixed(1))} × '
-                    '${locale.num(print.height.toStringAsFixed(1))}mm '
-                    'شي — نسبت يې نه ماتېږي.',
+                    tr(
+                      'دا له معیاري کارت (CR80) کوچنی دی. د چاپ پر مهال به {0} × {1}mm شي — نسبت يې نه ماتېږي.',
+                      [
+                        locale.num(print.width.toStringAsFixed(1)),
+                        locale.num(print.height.toStringAsFixed(1)),
+                      ],
+                    ),
                     style: TextStyle(
                       fontSize: 11.5,
                       height: 1.6,
@@ -1260,7 +1272,7 @@ class _RightPanel extends StatelessWidget {
         ],
 
         const SizedBox(height: 20),
-        const _Head(text: 'د شالید انځور'),
+        _Head(text: tr('د شالید انځور')),
         Row(
           children: [
             Expanded(
@@ -1268,7 +1280,9 @@ class _RightPanel extends StatelessWidget {
                 onPressed: canEdit ? onPickBackground : null,
                 icon: const Icon(Icons.image_rounded, size: 16),
                 label: Text(
-                  layout.backgroundImage == null ? 'انځور وټاکه' : 'بدل کړه',
+                  layout.backgroundImage == null
+                      ? tr('انځور وټاکه')
+                      : tr('بدل کړه'),
                 ),
                 style: OutlinedButton.styleFrom(minimumSize: const Size(0, 38)),
               ),
@@ -1276,7 +1290,7 @@ class _RightPanel extends StatelessWidget {
             if (layout.backgroundImage != null) ...[
               const SizedBox(width: 8),
               IconButton(
-                tooltip: 'لرې کړه',
+                tooltip: tr('لرې کړه'),
                 onPressed: canEdit
                     ? () => onLayout(
                         layout.copyWith(
@@ -1305,29 +1319,29 @@ class _RightPanel extends StatelessWidget {
           const SizedBox(height: 8),
           SegmentedChoice<String>(
             value: layout.backgroundFit,
-            options: const [
-              (value: 'cover', label: 'ډکول', icon: null),
-              (value: 'contain', label: 'ځایول', icon: null),
-              (value: 'fill', label: 'غځول', icon: null),
+            options: [
+              (value: 'cover', label: tr('ډکول'), icon: null),
+              (value: 'contain', label: tr('ځایول'), icon: null),
+              (value: 'fill', label: tr('غځول'), icon: null),
             ],
             onChanged: (v) => onLayout(layout.copyWith(backgroundFit: v)),
           ),
           _Slider(
-            label: 'د انځور روڼوالی',
+            label: tr('د انځور روڼوالی'),
             value: layout.backgroundOpacity,
             max: 1.0,
             enabled: canEdit,
             onChanged: (v) => onLayout(layout.copyWith(backgroundOpacity: v)),
           ),
           _Slider(
-            label: 'د پردې تیاره‌والی',
+            label: tr('د پردې تیاره‌والی'),
             value: layout.overlayOpacity,
             max: 0.9,
             enabled: canEdit,
             onChanged: (v) => onLayout(layout.copyWith(overlayOpacity: v)),
           ),
           _ColorRow(
-            label: 'د پردې رنګ',
+            label: tr('د پردې رنګ'),
             value: layout.overlayColor,
             enabled: canEdit,
             onChanged: (c) => onLayout(layout.copyWith(overlayColor: c)),
@@ -1335,14 +1349,17 @@ class _RightPanel extends StatelessWidget {
         ],
 
         const SizedBox(height: 20),
-        const _Head(text: 'شالید او کرښه'),
+        _Head(text: tr('شالید او کرښه')),
         _ColorRow(
-          label: 'د کارت رنګ',
+          label: tr('د کارت رنګ'),
           value: layout.background,
           enabled: canEdit,
           onChanged: (c) => onLayout(layout.copyWith(background: c)),
         ),
-        Text('د کرښې ځای', style: TextStyle(fontSize: 11.5, color: p.muted)),
+        Text(
+          tr('د کرښې ځای'),
+          style: TextStyle(fontSize: 11.5, color: p.muted),
+        ),
         const SizedBox(height: 6),
         SegmentedChoice<BandSide>(
           value: layout.bandSide,
@@ -1353,28 +1370,28 @@ class _RightPanel extends StatelessWidget {
           onChanged: (v) => onLayout(layout.copyWith(bandSide: v)),
         ),
         _ColorRow(
-          label: 'د کرښې رنګ',
+          label: tr('د کرښې رنګ'),
           value: layout.bandColor,
           enabled: canEdit,
           onChanged: (c) => onLayout(layout.copyWith(bandColor: c)),
         ),
         _ColorRow(
-          label: 'دویم رنګ (ګرادیانت)',
+          label: tr('دویم رنګ (ګرادیانت)'),
           value: layout.bandColor2 ?? layout.bandColor,
           enabled: canEdit,
           onChanged: (c) => onLayout(layout.copyWith(bandColor2: c)),
         ),
         _Slider(
           label: layout.bandSide == BandSide.side
-              ? 'د کرښې پلنوالی'
-              : 'د کرښې لوړوالی',
+              ? tr('د کرښې پلنوالی')
+              : tr('د کرښې لوړوالی'),
           value: layout.bandHeight,
           max: 1.0,
           enabled: canEdit,
           onChanged: (v) => onLayout(layout.copyWith(bandHeight: v)),
         ),
         _Slider(
-          label: 'د څنډو ګردوالی',
+          label: tr('د څنډو ګردوالی'),
           value: layout.cornerRadius,
           max: 0.2,
           enabled: canEdit,
@@ -1382,11 +1399,12 @@ class _RightPanel extends StatelessWidget {
         ),
 
         const SizedBox(height: 20),
-        const _Head(text: 'ټاکل شوې ساحه'),
+        _Head(text: tr('ټاکل شوې ساحه')),
         if (f == null || i == null)
           Text(
-            'یوه ساحه وټاکئ — یا پر کارت باندې يې کلیک کړئ، یا له '
-            'کیڼ لیسته.',
+            tr(
+              'یوه ساحه وټاکئ — یا پر کارت باندې يې کلیک کړئ، یا له کیڼ لیسته.',
+            ),
             style: TextStyle(fontSize: 12, height: 1.7, color: p.muted),
           )
         else ...[
@@ -1410,21 +1428,18 @@ class _RightPanel extends StatelessWidget {
               key: ValueKey('text-$i'),
               initialValue: f.text,
               enabled: canEdit,
-              decoration: const InputDecoration(
-                labelText: 'متن',
-                isDense: true,
-              ),
+              decoration: InputDecoration(labelText: tr('متن'), isDense: true),
               onChanged: (v) => onField(i, f.copyWith(text: v)),
             ),
           _Slider(
-            label: 'له ښي',
+            label: tr('له ښي'),
             value: f.x,
             max: 0.95,
             enabled: canEdit,
             onChanged: (v) => onField(i, f.copyWith(x: v)),
           ),
           _Slider(
-            label: 'له پاسه',
+            label: tr('له پاسه'),
             value: f.y,
             max: 0.95,
             enabled: canEdit,
@@ -1432,7 +1447,7 @@ class _RightPanel extends StatelessWidget {
           ),
           if (f.fits)
             _Slider(
-              label: 'د خانې لوړوالی',
+              label: tr('د خانې لوړوالی'),
               value: f.h,
               max: 0.4,
               enabled: canEdit,
@@ -1440,14 +1455,14 @@ class _RightPanel extends StatelessWidget {
             ),
           if (f.kind.isBox) ...[
             _Slider(
-              label: 'پلنوالی',
+              label: tr('پلنوالی'),
               value: fieldRatioW(f),
               max: 1.0,
               enabled: canEdit,
               onChanged: (v) => onField(i, f.copyWith(w: v)),
             ),
             _Slider(
-              label: 'لوړوالی',
+              label: tr('لوړوالی'),
               value: fieldRatioH(f),
               max: 1.0,
               enabled: canEdit,
@@ -1455,7 +1470,7 @@ class _RightPanel extends StatelessWidget {
             ),
             // ۰.۵ = بشپړه دایره (ګرد انځور).
             _Slider(
-              label: 'ګردوالی',
+              label: tr('ګردوالی'),
               value: f.radius < 0 ? 0 : f.radius,
               max: 0.5,
               enabled: canEdit,
@@ -1469,15 +1484,15 @@ class _RightPanel extends StatelessWidget {
                 key: ValueKey('label-$i'),
                 initialValue: f.label ?? '',
                 enabled: canEdit,
-                decoration: const InputDecoration(
-                  labelText: 'نښه (اختیاري) — لکه «تلیفون»',
+                decoration: InputDecoration(
+                  labelText: tr('نښه (اختیاري) — لکه «تلیفون»'),
                   isDense: true,
                 ),
                 onChanged: (v) => onField(i, f.copyWith(label: v)),
               ),
               if ((f.label ?? '').isNotEmpty && f.icon == null)
                 _Slider(
-                  label: 'د نښې پلنوالی',
+                  label: tr('د نښې پلنوالی'),
                   value: f.labelW,
                   max: 0.6,
                   enabled: canEdit,
@@ -1487,14 +1502,17 @@ class _RightPanel extends StatelessWidget {
             const SizedBox(height: 8),
             Row(
               children: [
-                Text('کرښې', style: TextStyle(fontSize: 11.5, color: p.muted)),
+                Text(
+                  tr('کرښې'),
+                  style: TextStyle(fontSize: 11.5, color: p.muted),
+                ),
                 const Spacer(),
                 SegmentedChoice<int>(
                   value: f.maxLines.clamp(1, 3),
-                  options: const [
-                    (value: 1, label: '۱', icon: null),
-                    (value: 2, label: '۲', icon: null),
-                    (value: 3, label: '۳', icon: null),
+                  options: [
+                    (value: 1, label: tr('۱'), icon: null),
+                    (value: 2, label: tr('۲'), icon: null),
+                    (value: 3, label: tr('۳'), icon: null),
                   ],
                   onChanged: (v) => onField(i, f.copyWith(maxLines: v)),
                 ),
@@ -1503,14 +1521,14 @@ class _RightPanel extends StatelessWidget {
             _Slider(
               // متن هم پلنوالی لري — که ونه ټاکل شي، تر کیڼې څنډې
               // پورې غځېږي او د QR پر سر راځي.
-              label: 'د متن پلنوالی',
+              label: tr('د متن پلنوالی'),
               value: f.w > 0 ? f.w : (1 - f.x - 0.04),
               max: 1.0,
               enabled: canEdit,
               onChanged: (v) => onField(i, f.copyWith(w: v)),
             ),
             _Slider(
-              label: 'د متن اندازه',
+              label: tr('د متن اندازه'),
               value: f.fontScale,
               max: 0.3,
               enabled: canEdit,
@@ -1523,35 +1541,35 @@ class _RightPanel extends StatelessWidget {
               onChanged: canEdit
                   ? (v) => onField(i, f.copyWith(bold: v))
                   : null,
-              title: const Text('ډبل', style: TextStyle(fontSize: 12.5)),
+              title: Text(tr('ډبل'), style: const TextStyle(fontSize: 12.5)),
             ),
             SegmentedChoice<String>(
               value: f.align,
-              options: const [
-                (value: 'start', label: 'ښي', icon: null),
-                (value: 'center', label: 'منځ', icon: null),
-                (value: 'end', label: 'کيڼ', icon: null),
+              options: [
+                (value: 'start', label: tr('ښي'), icon: null),
+                (value: 'center', label: tr('منځ'), icon: null),
+                (value: 'end', label: tr('کيڼ'), icon: null),
               ],
               onChanged: (v) => onField(i, f.copyWith(align: v)),
             ),
           ],
           const SizedBox(height: 10),
           _ColorRow(
-            label: 'رنګ',
+            label: tr('رنګ'),
             value: f.color,
             enabled: canEdit,
             onChanged: (c) => onField(i, f.copyWith(color: c)),
           ),
           if (f.fill != null)
             _ColorRow(
-              label: 'د ګولۍ رنګ',
+              label: tr('د ګولۍ رنګ'),
               value: f.fill!,
               enabled: canEdit,
               onChanged: (c) => onField(i, f.copyWith(fill: c, fill2: c)),
             ),
           if (f.icon != null)
             _ColorRow(
-              label: 'د نښې رنګ',
+              label: tr('د نښې رنګ'),
               value: f.iconColor,
               enabled: canEdit,
               onChanged: (c) => onField(i, f.copyWith(iconColor: c)),

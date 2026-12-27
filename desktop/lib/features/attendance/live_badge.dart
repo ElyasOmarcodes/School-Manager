@@ -6,6 +6,7 @@ import '../../core/theme/app_motion.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/numerals.dart';
 import 'live_attendance.dart';
+import '../../core/l10n/tr.dart';
 
 /// **د ژوندۍ حاضرۍ نښه** — د پرې‌ټاکل شوي وخت خبر.
 ///
@@ -50,7 +51,7 @@ class _LiveBadgeState extends State<LiveBadge>
     final totals = live.totals;
     final label = sessions.length == 1
         ? sessions.first.name
-        : '${locale.num(sessions.length)} ناستې';
+        : tr('{0} ناستې', [locale.num(sessions.length)]);
 
     return Tooltip(
       message: [

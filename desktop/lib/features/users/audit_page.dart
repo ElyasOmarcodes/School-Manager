@@ -13,6 +13,7 @@ import '../../data/repositories/audit_repository.dart';
 import '../../data/repositories/report_repository.dart';
 import '../../widgets/data_table_view.dart';
 import '../../widgets/filter_bar.dart';
+import '../../core/l10n/tr.dart';
 
 (Color, IconData) _look(String a) => switch (a) {
   'create' => (AppColors.success, Icons.add_circle_rounded),
@@ -104,7 +105,7 @@ class _AuditPageState extends State<AuditPage> with LiveReload<AuditPage> {
           FilterBar(
             searchController: _search,
             onSearchChanged: (_) => _load(),
-            searchHint: 'د کس نوم…',
+            searchHint: tr('د کس نوم…'),
             activeCount:
                 [_entity, _action, _range].nonNulls.length +
                 (_sessions ? 1 : 0),
@@ -112,7 +113,7 @@ class _AuditPageState extends State<AuditPage> with LiveReload<AuditPage> {
             onToggle: () => setState(() => _open = !_open),
             primary: [
               QuickFilter<int>(
-                label: 'ټول کارنان',
+                label: tr('ټول کارنان'),
                 icon: Icons.person_rounded,
                 value: _user,
                 options: [for (final u in _users) (value: u.id, label: u.name)],
@@ -122,23 +123,25 @@ class _AuditPageState extends State<AuditPage> with LiveReload<AuditPage> {
                 },
               ),
             ],
-            countLabel:
-                '${l.num(rows.length)}${rows.length == _limit ? '+' : ''} کرښې',
+            countLabel: tr('{0}{1} کرښې', [
+              l.num(rows.length),
+              rows.length == _limit ? '+' : '',
+            ]),
             actions: [
               OutlinedButton.icon(
                 onPressed: rows.isEmpty
                     ? null
                     : () => widget.onExport(
                         ReportTable(
-                          title: 'د فعالیت تاریخچه',
+                          title: tr('د فعالیت تاریخچه'),
                           subtitle: cal.long(appNow()),
-                          columns: const [
-                            'نېټه',
-                            'ساعت',
-                            'چا',
-                            'څه',
-                            'پر چا / څه',
-                            'تفصیل',
+                          columns: [
+                            tr('نېټه'),
+                            tr('ساعت'),
+                            tr('چا'),
+                            tr('څه'),
+                            tr('پر چا / څه'),
+                            tr('تفصیل'),
                           ],
                           rows: [
                             for (final r in rows)
@@ -154,7 +157,7 @@ class _AuditPageState extends State<AuditPage> with LiveReload<AuditPage> {
                         ),
                       ),
                 icon: const Icon(Icons.table_view_rounded, size: 17),
-                label: const Text('اکسل'),
+                label: Text(tr('اکسل')),
               ),
             ],
           ),
@@ -166,7 +169,7 @@ class _AuditPageState extends State<AuditPage> with LiveReload<AuditPage> {
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 QuickFilter<String>(
-                  label: 'ټولې برخې',
+                  label: tr('ټولې برخې'),
                   icon: Icons.category_rounded,
                   value: _entity,
                   options: [
@@ -179,7 +182,7 @@ class _AuditPageState extends State<AuditPage> with LiveReload<AuditPage> {
                   },
                 ),
                 QuickFilter<String>(
-                  label: 'ټول کارونه',
+                  label: tr('ټول کارونه'),
                   icon: Icons.bolt_rounded,
                   value: _action,
                   options: [
@@ -192,10 +195,10 @@ class _AuditPageState extends State<AuditPage> with LiveReload<AuditPage> {
                   },
                 ),
                 QuickFilter<bool>(
-                  label: 'له ننوتلو پرته',
+                  label: tr('له ننوتلو پرته'),
                   icon: Icons.login_rounded,
                   value: _sessions ? true : null,
-                  options: const [(value: true, label: 'ننوتل هم وښیه')],
+                  options: [(value: true, label: tr('ننوتل هم وښیه'))],
                   onChanged: (v) {
                     _sessions = v ?? false;
                     _load();
@@ -208,7 +211,7 @@ class _AuditPageState extends State<AuditPage> with LiveReload<AuditPage> {
                     text: _range == null
                         ? null
                         : cal.range(_range!.start, _range!.end),
-                    hint: 'هره نېټه',
+                    hint: tr('هره نېټه'),
                     onTap: () async {
                       final r = await pickDateRange(
                         context,
@@ -236,20 +239,20 @@ class _AuditPageState extends State<AuditPage> with LiveReload<AuditPage> {
             child: DataTableView<AuditRow>(
               rows: rows,
               emptyIcon: Icons.history_rounded,
-              emptyTitle: 'هېڅ فعالیت ونه موندل شو',
+              emptyTitle: tr('هېڅ فعالیت ونه موندل شو'),
               columns: [
                 TableColumn(
-                  title: 'کله',
+                  title: tr('کله'),
                   flex: 2,
                   cell: (_, r) => TwoLine(cal.long(r.log.at), clock(r.log.at)),
                 ),
                 TableColumn(
-                  title: 'چا',
+                  title: tr('چا'),
                   flex: 2,
-                  cell: (_, r) => PersonCell(name: r.who ?? 'سیسټم'),
+                  cell: (_, r) => PersonCell(name: r.who ?? tr('سیسټم')),
                 ),
                 TableColumn(
-                  title: 'څه',
+                  title: tr('څه'),
                   flex: 3,
                   cell: (_, r) {
                     final (c, i) = _look(r.log.action);
@@ -261,7 +264,10 @@ class _AuditPageState extends State<AuditPage> with LiveReload<AuditPage> {
                           child: TwoLine(
                             r.isSession
                                 ? r.actionLabel
-                                : '${r.entityLabel} يې ${r.actionLabel}',
+                                : tr('{0} يې {1}', [
+                                    r.entityLabel,
+                                    r.actionLabel,
+                                  ]),
                             r.target,
                           ),
                         ),
@@ -270,7 +276,7 @@ class _AuditPageState extends State<AuditPage> with LiveReload<AuditPage> {
                   },
                 ),
                 TableColumn(
-                  title: 'تفصیل',
+                  title: tr('تفصیل'),
                   flex: 3,
                   cell: (_, r) => Text(
                     l.num(r.detail),
@@ -292,7 +298,7 @@ class _AuditPageState extends State<AuditPage> with LiveReload<AuditPage> {
                     _load();
                   },
                   icon: const Icon(Icons.expand_more_rounded, size: 18),
-                  label: const Text('زاړه هم راوړه'),
+                  label: Text(tr('زاړه هم راوړه')),
                 ),
               ),
             ),

@@ -16,6 +16,7 @@ import '../../data/repositories/attendance_repository.dart';
 import '../../data/repositories/attendance_session_repository.dart';
 import '../../widgets/filter_bar.dart';
 import '../auth/auth_service.dart';
+import '../../core/l10n/tr.dart';
 
 /// **په لاس نښه کول — پرته له سکینه.**
 ///
@@ -154,11 +155,11 @@ class _ManualRosterState extends State<ManualRoster> {
         FilterBar(
           searchController: _search,
           onSearchChanged: (v) => _setFilter(_filter.copyWith(query: v)),
-          searchHint: 'نوم، د پلار نوم یا آی‌ډي…',
+          searchHint: tr('نوم، د پلار نوم یا آی‌ډي…'),
           primary: [
             if (_grades.isNotEmpty)
               QuickFilter<int>(
-                label: _madrasa ? 'ټولې درجې' : 'ټول ټولګي',
+                label: _madrasa ? tr('ټولې درجې') : tr('ټول ټولګي'),
                 icon: Icons.class_rounded,
                 value: _filter.gradeId,
                 options: [
@@ -174,7 +175,7 @@ class _ManualRosterState extends State<ManualRoster> {
           activeCount: _advanced,
           open: _open,
           onToggle: () => setState(() => _open = !_open),
-          countLabel: '${locale.num(_rows.length)} کسان',
+          countLabel: tr('{0} کسان', [locale.num(_rows.length)]),
           actions: [
             AllPresentButton(
               unmarked: [
@@ -197,8 +198,8 @@ class _ManualRosterState extends State<ManualRoster> {
           children: [
             StatusFilter(value: widget.status, onChanged: widget.onStatus),
             FilterDropdown<String>(
-              label: 'سکونت',
-              allLabel: 'ورځني او لیلیه',
+              label: tr('سکونت'),
+              allLabel: tr('ورځني او لیلیه'),
               icon: Icons.night_shelter_rounded,
               value: _filter.residency,
               options: [
@@ -236,7 +237,9 @@ class _ManualRosterState extends State<ManualRoster> {
                     child: Row(
                       children: [
                         Text(
-                          '${locale.num(_selected.length)} کسان ټاکل شوي',
+                          tr('{0} کسان ټاکل شوي', [
+                            locale.num(_selected.length),
+                          ]),
                           style: TextStyle(
                             fontSize: 12.5,
                             fontWeight: FontWeight.w700,
@@ -273,8 +276,8 @@ class _ManualRosterState extends State<ManualRoster> {
               ? EmptyState(
                   icon: Icons.groups_rounded,
                   text: _filter.isEmpty
-                      ? 'د دې ناستې لپاره هېڅ شاګرد نه دی ټاکل شوی.'
-                      : 'د دې فلټر سره هېڅوک ونه موندل شو.',
+                      ? tr('د دې ناستې لپاره هېڅ شاګرد نه دی ټاکل شوی.')
+                      : tr('د دې فلټر سره هېڅوک ونه موندل شو.'),
                 )
               : ListView.builder(
                   padding: const EdgeInsets.only(bottom: 12),
@@ -321,18 +324,18 @@ class AllPresentButton<T> extends StatelessWidget {
               final ok = await confirmDialog(
                 context,
                 icon: Icons.done_all_rounded,
-                title: 'ټول حاضر ثبت شي؟',
-                detail:
-                    '$n کسان چې په دې لیست کې لا نه دي ثبت شوي، «حاضر» '
-                    'ثبتېږي. غیرحاضر، ناوخته او رخصت نه بدلېږي.\n\nورپسې '
-                    'یوازې هغه کسان بدل کړئ چې نه دي راغلي.',
-                yes: 'هو، حاضر دي',
+                title: tr('ټول حاضر ثبت شي؟'),
+                detail: tr(
+                  '{0} کسان چې په دې لیست کې لا نه دي ثبت شوي، «حاضر» ثبتېږي. غیرحاضر، ناوخته او رخصت نه بدلېږي.\n\nورپسې یوازې هغه کسان بدل کړئ چې نه دي راغلي.',
+                  [n],
+                ),
+                yes: tr('هو، حاضر دي'),
                 danger: false,
               );
               if (ok) onMark(unmarked);
             },
       icon: const Icon(Icons.done_all_rounded, size: 18),
-      label: const Text('ټول حاضر'),
+      label: Text(tr('ټول حاضر')),
       style: OutlinedButton.styleFrom(foregroundColor: AppColors.success),
     );
   }
@@ -346,8 +349,8 @@ class StatusFilter extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => FilterDropdown<String>(
-    label: 'حالت',
-    allLabel: 'ټول حالتونه',
+    label: tr('حالت'),
+    allLabel: tr('ټول حالتونه'),
     icon: Icons.flag_rounded,
     value: value,
     options: [
@@ -372,7 +375,7 @@ String statusText(String? status, S s) => switch (status) {
   'late' => s.late,
   'absent' => s.absent,
   'leave' => s.onLeave,
-  'holiday' => 'رخصتي',
+  'holiday' => tr('رخصتي'),
   _ => s.unmarked,
 };
 
@@ -481,7 +484,7 @@ class _RosterTileState extends State<_RosterTile> {
                     ],
                   ),
                   Text(
-                    'ولد ${e.student.fatherName}',
+                    tr('ولد {0}', [e.student.fatherName]),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(fontSize: 11, color: p.faint),

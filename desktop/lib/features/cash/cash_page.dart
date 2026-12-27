@@ -18,6 +18,7 @@ import '../../widgets/data_table_view.dart';
 import '../../widgets/filter_bar.dart';
 import '../auth/auth_service.dart';
 import 'voucher_pdf.dart';
+import '../../core/l10n/tr.dart';
 
 /// **صندوق** — د ادارې ټولې پیسې په یوه کتاب کې.
 class CashPage extends StatefulWidget {
@@ -106,17 +107,17 @@ class _CashPageState extends State<CashPage> with LiveReload<CashPage> {
     final l = S.of(context).locale;
     final cal = context.cal;
     return ReportTable(
-      title: 'د صندوق کتاب',
+      title: tr('د صندوق کتاب'),
       subtitle: periodLabel(_period, l),
       money: const {5, 6},
-      columns: const [
-        'نېټه',
-        'نوعه',
-        'له چا / چا ته',
-        'یادونه',
-        'سند',
-        'راغلې',
-        'تللې',
+      columns: [
+        tr('نېټه'),
+        tr('نوعه'),
+        tr('له چا / چا ته'),
+        tr('یادونه'),
+        tr('سند'),
+        tr('راغلې'),
+        tr('تللې'),
       ],
       rows: [
         for (final r in _rows!)
@@ -131,7 +132,7 @@ class _CashPageState extends State<CashPage> with LiveReload<CashPage> {
           ],
       ],
       totals: [
-        'ټول',
+        tr('ټول'),
         '',
         '',
         '',
@@ -186,7 +187,7 @@ class _CashPageState extends State<CashPage> with LiveReload<CashPage> {
               OutlinedButton.icon(
                 onPressed: rows.isEmpty ? null : () => widget.onPrint(_table()),
                 icon: const Icon(Icons.print_rounded, size: 17),
-                label: const Text('چاپ'),
+                label: Text(tr('چاپ')),
               ),
               const SizedBox(width: 8),
               OutlinedButton.icon(
@@ -194,7 +195,7 @@ class _CashPageState extends State<CashPage> with LiveReload<CashPage> {
                     ? null
                     : () => widget.onExport(_table()),
                 icon: const Icon(Icons.table_view_rounded, size: 17),
-                label: const Text('اکسل'),
+                label: Text(tr('اکسل')),
               ),
               if (canAdd) ...[
                 const SizedBox(width: 14),
@@ -204,7 +205,7 @@ class _CashPageState extends State<CashPage> with LiveReload<CashPage> {
                   ),
                   onPressed: () => _entry(isIn: true),
                   icon: const Icon(Icons.south_west_rounded, size: 18),
-                  label: const Text('عاید'),
+                  label: Text(tr('عاید')),
                 ),
                 const SizedBox(width: 8),
                 FilledButton.icon(
@@ -213,7 +214,7 @@ class _CashPageState extends State<CashPage> with LiveReload<CashPage> {
                   ),
                   onPressed: () => _entry(isIn: false),
                   icon: const Icon(Icons.north_east_rounded, size: 18),
-                  label: const Text('لګښت'),
+                  label: Text(tr('لګښت')),
                 ),
               ],
             ],
@@ -225,17 +226,17 @@ class _CashPageState extends State<CashPage> with LiveReload<CashPage> {
                 icon: Icons.savings_rounded,
                 color: AppColors.info,
                 value: money(l, _balance),
-                label: 'اوس په صندوق کې',
+                label: tr('اوس په صندوق کې'),
                 note: [
-                  if (_zakat > 0) 'زکات ${l.grouped(_zakat)}',
-                  if (_sadaqa > 0) 'صدقه ${l.grouped(_sadaqa)}',
+                  if (_zakat > 0) tr('زکات {0}', [l.grouped(_zakat)]),
+                  if (_sadaqa > 0) tr('صدقه {0}', [l.grouped(_sadaqa)]),
                 ].join(' · ').ifEmpty,
               ),
               StatTile(
                 icon: Icons.south_west_rounded,
                 color: AppColors.success,
                 value: money(l, _sum.income),
-                label: 'د میاشتې عواید',
+                label: tr('د میاشتې عواید'),
                 selected: _isIn == true,
                 onTap: () {
                   _isIn = _isIn == true ? null : true;
@@ -246,7 +247,7 @@ class _CashPageState extends State<CashPage> with LiveReload<CashPage> {
                 icon: Icons.north_east_rounded,
                 color: AppColors.danger,
                 value: money(l, _sum.expense),
-                label: 'د میاشتې لګښتونه',
+                label: tr('د میاشتې لګښتونه'),
                 selected: _isIn == false,
                 onTap: () {
                   _isIn = _isIn == false ? null : false;
@@ -257,7 +258,7 @@ class _CashPageState extends State<CashPage> with LiveReload<CashPage> {
                 icon: Icons.balance_rounded,
                 color: _sum.net < 0 ? AppColors.danger : AppColors.success,
                 value: money(l, _sum.net),
-                label: _sum.net < 0 ? 'کمښت' : 'سپما',
+                label: _sum.net < 0 ? tr('کمښت') : tr('سپما'),
               ),
             ],
           ),
@@ -265,10 +266,10 @@ class _CashPageState extends State<CashPage> with LiveReload<CashPage> {
           FilterBar(
             searchController: _search,
             onSearchChanged: (_) => _load(),
-            searchHint: 'نوم، یادونه یا د سند نمبر…',
+            searchHint: tr('نوم، یادونه یا د سند نمبر…'),
             primary: [
               QuickFilter<String>(
-                label: 'ټول ډولونه',
+                label: tr('ټول ډولونه'),
                 icon: Icons.category_rounded,
                 value: _category,
                 options: [for (final c in cats) (value: c, label: c)],
@@ -278,7 +279,7 @@ class _CashPageState extends State<CashPage> with LiveReload<CashPage> {
                 },
               ),
             ],
-            countLabel: '${l.num(rows.length)} کرښې',
+            countLabel: tr('{0} کرښې', [l.num(rows.length)]),
           ),
           const SizedBox(height: 12),
           Expanded(
@@ -290,12 +291,13 @@ class _CashPageState extends State<CashPage> with LiveReload<CashPage> {
                   child: DataTableView<LedgerRow>(
                     rows: rows,
                     emptyIcon: Icons.savings_rounded,
-                    emptyTitle: 'په دې میاشت کې هېڅ پیسې نه دي ثبت شوې',
-                    emptyHint:
-                        'فیس او معاش پخپله راځي؛ نور يې «عاید» یا «لګښت» کړئ.',
+                    emptyTitle: tr('په دې میاشت کې هېڅ پیسې نه دي ثبت شوې'),
+                    emptyHint: tr(
+                      'فیس او معاش پخپله راځي؛ نور يې «عاید» یا «لګښت» کړئ.',
+                    ),
                     columns: [
                       TableColumn(
-                        title: 'نېټه',
+                        title: tr('نېټه'),
                         width: 118,
                         cell: (_, r) => Text(
                           cal.dayMonth(r.date),
@@ -303,7 +305,7 @@ class _CashPageState extends State<CashPage> with LiveReload<CashPage> {
                         ),
                       ),
                       TableColumn(
-                        title: 'نوعه',
+                        title: tr('نوعه'),
                         flex: 3,
                         cell: (_, r) => Row(
                           children: [
@@ -322,7 +324,7 @@ class _CashPageState extends State<CashPage> with LiveReload<CashPage> {
                         ),
                       ),
                       TableColumn(
-                        title: 'له چا / چا ته',
+                        title: tr('له چا / چا ته'),
                         flex: 3,
                         cell: (_, r) => TwoLine(
                           r.party ?? '—',
@@ -330,7 +332,7 @@ class _CashPageState extends State<CashPage> with LiveReload<CashPage> {
                         ),
                       ),
                       TableColumn(
-                        title: 'اندازه',
+                        title: tr('اندازه'),
                         width: 130,
                         cell: (_, r) => Text(
                           '${r.isIn ? '+' : '−'} ${money(l, r.amount)}',
@@ -349,8 +351,8 @@ class _CashPageState extends State<CashPage> with LiveReload<CashPage> {
                         cell: (_, r) => !r.editable
                             ? Tooltip(
                                 message: r.source == 'fee'
-                                    ? 'د فیس له پاڼې راغلی'
-                                    : 'د معاشاتو له پاڼې راغلی',
+                                    ? tr('د فیس له پاڼې راغلی')
+                                    : tr('د معاشاتو له پاڼې راغلی'),
                                 child: Icon(
                                   Icons.link_rounded,
                                   size: 16,
@@ -361,20 +363,20 @@ class _CashPageState extends State<CashPage> with LiveReload<CashPage> {
                                 items: [
                                   (
                                     key: 'voucher',
-                                    label: 'سند چاپول',
+                                    label: tr('سند چاپول'),
                                     icon: Icons.receipt_long_rounded,
                                     danger: false,
                                   ),
                                   if (canEdit) ...[
                                     (
                                       key: 'edit',
-                                      label: 'سمول',
+                                      label: tr('سمول'),
                                       icon: Icons.edit_rounded,
                                       danger: false,
                                     ),
                                     (
                                       key: 'delete',
-                                      label: 'ړنګول',
+                                      label: tr('ړنګول'),
                                       icon: Icons.delete_outline_rounded,
                                       danger: true,
                                     ),
@@ -393,7 +395,7 @@ class _CashPageState extends State<CashPage> with LiveReload<CashPage> {
                     child: Column(
                       children: [
                         _breakdown(
-                          'پیسې له کومه راغلې',
+                          tr('پیسې له کومه راغلې'),
                           _sum.incomeBy,
                           _sum.income,
                           AppColors.success,
@@ -402,7 +404,7 @@ class _CashPageState extends State<CashPage> with LiveReload<CashPage> {
                         ),
                         const SizedBox(height: 14),
                         _breakdown(
-                          'پیسې چېرته لاړې',
+                          tr('پیسې چېرته لاړې'),
                           _sum.expenseBy,
                           _sum.expense,
                           AppColors.danger,
@@ -435,7 +437,7 @@ class _CashPageState extends State<CashPage> with LiveReload<CashPage> {
         ? Padding(
             padding: const EdgeInsets.only(bottom: 14),
             child: Text(
-              'هېڅ',
+              tr('هېڅ'),
               textAlign: TextAlign.center,
               style: TextStyle(fontSize: 12.5, color: p.muted),
             ),
@@ -470,8 +472,10 @@ class _CashPageState extends State<CashPage> with LiveReload<CashPage> {
                               ),
                             ),
                             Text(
-                              '${l.grouped(e.value)} · '
-                              '${l.num((e.value / total * 100).round())}٪',
+                              tr('{0} · {1}٪', [
+                                l.grouped(e.value),
+                                l.num((e.value / total * 100).round()),
+                              ]),
                               style: TextStyle(
                                 fontSize: 12,
                                 fontWeight: FontWeight.w700,
@@ -507,11 +511,12 @@ class _CashPageState extends State<CashPage> with LiveReload<CashPage> {
       case 'delete':
         final ok = await confirmDialog(
           context,
-          title: 'دا کرښه ړنګه شي؟',
-          detail:
-              '${r.category} — ${money(S.of(context).locale, r.amount)} به له '
-              'حسابه ووځي. د سند نمبر يې بیا نه کارېږي.',
-          yes: 'ړنګه يې کړه',
+          title: tr('دا کرښه ړنګه شي؟'),
+          detail: tr(
+            '{0} — {1} به له حسابه ووځي. د سند نمبر يې بیا نه کارېږي.',
+            [r.category, money(S.of(context).locale, r.amount)],
+          ),
+          yes: tr('ړنګه يې کړه'),
         );
         if (ok) await _repo.remove(r.sourceId, by: widget.session.actor);
     }
@@ -570,7 +575,7 @@ class _EntryDialogState extends State<_EntryDialog> {
       _cats = cats;
       if (old != null) {
         _cat = old.categoryId;
-        _amount.text = Numerals.toEastern('${old.amount}');
+        _amount.text = Numerals.local('${old.amount}');
         _party.text = old.party ?? '';
         _phone.text = old.partyPhone ?? '';
         _note.text = old.note ?? '';
@@ -592,13 +597,17 @@ class _EntryDialogState extends State<_EntryDialog> {
   /// مرسته ډولونه لري: عامه، زکات، صدقه — هر یو خپل شرعي ځای لري.
   bool get _donation =>
       widget.isIn &&
-      (_cats.where((c) => c.id == _cat).firstOrNull?.name.contains('مرسته') ??
+      (_cats
+              .where((c) => c.id == _cat)
+              .firstOrNull
+              ?.name
+              .contains(tr('مرسته')) ??
           false);
 
   Future<void> _save() async {
     final amount = parseInt(_amount.text) ?? 0;
-    if (_cat == null) return setState(() => _error = 'ډول يې وټاکئ.');
-    if (amount <= 0) return setState(() => _error = 'اندازه ولیکئ.');
+    if (_cat == null) return setState(() => _error = tr('ډول يې وټاکئ.'));
+    if (amount <= 0) return setState(() => _error = tr('اندازه ولیکئ.'));
     final by = widget.session.actor;
     if (widget.editId == null) {
       await widget.repo.add(
@@ -637,13 +646,13 @@ class _EntryDialogState extends State<_EntryDialog> {
       icon: widget.isIn ? Icons.south_west_rounded : Icons.north_east_rounded,
       color: color,
       title: widget.editId != null
-          ? 'سمول'
+          ? tr('سمول')
           : widget.isIn
-          ? 'نوی عاید'
-          : 'نوی لګښت',
+          ? tr('نوی عاید')
+          : tr('نوی لګښت'),
       hint: widget.isIn
-          ? 'فیس دلته مه لیکئ — د فیس له پاڼې پخپله راځي.'
-          : 'معاش دلته مه لیکئ — د معاشاتو له پاڼې پخپله راځي.',
+          ? tr('فیس دلته مه لیکئ — د فیس له پاڼې پخپله راځي.')
+          : tr('معاش دلته مه لیکئ — د معاشاتو له پاڼې پخپله راځي.'),
       width: 580,
       error: _error,
       onSave: _save,
@@ -651,7 +660,7 @@ class _EntryDialogState extends State<_EntryDialog> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           LabeledField(
-            label: widget.isIn ? 'له کومه راغلې؟' : 'پر څه ولګېدې؟',
+            label: widget.isIn ? tr('له کومه راغلې؟') : tr('پر څه ولګېدې؟'),
             required: true,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -671,7 +680,7 @@ class _EntryDialogState extends State<_EntryDialog> {
                       (value: c.id, label: c.name, color: color, icon: null),
                     (
                       value: -1,
-                      label: 'بل ډول',
+                      label: tr('بل ډول'),
                       color: null,
                       icon: Icons.add_rounded,
                     ),
@@ -686,7 +695,7 @@ class _EntryDialogState extends State<_EntryDialog> {
                           child: TextBox(
                             controller: _newCat,
                             autofocus: true,
-                            hint: 'د نوي ډول نوم',
+                            hint: tr('د نوي ډول نوم'),
                           ),
                         ),
                         const SizedBox(width: 9),
@@ -709,7 +718,7 @@ class _EntryDialogState extends State<_EntryDialog> {
                               });
                             }
                           },
-                          child: const Text('زیات کړه'),
+                          child: Text(tr('زیات کړه')),
                         ),
                       ],
                     ),
@@ -720,8 +729,8 @@ class _EntryDialogState extends State<_EntryDialog> {
           if (_donation) ...[
             const SizedBox(height: 16),
             LabeledField(
-              label: 'د مرستې ډول',
-              help: 'زکات او صدقه بېل حسابېږي، چې په خپل ځای ولګېږي.',
+              label: tr('د مرستې ډول'),
+              help: tr('زکات او صدقه بېل حسابېږي، چې په خپل ځای ولګېږي.'),
               child: ChipChoice<String>(
                 value: _fund,
                 onChanged: (v) => setState(() => _fund = v),
@@ -736,17 +745,17 @@ class _EntryDialogState extends State<_EntryDialog> {
           FieldRow(
             children: [
               LabeledField(
-                label: 'اندازه',
+                label: tr('اندازه'),
                 required: true,
                 child: TextBox(
                   controller: _amount,
                   number: true,
-                  suffix: '؋',
-                  hint: '۰',
+                  suffix: tr('؋'),
+                  hint: tr('۰'),
                 ),
               ),
               LabeledField(
-                label: 'نېټه',
+                label: tr('نېټه'),
                 child: DateField(
                   value: _date,
                   last: appNow(),
@@ -760,21 +769,23 @@ class _EntryDialogState extends State<_EntryDialog> {
             flex: const [3, 2],
             children: [
               LabeledField(
-                label: widget.isIn ? 'له چا' : 'چا ته',
+                label: widget.isIn ? tr('له چا') : tr('چا ته'),
                 child: TextBox(
                   controller: _party,
-                  hint: widget.isIn ? 'د ورکوونکي نوم' : 'د دوکان یا کس نوم',
+                  hint: widget.isIn
+                      ? tr('د ورکوونکي نوم')
+                      : tr('د دوکان یا کس نوم'),
                 ),
               ),
               LabeledField(
-                label: 'تلیفون',
-                child: TextBox(controller: _phone, hint: '۰۷…'),
+                label: tr('تلیفون'),
+                child: TextBox(controller: _phone, hint: tr('۰۷…')),
               ),
             ],
           ),
           const SizedBox(height: 14),
           LabeledField(
-            label: 'څنګه',
+            label: tr('څنګه'),
             child: ChipChoice<String>(
               dense: true,
               value: _method,
@@ -787,7 +798,7 @@ class _EntryDialogState extends State<_EntryDialog> {
           ),
           const SizedBox(height: 14),
           LabeledField(
-            label: 'یادونه',
+            label: tr('یادونه'),
             child: TextBox(controller: _note),
           ),
         ],

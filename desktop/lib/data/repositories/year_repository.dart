@@ -7,6 +7,7 @@ import '../../core/utils/clock.dart';
 import '../db/database.dart';
 import 'actor.dart';
 import 'attendance_repository.dart' show dateOnly;
+import '../../core/l10n/tr.dart';
 
 /// د کال په پای کې د یوه شاګرد برخلیک.
 enum YearOutcome {
@@ -16,8 +17,9 @@ enum YearOutcome {
   left('left', 'تللی');
 
   final String key;
-  final String label;
-  const YearOutcome(this.key, this.label);
+  final String _label;
+  String get label => tr(_label);
+  const YearOutcome(this.key, this._label);
 
   static YearOutcome? of(String? k) =>
       values.where((v) => v.key == k).firstOrNull;
@@ -261,9 +263,13 @@ ORDER BY g.level, sec.name, e.roll_no, s.first_name
               ? YearOutcome.graduated
               : YearOutcome.promoted;
           final reason = m == null
-              ? 'هېڅ ازموینه نه لري'
-              : '${m.percent.toStringAsFixed(0)}٪'
-                    '${m.failed == 0 ? ' — ټول مضامین پاس' : ' — ${m.failed} مضمون ناکام'}';
+              ? tr('هېڅ ازموینه نه لري')
+              : tr('{0}٪{1}', [
+                  m.percent.toStringAsFixed(0),
+                  m.failed == 0
+                      ? tr(' — ټول مضامین پاس')
+                      : tr(' — {0} مضمون ناکام', [m.failed]),
+                ]);
           return PromotionRow(
             studentId: sid,
             enrollmentId: r.read<int>('eid'),

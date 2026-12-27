@@ -10,6 +10,7 @@ import '../theme/app_colors.dart';
 import '../theme/app_motion.dart';
 import '../theme/app_theme.dart';
 import '../utils/numerals.dart';
+import '../../core/l10n/tr.dart';
 
 // ═══════════════════════════════════════════════════════════
 //  **د فورمو او ډیالوګونو یوه بڼه.**
@@ -57,7 +58,7 @@ class AppDialog extends StatelessWidget {
   final String? hint;
   final Widget child;
   final double width;
-  final String saveLabel;
+  final String? saveLabel;
 
   /// `null` = تڼۍ بنده ده (لا نیمګړی).
   final VoidCallback? onSave;
@@ -76,7 +77,7 @@ class AppDialog extends StatelessWidget {
     this.color = AppColors.primary,
     this.hint,
     this.width = 520,
-    this.saveLabel = 'ثبت',
+    this.saveLabel,
     this.onSave,
     this.busy = false,
     this.extraActions = const [],
@@ -139,7 +140,7 @@ class AppDialog extends StatelessWidget {
                     ),
                   ),
                   IconButton(
-                    tooltip: 'بندول',
+                    tooltip: tr('بندول'),
                     onPressed: () => Navigator.of(context).pop(),
                     icon: Icon(Icons.close_rounded, size: 18, color: p.muted),
                   ),
@@ -194,7 +195,7 @@ class AppDialog extends StatelessWidget {
                   const Spacer(),
                   TextButton(
                     onPressed: () => Navigator.of(context).pop(),
-                    child: Text(viewOnly ? 'وتړه' : 'لغوه'),
+                    child: Text(viewOnly ? tr('وتړه') : tr('لغوه')),
                   ),
                   if (!viewOnly) const SizedBox(width: 10),
                   if (!viewOnly)
@@ -206,7 +207,7 @@ class AppDialog extends StatelessWidget {
                               height: 16,
                               child: CircularProgressIndicator(strokeWidth: 2),
                             )
-                          : Text(saveLabel),
+                          : Text(saveLabel ?? tr('ثبت')),
                     ),
                 ],
               ),
@@ -224,7 +225,7 @@ Future<bool> confirmDialog(
   BuildContext context, {
   required String title,
   required String detail,
-  String yes = 'هو',
+  String? yes,
   bool danger = true,
   IconData icon = Icons.help_outline_rounded,
 }) async {
@@ -269,12 +270,12 @@ Future<bool> confirmDialog(
           actions: [
             OutlinedButton(
               onPressed: () => Navigator.of(dialog).pop(false),
-              child: const Text('نه، پرېږده'),
+              child: Text(tr('نه، پرېږده')),
             ),
             FilledButton(
               style: FilledButton.styleFrom(backgroundColor: c),
               onPressed: () => Navigator.of(dialog).pop(true),
-              child: Text(yes),
+              child: Text(yes ?? tr('هو')),
             ),
           ],
         ),
@@ -619,7 +620,7 @@ class PersonPicker extends StatefulWidget {
   final Set<String> kinds;
   final PersonHit? value;
   final ValueChanged<PersonHit?> onChanged;
-  final String hint;
+  final String? hint;
   final bool autofocus;
 
   const PersonPicker({
@@ -628,7 +629,7 @@ class PersonPicker extends StatefulWidget {
     required this.value,
     required this.onChanged,
     this.kinds = const {'student'},
-    this.hint = 'د شاګرد نوم، د پلار نوم یا نمبر…',
+    this.hint,
     this.autofocus = false,
   });
 
@@ -695,7 +696,7 @@ class _PersonPickerState extends State<PersonPicker> {
                 _searched = false;
                 widget.onChanged(null);
               },
-              child: const Text('بدلول'),
+              child: Text(tr('بدلول')),
             ),
           ],
         ),
@@ -711,7 +712,7 @@ class _PersonPickerState extends State<PersonPicker> {
           autofocus: widget.autofocus,
           onChanged: _search,
           decoration: InputDecoration(
-            hintText: widget.hint,
+            hintText: widget.hint ?? tr('د شاګرد نوم، د پلار نوم یا نمبر…'),
             prefixIcon: const Icon(Icons.person_search_rounded, size: 18),
             isDense: true,
           ),
@@ -728,7 +729,7 @@ class _PersonPickerState extends State<PersonPicker> {
                 ? Padding(
                     padding: const EdgeInsets.all(14),
                     child: Text(
-                      'هېڅوک ونه موندل شو — بل نوم یا نمبر ولیکئ.',
+                      tr('هېڅوک ونه موندل شو — بل نوم یا نمبر ولیکئ.'),
                       style: TextStyle(fontSize: 12.5, color: p.muted),
                     ),
                   )
@@ -796,7 +797,7 @@ class RowMenu extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.palette;
     return PopupMenuButton<String>(
-      tooltip: 'نور کارونه',
+      tooltip: tr('نور کارونه'),
       onSelected: onSelected,
       color: p.surface,
       surfaceTintColor: Colors.transparent,
@@ -897,4 +898,4 @@ class PersonCell extends StatelessWidget {
 }
 
 /// د پیسو بڼه — «۱۲٬۵۰۰ ؋».
-String money(AppLocale l, int amount) => '${l.grouped(amount)} ؋';
+String money(AppLocale l, int amount) => tr('{0} ؋', [l.grouped(amount)]);

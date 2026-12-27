@@ -14,6 +14,7 @@ import 'inventory_repository.dart';
 import 'library_repository.dart';
 import 'log_repository.dart';
 import 'substitution_repository.dart';
+import '../../core/l10n/tr.dart';
 
 /// د ډاشبورډ یو کار — څه، څو، او چېرته.
 class DashTask {
@@ -231,9 +232,7 @@ SELECT
       if (!weekend.contains(d.weekday) && !off.contains(d)) {
         final s = d == today ? summary : await att.summary(d);
         final m = s.present + s.late + s.absent + s.onLeave;
-        week.add(
-          DayBar(d, m == 0 ? 0 : (s.present + s.late) / m * 100, m > 0),
-        );
+        week.add(DayBar(d, m == 0 ? 0 : (s.present + s.late) / m * 100, m > 0));
       }
       d = DateTime(d.year, d.month, d.day - 1);
     }
@@ -301,10 +300,10 @@ GROUP BY s.id HAVING c >= 3 ORDER BY c DESC, name LIMIT 50
     final teachingDay = holiday == null && !isWeekend;
     if (teachingDay && n('st') > 0 && marked == 0) {
       tasks.add(
-        const DashTask(
+        DashTask(
           key: 'attendance',
-          title: 'د نن حاضري واخلئ',
-          detail: 'لا هېڅ شاګرد نه دی نښه شوی.',
+          title: tr('د نن حاضري واخلئ'),
+          detail: tr('لا هېڅ شاګرد نه دی نښه شوی.'),
           route: '/attendance',
           priority: 'high',
         ),
@@ -313,8 +312,8 @@ GROUP BY s.id HAVING c >= 3 ORDER BY c DESC, name LIMIT 50
       tasks.add(
         DashTask(
           key: 'attendance',
-          title: 'حاضري نیمګړې ده',
-          detail: 'پاتې شاګردان لا نه دي نښه شوي.',
+          title: tr('حاضري نیمګړې ده'),
+          detail: tr('پاتې شاګردان لا نه دي نښه شوي.'),
           count: summary.total - marked,
           route: '/attendance',
           priority: 'high',
@@ -328,8 +327,8 @@ GROUP BY s.id HAVING c >= 3 ORDER BY c DESC, name LIMIT 50
       tasks.add(
         DashTask(
           key: 'substitute',
-          title: 'درسونه بې‌استاده دي',
-          detail: 'استاد نن نشته — عوضي ورته وټاکئ.',
+          title: tr('درسونه بې‌استاده دي'),
+          detail: tr('استاد نن نشته — عوضي ورته وټاکئ.'),
           count: uncovered,
           route: '/timetable/substitutes',
           priority: 'high',
@@ -340,8 +339,8 @@ GROUP BY s.id HAVING c >= 3 ORDER BY c DESC, name LIMIT 50
       tasks.add(
         DashTask(
           key: 'leave',
-          title: 'اجازت نامې ستاسو پرېکړې ته په تمه دي',
-          detail: 'ومنئ یا يې رد کړئ.',
+          title: tr('اجازت نامې ستاسو پرېکړې ته په تمه دي'),
+          detail: tr('ومنئ یا يې رد کړئ.'),
           count: n('leaves'),
           route: '/leave',
           priority: 'high',
@@ -352,8 +351,8 @@ GROUP BY s.id HAVING c >= 3 ORDER BY c DESC, name LIMIT 50
       tasks.add(
         DashTask(
           key: 'notify',
-          title: 'د نن غیرحاضرانو کورنۍ خبرې نه دي',
-          detail: 'په یوه تڼۍ ټولو ته پیغام ولېږئ.',
+          title: tr('د نن غیرحاضرانو کورنۍ خبرې نه دي'),
+          detail: tr('په یوه تڼۍ ټولو ته پیغام ولېږئ.'),
           count: n('unnotified'),
           route: '/messages',
         ),
@@ -365,8 +364,8 @@ GROUP BY s.id HAVING c >= 3 ORDER BY c DESC, name LIMIT 50
         tasks.add(
           DashTask(
             key: 'behaviour',
-            title: 'سرغړونې تعقیب غواړي',
-            detail: 'منځنۍ یا جدي پېښې چې لا نه دي تړل شوې.',
+            title: tr('سرغړونې تعقیب غواړي'),
+            detail: tr('منځنۍ یا جدي پېښې چې لا نه دي تړل شوې.'),
             count: open,
             route: '/students/logs',
           ),
@@ -377,8 +376,8 @@ GROUP BY s.id HAVING c >= 3 ORDER BY c DESC, name LIMIT 50
       tasks.add(
         DashTask(
           key: 'hifz',
-          title: 'د نن سبق نه دی ثبت شوی',
-          detail: 'د حفظ شاګردان چې سبق يې لا نه دی لیکل شوی.',
+          title: tr('د نن سبق نه دی ثبت شوی'),
+          detail: tr('د حفظ شاګردان چې سبق يې لا نه دی لیکل شوی.'),
           count: hifz.total - hifz.recorded,
           route: '/hifz',
         ),
@@ -388,8 +387,8 @@ GROUP BY s.id HAVING c >= 3 ORDER BY c DESC, name LIMIT 50
       tasks.add(
         DashTask(
           key: 'fees',
-          title: 'کورنۍ چې فیس يې ځنډېدلی',
-          detail: 'د ورکړې نېټه يې تېره شوې.',
+          title: tr('کورنۍ چې فیس يې ځنډېدلی'),
+          detail: tr('د ورکړې نېټه يې تېره شوې.'),
           count: n('debtors'),
           route: '/fees/debtors',
         ),
@@ -399,8 +398,8 @@ GROUP BY s.id HAVING c >= 3 ORDER BY c DESC, name LIMIT 50
       tasks.add(
         DashTask(
           key: 'exam',
-          title: 'پایلې لا نه دي خپرې شوې',
-          detail: 'ازموینه پای ته رسېدلې — نمرې وګورئ او خپرې يې کړئ.',
+          title: tr('پایلې لا نه دي خپرې شوې'),
+          detail: tr('ازموینه پای ته رسېدلې — نمرې وګورئ او خپرې يې کړئ.'),
           count: n('unpublished'),
           route: '/exams',
         ),
@@ -412,8 +411,8 @@ GROUP BY s.id HAVING c >= 3 ORDER BY c DESC, name LIMIT 50
         tasks.add(
           DashTask(
             key: 'library',
-            title: 'کتابونه ځنډېدلي',
-            detail: 'د بېرته راوړلو نېټه يې تېره شوې.',
+            title: tr('کتابونه ځنډېدلي'),
+            detail: tr('د بېرته راوړلو نېټه يې تېره شوې.'),
             count: s.late,
             route: '/library/loans',
           ),
@@ -428,8 +427,8 @@ GROUP BY s.id HAVING c >= 3 ORDER BY c DESC, name LIMIT 50
         tasks.add(
           DashTask(
             key: 'inventory',
-            title: 'په ګدام کې کم شوي شیان',
-            detail: 'تر ټاکل شوې کچې ښکته شوي.',
+            title: tr('په ګدام کې کم شوي شیان'),
+            detail: tr('تر ټاکل شوې کچې ښکته شوي.'),
             count: low,
             route: '/inventory',
           ),
@@ -440,8 +439,8 @@ GROUP BY s.id HAVING c >= 3 ORDER BY c DESC, name LIMIT 50
       tasks.add(
         DashTask(
           key: 'cards',
-          title: 'کارتونه پای ته رسېږي',
-          detail: 'په دوو اونیو کې باطلېږي — بیا يې چاپ کړئ.',
+          title: tr('کارتونه پای ته رسېږي'),
+          detail: tr('په دوو اونیو کې باطلېږي — بیا يې چاپ کړئ.'),
           count: n('cards'),
           route: '/id-cards',
           priority: 'info',
@@ -455,8 +454,10 @@ GROUP BY s.id HAVING c >= 3 ORDER BY c DESC, name LIMIT 50
       tasks.add(
         DashTask(
           key: 'backup',
-          title: backupAge == null ? 'هېڅ بیک‌اپ نشته' : 'بیک‌اپ زوړ شوی',
-          detail: 'که کمپیوټر خراب شي، ټوله ډیټا به ورکه شي.',
+          title: backupAge == null
+              ? tr('هېڅ بیک‌اپ نشته')
+              : tr('بیک‌اپ زوړ شوی'),
+          detail: tr('که کمپیوټر خراب شي، ټوله ډیټا به ورکه شي.'),
           count: backupAge ?? 0,
           route: '/settings/database',
           priority: 'high',
@@ -478,13 +479,19 @@ GROUP BY s.id HAVING c >= 3 ORDER BY c DESC, name LIMIT 50
             }
             to = DateTime(from.year, from.month, from.day + len);
           }
-          return UpcomingItem(date: from, to: to, title: h.name, kind: 'holiday');
+          return UpcomingItem(
+            date: from,
+            to: to,
+            title: h.name,
+            kind: 'holiday',
+          );
         }(),
-      for (final e in await (db.select(db.exams)
-            ..where((e) => e.deletedAt.isNull())
-            ..where((e) => e.endsOn.isBiggerOrEqualValue(today))
-            ..where((e) => e.startsOn.isSmallerOrEqualValue(until)))
-          .get())
+      for (final e
+          in await (db.select(db.exams)
+                ..where((e) => e.deletedAt.isNull())
+                ..where((e) => e.endsOn.isBiggerOrEqualValue(today))
+                ..where((e) => e.startsOn.isSmallerOrEqualValue(until)))
+              .get())
         UpcomingItem(
           date: dateOnly(e.startsOn),
           to: dateOnly(e.endsOn),
@@ -504,8 +511,8 @@ GROUP BY s.id HAVING c >= 3 ORDER BY c DESC, name LIMIT 50
     final setup = [
       SetupStep(
         key: 'school',
-        title: 'د ادارې پته او لوګو',
-        hint: 'پر کارتونو، رپوټونو او اسنادو چاپېږي.',
+        title: tr('د ادارې پته او لوګو'),
+        hint: tr('پر کارتونو، رپوټونو او اسنادو چاپېږي.'),
         route: '/settings/school',
         done:
             (school?.address ?? '').isNotEmpty &&
@@ -513,43 +520,43 @@ GROUP BY s.id HAVING c >= 3 ORDER BY c DESC, name LIMIT 50
       ),
       SetupStep(
         key: 'classes',
-        title: 'ټولګي وګورئ',
-        hint: 'تیار ټولګي شته — خپل نومونه او ظرفیت يې سم کړئ.',
+        title: tr('ټولګي وګورئ'),
+        hint: tr('تیار ټولګي شته — خپل نومونه او ظرفیت يې سم کړئ.'),
         route: '/classes',
         done: n('secs') > 0,
       ),
       SetupStep(
         key: 'teachers',
-        title: 'استادان ثبت کړئ',
-        hint: 'چې مهالویش او حاضري پرې جوړه شي.',
+        title: tr('استادان ثبت کړئ'),
+        hint: tr('چې مهالویش او حاضري پرې جوړه شي.'),
         route: '/teachers',
         done: n('te') > 0,
       ),
       SetupStep(
         key: 'students',
-        title: 'شاګردان ثبت کړئ',
-        hint: 'یو یو، یا ډله‌ییز (۲۰ کسه په یوه دقیقه کې).',
+        title: tr('شاګردان ثبت کړئ'),
+        hint: tr('یو یو، یا ډله‌ییز (۲۰ کسه په یوه دقیقه کې).'),
         route: '/students/enroll',
         done: n('st') > 0,
       ),
       SetupStep(
         key: 'timetable',
-        title: 'مهالویش جوړ کړئ',
-        hint: '«ځیرک ترتیب» يې په یوه تڼۍ جوړوي.',
+        title: tr('مهالویش جوړ کړئ'),
+        hint: tr('«ځیرک ترتیب» يې په یوه تڼۍ جوړوي.'),
         route: '/timetable',
         done: n('tt') > 0,
       ),
       SetupStep(
         key: 'attendance',
-        title: 'لومړۍ حاضري واخلئ',
-        hint: 'له لیسته، یا د کارت په سکینولو.',
+        title: tr('لومړۍ حاضري واخلئ'),
+        hint: tr('له لیسته، یا د کارت په سکینولو.'),
         route: '/attendance',
         done: n('att_all') > 0,
       ),
       SetupStep(
         key: 'backup',
-        title: 'د بیک‌اپ ځای وټاکئ',
-        hint: 'USB یا بل ډرایو — هره ورځ پخپله کاپي کېږي.',
+        title: tr('د بیک‌اپ ځای وټاکئ'),
+        hint: tr('USB یا بل ډرایو — هره ورځ پخپله کاپي کېږي.'),
         route: '/settings/database',
         done: lastBackup != null,
       ),

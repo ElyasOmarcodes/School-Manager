@@ -11,6 +11,7 @@ import '../../core/utils/numerals.dart';
 import 'card_art.dart';
 import 'card_glyphs.dart';
 import 'card_layout.dart';
+import '../../core/l10n/tr.dart';
 
 /// هغه ارزښتونه چې پر یوه کارت لیکل کېږي.
 ///
@@ -76,7 +77,9 @@ class CardValues {
     CardFieldKind.schoolName => schoolName,
     CardFieldKind.fullName => fullName,
     CardFieldKind.fatherName =>
-      fatherName.isEmpty ? '' : (labelled ? fatherName : 'ولد $fatherName'),
+      fatherName.isEmpty
+          ? ''
+          : (labelled ? fatherName : tr('ولد {0}', [fatherName])),
     // `serial`: «+۹۳ ۷۰۰ ۱۲۳» او «۱۴۰۵-۰۰۱۲» په RTL کرښه کې نه اوړي.
     CardFieldKind.idNo => locale.serial(idNo),
     CardFieldKind.className => className,
@@ -89,7 +92,7 @@ class CardValues {
           ? ''
           : (labelled
                 ? locale.num(calendarDate(expiresOn!))
-                : 'تر ${locale.num(calendarDate(expiresOn!))} پورې'),
+                : tr('تر {0} پورې', [locale.num(calendarDate(expiresOn!))])),
     CardFieldKind.address => schoolAddress,
     CardFieldKind.schoolPhone =>
       schoolPhone == null || schoolPhone!.isEmpty
@@ -709,7 +712,7 @@ class CardCanvas extends StatelessWidget {
             Container(height: 0.0035 * h, color: Color(f.color)),
             SizedBox(height: 0.006 * h),
             Text(
-              f.text ?? 'لاسلیک',
+              f.text ?? tr('لاسلیک'),
               textAlign: TextAlign.center,
               maxLines: 1,
               style: style,

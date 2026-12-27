@@ -7,6 +7,7 @@ import 'package:printing/printing.dart';
 import '../../core/utils/calendars.dart';
 import '../../core/utils/pdf_kit.dart';
 import '../../data/repositories/certificate_repository.dart';
+import '../../core/l10n/tr.dart';
 
 Future<void> printCertificate({
   required CertificateRow row,
@@ -59,11 +60,11 @@ Future<Uint8List> buildCertificate({
     mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
     children: [
       pw.Text(
-        'ګڼه: ${pdfNum(cert.serialNo)}',
+        tr('ګڼه: {0}', [pdfNum(cert.serialNo)]),
         style: const pw.TextStyle(fontSize: 10, color: pdfMuted),
       ),
       pw.Text(
-        'نېټه: ${pdfNum(calendarDate(cert.issuedOn))}',
+        tr('نېټه: {0}', [pdfNum(calendarDate(cert.issuedOn))]),
         style: const pw.TextStyle(fontSize: 10, color: pdfMuted),
       ),
     ],
@@ -73,7 +74,7 @@ Future<Uint8List> buildCertificate({
     mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
     crossAxisAlignment: pw.CrossAxisAlignment.end,
     children: [
-      pdfSign('د تدریس مدیر'),
+      pdfSign(tr('د تدریس مدیر')),
       pw.Container(
         width: 76,
         height: 76,
@@ -83,11 +84,11 @@ Future<Uint8List> buildCertificate({
           border: pw.Border.all(color: pdfLine, width: 1),
         ),
         child: pw.Text(
-          'مهر',
+          tr('مهر'),
           style: const pw.TextStyle(fontSize: 10, color: pdfLine),
         ),
       ),
-      pdfSign('د ادارې مشر'),
+      pdfSign(tr('د ادارې مشر')),
     ],
   );
 
@@ -95,7 +96,7 @@ Future<Uint8List> buildCertificate({
     crossAxisAlignment: pw.CrossAxisAlignment.stretch,
     children: [
       pw.Text(
-        'بسم الله الرحمن الرحیم',
+        tr('بسم الله الرحمن الرحیم'),
         textAlign: pw.TextAlign.center,
         style: const pw.TextStyle(fontSize: 12, color: pdfMuted),
       ),
@@ -166,7 +167,7 @@ Future<Uint8List> buildCertificate({
                   child: pw.Opacity(
                     opacity: 0.22,
                     child: pw.Text(
-                      'باطل',
+                      tr('باطل'),
                       style: const pw.TextStyle(
                         fontSize: 150,
                         fontWeight: pw.FontWeight.bold,

@@ -20,6 +20,7 @@ import '../../widgets/data_table_view.dart';
 import '../../widgets/filter_bar.dart';
 import '../auth/auth_service.dart';
 import '../cash/voucher_pdf.dart';
+import '../../core/l10n/tr.dart';
 
 typedef Defaulter = ({
   Student student,
@@ -28,22 +29,22 @@ typedef Defaulter = ({
   int months,
 });
 
-const Map<String, String> feeFrequencies = {
-  'monthly': 'هره میاشت',
-  'term': 'هر سمستر',
-  'annual': 'کلنی',
-  'one_time': 'یو ځلي',
+Map<String, String> get feeFrequencies => {
+  'monthly': tr('هره میاشت'),
+  'term': tr('هر سمستر'),
+  'annual': tr('کلنی'),
+  'one_time': tr('یو ځلي'),
 };
 
 (String, Color) invoiceLook(FeeInvoice i, {bool overdue = false}) =>
     switch (i.status) {
-      'paid' => ('ورکړل شوی', AppColors.success),
-      'partial' => ('نیمګړی', AppColors.warning),
-      'waived' => ('بښل شوی', AppColors.modLeave),
+      'paid' => (tr('ورکړل شوی'), AppColors.success),
+      'partial' => (tr('نیمګړی'), AppColors.warning),
+      'waived' => (tr('بښل شوی'), AppColors.modLeave),
       _ =>
         overdue
-            ? ('وخت يې تېر', AppColors.danger)
-            : ('نه دی ورکړل', AppColors.modUsers),
+            ? (tr('وخت يې تېر'), AppColors.danger)
+            : (tr('نه دی ورکړل'), AppColors.modUsers),
     };
 
 String _full(Student s) =>
@@ -199,9 +200,11 @@ class _FeesPageState extends State<FeesPage> with LiveReload<FeesPage> {
     showToast(
       context,
       r.created == 0
-          ? 'د دې میاشتې بلونه لا مخکې جوړ شوي وو — هېڅ دوه‌ځلي نه شول.'
-          : '${l.num(r.created)} بلونه جوړ شول'
-                '${r.skipped == 0 ? '' : '، ${l.num(r.skipped)} مخکې شته وو'}.',
+          ? tr('د دې میاشتې بلونه لا مخکې جوړ شوي وو — هېڅ دوه‌ځلي نه شول.')
+          : tr('{0} بلونه جوړ شول{1}.', [
+              l.num(r.created),
+              r.skipped == 0 ? '' : tr('، {0} مخکې شته وو', [l.num(r.skipped)]),
+            ]),
       color: r.created > 0 ? AppColors.success : AppColors.warning,
     );
   }
@@ -233,7 +236,7 @@ class _FeesPageState extends State<FeesPage> with LiveReload<FeesPage> {
     }
     if (!mounted) return;
     final l = S.of(context).locale;
-    showToast(context, 'تادیه ثبت شوه — رسید ${l.num(receipt)}');
+    showToast(context, tr('تادیه ثبت شوه — رسید {0}', [l.num(receipt)]));
     if (d.print && d.amount > 0) {
       final pay = (await widget.fees.paymentsOf(
         row.invoice.id,
@@ -250,15 +253,17 @@ class _FeesPageState extends State<FeesPage> with LiveReload<FeesPage> {
       isIn: true,
       amount: pay.amount,
       date: pay.paidOn,
-      category: '${r.feeName} — ${periodLabel(r.invoice.period, AppLocale.ps)}',
+      category: '${r.feeName} — ${periodLabel(r.invoice.period, appLocale)}',
       method: pay.method,
-      party:
-          '${_full(r.student)} د ${r.student.fatherName}'
-          ' (${r.className ?? '—'})',
+      party: tr('{0} د {1} ({2})', [
+        _full(r.student),
+        r.student.fatherName,
+        r.className ?? '—',
+      ]),
       note: [
         ?pay.note,
         if (r.balance > 0)
-          'پاتې پور: ${AppLocale.ps.grouped(r.balance)} افغانۍ',
+          tr('پاتې پور: {0} افغانۍ', [appLocale.grouped(r.balance)]),
       ].join(' · '),
       voucherNo: pay.receiptNo,
     ),
@@ -286,17 +291,19 @@ class _FeesPageState extends State<FeesPage> with LiveReload<FeesPage> {
           builder: (dialog) => AppDialog(
             icon: Icons.volunteer_activism_rounded,
             color: AppColors.modLeave,
-            title: 'بل وبښل شي؟',
-            hint:
-                '${_full(r.student)} — ${money(l, r.balance)} به نور نه غوښتل کېږي.',
-            saveLabel: 'هو، ویې بښه',
+            title: tr('بل وبښل شي؟'),
+            hint: tr('{0} — {1} به نور نه غوښتل کېږي.', [
+              _full(r.student),
+              money(l, r.balance),
+            ]),
+            saveLabel: tr('هو، ویې بښه'),
             onSave: () => Navigator.of(dialog).pop(true),
             child: LabeledField(
-              label: 'ولې؟ (اختیاري)',
+              label: tr('ولې؟ (اختیاري)'),
               child: TextBox(
                 controller: reason,
                 autofocus: true,
-                hint: 'لکه: یتیم، بېوزلې کورنۍ',
+                hint: tr('لکه: یتیم، بېوزلې کورنۍ'),
               ),
             ),
           ),
@@ -313,11 +320,13 @@ class _FeesPageState extends State<FeesPage> with LiveReload<FeesPage> {
       case 'delete':
         final ok = await confirmDialog(
           context,
-          title: 'بل ړنګ شي؟',
-          detail:
-              'د ${_full(r.student)} د ${periodLabel(r.invoice.period, l)} بل '
-              '(${money(l, r.payable)}) به ورک شي.',
-          yes: 'ړنګ يې کړه',
+          title: tr('بل ړنګ شي؟'),
+          detail: tr('د {0} د {1} بل ({2}) به ورک شي.', [
+            _full(r.student),
+            periodLabel(r.invoice.period, l),
+            money(l, r.payable),
+          ]),
+          yes: tr('ړنګ يې کړه'),
         );
         if (!ok) return;
         final err = await widget.fees.removeInvoice(r.invoice.id, by: by);
@@ -348,20 +357,20 @@ class _FeesPageState extends State<FeesPage> with LiveReload<FeesPage> {
                 value: _tab,
                 color: AppColors.modFees,
                 onChanged: (v) => setState(() => _tab = v),
-                options: const [
+                options: [
                   (
                     value: 0,
-                    label: 'بلونه او تادیې',
+                    label: tr('بلونه او تادیې'),
                     icon: Icons.receipt_long_rounded,
                   ),
                   (
                     value: 1,
-                    label: 'پوروړي',
+                    label: tr('پوروړي'),
                     icon: Icons.person_search_rounded,
                   ),
                   (
                     value: 2,
-                    label: 'د فیس ډولونه',
+                    label: tr('د فیس ډولونه'),
                     icon: Icons.category_rounded,
                   ),
                 ],
@@ -371,13 +380,13 @@ class _FeesPageState extends State<FeesPage> with LiveReload<FeesPage> {
                 FilledButton.icon(
                   onPressed: _typeDialog,
                   icon: const Icon(Icons.add_rounded, size: 18),
-                  label: const Text('نوی ډول'),
+                  label: Text(tr('نوی ډول')),
                 )
               else if (_canPay)
                 FilledButton.icon(
                   onPressed: _generate,
                   icon: const Icon(Icons.receipt_long_rounded, size: 18),
-                  label: const Text('د میاشتې بلونه جوړ کړه'),
+                  label: Text(tr('د میاشتې بلونه جوړ کړه')),
                 ),
             ],
           ),
@@ -389,17 +398,17 @@ class _FeesPageState extends State<FeesPage> with LiveReload<FeesPage> {
                   icon: Icons.request_quote_rounded,
                   color: AppColors.info,
                   value: money(l, s.payable),
-                  label: 'د ورکړې وړ',
+                  label: tr('د ورکړې وړ'),
                   note: _period == null
-                      ? 'ټولې میاشتې'
+                      ? tr('ټولې میاشتې')
                       : periodLabel(_period!, l),
                 ),
                 StatTile(
                   icon: Icons.check_circle_rounded,
                   color: AppColors.success,
                   value: money(l, s.collected),
-                  label: 'راټول شوی',
-                  note: '${l.num(s.percent.round())}٪ د ټولو',
+                  label: tr('راټول شوی'),
+                  note: tr('{0}٪ د ټولو', [l.num(s.percent.round())]),
                 ),
                 StatTile(
                   icon: Icons.pending_rounded,
@@ -407,13 +416,13 @@ class _FeesPageState extends State<FeesPage> with LiveReload<FeesPage> {
                       ? AppColors.danger
                       : AppColors.success,
                   value: money(l, s.outstanding),
-                  label: 'پاتې',
+                  label: tr('پاتې'),
                 ),
                 StatTile(
                   icon: Icons.person_search_rounded,
                   color: AppColors.warning,
                   value: l.num(_defaulters.length),
-                  label: 'پوروړي کورنۍ',
+                  label: tr('پوروړي کورنۍ'),
                   selected: _tab == 1,
                   onTap: () => setState(() => _tab = _tab == 1 ? 0 : 1),
                 ),
@@ -423,10 +432,10 @@ class _FeesPageState extends State<FeesPage> with LiveReload<FeesPage> {
             FilterBar(
               searchController: _search,
               onSearchChanged: (_) => _filter(() {}),
-              searchHint: 'نوم، د پلار نوم یا نمبر…',
+              searchHint: tr('نوم، د پلار نوم یا نمبر…'),
               primary: [
                 QuickFilter<int>(
-                  label: 'ټول ټولګي',
+                  label: tr('ټول ټولګي'),
                   icon: Icons.meeting_room_rounded,
                   value: _section,
                   options: [
@@ -437,7 +446,7 @@ class _FeesPageState extends State<FeesPage> with LiveReload<FeesPage> {
                 ),
                 if (_tab == 0)
                   QuickFilter<String>(
-                    label: 'ټولې میاشتې',
+                    label: tr('ټولې میاشتې'),
                     icon: Icons.calendar_month_rounded,
                     value: _period,
                     options: [
@@ -448,21 +457,21 @@ class _FeesPageState extends State<FeesPage> with LiveReload<FeesPage> {
                   ),
                 if (_tab == 0)
                   QuickFilter<String>(
-                    label: 'ټول حالتونه',
+                    label: tr('ټول حالتونه'),
                     icon: Icons.filter_list_rounded,
                     value: _status,
-                    options: const [
-                      (value: 'unpaid', label: 'نه دي ورکړل شوي'),
-                      (value: 'partial', label: 'نیمګړي'),
-                      (value: 'paid', label: 'ورکړل شوي'),
-                      (value: 'waived', label: 'بښل شوي'),
+                    options: [
+                      (value: 'unpaid', label: tr('نه دي ورکړل شوي')),
+                      (value: 'partial', label: tr('نیمګړي')),
+                      (value: 'paid', label: tr('ورکړل شوي')),
+                      (value: 'waived', label: tr('بښل شوي')),
                     ],
                     onChanged: (v) => _filter(() => _status = v),
                   ),
               ],
               countLabel: _tab == 0
-                  ? '${l.num(_page.total)} بلونه'
-                  : '${l.num(_defaulters.length)} پوروړي',
+                  ? tr('{0} بلونه', [l.num(_page.total)])
+                  : tr('{0} پوروړي', [l.num(_defaulters.length)]),
             ),
             const SizedBox(height: 12),
           ],
@@ -496,7 +505,7 @@ class _FeesPageState extends State<FeesPage> with LiveReload<FeesPage> {
         : () => widget.onOpenStudent!(s.id),
     child: PersonCell(
       name: _full(s),
-      detail: 'ولد ${s.fatherName} · ${cls ?? '—'}',
+      detail: tr('ولد {0} · {1}', [s.fatherName, cls ?? '—']),
       color: AppColors.modFees,
     ),
   );
@@ -507,33 +516,37 @@ class _FeesPageState extends State<FeesPage> with LiveReload<FeesPage> {
       loading: _loading,
       rows: _page.items,
       emptyIcon: Icons.receipt_long_rounded,
-      emptyTitle: _periods.isEmpty ? 'لا هېڅ بل نشته' : 'هېڅ بل ونه موندل شو',
+      emptyTitle: _periods.isEmpty
+          ? tr('لا هېڅ بل نشته')
+          : tr('هېڅ بل ونه موندل شو'),
       emptyHint: _periods.isEmpty
-          ? '«د میاشتې بلونه جوړ کړه» کېکاږئ — د ټولو شاګردانو لپاره یو ځای.'
+          ? tr(
+              '«د میاشتې بلونه جوړ کړه» کېکاږئ — د ټولو شاګردانو لپاره یو ځای.',
+            )
           : null,
       columns: [
         TableColumn(
-          title: 'شاګرد',
+          title: tr('شاګرد'),
           flex: 4,
           cell: (_, r) => _who(r.student, r.className),
         ),
         TableColumn(
-          title: 'فیس',
+          title: tr('فیس'),
           flex: 2,
           cell: (_, r) => TwoLine(r.feeName, periodLabel(r.invoice.period, l)),
         ),
         TableColumn(
-          title: 'اندازه',
+          title: tr('اندازه'),
           width: 116,
           cell: (_, r) => TwoLine(
             l.grouped(r.payable),
             r.invoice.discount > 0
-                ? 'تخفیف ${l.grouped(r.invoice.discount)}'
+                ? tr('تخفیف {0}', [l.grouped(r.invoice.discount)])
                 : null,
           ),
         ),
         TableColumn(
-          title: 'ورکړل شوی',
+          title: tr('ورکړل شوی'),
           width: 100,
           cell: (_, r) => Text(
             l.grouped(r.paid),
@@ -541,7 +554,7 @@ class _FeesPageState extends State<FeesPage> with LiveReload<FeesPage> {
           ),
         ),
         TableColumn(
-          title: 'پاتې',
+          title: tr('پاتې'),
           width: 100,
           cell: (_, r) => Text(
             r.isSettled ? '—' : l.grouped(r.balance),
@@ -557,7 +570,7 @@ class _FeesPageState extends State<FeesPage> with LiveReload<FeesPage> {
           ),
         ),
         TableColumn(
-          title: 'حالت',
+          title: tr('حالت'),
           width: 116,
           cell: (_, r) {
             final (label, color) = invoiceLook(r.invoice, overdue: r.isOverdue);
@@ -577,34 +590,37 @@ class _FeesPageState extends State<FeesPage> with LiveReload<FeesPage> {
                     minimumSize: const Size(0, 34),
                     padding: const EdgeInsets.symmetric(horizontal: 14),
                   ),
-                  child: const Text('تادیه', style: TextStyle(fontSize: 12.5)),
+                  child: Text(
+                    tr('تادیه'),
+                    style: const TextStyle(fontSize: 12.5),
+                  ),
                 ),
               RowMenu(
                 items: [
                   (
                     key: 'history',
-                    label: 'تادیې او رسیدونه',
+                    label: tr('تادیې او رسیدونه'),
                     icon: Icons.receipt_long_rounded,
                     danger: false,
                   ),
                   if (_canEdit && r.invoice.status == 'waived')
                     (
                       key: 'unwaive',
-                      label: 'بښل بېرته واخله',
+                      label: tr('بښل بېرته واخله'),
                       icon: Icons.undo_rounded,
                       danger: false,
                     ),
                   if (_canEdit && !r.isSettled)
                     (
                       key: 'waive',
-                      label: 'پاتې يې وبښه',
+                      label: tr('پاتې يې وبښه'),
                       icon: Icons.volunteer_activism_rounded,
                       danger: false,
                     ),
                   if (_canDelete && r.paid == 0)
                     (
                       key: 'delete',
-                      label: 'بل ړنګول',
+                      label: tr('بل ړنګول'),
                       icon: Icons.delete_outline_rounded,
                       danger: true,
                     ),
@@ -622,24 +638,24 @@ class _FeesPageState extends State<FeesPage> with LiveReload<FeesPage> {
     loading: _loading,
     rows: _defaulters,
     emptyIcon: Icons.verified_rounded,
-    emptyTitle: 'هېڅ پوروړی نشته',
-    emptyHint: 'ټولو کورنیو خپل فیس ورکړی.',
+    emptyTitle: tr('هېڅ پوروړی نشته'),
+    emptyHint: tr('ټولو کورنیو خپل فیس ورکړی.'),
     columns: [
       TableColumn(
-        title: 'شاګرد',
+        title: tr('شاګرد'),
         flex: 4,
         cell: (_, r) => _who(r.student, r.className),
       ),
       TableColumn(
-        title: 'څو بلونه',
+        title: tr('څو بلونه'),
         flex: 2,
         cell: (_, r) => StatusChip(
-          label: '${l.num(r.months)} بلونه',
+          label: tr('{0} بلونه', [l.num(r.months)]),
           color: r.months >= 3 ? AppColors.danger : AppColors.warning,
         ),
       ),
       TableColumn(
-        title: 'پاتې پور',
+        title: tr('پاتې پور'),
         flex: 2,
         cell: (_, r) => Text(
           money(l, r.balance),
@@ -661,7 +677,7 @@ class _FeesPageState extends State<FeesPage> with LiveReload<FeesPage> {
             _search.text = r.student.admissionNo;
           }),
           icon: const Icon(Icons.receipt_long_rounded, size: 16),
-          label: const Text('بلونه يې', style: TextStyle(fontSize: 12.5)),
+          label: Text(tr('بلونه يې'), style: const TextStyle(fontSize: 12.5)),
         ),
       ),
     ],
@@ -671,20 +687,20 @@ class _FeesPageState extends State<FeesPage> with LiveReload<FeesPage> {
     final p = context.palette;
     return DataTableView<FeeType>(
       rows: _types,
-      emptyTitle: 'هېڅ د فیس ډول نشته',
+      emptyTitle: tr('هېڅ د فیس ډول نشته'),
       onRowTap: _canEdit ? _typeDialog : null,
       columns: [
         TableColumn(
-          title: 'ډول',
+          title: tr('ډول'),
           flex: 3,
           cell: (_, t) => TwoLine(
             t.name,
             _grades.where((g) => g.id == t.gradeId).firstOrNull?.name ??
-                'د ټولو ټولګیو لپاره',
+                tr('د ټولو ټولګیو لپاره'),
           ),
         ),
         TableColumn(
-          title: 'څه وخت',
+          title: tr('څه وخت'),
           flex: 2,
           cell: (_, t) => Text(
             feeFrequencies[t.frequency] ?? t.frequency,
@@ -692,7 +708,7 @@ class _FeesPageState extends State<FeesPage> with LiveReload<FeesPage> {
           ),
         ),
         TableColumn(
-          title: 'اندازه',
+          title: tr('اندازه'),
           flex: 2,
           cell: (_, t) => Text(
             money(l, t.amount),
@@ -704,7 +720,7 @@ class _FeesPageState extends State<FeesPage> with LiveReload<FeesPage> {
           ),
         ),
         TableColumn(
-          title: 'فعال',
+          title: tr('فعال'),
           width: 90,
           cell: (_, t) => Switch(
             value: t.isActive,
@@ -732,7 +748,7 @@ class _TypeDialogState extends State<_TypeDialog> {
   late final t = widget.type;
   late final _name = TextEditingController(text: t?.name);
   late final _amount = TextEditingController(
-    text: t == null ? '' : Numerals.toEastern('${t!.amount}'),
+    text: t == null ? '' : Numerals.local('${t!.amount}'),
   );
   late String _freq = t?.frequency ?? 'monthly';
   late int? _grade = t?.gradeId;
@@ -748,9 +764,9 @@ class _TypeDialogState extends State<_TypeDialog> {
   Future<void> _save() async {
     final amount = parseInt(_amount.text) ?? 0;
     if (_name.text.trim().isEmpty) {
-      return setState(() => _error = 'نوم يې ولیکئ.');
+      return setState(() => _error = tr('نوم يې ولیکئ.'));
     }
-    if (amount <= 0) return setState(() => _error = 'اندازه ولیکئ.');
+    if (amount <= 0) return setState(() => _error = tr('اندازه ولیکئ.'));
     if (t == null) {
       await widget.fees.addType(
         name: _name.text.trim(),
@@ -774,8 +790,8 @@ class _TypeDialogState extends State<_TypeDialog> {
   Widget build(BuildContext context) => AppDialog(
     icon: Icons.category_rounded,
     color: AppColors.modFees,
-    title: t == null ? 'د فیس نوی ډول' : 'د فیس ډول سمول',
-    hint: t == null ? null : 'پخواني بلونه نه بدلېږي — یوازې راتلونکي.',
+    title: t == null ? tr('د فیس نوی ډول') : tr('د فیس ډول سمول'),
+    hint: t == null ? null : tr('پخواني بلونه نه بدلېږي — یوازې راتلونکي.'),
     error: _error,
     onSave: _save,
     child: Column(
@@ -785,24 +801,28 @@ class _TypeDialogState extends State<_TypeDialog> {
           flex: const [3, 2],
           children: [
             LabeledField(
-              label: 'نوم',
+              label: tr('نوم'),
               required: true,
               child: TextBox(
                 controller: _name,
                 autofocus: true,
-                hint: 'لکه: میاشتنی فیس، د ټرانسپورټ فیس',
+                hint: tr('لکه: میاشتنی فیس، د ټرانسپورټ فیس'),
               ),
             ),
             LabeledField(
-              label: 'اندازه',
+              label: tr('اندازه'),
               required: true,
-              child: TextBox(controller: _amount, number: true, suffix: '؋'),
+              child: TextBox(
+                controller: _amount,
+                number: true,
+                suffix: tr('؋'),
+              ),
             ),
           ],
         ),
         const SizedBox(height: 16),
         LabeledField(
-          label: 'څه وخت؟',
+          label: tr('څه وخت؟'),
           child: ChipChoice<String>(
             value: _freq,
             onChanged: (v) => setState(() => _freq = v),
@@ -819,12 +839,12 @@ class _TypeDialogState extends State<_TypeDialog> {
         ),
         const SizedBox(height: 16),
         LabeledField(
-          label: 'د چا لپاره؟',
+          label: tr('د چا لپاره؟'),
           child: DropdownButtonFormField<int?>(
             initialValue: _grade,
             isExpanded: true,
             items: [
-              const DropdownMenuItem(child: Text('د ټولو ټولګیو لپاره')),
+              DropdownMenuItem(child: Text(tr('د ټولو ټولګیو لپاره'))),
               for (final g in widget.grades)
                 DropdownMenuItem(value: g.id, child: Text(g.name)),
             ],
@@ -879,9 +899,11 @@ class _GenerateDialogState extends State<_GenerateDialog> {
     return AppDialog(
       icon: Icons.receipt_long_rounded,
       color: AppColors.modFees,
-      title: 'د میاشتې بلونه جوړول',
-      hint: 'د هر فعال شاګرد لپاره یو بل. دوه ځله کېکاږل دوه بلونه نه جوړوي.',
-      saveLabel: 'بلونه جوړ کړه',
+      title: tr('د میاشتې بلونه جوړول'),
+      hint: tr(
+        'د هر فعال شاګرد لپاره یو بل. دوه ځله کېکاږل دوه بلونه نه جوړوي.',
+      ),
+      saveLabel: tr('بلونه جوړ کړه'),
       onSave: _typeId == null
           ? null
           : () => Navigator.pop(
@@ -897,7 +919,7 @@ class _GenerateDialogState extends State<_GenerateDialog> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           LabeledField(
-            label: 'کوم فیس؟',
+            label: tr('کوم فیس؟'),
             child: ChipChoice<int>(
               value: _typeId,
               onChanged: (v) => setState(() => _typeId = v),
@@ -914,7 +936,7 @@ class _GenerateDialogState extends State<_GenerateDialog> {
           ),
           const SizedBox(height: 16),
           LabeledField(
-            label: 'د کومې میاشتې؟',
+            label: tr('د کومې میاشتې؟'),
             child: Align(
               alignment: AlignmentDirectional.centerStart,
               child: PeriodStepper(
@@ -930,12 +952,12 @@ class _GenerateDialogState extends State<_GenerateDialog> {
           FieldRow(
             children: [
               LabeledField(
-                label: 'د چا لپاره؟',
+                label: tr('د چا لپاره؟'),
                 child: DropdownButtonFormField<int?>(
                   initialValue: _section,
                   isExpanded: true,
                   items: [
-                    const DropdownMenuItem(child: Text('ټول ټولګي')),
+                    DropdownMenuItem(child: Text(tr('ټول ټولګي'))),
                     for (final x in widget.sections)
                       DropdownMenuItem(
                         value: x.sectionId,
@@ -946,7 +968,7 @@ class _GenerateDialogState extends State<_GenerateDialog> {
                 ),
               ),
               LabeledField(
-                label: 'د ورکړې وروستۍ نېټه',
+                label: tr('د ورکړې وروستۍ نېټه'),
                 child: DateField(
                   value: _due,
                   onChanged: (d) => setState(() {
@@ -989,10 +1011,10 @@ class _PayDialog extends StatefulWidget {
 
 class _PayDialogState extends State<_PayDialog> {
   late final _amount = TextEditingController(
-    text: Numerals.toEastern('${widget.row.balance}'),
+    text: Numerals.local('${widget.row.balance}'),
   );
   late final _discount = TextEditingController(
-    text: Numerals.toEastern('${widget.row.invoice.discount}'),
+    text: Numerals.local('${widget.row.invoice.discount}'),
   );
   final _note = TextEditingController();
   String _method = 'cash';
@@ -1016,15 +1038,17 @@ class _PayDialogState extends State<_PayDialog> {
     final l = S.of(context).locale;
     final amount = parseInt(_amount.text) ?? 0;
     if (_disc < 0 || _due < 0) {
-      return setState(() => _error = 'تخفیف تر پاتې پیسو ډېر دی.');
+      return setState(() => _error = tr('تخفیف تر پاتې پیسو ډېر دی.'));
     }
     if (amount > _due) {
       return setState(
-        () => _error = 'یوازې ${money(l, _due)} پاتې دي — تر دې ډېرې مه اخلئ.',
+        () => _error = tr('یوازې {0} پاتې دي — تر دې ډېرې مه اخلئ.', [
+          money(l, _due),
+        ]),
       );
     }
     if (amount <= 0 && _disc == widget.row.invoice.discount) {
-      return setState(() => _error = 'اندازه ولیکئ.');
+      return setState(() => _error = tr('اندازه ولیکئ.'));
     }
     Navigator.pop(
       context,
@@ -1063,12 +1087,14 @@ class _PayDialogState extends State<_PayDialog> {
     return AppDialog(
       icon: Icons.payments_rounded,
       color: AppColors.modFees,
-      title: 'تادیه — ${_full(r.student)}',
-      hint:
-          '${r.feeName} · ${periodLabel(r.invoice.period, l)} · '
-          'رسید ${l.num(widget.receiptNo)}',
+      title: tr('تادیه — {0}', [_full(r.student)]),
+      hint: tr('{0} · {1} · رسید {2}', [
+        r.feeName,
+        periodLabel(r.invoice.period, l),
+        l.num(widget.receiptNo),
+      ]),
       error: _error,
-      saveLabel: _print ? 'ثبت او رسید چاپ' : 'ثبت',
+      saveLabel: _print ? tr('ثبت او رسید چاپ') : tr('ثبت'),
       onSave: _save,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1081,9 +1107,9 @@ class _PayDialogState extends State<_PayDialog> {
             ),
             child: Row(
               children: [
-                cell('بل', r.invoice.amount),
-                cell('ورکړل شوي', r.paid, color: AppColors.modHifz),
-                cell('پاتې', _due, color: AppColors.danger),
+                cell(tr('بل'), r.invoice.amount),
+                cell(tr('ورکړل شوي'), r.paid, color: AppColors.modHifz),
+                cell(tr('پاتې'), _due, color: AppColors.danger),
               ],
             ),
           ),
@@ -1091,24 +1117,24 @@ class _PayDialogState extends State<_PayDialog> {
           FieldRow(
             children: [
               LabeledField(
-                label: 'څومره يې راوړي؟',
+                label: tr('څومره يې راوړي؟'),
                 required: true,
                 child: TextBox(
                   controller: _amount,
                   number: true,
                   autofocus: true,
-                  suffix: '؋',
+                  suffix: tr('؋'),
                 ),
               ),
               LabeledField(
-                label: 'تخفیف',
+                label: tr('تخفیف'),
                 child: TextBox(
                   controller: _discount,
                   number: true,
-                  suffix: '؋',
+                  suffix: tr('؋'),
                   onChanged: (_) => setState(() {
                     if (_due >= 0) {
-                      _amount.text = Numerals.toEastern('$_due');
+                      _amount.text = Numerals.local('$_due');
                     }
                   }),
                 ),
@@ -1117,7 +1143,7 @@ class _PayDialogState extends State<_PayDialog> {
           ),
           const SizedBox(height: 16),
           LabeledField(
-            label: 'څنګه',
+            label: tr('څنګه'),
             child: ChipChoice<String>(
               value: _method,
               onChanged: (v) => setState(() => _method = v),
@@ -1134,8 +1160,8 @@ class _PayDialogState extends State<_PayDialog> {
           ),
           const SizedBox(height: 16),
           LabeledField(
-            label: 'یادونه',
-            child: TextBox(controller: _note, hint: 'یا د تخفیف لامل'),
+            label: tr('یادونه'),
+            child: TextBox(controller: _note, hint: tr('یا د تخفیف لامل')),
           ),
           const SizedBox(height: 6),
           CheckboxListTile(
@@ -1145,7 +1171,7 @@ class _PayDialogState extends State<_PayDialog> {
             value: _print,
             onChanged: (v) => setState(() => _print = v ?? true),
             title: Text(
-              'رسید چاپ کړه',
+              tr('رسید چاپ کړه'),
               style: TextStyle(fontSize: 13, color: p.ink),
             ),
           ),
@@ -1197,7 +1223,7 @@ class _HistoryDialogState extends State<_HistoryDialog> {
       icon: Icons.receipt_long_rounded,
       color: AppColors.modFees,
       viewOnly: true,
-      title: 'تادیې — ${_full(r.student)}',
+      title: tr('تادیې — {0}', [_full(r.student)]),
       hint:
           '${r.feeName} · ${periodLabel(r.invoice.period, l)}'
           '${r.invoice.discountReason == null ? '' : ' · ${r.invoice.discountReason}'}',
@@ -1205,9 +1231,9 @@ class _HistoryDialogState extends State<_HistoryDialog> {
       child: pays == null
           ? const SizedBox(height: 60)
           : pays.isEmpty
-          ? const EmptyState(
+          ? EmptyState(
               icon: Icons.receipt_long_rounded,
-              text: 'لا هېڅ تادیه نه ده شوې',
+              text: tr('لا هېڅ تادیه نه ده شوې'),
             )
           : Column(
               children: [
@@ -1234,22 +1260,22 @@ class _HistoryDialogState extends State<_HistoryDialog> {
                         ),
                         const SizedBox(width: 8),
                         IconButton(
-                          tooltip: 'رسید چاپول',
+                          tooltip: tr('رسید چاپول'),
                           onPressed: () => widget.onPrint(x),
                           icon: const Icon(Icons.print_rounded, size: 18),
                         ),
                         if (widget.canDelete)
                           IconButton(
-                            tooltip: 'غلطه تادیه لرې کول',
+                            tooltip: tr('غلطه تادیه لرې کول'),
                             onPressed: () async {
                               final ok = await confirmDialog(
                                 context,
-                                title: 'تادیه لرې شي؟',
-                                detail:
-                                    'رسید ${l.num(x.receiptNo)} — '
-                                    '${money(l, x.amount)}. بل به بېرته '
-                                    'پوروړی شي او کار په تاریخچه کې لیکل کېږي.',
-                                yes: 'لرې يې کړه',
+                                title: tr('تادیه لرې شي؟'),
+                                detail: tr(
+                                  'رسید {0} — {1}. بل به بېرته پوروړی شي او کار په تاریخچه کې لیکل کېږي.',
+                                  [l.num(x.receiptNo), money(l, x.amount)],
+                                ),
+                                yes: tr('لرې يې کړه'),
                               );
                               if (!ok) return;
                               await widget.fees.removePayment(

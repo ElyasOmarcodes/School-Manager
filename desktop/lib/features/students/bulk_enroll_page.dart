@@ -9,6 +9,7 @@ import '../../core/widgets/panel.dart';
 import '../../data/repositories/academic_repository.dart';
 import '../../data/repositories/student_repository.dart';
 import '../auth/auth_service.dart';
+import '../../core/l10n/tr.dart';
 
 /// د یوې کرښې حالت — درې خانې او د دوی کنټرولرونه.
 class _Draft {
@@ -129,7 +130,7 @@ class _BulkEnrollPageState extends State<BulkEnrollPage> {
   Future<void> _save() async {
     final ready = _rows.where((r) => r.isReady).toList();
     if (ready.isEmpty) {
-      setState(() => _error = 'لږ تر لږه یوه بشپړه کرښه پکار ده.');
+      setState(() => _error = tr('لږ تر لږه یوه بشپړه کرښه پکار ده.'));
       return;
     }
 
@@ -166,8 +167,9 @@ class _BulkEnrollPageState extends State<BulkEnrollPage> {
           width: 460,
           backgroundColor: AppColors.success,
           content: Text(
-            '${S.of(context).locale.num(made)} شاګردان ثبت شول. '
-            'پروفایلونه يې لا نیمګړي دي.',
+            tr('{0} شاګردان ثبت شول. پروفایلونه يې لا نیمګړي دي.', [
+              S.of(context).locale.num(made),
+            ]),
           ),
         ),
       );
@@ -176,7 +178,7 @@ class _BulkEnrollPageState extends State<BulkEnrollPage> {
       if (!mounted) return;
       setState(() {
         _saving = false;
-        _error = 'ثبت ونه شو: $e';
+        _error = tr('ثبت ونه شو: {0}', [e]);
       });
     }
   }
@@ -212,8 +214,8 @@ class _BulkEnrollPageState extends State<BulkEnrollPage> {
                   initialValue: _defaultSection,
                   isDense: true,
                   isExpanded: true,
-                  decoration: const InputDecoration(
-                    labelText: 'د ټولو لپاره درجه/ټولګی',
+                  decoration: InputDecoration(
+                    labelText: tr('د ټولو لپاره درجه/ټولګی'),
                     isDense: true,
                   ),
                   items: [
@@ -230,9 +232,9 @@ class _BulkEnrollPageState extends State<BulkEnrollPage> {
               const SizedBox(width: 14),
               SegmentedChoice<String>(
                 value: _gender,
-                options: const [
-                  (value: 'male', label: 'هلکان', icon: null),
-                  (value: 'female', label: 'نجونې', icon: null),
+                options: [
+                  (value: 'male', label: tr('هلکان'), icon: null),
+                  (value: 'female', label: tr('نجونې'), icon: null),
                 ],
                 onChanged: (v) => setState(() => _gender = v),
               ),
@@ -258,7 +260,7 @@ class _BulkEnrollPageState extends State<BulkEnrollPage> {
               Pill(
                 color: ready == 0 ? p.faint : AppColors.success,
                 icon: Icons.playlist_add_check_rounded,
-                text: '${locale.num(ready)} بشپړې کرښې',
+                text: tr('{0} بشپړې کرښې', [locale.num(ready)]),
               ),
               const SizedBox(width: 12),
               FilledButton.icon(
@@ -270,7 +272,7 @@ class _BulkEnrollPageState extends State<BulkEnrollPage> {
                         child: CircularProgressIndicator(strokeWidth: 2),
                       )
                     : const Icon(Icons.save_rounded, size: 17),
-                label: Text('${locale.num(ready)} کسان ثبت کړه'),
+                label: Text(tr('{0} کسان ثبت کړه', [locale.num(ready)])),
                 style: FilledButton.styleFrom(
                   backgroundColor: AppColors.modStudents,
                   padding: const EdgeInsets.symmetric(
@@ -300,16 +302,16 @@ class _BulkEnrollPageState extends State<BulkEnrollPage> {
           child: Row(
             children: [
               SizedBox(width: 42, child: Text('#', style: _headStyle(p))),
-              Expanded(flex: 3, child: Text('نوم', style: _headStyle(p))),
+              Expanded(flex: 3, child: Text(tr('نوم'), style: _headStyle(p))),
               const SizedBox(width: 12),
               Expanded(
                 flex: 3,
-                child: Text('د پلار نوم', style: _headStyle(p)),
+                child: Text(tr('د پلار نوم'), style: _headStyle(p)),
               ),
               const SizedBox(width: 12),
               Expanded(
                 flex: 3,
-                child: Text('درجه — صنف', style: _headStyle(p)),
+                child: Text(tr('درجه — صنف'), style: _headStyle(p)),
               ),
               const SizedBox(width: 44),
             ],
@@ -330,7 +332,7 @@ class _BulkEnrollPageState extends State<BulkEnrollPage> {
                     child: TextButton.icon(
                       onPressed: () => setState(() => _rows.add(_addRow())),
                       icon: const Icon(Icons.add_rounded, size: 17),
-                      label: const Text('کرښه زیاته کړه'),
+                      label: Text(tr('کرښه زیاته کړه')),
                     ),
                   ),
                 );
@@ -426,10 +428,10 @@ class _RowEditor extends StatelessWidget {
             child: TextField(
               controller: draft.first,
               onChanged: (_) => onChanged(),
-              decoration: const InputDecoration(
+              decoration: InputDecoration(
                 isDense: true,
-                hintText: 'احمد',
-                contentPadding: EdgeInsets.symmetric(
+                hintText: tr('احمد'),
+                contentPadding: const EdgeInsets.symmetric(
                   horizontal: 12,
                   vertical: 11,
                 ),
@@ -442,10 +444,10 @@ class _RowEditor extends StatelessWidget {
             child: TextField(
               controller: draft.father,
               onChanged: (_) => onChanged(),
-              decoration: const InputDecoration(
+              decoration: InputDecoration(
                 isDense: true,
-                hintText: 'محمود',
-                contentPadding: EdgeInsets.symmetric(
+                hintText: tr('محمود'),
+                contentPadding: const EdgeInsets.symmetric(
                   horizontal: 12,
                   vertical: 11,
                 ),
@@ -483,7 +485,7 @@ class _RowEditor extends StatelessWidget {
           SizedBox(
             width: 44,
             child: IconButton(
-              tooltip: 'کرښه ړنګه کړه',
+              tooltip: tr('کرښه ړنګه کړه'),
               onPressed: onRemove,
               icon: const Icon(Icons.remove_circle_outline_rounded, size: 17),
               color: p.faint,

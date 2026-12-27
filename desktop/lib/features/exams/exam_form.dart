@@ -13,6 +13,7 @@ import '../../data/db/database.dart';
 import '../../data/repositories/academic_repository.dart';
 import '../../data/repositories/exam_repository.dart';
 import '../subjects/subjects_page.dart' show subjectTitle;
+import '../../core/l10n/tr.dart';
 
 /// **نوې ازموینه — لومړی ډول، نور ټول پخپله.**
 ///
@@ -136,8 +137,8 @@ class _ExamFormDialogState extends State<ExamFormDialog> {
         _ownPass = true;
         final kind = scheme.kindOf(e.examType);
         final full = sample?.fullMark ?? kind.fullMark;
-        _full.text = Numerals.toEastern('$full');
-        _pass.text = Numerals.toEastern(
+        _full.text = Numerals.local('$full');
+        _pass.text = Numerals.local(
           '${sample?.passMark ?? scheme.passMarkFor(full)}',
         );
       }
@@ -150,7 +151,7 @@ class _ExamFormDialogState extends State<ExamFormDialog> {
     setState(() {
       _kind = key;
       _error = null;
-      _full.text = Numerals.toEastern('${k.fullMark}');
+      _full.text = Numerals.local('${k.fullMark}');
       _ownPass = false;
       _autoPass();
       _autoName();
@@ -160,7 +161,7 @@ class _ExamFormDialogState extends State<ExamFormDialog> {
   void _autoPass() {
     if (_ownPass) return;
     final full = parseInt(_full.text) ?? 0;
-    _pass.text = Numerals.toEastern('${_scheme.passMarkFor(full)}');
+    _pass.text = Numerals.local('${_scheme.passMarkFor(full)}');
   }
 
   void _autoName() {
@@ -170,10 +171,10 @@ class _ExamFormDialogState extends State<ExamFormDialog> {
     final l = S.of(context).locale;
     final year = _year == null ? '' : ' ${l.num(_year!.label)}';
     _name.text = key == 'monthly'
-        ? 'د ${context.cal.monthYear(_from)} میاشتنۍ ازموینه'
+        ? tr('د {0} میاشتنۍ ازموینه', [context.cal.monthYear(_from)])
         : k.counts
-        ? '${k.name} ازموینه$year'
-        : '${k.name} ازموینه — ${context.cal.dayMonth(_from)}';
+        ? tr('{0} ازموینه{1}', [k.name, year])
+        : tr('{0} ازموینه — {1}', [k.name, context.cal.dayMonth(_from)]);
   }
 
   int get _count => _picked.values.fold(0, (a, s) => a + s.length);
@@ -184,17 +185,17 @@ class _ExamFormDialogState extends State<ExamFormDialog> {
     final full = parseInt(_full.text) ?? 0;
     final pass = parseInt(_pass.text) ?? 0;
     final error = _kind == null
-        ? 'لومړی د ازموینې ډول وټاکئ.'
+        ? tr('لومړی د ازموینې ډول وټاکئ.')
         : name.isEmpty
-        ? 'د ازموینې نوم ولیکئ.'
+        ? tr('د ازموینې نوم ولیکئ.')
         : full < 1 || full > 1000
-        ? 'بشپړه نمره باید له ۱ تر ۱۰۰۰ وي.'
+        ? tr('بشپړه نمره باید له ۱ تر ۱۰۰۰ وي.')
         : pass < 0 || pass > full
-        ? 'د بریا نمره تر بشپړې نمرې ډېره نه شي کېدی.'
+        ? tr('د بریا نمره تر بشپړې نمرې ډېره نه شي کېدی.')
         : _count == 0
-        ? 'لږ تر لږه یو مضمون وټاکئ.'
+        ? tr('لږ تر لږه یو مضمون وټاکئ.')
         : _isNew && _year == null
-        ? 'لومړی درسي کال جوړ کړئ.'
+        ? tr('لومړی درسي کال جوړ کړئ.')
         : null;
     if (error != null) {
       setState(() => _error = error);
@@ -269,10 +270,10 @@ class _ExamFormDialogState extends State<ExamFormDialog> {
     return AppDialog(
       icon: Icons.assignment_rounded,
       color: AppColors.modExams,
-      title: _isNew ? 'نوې ازموینه' : 'د ازموینې سمون',
-      hint: _isNew ? 'ډول وټاکئ — نوم، نمرې او مضامین پخپله ډکېږي.' : null,
+      title: _isNew ? tr('نوې ازموینه') : tr('د ازموینې سمون'),
+      hint: _isNew ? tr('ډول وټاکئ — نوم، نمرې او مضامین پخپله ډکېږي.') : null,
       width: 660,
-      saveLabel: _isNew ? 'جوړه کړه' : 'ثبت',
+      saveLabel: _isNew ? tr('جوړه کړه') : tr('ثبت'),
       onSave: _loading || _kind == null ? null : _save,
       busy: _busy,
       error: _error,
@@ -309,7 +310,7 @@ class _ExamFormDialogState extends State<ExamFormDialog> {
                 if (_kind != null) ...[
                   const SizedBox(height: 18),
                   LabeledField(
-                    label: 'د ازموینې نوم',
+                    label: tr('د ازموینې نوم'),
                     required: true,
                     child: TextBox(
                       controller: _name,
@@ -320,7 +321,7 @@ class _ExamFormDialogState extends State<ExamFormDialog> {
                   FieldRow(
                     children: [
                       LabeledField(
-                        label: 'پیل',
+                        label: tr('پیل'),
                         child: DateField(
                           value: _from,
                           onChanged: (d) => setState(() {
@@ -331,7 +332,7 @@ class _ExamFormDialogState extends State<ExamFormDialog> {
                         ),
                       ),
                       LabeledField(
-                        label: 'پای',
+                        label: tr('پای'),
                         child: DateField(
                           value: _to,
                           first: _from,
@@ -344,7 +345,7 @@ class _ExamFormDialogState extends State<ExamFormDialog> {
                   FieldRow(
                     children: [
                       LabeledField(
-                        label: 'د هر مضمون بشپړه نمره',
+                        label: tr('د هر مضمون بشپړه نمره'),
                         child: TextBox(
                           controller: _full,
                           number: true,
@@ -352,11 +353,13 @@ class _ExamFormDialogState extends State<ExamFormDialog> {
                         ),
                       ),
                       LabeledField(
-                        label: 'د بریا نمره',
+                        label: tr('د بریا نمره'),
                         child: TextBox(
                           controller: _pass,
                           number: true,
-                          suffix: full == null ? null : 'له ${l.num(full)}',
+                          suffix: full == null
+                              ? null
+                              : tr('له {0}', [l.num(full)]),
                           onChanged: (_) => _ownPass = true,
                         ),
                       ),
@@ -372,7 +375,7 @@ class _ExamFormDialogState extends State<ExamFormDialog> {
 
   Widget _subjectsBox(AppPalette p, AppLocale l) {
     final all = _all.values.fold(0, (a, s) => a + s.length);
-    final what = _madrasa ? 'درجې' : 'ټولګي';
+    final what = _madrasa ? tr('درجې') : tr('ټولګي');
     return Container(
       padding: const EdgeInsets.fromLTRB(14, 10, 8, 10),
       decoration: BoxDecoration(
@@ -389,8 +392,12 @@ class _ExamFormDialogState extends State<ExamFormDialog> {
               Expanded(
                 child: Text(
                   _count == all
-                      ? 'ټول $what او ټول مضامین (${l.num(_count)})'
-                      : '${l.num(_gradeCount)} $what · ${l.num(_count)} مضامین',
+                      ? tr('ټول {0} او ټول مضامین ({1})', [what, l.num(_count)])
+                      : tr('{0} {1} · {2} مضامین', [
+                          l.num(_gradeCount),
+                          what,
+                          l.num(_count),
+                        ]),
                   style: TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w600,
@@ -400,7 +407,7 @@ class _ExamFormDialogState extends State<ExamFormDialog> {
               ),
               TextButton(
                 onPressed: () => setState(() => _more = !_more),
-                child: Text(_more ? 'وتړه' : 'بدل يې کړه'),
+                child: Text(_more ? tr('وتړه') : tr('بدل يې کړه')),
               ),
             ],
           ),
@@ -413,7 +420,7 @@ class _ExamFormDialogState extends State<ExamFormDialog> {
                       _picked[g.id] = {for (final s in _all[g.id]!) s.id};
                     }
                   }),
-                  child: const Text('ټول وټاکه'),
+                  child: Text(tr('ټول وټاکه')),
                 ),
                 TextButton(
                   onPressed: () => setState(() {
@@ -421,7 +428,7 @@ class _ExamFormDialogState extends State<ExamFormDialog> {
                       _picked[g.id] = {};
                     }
                   }),
-                  child: const Text('ټول لرې کړه'),
+                  child: Text(tr('ټول لرې کړه')),
                 ),
               ],
             ),
@@ -547,16 +554,16 @@ class _KindCard extends StatelessWidget {
                 child: TwoLine(
                   kind.name,
                   exists
-                      ? 'سږکال يې یوه لا شته'
+                      ? tr('سږکال يې یوه لا شته')
                       : kind.counts
-                      ? 'د کال په نمره کې شمېرل کېږي'
-                      : 'غیر رسمي — په کال کې نه شمېرل کېږي',
+                      ? tr('د کال په نمره کې شمېرل کېږي')
+                      : tr('غیر رسمي — په کال کې نه شمېرل کېږي'),
                 ),
               ),
               const SizedBox(width: 6),
               Pill(
                 color: selected ? c : p.muted,
-                text: '${l.num(kind.fullMark)} نمرې',
+                text: tr('{0} نمرې', [l.num(kind.fullMark)]),
               ),
             ],
           ),

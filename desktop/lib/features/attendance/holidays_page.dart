@@ -16,6 +16,7 @@ import '../../data/repositories/actor.dart';
 import '../../data/repositories/event_repository.dart';
 import '../../data/repositories/holiday_repository.dart';
 import 'event_dialog.dart';
+import '../../core/l10n/tr.dart';
 
 /// ═══════════════════════════════════════════════════════════
 ///  **د رخصتیو کلیز.**
@@ -262,7 +263,7 @@ class _HolidaysPageState extends State<HolidaysPage>
             child: Row(
               children: [
                 Text(
-                  'د ښوونځي کلیز',
+                  tr('د ښوونځي کلیز'),
                   style: TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.w800,
@@ -278,8 +279,10 @@ class _HolidaysPageState extends State<HolidaysPage>
                 ),
                 const Spacer(),
                 Text(
-                  '${locale.days(marked.length)} رخصتي · '
-                  '${locale.num(_events.length)} پېښې',
+                  tr('{0} رخصتي · {1} پېښې', [
+                    locale.days(marked.length),
+                    locale.num(_events.length),
+                  ]),
                   style: TextStyle(fontSize: 12.5, color: p.muted),
                 ),
                 const SizedBox(width: 14),
@@ -287,7 +290,7 @@ class _HolidaysPageState extends State<HolidaysPage>
                   OutlinedButton.icon(
                     onPressed: _editEvent,
                     icon: const Icon(Icons.event_available_rounded, size: 17),
-                    label: const Text('نوې پېښه'),
+                    label: Text(tr('نوې پېښه')),
                     style: OutlinedButton.styleFrom(
                       minimumSize: const Size(0, 44),
                     ),
@@ -296,7 +299,7 @@ class _HolidaysPageState extends State<HolidaysPage>
                   FilledButton.icon(
                     onPressed: () => _edit(),
                     icon: const Icon(Icons.event_busy_rounded, size: 17),
-                    label: const Text('نوې رخصتي'),
+                    label: Text(tr('نوې رخصتي')),
                     style: FilledButton.styleFrom(
                       backgroundColor: AppColors.modLeave,
                       minimumSize: const Size(0, 44),
@@ -314,11 +317,12 @@ class _HolidaysPageState extends State<HolidaysPage>
                 final calendar = FadeSlideIn.staggered(
                   index: 0,
                   child: Panel(
-                    title: 'میاشت',
+                    title: tr('میاشت'),
                     icon: Icons.calendar_month_rounded,
                     color: AppColors.modLeave,
-                    subtitle:
-                        'پر یوه ورځ کېکاږئ — رخصتي یا پېښه ورزیاتېږي او سمېږي.',
+                    subtitle: tr(
+                      'پر یوه ورځ کېکاږئ — رخصتي یا پېښه ورزیاتېږي او سمېږي.',
+                    ),
                     child: _MonthGrid(
                       length: _length,
                       dayOf: _dayOf,
@@ -386,14 +390,14 @@ class _HolidaysPageState extends State<HolidaysPage>
 // ═══════════════════════════════════════════════════════════
 
 /// د اونۍ سرلیکونه — **له شنبې پیل**، لکه افغانستان کې.
-const _weekLabels = [
-  'شنبه',
-  'یکشنبه',
-  'دوشنبه',
-  'سه‌شنبه',
-  'چهارشنبه',
-  'پنجشنبه',
-  'جمعه',
+List<String> get _weekLabels => [
+  tr('شنبه'),
+  tr('یکشنبه'),
+  tr('دوشنبه'),
+  tr('سه‌شنبه'),
+  tr('چهارشنبه'),
+  tr('پنجشنبه'),
+  tr('جمعه'),
 ];
 
 /// `DateTime.weekday` (دوشنبه=۱ … یکشنبه=۷) → زموږ ستنه (شنبه=۰).
@@ -584,7 +588,7 @@ class _DayCellState extends State<_DayCell> {
               ] else if (widget.isWeekend && widget.events.isEmpty) ...[
                 const SizedBox(height: 2),
                 Text(
-                  'اونیز رخصت',
+                  tr('اونیز رخصت'),
                   style: TextStyle(fontSize: 9, color: p.faint),
                 ),
               ],
@@ -592,7 +596,7 @@ class _DayCellState extends State<_DayCell> {
                 _EventChip(event: e),
               if (widget.events.length > (h == null ? 2 : 1))
                 Text(
-                  '+ نور',
+                  tr('+ نور'),
                   style: TextStyle(fontSize: 8.5, height: 1.1, color: p.muted),
                 ),
             ],
@@ -658,15 +662,15 @@ class _EventList extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Panel(
-    title: 'د دې میاشتې پېښې',
+    title: tr('د دې میاشتې پېښې'),
     icon: Icons.event_available_rounded,
     color: AppColors.modCalendar,
-    subtitle: 'غونډې، مراسم او سیالۍ — حاضري نه بندوي',
+    subtitle: tr('غونډې، مراسم او سیالۍ — حاضري نه بندوي'),
     child: events.isEmpty
-        ? const EmptyState(
+        ? EmptyState(
             icon: Icons.event_note_rounded,
-            text: 'دې میاشت کې پېښه نشته',
-            hint: '«نوې پېښه» کېکاږئ، یا پر یوه ورځ.',
+            text: tr('دې میاشت کې پېښه نشته'),
+            hint: tr('«نوې پېښه» کېکاږئ، یا پر یوه ورځ.'),
           )
         : Column(
             children: [
@@ -738,7 +742,10 @@ class _EventRow extends StatelessWidget {
                 ],
               ),
             ),
-            Pill(color: c, text: past ? 'تېره' : eventKindLabel(event.kind)),
+            Pill(
+              color: c,
+              text: past ? tr('تېره') : eventKindLabel(event.kind),
+            ),
           ],
         ),
       ),
@@ -834,7 +841,7 @@ class _DayDialog extends StatelessWidget {
                     ),
                   ),
                   IconButton(
-                    tooltip: 'بندول',
+                    tooltip: tr('بندول'),
                     onPressed: () => Navigator.pop(context),
                     icon: Icon(Icons.close_rounded, size: 18, color: p.muted),
                   ),
@@ -858,8 +865,8 @@ class _DayDialog extends StatelessWidget {
                       choice(
                         Icons.event_busy_rounded,
                         AppColors.modLeave,
-                        'دا ورځ رخصتي ده',
-                        'حاضري پکې بندېږي',
+                        tr('دا ورځ رخصتي ده'),
+                        tr('حاضري پکې بندېږي'),
                         'holiday',
                       ),
                       const SizedBox(width: 12),
@@ -867,8 +874,8 @@ class _DayDialog extends StatelessWidget {
                     choice(
                       Icons.event_available_rounded,
                       AppColors.modCalendar,
-                      'پېښه لرو',
-                      'غونډه، مراسم، سیالي…',
+                      tr('پېښه لرو'),
+                      tr('غونډه، مراسم، سیالي…'),
                       'event',
                     ),
                   ],
@@ -900,18 +907,18 @@ class _HolidayList extends StatelessWidget {
     final locale = S.of(context).locale;
 
     return Panel(
-      title: 'د دې میاشتې رخصتۍ',
+      title: tr('د دې میاشتې رخصتۍ'),
       icon: Icons.event_busy_rounded,
       color: AppColors.modLeave,
-      subtitle: '${locale.num(all.length)} رخصتۍ په ټول کلیز کې',
+      subtitle: tr('{0} رخصتۍ په ټول کلیز کې', [locale.num(all.length)]),
       child: holidays.isEmpty
           // **ثابته لوړوالی نشته.** پخوا دا ۱۸۰ پکسله وه، خو تش حالت
           // له یادښت سره ۲۰۶ غواړي — نو د ریښتینې وینډو ازموینې
           // «۲۶ پکسله overflow» وموند. اوس خپله اندازه ټاکي.
-          ? const EmptyState(
+          ? EmptyState(
               icon: Icons.event_available_rounded,
-              text: 'دې میاشت کې رسمي رخصتي نشته',
-              hint: 'پر یوه ورځ کلیک وکړئ چې رخصتي جوړه شي.',
+              text: tr('دې میاشت کې رسمي رخصتي نشته'),
+              hint: tr('پر یوه ورځ کلیک وکړئ چې رخصتي جوړه شي.'),
             )
           : Column(
               children: [
@@ -1000,7 +1007,7 @@ class _HolidayRowState extends State<_HolidayRow> {
                     const SizedBox(height: 2),
                     Text(
                       days == 1
-                          ? '${d(h.fromDate)} · یوه ورځ'
+                          ? tr('{0} · یوه ورځ', [d(h.fromDate)])
                           : '${d(h.fromDate)} – ${d(h.toDate)} · '
                                 '${locale.days(days)}',
                       style: TextStyle(fontSize: 11.5, color: p.muted),
@@ -1012,7 +1019,7 @@ class _HolidayRowState extends State<_HolidayRow> {
                 Padding(
                   padding: const EdgeInsetsDirectional.only(end: 6),
                   child: Tooltip(
-                    message: 'هر کال تکرارېږي',
+                    message: tr('هر کال تکرارېږي'),
                     child: Icon(Icons.repeat_rounded, size: 15, color: p.faint),
                   ),
                 ),
@@ -1058,7 +1065,7 @@ class _MonthNav extends StatelessWidget {
           GestureDetector(
             onTap: onToday,
             child: Tooltip(
-              message: 'روانې میاشتې ته',
+              message: tr('روانې میاشتې ته'),
               child: Text(
                 label,
                 style: AppTheme.tabular(
@@ -1138,7 +1145,7 @@ class _HolidayDialogState extends State<_HolidayDialog> {
     final picked = await pickDate(
       context,
       initial: base,
-      title: start ? 'رخصتي له کومې ورځې؟' : 'رخصتي تر کومې ورځې؟',
+      title: start ? tr('رخصتي له کومې ورځې؟') : tr('رخصتي تر کومې ورځې؟'),
     );
     if (picked == null) return;
     setState(() {
@@ -1158,7 +1165,7 @@ class _HolidayDialogState extends State<_HolidayDialog> {
   void _submit() {
     final name = _name.text.trim();
     if (name.isEmpty) {
-      setState(() => _error = 'نوم اړین دی.');
+      setState(() => _error = tr('نوم اړین دی.'));
       return;
     }
     Navigator.pop(
@@ -1186,7 +1193,7 @@ class _HolidayDialogState extends State<_HolidayDialog> {
 
     return AlertDialog(
       title: Text(
-        widget.existing == null ? 'نوې رخصتي' : 'د رخصتۍ سمون',
+        widget.existing == null ? tr('نوې رخصتي') : tr('د رخصتۍ سمون'),
         style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w700),
       ),
       content: SizedBox(
@@ -1200,8 +1207,8 @@ class _HolidayDialogState extends State<_HolidayDialog> {
                 controller: _name,
                 autofocus: true,
                 decoration: InputDecoration(
-                  labelText: 'د رخصتۍ نوم',
-                  hintText: 'لکه: د کوچني اختر رخصتي',
+                  labelText: tr('د رخصتۍ نوم'),
+                  hintText: tr('لکه: د کوچني اختر رخصتي'),
                   isDense: true,
                   errorText: _error,
                 ),
@@ -1211,7 +1218,7 @@ class _HolidayDialogState extends State<_HolidayDialog> {
                 children: [
                   Expanded(
                     child: _DateBox(
-                      label: 'له',
+                      label: tr('له'),
                       value: d(_from),
                       onTap: () => _pick(start: true),
                     ),
@@ -1219,7 +1226,7 @@ class _HolidayDialogState extends State<_HolidayDialog> {
                   const SizedBox(width: 10),
                   Expanded(
                     child: _DateBox(
-                      label: 'تر',
+                      label: tr('تر'),
                       value: d(_to),
                       onTap: () => _pick(start: false),
                     ),
@@ -1229,13 +1236,13 @@ class _HolidayDialogState extends State<_HolidayDialog> {
               const SizedBox(height: 8),
               Text(
                 days == 1
-                    ? 'یوه ورځ رخصتي.'
-                    : '${locale.days(days)} رخصتي.',
+                    ? tr('یوه ورځ رخصتي.')
+                    : tr('{0} رخصتي.', [locale.days(days)]),
                 style: TextStyle(fontSize: 11.5, color: p.muted),
               ),
               const SizedBox(height: 16),
               Text(
-                'ډول',
+                tr('ډول'),
                 style: TextStyle(
                   fontSize: 11.5,
                   fontWeight: FontWeight.w700,
@@ -1269,20 +1276,20 @@ class _HolidayDialogState extends State<_HolidayDialog> {
                 dense: true,
                 contentPadding: EdgeInsets.zero,
                 controlAffinity: ListTileControlAffinity.leading,
-                title: const Text(
-                  'هر کال تکرارېږي',
-                  style: TextStyle(fontSize: 13),
+                title: Text(
+                  tr('هر کال تکرارېږي'),
+                  style: const TextStyle(fontSize: 13),
                 ),
                 subtitle: Text(
-                  'لکه د استقلال ورځ — کال يې نه شمېرل کېږي.',
+                  tr('لکه د استقلال ورځ — کال يې نه شمېرل کېږي.'),
                   style: TextStyle(fontSize: 11, color: p.faint),
                 ),
               ),
               TextField(
                 controller: _note,
                 maxLines: 2,
-                decoration: const InputDecoration(
-                  labelText: 'یادښت (اختیاري)',
+                decoration: InputDecoration(
+                  labelText: tr('یادښت (اختیاري)'),
                   isDense: true,
                 ),
               ),

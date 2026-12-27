@@ -12,6 +12,7 @@ import '../../data/db/database.dart';
 import '../../data/repositories/attendance_session_repository.dart';
 import '../../data/repositories/holiday_repository.dart';
 import 'attendance_page.dart' show HolidayBanner;
+import '../../core/l10n/tr.dart';
 
 /// «حاضري اخیستل» — د موجودو ناستو لیست.
 ///
@@ -139,9 +140,9 @@ class _SessionsPageState extends State<SessionsPage>
           ),
         Expanded(
           child: _items.isEmpty
-              ? const EmptyState(
+              ? EmptyState(
                   icon: Icons.fact_check_rounded,
-                  text: 'لا هېڅ د حاضرۍ ناسته نه ده جوړه شوې.',
+                  text: tr('لا هېڅ د حاضرۍ ناسته نه ده جوړه شوې.'),
                 )
               : ListView.builder(
                   padding: const EdgeInsets.fromLTRB(24, 4, 24, 28),
@@ -248,14 +249,14 @@ class _SessionCardState extends State<SessionCard> {
                             ),
                             const SizedBox(width: 9),
                             if (st.isLive)
-                              const Pill(
+                              Pill(
                                 color: AppColors.success,
                                 filled: true,
                                 icon: Icons.sensors_rounded,
-                                text: 'اوس روان دی',
+                                text: tr('اوس روان دی'),
                               )
                             else if (!sess.isActive)
-                              Pill(color: p.faint, text: 'بند'),
+                              Pill(color: p.faint, text: tr('بند')),
                           ],
                         ),
                         const SizedBox(height: 3),
@@ -282,8 +283,10 @@ class _SessionCardState extends State<SessionCard> {
               Row(
                 children: [
                   Text(
-                    '${locale.num(st.markedCount)} له '
-                    '${locale.num(st.targetCount)} څخه ثبت شوي',
+                    tr('{0} له {1} څخه ثبت شوي', [
+                      locale.num(st.markedCount),
+                      locale.num(st.targetCount),
+                    ]),
                     style: AppTheme.tabular(
                       TextStyle(fontSize: 12, color: p.muted),
                     ),
@@ -337,31 +340,31 @@ class _SessionCardState extends State<SessionCard> {
 String targetLabel(String target, S s) => switch (target) {
   'day' => s.dayScholar,
   'boarding' => s.boarder,
-  'section' => 'یو بخش',
-  'grade' => 'یوه درجه',
+  'section' => tr('یو بخش'),
+  'grade' => tr('یوه درجه'),
   'teacher' => s.teachers,
   'staff' => s.staff,
-  'personnel' => 'استادان او کارمندان',
-  _ => 'ټول شاګردان',
+  'personnel' => tr('استادان او کارمندان'),
+  _ => tr('ټول شاګردان'),
 };
 
 /// «6,7,1,2,3» → «شنبه، یکشنبه، دوشنبه…» — خو لنډ.
 String _daysLabel(String days, AppLocale locale) {
-  const names = {
-    1: 'دوشنبه',
-    2: 'سه‌شنبه',
-    3: 'چهارشنبه',
-    4: 'پنجشنبه',
-    5: 'جمعه',
-    6: 'شنبه',
-    7: 'یکشنبه',
+  final names = {
+    1: tr('دوشنبه'),
+    2: tr('سه‌شنبه'),
+    3: tr('چهارشنبه'),
+    4: tr('پنجشنبه'),
+    5: tr('جمعه'),
+    6: tr('شنبه'),
+    7: tr('یکشنبه'),
   };
   final list = days
       .split(',')
       .map((e) => int.tryParse(e.trim()))
       .whereType<int>()
       .toList();
-  if (list.length >= 7) return 'هره ورځ';
+  if (list.length >= 7) return tr('هره ورځ');
   if (list.isEmpty) return '—';
-  return list.map((d) => names[d] ?? '$d').join('، ');
+  return list.map((d) => names[d] ?? '$d').join(tr('، '));
 }

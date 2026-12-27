@@ -7,8 +7,8 @@ import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 
 import '../../data/db/database.dart' show AppDatabase;
-import '../l10n/strings.dart' show AppLocale;
 import 'numerals.dart';
+import '../../core/l10n/tr.dart';
 
 /// ═══════════════════════════════════════════════════════════
 ///  **د PDF ګډه بنسټ — چې هر صادرات یو شان او بشپړ وي.**
@@ -310,7 +310,10 @@ pw.Widget pdfFooter(pw.Context context, String schoolName) => pw.Padding(
         style: const pw.TextStyle(fontSize: 8, color: pdfMuted),
       ),
       pw.Text(
-        'مخ ${pdfNum(context.pageNumber)} له ${pdfNum(context.pagesCount)}',
+        tr('مخ {0} له {1}', [
+          pdfNum(context.pageNumber),
+          pdfNum(context.pagesCount),
+        ]),
         style: const pw.TextStyle(fontSize: 8, color: pdfMuted),
       ),
     ],
@@ -380,8 +383,8 @@ class Letterhead {
   }
 }
 
-String pdfNum(Object v) => Numerals.toEastern('$v');
-String pdfDays(int n) => AppLocale.ps.days(n);
+String pdfNum(Object v) => Numerals.local('$v');
+String pdfDays(int n) => appLocale.days(n);
 
 /// د رسمي پاڼې سر: لوګو، نوم، پته — په منځ کې.
 pw.Widget pdfLetterhead(

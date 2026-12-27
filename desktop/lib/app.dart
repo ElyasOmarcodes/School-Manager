@@ -37,6 +37,7 @@ import 'features/auth/auth_service.dart';
 import 'features/auth/login_page.dart';
 import 'features/setup/setup_wizard.dart';
 import 'features/shell/app_shell.dart';
+import 'core/l10n/tr.dart';
 
 /// د پروګرام درې حالته: ویزارډ ← ننوتل ← چوکاټ.
 enum _Stage { loading, setup, login, ready }
@@ -190,14 +191,11 @@ class _SchoolManagerAppState extends State<SchoolManagerApp> {
       await _openDatabase(target);
     } on Object catch (e) {
       debugPrint('ډیټابیس پرانیستل نه شو: $e');
-      problem = 'فایل پرانیستل نه شو — ښايي خراب وي';
+      problem = tr('فایل پرانیستل نه شو — ښايي خراب وي');
       await _db?.close();
       // بېرته راوستل شوی فایل د اوسني پر ځای ناست دی — زوړ بېرته ږدو.
       if (safety != null) {
-        await DatabaseBackup.undoRestore(
-          safetyCopy: safety,
-          databasePath: old,
-        );
+        await DatabaseBackup.undoRestore(safetyCopy: safety, databasePath: old);
       }
       target = old;
       await _openDatabase(old);
@@ -229,10 +227,10 @@ class _SchoolManagerAppState extends State<SchoolManagerApp> {
         backgroundColor: problem == null ? AppColors.success : AppColors.danger,
         content: Text(
           problem != null
-              ? '$problem — اوسنی ډیټابیس لاس نه دی خوړلی.'
+              ? tr('{0} — اوسنی ډیټابیس لاس نه دی خوړلی.', [problem])
               : backup != null
-              ? 'بیک‌اپ بېرته راوستل شو — اوس بیا ننوځئ.'
-              : 'ډیټابیس پرانیستل شو — د همدې ښوونځي په حساب ننوځئ.',
+              ? tr('بیک‌اپ بېرته راوستل شو — اوس بیا ننوځئ.')
+              : tr('ډیټابیس پرانیستل شو — د همدې ښوونځي په حساب ننوځئ.'),
         ),
       ),
     );

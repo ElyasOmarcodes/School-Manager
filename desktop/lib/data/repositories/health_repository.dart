@@ -1,4 +1,3 @@
-
 import 'package:drift/drift.dart';
 
 import '../../core/utils/numerals.dart';
@@ -7,6 +6,7 @@ import '../db/database.dart';
 import 'actor.dart';
 import 'attendance_repository.dart' show dateOnly;
 import 'card_repository.dart';
+import '../../core/l10n/tr.dart';
 
 /// د روغتیا یوه موندنه.
 class HealthIssue {
@@ -59,55 +59,66 @@ class HealthRepository {
   final AppDatabase db;
   HealthRepository(this.db);
 
-  static const _checks =
-      <(String key, String title, String detail, String severity, bool fix, String sql)>[
-        (
-          'multi_enrol',
-          'شاګرد په دوو ټولګیو کې',
-          'یو شاګرد باید په یوه وخت کې یوازې یو ټولګی ولري. سمون: وروستی '
-              'ټولګی پاتې کېږي، زوړ تړل کېږي.',
-          'error',
-          true,
-          'SELECT COUNT(*) AS c FROM (SELECT student_id FROM enrollments '
-              'WHERE is_active = 1 GROUP BY student_id HAVING COUNT(*) > 1)',
-        ),
-        (
-          'ghost_enrol',
-          'تللی شاګرد لا په ټولګي کې',
-          'دا شاګردان فارغ، لېږدېدلي یا ړنګ شوي، خو د ټولګي په شمېر کې لا '
-              'راځي. سمون: نوم‌لیکنه يې تړل کېږي؛ تاریخچه پاتې کېږي.',
-          'error',
-          true,
-          'SELECT COUNT(*) AS c FROM enrollments e JOIN students s '
-              'ON s.id = e.student_id WHERE e.is_active = 1 AND '
-              "(s.deleted_at IS NOT NULL OR s.status NOT IN ('active','suspended'))",
-        ),
-        (
-          'old_year_enrol',
-          'فعاله نوم‌لیکنه په تېر کال کې',
-          'د تېر درسي کال نوم‌لیکنه باید تړلې وي. سمون: تړل کېږي.',
-          'error',
-          true,
-          'SELECT COUNT(*) AS c FROM enrollments e JOIN academic_years y '
-              'ON y.id = e.academic_year_id WHERE e.is_active = 1 AND y.is_current = 0',
-        ),
-        (
-          'ghost_stay',
-          'د لیلیې بستر د تللي شاګرد په نوم',
-          'بستر نیول شوی ښکاري خو شاګرد نه شته. سمون: بستر خالي کېږي.',
-          'error',
-          true,
-          'SELECT COUNT(*) AS c FROM hostel_stays h JOIN students s '
-              'ON s.id = h.student_id WHERE h.to_date IS NULL AND '
-              "(s.deleted_at IS NOT NULL OR s.status NOT IN ('active','suspended'))",
-        ),
-        (
-          'invoice_status',
-          'د فیس بل حالت له تادیو سره نه جوړېږي',
-          'د بل حالت باید تل د تادیو له مجموعې راشي. سمون: له سره حسابېږي.',
-          'error',
-          true,
-          '''
+  static List<
+    (
+      String key,
+      String title,
+      String detail,
+      String severity,
+      bool fix,
+      String sql,
+    )
+  >
+  get _checks => [
+    (
+      'multi_enrol',
+      tr('شاګرد په دوو ټولګیو کې'),
+      tr(
+        'یو شاګرد باید په یوه وخت کې یوازې یو ټولګی ولري. سمون: وروستی ټولګی پاتې کېږي، زوړ تړل کېږي.',
+      ),
+      'error',
+      true,
+      'SELECT COUNT(*) AS c FROM (SELECT student_id FROM enrollments '
+          'WHERE is_active = 1 GROUP BY student_id HAVING COUNT(*) > 1)',
+    ),
+    (
+      'ghost_enrol',
+      tr('تللی شاګرد لا په ټولګي کې'),
+      tr(
+        'دا شاګردان فارغ، لېږدېدلي یا ړنګ شوي، خو د ټولګي په شمېر کې لا راځي. سمون: نوم‌لیکنه يې تړل کېږي؛ تاریخچه پاتې کېږي.',
+      ),
+      'error',
+      true,
+      'SELECT COUNT(*) AS c FROM enrollments e JOIN students s '
+          'ON s.id = e.student_id WHERE e.is_active = 1 AND '
+          "(s.deleted_at IS NOT NULL OR s.status NOT IN ('active','suspended'))",
+    ),
+    (
+      'old_year_enrol',
+      tr('فعاله نوم‌لیکنه په تېر کال کې'),
+      tr('د تېر درسي کال نوم‌لیکنه باید تړلې وي. سمون: تړل کېږي.'),
+      'error',
+      true,
+      'SELECT COUNT(*) AS c FROM enrollments e JOIN academic_years y '
+          'ON y.id = e.academic_year_id WHERE e.is_active = 1 AND y.is_current = 0',
+    ),
+    (
+      'ghost_stay',
+      tr('د لیلیې بستر د تللي شاګرد په نوم'),
+      tr('بستر نیول شوی ښکاري خو شاګرد نه شته. سمون: بستر خالي کېږي.'),
+      'error',
+      true,
+      'SELECT COUNT(*) AS c FROM hostel_stays h JOIN students s '
+          'ON s.id = h.student_id WHERE h.to_date IS NULL AND '
+          "(s.deleted_at IS NOT NULL OR s.status NOT IN ('active','suspended'))",
+    ),
+    (
+      'invoice_status',
+      tr('د فیس بل حالت له تادیو سره نه جوړېږي'),
+      tr('د بل حالت باید تل د تادیو له مجموعې راشي. سمون: له سره حسابېږي.'),
+      'error',
+      true,
+      '''
 SELECT COUNT(*) AS c FROM (
   SELECT i.status AS st,
     CASE WHEN p.paid <= 0 THEN 'unpaid'
@@ -118,88 +129,92 @@ SELECT COUNT(*) AS c FROM (
       WHERE invoice_id = i2.id), 0) AS paid FROM fee_invoices i2
   ) p ON p.iid = i.id
   WHERE i.status <> 'waived') WHERE st <> real_st''',
-        ),
-        (
-          'tt_old_year',
-          'د زاړه کال درسونه په مهالویش کې',
-          'دا درسونه د تېر کال د ټولګیو دي او ټکرونه غلط ښیي. سمون: لرې کېږي.',
-          'error',
-          true,
-          'SELECT COUNT(*) AS c FROM timetable_entries t '
-              'JOIN sections sec ON sec.id = t.section_id '
-              'JOIN academic_years y ON y.id = sec.academic_year_id '
-              'WHERE y.is_current = 0',
-        ),
-        (
-          'tt_gone_teacher',
-          'په مهالویش کې تللی استاد',
-          'استاد ړنګ شوی یا يې دنده پرېښې، خو درسونه يې لا په نوم دي. سمون: '
-              'خانه «بې‌استاده» کېږي چې نوی استاد ورته وټاکئ.',
-          'warn',
-          true,
-          'SELECT COUNT(*) AS c FROM timetable_entries e JOIN teachers t '
-              'ON t.id = e.teacher_id WHERE t.deleted_at IS NOT NULL '
-              "OR t.status IN ('resigned','terminated')",
-        ),
-        (
-          'no_qr',
-          'کس بې‌له QR کلي',
-          'پرته له کلي، کارت يې QR نه لري او سکینر يې نه پېژني. سمون: کلید '
-              'ورته جوړېږي.',
-          'warn',
-          true,
-          "SELECT (SELECT COUNT(*) FROM students WHERE COALESCE(qr_secret,'')='')"
-              " + (SELECT COUNT(*) FROM teachers WHERE COALESCE(qr_secret,'')='')"
-              " + (SELECT COUNT(*) FROM staff_members WHERE COALESCE(qr_secret,'')='') AS c",
-        ),
-        (
-          'no_class',
-          'فعال شاګرد بې‌ټولګي',
-          'په هېڅ ټولګي کې نه دی، نو په حاضرۍ او نمرو کې نه راځي. د شاګرد '
-              'پروفایل ته لاړ شئ او ټولګی ورته وټاکئ.',
-          'warn',
-          false,
-          "SELECT COUNT(*) AS c FROM students s WHERE s.deleted_at IS NULL "
-              "AND s.status = 'active' AND NOT EXISTS (SELECT 1 FROM enrollments e "
-              'WHERE e.student_id = s.id AND e.is_active = 1)',
-        ),
-        (
-          'over_capacity',
-          'ټولګی تر ظرفیت ډک',
-          'د دې ټولګیو شمېر تر ظرفیت زیات دی. ظرفیت لوړ کړئ یا جزونه زیات کړئ.',
-          'info',
-          false,
-          'SELECT COUNT(*) AS c FROM sections sec JOIN academic_years y '
-              'ON y.id = sec.academic_year_id AND y.is_current = 1 WHERE '
-              '(SELECT COUNT(*) FROM enrollments e WHERE e.section_id = sec.id '
-              'AND e.is_active = 1) > sec.capacity',
-        ),
-        (
-          'eastern_digits',
-          'تلیفونونه په ختیځو شمېرو',
-          'پیغام لېږل او لټون لاتیني شمېرې غواړي؛ دا ثبتونه پکې نه موندل '
-              'کېږي. سمون: یوازې د شمېرو بڼه بدلېږي — ښودنه هماغسې پاتې کېږي.',
-          'warn',
-          true,
-          "SELECT (SELECT COUNT(*) FROM students WHERE phone GLOB '*[۰-۹٠-٩]*')"
-              " + (SELECT COUNT(*) FROM guardians WHERE phone GLOB '*[۰-۹٠-٩]*')"
-              " + (SELECT COUNT(*) FROM teachers WHERE phone GLOB '*[۰-۹٠-٩]*')"
-              " + (SELECT COUNT(*) FROM staff_members WHERE phone GLOB '*[۰-۹٠-٩]*')"
-              ' AS c',
-        ),
-        (
-          'no_phone',
-          'والدین بې‌له تلیفونه',
-          'که شاګرد غیرحاضر شي، دې کورنیو ته پیغام نه شي تلی.',
-          'info',
-          false,
-          "SELECT COUNT(*) AS c FROM students s WHERE s.deleted_at IS NULL "
-              "AND s.status = 'active' AND COALESCE(s.phone,'') = '' AND NOT EXISTS ("
-              'SELECT 1 FROM student_guardians sg JOIN guardians gu '
-              "ON gu.id = sg.guardian_id WHERE sg.student_id = s.id "
-              "AND COALESCE(gu.phone,'') <> '')",
-        ),
-      ];
+    ),
+    (
+      'tt_old_year',
+      tr('د زاړه کال درسونه په مهالویش کې'),
+      tr('دا درسونه د تېر کال د ټولګیو دي او ټکرونه غلط ښیي. سمون: لرې کېږي.'),
+      'error',
+      true,
+      'SELECT COUNT(*) AS c FROM timetable_entries t '
+          'JOIN sections sec ON sec.id = t.section_id '
+          'JOIN academic_years y ON y.id = sec.academic_year_id '
+          'WHERE y.is_current = 0',
+    ),
+    (
+      'tt_gone_teacher',
+      tr('په مهالویش کې تللی استاد'),
+      tr(
+        'استاد ړنګ شوی یا يې دنده پرېښې، خو درسونه يې لا په نوم دي. سمون: خانه «بې‌استاده» کېږي چې نوی استاد ورته وټاکئ.',
+      ),
+      'warn',
+      true,
+      'SELECT COUNT(*) AS c FROM timetable_entries e JOIN teachers t '
+          'ON t.id = e.teacher_id WHERE t.deleted_at IS NOT NULL '
+          "OR t.status IN ('resigned','terminated')",
+    ),
+    (
+      'no_qr',
+      tr('کس بې‌له QR کلي'),
+      tr(
+        'پرته له کلي، کارت يې QR نه لري او سکینر يې نه پېژني. سمون: کلید ورته جوړېږي.',
+      ),
+      'warn',
+      true,
+      "SELECT (SELECT COUNT(*) FROM students WHERE COALESCE(qr_secret,'')='')"
+          " + (SELECT COUNT(*) FROM teachers WHERE COALESCE(qr_secret,'')='')"
+          " + (SELECT COUNT(*) FROM staff_members WHERE COALESCE(qr_secret,'')='') AS c",
+    ),
+    (
+      'no_class',
+      tr('فعال شاګرد بې‌ټولګي'),
+      tr(
+        'په هېڅ ټولګي کې نه دی، نو په حاضرۍ او نمرو کې نه راځي. د شاګرد پروفایل ته لاړ شئ او ټولګی ورته وټاکئ.',
+      ),
+      'warn',
+      false,
+      "SELECT COUNT(*) AS c FROM students s WHERE s.deleted_at IS NULL "
+          "AND s.status = 'active' AND NOT EXISTS (SELECT 1 FROM enrollments e "
+          'WHERE e.student_id = s.id AND e.is_active = 1)',
+    ),
+    (
+      'over_capacity',
+      tr('ټولګی تر ظرفیت ډک'),
+      tr('د دې ټولګیو شمېر تر ظرفیت زیات دی. ظرفیت لوړ کړئ یا جزونه زیات کړئ.'),
+      'info',
+      false,
+      'SELECT COUNT(*) AS c FROM sections sec JOIN academic_years y '
+          'ON y.id = sec.academic_year_id AND y.is_current = 1 WHERE '
+          '(SELECT COUNT(*) FROM enrollments e WHERE e.section_id = sec.id '
+          'AND e.is_active = 1) > sec.capacity',
+    ),
+    (
+      'eastern_digits',
+      tr('تلیفونونه په ختیځو شمېرو'),
+      tr(
+        'پیغام لېږل او لټون لاتیني شمېرې غواړي؛ دا ثبتونه پکې نه موندل کېږي. سمون: یوازې د شمېرو بڼه بدلېږي — ښودنه هماغسې پاتې کېږي.',
+      ),
+      'warn',
+      true,
+      "SELECT (SELECT COUNT(*) FROM students WHERE phone GLOB '*[۰-۹٠-٩]*')"
+          " + (SELECT COUNT(*) FROM guardians WHERE phone GLOB '*[۰-۹٠-٩]*')"
+          " + (SELECT COUNT(*) FROM teachers WHERE phone GLOB '*[۰-۹٠-٩]*')"
+          " + (SELECT COUNT(*) FROM staff_members WHERE phone GLOB '*[۰-۹٠-٩]*')"
+          ' AS c',
+    ),
+    (
+      'no_phone',
+      tr('والدین بې‌له تلیفونه'),
+      tr('که شاګرد غیرحاضر شي، دې کورنیو ته پیغام نه شي تلی.'),
+      'info',
+      false,
+      "SELECT COUNT(*) AS c FROM students s WHERE s.deleted_at IS NULL "
+          "AND s.status = 'active' AND COALESCE(s.phone,'') = '' AND NOT EXISTS ("
+          'SELECT 1 FROM student_guardians sg JOIN guardians gu '
+          "ON gu.id = sg.guardian_id WHERE sg.student_id = s.id "
+          "AND COALESCE(gu.phone,'') <> '')",
+    ),
+  ];
 
   Future<HealthReport> check() async {
     final ok = await db.integrityOk();
@@ -210,9 +225,10 @@ SELECT COUNT(*) AS c FROM (
       issues.add(
         HealthIssue(
           key: 'fk',
-          title: 'مات تړاو',
-          detail: 'یوه کرښه داسې ریکارډ ته اشاره کوي چې نشته: '
-              '${fk.map((r) => r.data['table']).toSet().join('، ')}.',
+          title: tr('مات تړاو'),
+          detail: tr('یوه کرښه داسې ریکارډ ته اشاره کوي چې نشته: {0}.', [
+            fk.map((r) => r.data['table']).toSet().join(tr('، ')),
+          ]),
           count: fk.length,
           severity: 'error',
           fixable: false,

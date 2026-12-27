@@ -6,6 +6,7 @@ import '../../core/theme/app_motion.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/numerals.dart';
 import '../../data/repositories/attendance_repository.dart';
+import '../../core/l10n/tr.dart';
 
 /// د یوې پایلې رنګ، نښه او متن — یو ځای ټاکل شوي.
 ///
@@ -39,9 +40,9 @@ class ScanVisual {
           ? Icons.schedule_rounded
           : Icons.running_with_errors_rounded,
       label: switch (status) {
-        'present' => 'حاضر',
-        'late' => 'ناوخته راغی',
-        _ => 'ډېر ناوخته — غیرحاضر ګڼل شو',
+        'present' => tr('حاضر'),
+        'late' => tr('ناوخته راغی'),
+        _ => tr('ډېر ناوخته — غیرحاضر ګڼل شو'),
       },
       name: _name(student),
       detail: student.admissionNo,
@@ -50,7 +51,7 @@ class ScanVisual {
     CheckInOnLeave(:final student) => ScanVisual(
       color: AppColors.info,
       icon: Icons.event_available_rounded,
-      label: 'رخصت — اجازه لري',
+      label: tr('رخصت — اجازه لري'),
       name: _name(student),
       detail: student.admissionNo,
     ),
@@ -58,7 +59,7 @@ class ScanVisual {
     CheckInCheckedOut(:final student) => ScanVisual(
       color: AppColors.modStaff,
       icon: Icons.logout_rounded,
-      label: 'د وتلو وخت ثبت شو',
+      label: tr('د وتلو وخت ثبت شو'),
       name: _name(student),
       detail: student.admissionNo,
     ),
@@ -66,7 +67,7 @@ class ScanVisual {
     CheckInAlreadyDone(:final student) => ScanVisual(
       color: AppColors.modSettings,
       icon: Icons.done_all_rounded,
-      label: 'مخکې ثبت شوی',
+      label: tr('مخکې ثبت شوی'),
       name: _name(student),
       detail: student.admissionNo,
     ),
@@ -74,22 +75,22 @@ class ScanVisual {
     CheckInRevokedCard(:final student) => ScanVisual(
       color: AppColors.danger,
       icon: Icons.credit_card_off_rounded,
-      label: 'دا کارت باطل شوی — نوی کارت ورکړئ',
+      label: tr('دا کارت باطل شوی — نوی کارت ورکړئ'),
       name: _name(student),
       detail: student.admissionNo,
     ),
 
-    CheckInInvalidCard() => const ScanVisual(
+    CheckInInvalidCard() => ScanVisual(
       color: AppColors.danger,
       icon: Icons.gpp_bad_rounded,
-      label: 'جعلي یا خراب کارت',
-      name: 'نه دی پېژندل شوی',
+      label: tr('جعلي یا خراب کارت'),
+      name: tr('نه دی پېژندل شوی'),
     ),
 
     CheckInUnknown(:final input) => ScanVisual(
       color: AppColors.danger,
       icon: Icons.person_search_rounded,
-      label: 'دا نمبر هېڅ شاګرد ته نه ورګرځي',
+      label: tr('دا نمبر هېڅ شاګرد ته نه ورګرځي'),
       name: input,
     ),
   };
@@ -117,9 +118,9 @@ class ScanVisual {
       _ => Icons.running_with_errors_rounded,
     },
     label: switch (status) {
-      'present' => kind == 'teacher' ? 'استاد — حاضر' : 'کارمند — حاضر',
-      'late' => 'ناوخته راغی',
-      _ => 'ډېر ناوخته — غیرحاضر ګڼل شو',
+      'present' => kind == 'teacher' ? tr('استاد — حاضر') : tr('کارمند — حاضر'),
+      'late' => tr('ناوخته راغی'),
+      _ => tr('ډېر ناوخته — غیرحاضر ګڼل شو'),
     },
     name: name,
     detail: employeeNo,
@@ -129,7 +130,7 @@ class ScanVisual {
   static ScanVisual noSession(String name) => ScanVisual(
     color: AppColors.modSettings,
     icon: Icons.event_busy_rounded,
-    label: 'د دې کس لپاره اوس حاضري نه ده روانه',
+    label: tr('د دې کس لپاره اوس حاضري نه ده روانه'),
     name: name,
   );
 
@@ -163,7 +164,7 @@ class ScanFeedback extends StatelessWidget {
             Icon(Icons.nfc_rounded, size: 54, color: p.faint),
             const SizedBox(height: 14),
             Text(
-              'د لومړي کارت په تمه…',
+              tr('د لومړي کارت په تمه…'),
               style: TextStyle(fontSize: 14, color: p.muted),
             ),
           ],

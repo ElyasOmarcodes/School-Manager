@@ -16,6 +16,7 @@ import '../../data/repositories/user_repository.dart';
 import '../../widgets/data_table_view.dart';
 import '../../widgets/filter_bar.dart';
 import '../auth/auth_service.dart';
+import '../../core/l10n/tr.dart';
 
 (Color, IconData) logLook(LogKind k) => switch (k) {
   LogKind.praise => (AppColors.success, Icons.thumb_up_rounded),
@@ -119,7 +120,7 @@ class _LogsPageState extends State<LogsPage> with LiveReload<LogsPage> {
                 icon: Icons.pending_actions_rounded,
                 color: AppColors.warning,
                 value: l.num(_openCount),
-                label: 'تعقیب غواړي',
+                label: tr('تعقیب غواړي'),
                 selected: _onlyOpen,
                 onTap: () {
                   _onlyOpen = !_onlyOpen;
@@ -145,10 +146,10 @@ class _LogsPageState extends State<LogsPage> with LiveReload<LogsPage> {
           FilterBar(
             searchController: _search,
             onSearchChanged: (_) => _load(),
-            searchHint: 'د شاګرد نوم یا د یادښت متن…',
+            searchHint: tr('د شاګرد نوم یا د یادښت متن…'),
             primary: [
               QuickFilter<int>(
-                label: 'ټول ټولګي',
+                label: tr('ټول ټولګي'),
                 icon: Icons.meeting_room_rounded,
                 value: _section,
                 options: [
@@ -161,13 +162,13 @@ class _LogsPageState extends State<LogsPage> with LiveReload<LogsPage> {
                 },
               ),
             ],
-            countLabel: '${l.num(rows.length)} یادښتونه',
+            countLabel: tr('{0} یادښتونه', [l.num(rows.length)]),
             actions: [
               if (canAdd)
                 FilledButton.icon(
                   onPressed: _edit,
                   icon: const Icon(Icons.add_rounded, size: 18),
-                  label: const Text('نوی یادښت'),
+                  label: Text(tr('نوی یادښت')),
                 ),
             ],
           ),
@@ -177,14 +178,14 @@ class _LogsPageState extends State<LogsPage> with LiveReload<LogsPage> {
               rows: rows,
               emptyIcon: Icons.thumbs_up_down_rounded,
               emptyTitle: _onlyOpen
-                  ? 'هېڅ سرغړونه تعقیب ته په تمه نه ده'
-                  : 'لا هېڅ یادښت نشته',
+                  ? tr('هېڅ سرغړونه تعقیب ته په تمه نه ده')
+                  : tr('لا هېڅ یادښت نشته'),
               emptyHint: _onlyOpen
                   ? null
-                  : 'ښه کار هم ولیکئ — نه یوازې سرغړونه.',
+                  : tr('ښه کار هم ولیکئ — نه یوازې سرغړونه.'),
               columns: [
                 TableColumn(
-                  title: 'شاګرد',
+                  title: tr('شاګرد'),
                   flex: 3,
                   cell: (_, r) => InkWell(
                     onTap: widget.onOpenStudent == null
@@ -198,7 +199,7 @@ class _LogsPageState extends State<LogsPage> with LiveReload<LogsPage> {
                   ),
                 ),
                 TableColumn(
-                  title: 'ډول',
+                  title: tr('ډول'),
                   width: 126,
                   cell: (_, r) => Row(
                     children: [
@@ -219,7 +220,7 @@ class _LogsPageState extends State<LogsPage> with LiveReload<LogsPage> {
                   ),
                 ),
                 TableColumn(
-                  title: 'څه پېښ شول',
+                  title: tr('څه پېښ شول'),
                   flex: 5,
                   cell: (_, r) => TwoLine(
                     r.log.category ?? r.log.detail,
@@ -227,12 +228,13 @@ class _LogsPageState extends State<LogsPage> with LiveReload<LogsPage> {
                       if (r.log.category != null &&
                           r.log.detail != r.log.category)
                         r.log.detail,
-                      if (r.log.action != null) 'اقدام: ${r.log.action}',
+                      if (r.log.action != null)
+                        tr('اقدام: {0}', [r.log.action]),
                     ].join(' — '),
                   ),
                 ),
                 TableColumn(
-                  title: 'کچه',
+                  title: tr('کچه'),
                   width: 80,
                   cell: (_, r) => r.kind == LogKind.violation
                       ? StatusChip(
@@ -242,7 +244,7 @@ class _LogsPageState extends State<LogsPage> with LiveReload<LogsPage> {
                       : const SizedBox.shrink(),
                 ),
                 TableColumn(
-                  title: 'نېټه',
+                  title: tr('نېټه'),
                   width: 150,
                   cell: (_, r) =>
                       TwoLine(cal.long(r.log.date), r.log.createdByName),
@@ -258,14 +260,14 @@ class _LogsPageState extends State<LogsPage> with LiveReload<LogsPage> {
                         TextButton.icon(
                           onPressed: () => _repo.setResolved(r.log.id, true),
                           icon: const Icon(Icons.check_rounded, size: 16),
-                          label: const Text(
-                            'تعقیب شو',
-                            style: TextStyle(fontSize: 12),
+                          label: Text(
+                            tr('تعقیب شو'),
+                            style: const TextStyle(fontSize: 12),
                           ),
                         )
                       else if (r.log.resolvedAt != null)
-                        const StatusChip(
-                          label: 'تعقیب شوی',
+                        StatusChip(
+                          label: tr('تعقیب شوی'),
                           color: AppColors.success,
                         ),
                       if (canEdit)
@@ -273,20 +275,20 @@ class _LogsPageState extends State<LogsPage> with LiveReload<LogsPage> {
                           items: [
                             (
                               key: 'edit',
-                              label: 'سمول',
+                              label: tr('سمول'),
                               icon: Icons.edit_rounded,
                               danger: false,
                             ),
                             if (r.log.resolvedAt != null)
                               (
                                 key: 'reopen',
-                                label: 'بېرته پرانیستل',
+                                label: tr('بېرته پرانیستل'),
                                 icon: Icons.undo_rounded,
                                 danger: false,
                               ),
                             (
                               key: 'delete',
-                              label: 'ړنګول',
+                              label: tr('ړنګول'),
                               icon: Icons.delete_outline_rounded,
                               danger: true,
                             ),
@@ -313,9 +315,11 @@ class _LogsPageState extends State<LogsPage> with LiveReload<LogsPage> {
       case 'delete':
         final ok = await confirmDialog(
           context,
-          title: 'یادښت ړنګ شي؟',
-          detail: 'د ${r.studentName} دا یادښت به له پروفایله هم ورک شي.',
-          yes: 'ړنګ يې کړه',
+          title: tr('یادښت ړنګ شي؟'),
+          detail: tr('د {0} دا یادښت به له پروفایله هم ورک شي.', [
+            r.studentName,
+          ]),
+          yes: tr('ړنګ يې کړه'),
         );
         if (ok) await _repo.remove(r.log.id, by: widget.session.actor);
     }
@@ -369,12 +373,12 @@ class _LogDialogState extends State<LogDialog> {
   }
 
   Future<void> _save() async {
-    if (_who == null) return setState(() => _error = 'شاګرد وټاکئ.');
+    if (_who == null) return setState(() => _error = tr('شاګرد وټاکئ.'));
     final detail = _detail.text.trim().isEmpty
         ? (_category ?? '')
         : _detail.text.trim();
     if (detail.isEmpty) {
-      return setState(() => _error = 'کټګوري وټاکئ یا څو کلمې ولیکئ.');
+      return setState(() => _error = tr('کټګوري وټاکئ یا څو کلمې ولیکئ.'));
     }
     final repo = LogRepository(widget.db);
     final by = widget.session.actor;
@@ -410,8 +414,8 @@ class _LogDialogState extends State<LogDialog> {
     return AppDialog(
       icon: Icons.thumbs_up_down_rounded,
       color: logLook(_kind).$1,
-      title: _old == null ? 'نوی یادښت' : 'یادښت سمول',
-      hint: 'د شاګرد په پروفایل کې تل پاتې کېږي.',
+      title: _old == null ? tr('نوی یادښت') : tr('یادښت سمول'),
+      hint: tr('د شاګرد په پروفایل کې تل پاتې کېږي.'),
       width: 580,
       error: _error,
       onSave: _save,
@@ -419,7 +423,7 @@ class _LogDialogState extends State<LogDialog> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           LabeledField(
-            label: 'شاګرد',
+            label: tr('شاګرد'),
             required: true,
             child: PersonPicker(
               db: widget.db,
@@ -430,7 +434,7 @@ class _LogDialogState extends State<LogDialog> {
           ),
           const SizedBox(height: 16),
           LabeledField(
-            label: 'ډول',
+            label: tr('ډول'),
             child: ChipChoice<LogKind>(
               value: _kind,
               onChanged: (k) => setState(() {
@@ -450,7 +454,7 @@ class _LogDialogState extends State<LogDialog> {
           ),
           const SizedBox(height: 16),
           LabeledField(
-            label: 'کټګوري',
+            label: tr('کټګوري'),
             child: ChipChoice<String>(
               dense: true,
               value: _category,
@@ -465,8 +469,8 @@ class _LogDialogState extends State<LogDialog> {
           if (_kind == LogKind.violation) ...[
             const SizedBox(height: 16),
             LabeledField(
-              label: 'کچه',
-              help: 'منځنۍ او جدي سرغړونې د «تعقیب» په لیست کې ځي.',
+              label: tr('کچه'),
+              help: tr('منځنۍ او جدي سرغړونې د «تعقیب» په لیست کې ځي.'),
               child: ChipChoice<int>(
                 value: _level,
                 onChanged: (v) => setState(() => _level = v),
@@ -484,11 +488,11 @@ class _LogDialogState extends State<LogDialog> {
           ],
           const SizedBox(height: 16),
           LabeledField(
-            label: 'تفصیل',
+            label: tr('تفصیل'),
             child: TextBox(
               controller: _detail,
               lines: 2,
-              hint: 'څه پېښ شول؟ (که کټګوري بس وي، تش يې پرېږدئ)',
+              hint: tr('څه پېښ شول؟ (که کټګوري بس وي، تش يې پرېږدئ)'),
             ),
           ),
           const SizedBox(height: 14),
@@ -496,14 +500,14 @@ class _LogDialogState extends State<LogDialog> {
             flex: const [2, 1],
             children: [
               LabeledField(
-                label: 'څه اقدام وشو؟',
+                label: tr('څه اقدام وشو؟'),
                 child: TextBox(
                   controller: _action,
-                  hint: 'لکه: له پلار سره خبرې وشوې',
+                  hint: tr('لکه: له پلار سره خبرې وشوې'),
                 ),
               ),
               LabeledField(
-                label: 'نېټه',
+                label: tr('نېټه'),
                 child: DateField(
                   value: _date,
                   last: appNow(),

@@ -14,6 +14,7 @@ import '../../data/repositories/academic_repository.dart';
 import '../../data/repositories/student_repository.dart';
 import '../../widgets/data_table_view.dart';
 import '../../widgets/filter_bar.dart';
+import '../../core/l10n/tr.dart';
 
 class StudentsPage extends StatefulWidget {
   final StudentRepository repo;
@@ -136,12 +137,12 @@ class _StudentsPageState extends State<StudentsPage>
             child: FilterBar(
               searchController: _searchController,
               onSearchChanged: _onSearchChanged,
-              searchHint: 'نوم، د پلار نوم، آی‌ډي یا تلیفون…',
+              searchHint: tr('نوم، د پلار نوم، آی‌ډي یا تلیفون…'),
               searchWidth: 320,
               primary: [
                 if (_grades.isNotEmpty)
                   QuickFilter<int>(
-                    label: _madrasa ? 'ټولې درجې' : 'ټول ټولګي',
+                    label: _madrasa ? tr('ټولې درجې') : tr('ټول ټولګي'),
                     icon: Icons.class_rounded,
                     value: _filter.gradeId,
                     options: [
@@ -168,7 +169,7 @@ class _StudentsPageState extends State<StudentsPage>
                     ),
                   ),
                   icon: const Icon(Icons.person_add_rounded, size: 17),
-                  label: const Text('نوی شاګرد'),
+                  label: Text(tr('نوی شاګرد')),
                 ),
               ],
             ),
@@ -181,12 +182,12 @@ class _StudentsPageState extends State<StudentsPage>
             ),
             children: [
               FilterDropdown<String>(
-                label: 'جنس',
-                allLabel: 'ټول جنس',
+                label: tr('جنس'),
+                allLabel: tr('ټول جنس'),
                 value: _filter.gender,
-                options: const [
-                  (value: 'male', label: 'زلمي'),
-                  (value: 'female', label: 'نجونې'),
+                options: [
+                  (value: 'male', label: tr('زلمي')),
+                  (value: 'female', label: tr('نجونې')),
                 ],
                 onChanged: (v) => _setFilter(
                   v == null
@@ -195,15 +196,15 @@ class _StudentsPageState extends State<StudentsPage>
                 ),
               ),
               FilterDropdown<String>(
-                label: 'حالت',
-                allLabel: 'ټول حالتونه',
+                label: tr('حالت'),
+                allLabel: tr('ټول حالتونه'),
                 value: _filter.status,
-                options: const [
-                  (value: 'active', label: 'فعال'),
-                  (value: 'graduated', label: 'فارغ'),
-                  (value: 'transferred', label: 'لېږدېدلی'),
-                  (value: 'dropped', label: 'پرېښی'),
-                  (value: 'suspended', label: 'ځنډول شوی'),
+                options: [
+                  (value: 'active', label: tr('فعال')),
+                  (value: 'graduated', label: tr('فارغ')),
+                  (value: 'transferred', label: tr('لېږدېدلی')),
+                  (value: 'dropped', label: tr('پرېښی')),
+                  (value: 'suspended', label: tr('ځنډول شوی')),
                 ],
                 onChanged: (v) => _setFilter(
                   v == null
@@ -213,7 +214,7 @@ class _StudentsPageState extends State<StudentsPage>
               ),
               FilterDropdown<String>(
                 label: s.province,
-                allLabel: 'ټول ولایتونه',
+                allLabel: tr('ټول ولایتونه'),
                 icon: Icons.map_rounded,
                 value: _filter.province,
                 options: [for (final x in provinceNames) (value: x, label: x)],
@@ -227,8 +228,8 @@ class _StudentsPageState extends State<StudentsPage>
                 label: s.district,
                 // ولسوالۍ د ولایت پرته معنا نه لري — نو تر هغې بنده ده.
                 allLabel: _filter.province == null
-                    ? 'لومړی ولایت وټاکئ'
-                    : 'ټولې ولسوالۍ',
+                    ? tr('لومړی ولایت وټاکئ')
+                    : tr('ټولې ولسوالۍ'),
                 icon: Icons.place_rounded,
                 enabled: _filter.province != null,
                 value: _filter.district,
@@ -243,8 +244,8 @@ class _StudentsPageState extends State<StudentsPage>
                 ),
               ),
               FilterDropdown<String>(
-                label: 'سکونت',
-                allLabel: 'ورځني او لیلیه',
+                label: tr('سکونت'),
+                allLabel: tr('ورځني او لیلیه'),
                 icon: Icons.night_shelter_rounded,
                 value: _filter.residency,
                 options: [
@@ -258,12 +259,12 @@ class _StudentsPageState extends State<StudentsPage>
                 ),
               ),
               FilterDropdown<bool>(
-                label: 'پروفایل',
-                allLabel: 'ټول پروفایلونه',
+                label: tr('پروفایل'),
+                allLabel: tr('ټول پروفایلونه'),
                 icon: Icons.badge_rounded,
                 value: _filter.profileComplete,
                 options: [
-                  (value: true, label: 'تکمیل شوي پروفایلونه'),
+                  (value: true, label: tr('تکمیل شوي پروفایلونه')),
                   (value: false, label: s.incompleteProfile),
                 ],
                 onChanged: (v) => _setFilter(
@@ -284,11 +285,11 @@ class _StudentsPageState extends State<StudentsPage>
                   : (r) => widget.onOpenStudent!(r.student.id),
               emptyIcon: Icons.school_rounded,
               emptyTitle: _filter.query.isEmpty
-                  ? 'لا هېڅ شاګرد نه دی ثبت شوی'
-                  : 'هېڅ پایله ونه موندل شوه',
+                  ? tr('لا هېڅ شاګرد نه دی ثبت شوی')
+                  : tr('هېڅ پایله ونه موندل شوه'),
               emptyHint: _filter.query.isEmpty
-                  ? 'د «نوی شاګرد» تڼۍ ووهئ چې لومړی شاګرد ثبت کړئ.'
-                  : 'د لټون کلمه بدله کړئ یا سرغړاوی لرې کړئ.',
+                  ? tr('د «نوی شاګرد» تڼۍ ووهئ چې لومړی شاګرد ثبت کړئ.')
+                  : tr('د لټون کلمه بدله کړئ یا سرغړاوی لرې کړئ.'),
               columns: [
                 TableColumn(
                   title: '#',
@@ -329,7 +330,7 @@ class _StudentsPageState extends State<StudentsPage>
                               ),
                             ),
                             Text(
-                              'ولد ${r.student.fatherName}',
+                              tr('ولد {0}', [r.student.fatherName]),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
@@ -367,7 +368,7 @@ class _StudentsPageState extends State<StudentsPage>
                   ),
                 ),
                 TableColumn(
-                  title: 'حالت',
+                  title: tr('حالت'),
                   width: 92,
                   cell: (context, r) => StatusChip(
                     label: _statusLabel(r.student.status),
@@ -393,11 +394,11 @@ class _StudentsPageState extends State<StudentsPage>
   }
 
   String _statusLabel(String status) => switch (status) {
-    'active' => 'فعال',
-    'graduated' => 'فارغ',
-    'transferred' => 'لېږدېدلی',
-    'dropped' => 'پرېښی',
-    'suspended' => 'ځنډول شوی',
+    'active' => tr('فعال'),
+    'graduated' => tr('فارغ'),
+    'transferred' => tr('لېږدېدلی'),
+    'dropped' => tr('پرېښی'),
+    'suspended' => tr('ځنډول شوی'),
     _ => status,
   };
 

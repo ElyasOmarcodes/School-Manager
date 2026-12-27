@@ -24,6 +24,7 @@ import '../../data/repositories/year_repository.dart';
 import '../auth/auth_service.dart';
 import 'photo_picker.dart';
 import 'student_story.dart';
+import '../../core/l10n/tr.dart';
 
 /// د یوه شاګرد بشپړه دوسیه.
 ///
@@ -309,11 +310,11 @@ class _StudentProfilePageState extends State<StudentProfilePage> {
     await _load();
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
+      SnackBar(
         behavior: SnackBarBehavior.floating,
         width: 380,
         backgroundColor: AppColors.success,
-        content: Text('پروفایل ثبت شو.'),
+        content: Text(tr('پروفایل ثبت شو.')),
       ),
     );
   }
@@ -371,11 +372,8 @@ class _StudentProfilePageState extends State<StudentProfilePage> {
     if (p == null) {
       return EmptyState(
         icon: Icons.person_off_rounded,
-        text: 'دا شاګرد ونه موندل شو.',
-        action: TextButton(
-          onPressed: widget.onBack,
-          child: const Text('بېرته'),
-        ),
+        text: tr('دا شاګرد ونه موندل شو.'),
+        action: TextButton(onPressed: widget.onBack, child: Text(tr('بېرته'))),
       );
     }
 
@@ -466,25 +464,28 @@ class _StudentProfilePageState extends State<StudentProfilePage> {
           children: [
             Expanded(
               child: Panel(
-                title: 'پېژندنه',
+                title: tr('پېژندنه'),
                 icon: Icons.badge_rounded,
                 color: AppColors.modStudents,
                 child: Column(
                   children: [
-                    _Field('د داخلې نمبر', locale.num(st.admissionNo)),
+                    _Field(tr('د داخلې نمبر'), locale.num(st.admissionNo)),
                     _Field(s.fullName, p.fullName),
-                    _Field('د پلار نوم', st.fatherName),
+                    _Field(tr('د پلار نوم'), st.fatherName),
                     if (st.grandFatherName != null)
-                      _Field('د نیکه نوم', st.grandFatherName!),
-                    _Field('جنس', st.gender == 'female' ? 'نجلۍ' : 'هلک'),
+                      _Field(tr('د نیکه نوم'), st.grandFatherName!),
                     _Field(
-                      'د زېږېدو نېټه',
+                      tr('جنس'),
+                      st.gender == 'female' ? tr('نجلۍ') : tr('هلک'),
+                    ),
+                    _Field(
+                      tr('د زېږېدو نېټه'),
                       st.birthDate == null
                           ? '—'
                           : context.cal.short(st.birthDate!),
                     ),
                     _Field(
-                      'تذکره',
+                      tr('تذکره'),
                       st.nationalId == null ? '—' : locale.num(st.nationalId!),
                     ),
                   ],
@@ -494,7 +495,7 @@ class _StudentProfilePageState extends State<StudentProfilePage> {
             const SizedBox(width: 14),
             Expanded(
               child: Panel(
-                title: 'اړیکه او سکونت',
+                title: tr('اړیکه او سکونت'),
                 icon: Icons.place_rounded,
                 color: AppColors.modLeave,
                 child: Column(
@@ -503,9 +504,9 @@ class _StudentProfilePageState extends State<StudentProfilePage> {
                       s.phone,
                       st.phone == null ? '—' : locale.serial(st.phone!),
                     ),
-                    _Field('سرپرست', p.primaryGuardian?.fullName ?? '—'),
+                    _Field(tr('سرپرست'), p.primaryGuardian?.fullName ?? '—'),
                     _Field(
-                      'د سرپرست ټیلیفون',
+                      tr('د سرپرست ټیلیفون'),
                       p.primaryGuardian?.phone == null
                           ? '—'
                           : locale.serial(p.primaryGuardian!.phone!),
@@ -524,23 +525,28 @@ class _StudentProfilePageState extends State<StudentProfilePage> {
             const SizedBox(width: 14),
             Expanded(
               child: Panel(
-                title: 'اکاډمیک',
+                title: tr('اکاډمیک'),
                 icon: Icons.school_rounded,
                 color: AppColors.modClasses,
                 child: Column(
                   children: [
-                    _Field('ټولګی', p.className),
+                    _Field(tr('ټولګی'), p.className),
                     _Field(
-                      'د حاضرۍ نمبر',
+                      tr('د حاضرۍ نمبر'),
                       p.rollNo == null ? '—' : locale.num(p.rollNo!),
                     ),
-                    _Field('د داخلې نېټه', context.cal.short(st.admittedOn)),
-                    _Field('حالت', _statusLabel(st.status)),
+                    _Field(
+                      tr('د داخلې نېټه'),
+                      context.cal.short(st.admittedOn),
+                    ),
+                    _Field(tr('حالت'), _statusLabel(st.status)),
                     _Field(
                       s.fingerprint,
-                      st.fingerprintId == null ? 'نه دی ثبت شوی' : 'ثبت شوی',
+                      st.fingerprintId == null
+                          ? tr('نه دی ثبت شوی')
+                          : tr('ثبت شوی'),
                     ),
-                    _Field('د کارت نسخه', locale.num(st.cardVersion)),
+                    _Field(tr('د کارت نسخه'), locale.num(st.cardVersion)),
                   ],
                 ),
               ),
@@ -562,7 +568,7 @@ class _StudentProfilePageState extends State<StudentProfilePage> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Panel(
-            title: 'پېژندنه',
+            title: tr('پېژندنه'),
             icon: Icons.badge_rounded,
             color: AppColors.modStudents,
             child: Wrap(
@@ -572,8 +578,8 @@ class _StudentProfilePageState extends State<StudentProfilePage> {
                 _box(
                   TextField(
                     controller: _first,
-                    decoration: const InputDecoration(
-                      labelText: 'نوم',
+                    decoration: InputDecoration(
+                      labelText: tr('نوم'),
                       isDense: true,
                     ),
                   ),
@@ -581,8 +587,8 @@ class _StudentProfilePageState extends State<StudentProfilePage> {
                 _box(
                   TextField(
                     controller: _last,
-                    decoration: const InputDecoration(
-                      labelText: 'تخلص',
+                    decoration: InputDecoration(
+                      labelText: tr('تخلص'),
                       isDense: true,
                     ),
                   ),
@@ -590,8 +596,8 @@ class _StudentProfilePageState extends State<StudentProfilePage> {
                 _box(
                   TextField(
                     controller: _father,
-                    decoration: const InputDecoration(
-                      labelText: 'د پلار نوم',
+                    decoration: InputDecoration(
+                      labelText: tr('د پلار نوم'),
                       isDense: true,
                     ),
                   ),
@@ -599,8 +605,8 @@ class _StudentProfilePageState extends State<StudentProfilePage> {
                 _box(
                   TextField(
                     controller: _grandFather,
-                    decoration: const InputDecoration(
-                      labelText: 'د نیکه نوم',
+                    decoration: InputDecoration(
+                      labelText: tr('د نیکه نوم'),
                       isDense: true,
                     ),
                   ),
@@ -616,15 +622,15 @@ class _StudentProfilePageState extends State<StudentProfilePage> {
                             DateTime(now.year - 10, now.month, now.day),
                         first: DateTime(now.year - 80),
                         last: now,
-                        title: 'د زېږېدو نېټه',
+                        title: tr('د زېږېدو نېټه'),
                       );
                       if (d != null) setState(() => _birth = d);
                     },
                     child: InputDecorator(
-                      decoration: const InputDecoration(
-                        labelText: 'د زېږېدو نېټه',
+                      decoration: InputDecoration(
+                        labelText: tr('د زېږېدو نېټه'),
                         isDense: true,
-                        suffixIcon: Icon(Icons.event_rounded, size: 18),
+                        suffixIcon: const Icon(Icons.event_rounded, size: 18),
                       ),
                       child: Text(
                         _birth == null ? '—' : context.cal.short(_birth!),
@@ -636,8 +642,8 @@ class _StudentProfilePageState extends State<StudentProfilePage> {
                 _box(
                   TextField(
                     controller: _nationalId,
-                    decoration: const InputDecoration(
-                      labelText: 'د تذکرې نمبر',
+                    decoration: InputDecoration(
+                      labelText: tr('د تذکرې نمبر'),
                       isDense: true,
                     ),
                   ),
@@ -645,9 +651,9 @@ class _StudentProfilePageState extends State<StudentProfilePage> {
                 _box(
                   SegmentedChoice<String>(
                     value: _gender,
-                    options: const [
-                      (value: 'male', label: 'هلک', icon: null),
-                      (value: 'female', label: 'نجلۍ', icon: null),
+                    options: [
+                      (value: 'male', label: tr('هلک'), icon: null),
+                      (value: 'female', label: tr('نجلۍ'), icon: null),
                     ],
                     onChanged: (v) => setState(() => _gender = v),
                   ),
@@ -677,7 +683,7 @@ class _StudentProfilePageState extends State<StudentProfilePage> {
           const SizedBox(height: 14),
 
           Panel(
-            title: 'اړیکه او سکونت',
+            title: tr('اړیکه او سکونت'),
             icon: Icons.place_rounded,
             color: AppColors.modLeave,
             child: Wrap(
@@ -696,8 +702,8 @@ class _StudentProfilePageState extends State<StudentProfilePage> {
                 _box(
                   TextField(
                     controller: _guardianName,
-                    decoration: const InputDecoration(
-                      labelText: 'د سرپرست نوم',
+                    decoration: InputDecoration(
+                      labelText: tr('د سرپرست نوم'),
                       isDense: true,
                     ),
                   ),
@@ -705,8 +711,8 @@ class _StudentProfilePageState extends State<StudentProfilePage> {
                 _box(
                   TextField(
                     controller: _guardianPhone,
-                    decoration: const InputDecoration(
-                      labelText: 'د سرپرست ټیلیفون',
+                    decoration: InputDecoration(
+                      labelText: tr('د سرپرست ټیلیفون'),
                       isDense: true,
                     ),
                   ),
@@ -748,7 +754,7 @@ class _StudentProfilePageState extends State<StudentProfilePage> {
           const SizedBox(height: 14),
 
           Panel(
-            title: 'اکاډمیک او نور',
+            title: tr('اکاډمیک او نور'),
             icon: Icons.school_rounded,
             color: AppColors.modClasses,
             child: Wrap(
@@ -760,8 +766,8 @@ class _StudentProfilePageState extends State<StudentProfilePage> {
                     initialValue: _sectionId,
                     isDense: true,
                     isExpanded: true,
-                    decoration: const InputDecoration(
-                      labelText: 'ټولګی — بخش',
+                    decoration: InputDecoration(
+                      labelText: tr('ټولګی — بخش'),
                       isDense: true,
                     ),
                     items: [
@@ -783,21 +789,30 @@ class _StudentProfilePageState extends State<StudentProfilePage> {
                     initialValue: _status,
                     isDense: true,
                     isExpanded: true,
-                    decoration: const InputDecoration(
-                      labelText: 'حالت',
+                    decoration: InputDecoration(
+                      labelText: tr('حالت'),
                       isDense: true,
                     ),
-                    items: const [
-                      DropdownMenuItem(value: 'active', child: Text('فعال')),
-                      DropdownMenuItem(value: 'graduated', child: Text('فارغ')),
+                    items: [
+                      DropdownMenuItem(
+                        value: 'active',
+                        child: Text(tr('فعال')),
+                      ),
+                      DropdownMenuItem(
+                        value: 'graduated',
+                        child: Text(tr('فارغ')),
+                      ),
                       DropdownMenuItem(
                         value: 'transferred',
-                        child: Text('لېږدېدلی'),
+                        child: Text(tr('لېږدېدلی')),
                       ),
-                      DropdownMenuItem(value: 'dropped', child: Text('پرېښی')),
+                      DropdownMenuItem(
+                        value: 'dropped',
+                        child: Text(tr('پرېښی')),
+                      ),
                       DropdownMenuItem(
                         value: 'suspended',
-                        child: Text('ځنډول شوی'),
+                        child: Text(tr('ځنډول شوی')),
                       ),
                     ],
                     onChanged: (v) => setState(() => _status = v ?? 'active'),
@@ -807,8 +822,8 @@ class _StudentProfilePageState extends State<StudentProfilePage> {
                   TextField(
                     controller: _fingerprint,
                     decoration: InputDecoration(
-                      labelText: '${s.fingerprint} — اختیاري',
-                      hintText: 'د سکینر پېژندنه',
+                      labelText: tr('{0} — اختیاري', [s.fingerprint]),
+                      hintText: tr('د سکینر پېژندنه'),
                       isDense: true,
                     ),
                   ),
@@ -819,7 +834,7 @@ class _StudentProfilePageState extends State<StudentProfilePage> {
                       onPressed: _pickPhoto,
                       icon: const Icon(Icons.photo_camera_rounded, size: 17),
                       label: Text(
-                        _photoPath == null ? s.photo : 'انځور بدل کړه',
+                        _photoPath == null ? s.photo : tr('انځور بدل کړه'),
                       ),
                       style: OutlinedButton.styleFrom(
                         padding: const EdgeInsets.symmetric(vertical: 15),
@@ -837,11 +852,11 @@ class _StudentProfilePageState extends State<StudentProfilePage> {
   Widget _box(Widget child) => SizedBox(width: 232, child: child);
 
   static String _statusLabel(String status) => switch (status) {
-    'active' => 'فعال',
-    'graduated' => 'فارغ',
-    'transferred' => 'لېږدېدلی',
-    'dropped' => 'پرېښی',
-    'suspended' => 'ځنډول شوی',
+    'active' => tr('فعال'),
+    'graduated' => tr('فارغ'),
+    'transferred' => tr('لېږدېدلی'),
+    'dropped' => tr('پرېښی'),
+    'suspended' => tr('ځنډول شوی'),
     _ => status,
   };
 }
@@ -892,7 +907,7 @@ class _Header extends StatelessWidget {
       child: Row(
         children: [
           IconButton(
-            tooltip: 'بېرته',
+            tooltip: tr('بېرته'),
             onPressed: onBack,
             icon: const Icon(Icons.arrow_back_rounded, size: 19),
           ),
@@ -954,8 +969,11 @@ class _Header extends StatelessWidget {
               const SizedBox(height: 3),
               Text(
                 // `serial`: پرته له دې «۱۴۰۵-۰۰۱۲» په کرښه کې سرچپه ښکاري.
-                'ولد ${st.fatherName}  ·  ${profile.className}  ·  '
-                '${s.locale.serial(st.admissionNo)}',
+                tr('ولد {0}  ·  {1}  ·  {2}', [
+                  st.fatherName,
+                  profile.className,
+                  s.locale.serial(st.admissionNo),
+                ]),
                 style: TextStyle(fontSize: 12.5, color: p.muted),
               ),
             ],
@@ -1010,12 +1028,14 @@ class _MissingBanner extends StatelessWidget {
           const SizedBox(width: 11),
           Expanded(
             child: Text(
-              'دا پروفایل نیمګړی دی — ${missing.join('، ')} لا نه دي ډک شوي.',
+              tr('دا پروفایل نیمګړی دی — {0} لا نه دي ډک شوي.', [
+                missing.join(tr('، ')),
+              ]),
               style: TextStyle(fontSize: 12.5, color: p.inkSoft),
             ),
           ),
           if (onFix != null)
-            TextButton(onPressed: onFix, child: const Text('اوس يې ډک کړه')),
+            TextButton(onPressed: onFix, child: Text(tr('اوس يې ډک کړه'))),
         ],
       ),
     );
@@ -1074,7 +1094,7 @@ String statusLabelOf(String? status, S s) => switch (status) {
   'late' => s.late,
   'absent' => s.absent,
   'leave' => s.onLeave,
-  'holiday' => 'رخصتي',
+  'holiday' => tr('رخصتي'),
   _ => s.unmarked,
 };
 
@@ -1115,33 +1135,33 @@ class _AttendanceCard extends StatelessWidget {
 
     return Panel(
       title: _yearly
-          ? 'حاضري — د ${locale.num(context.cal.parts(month).year)} کال'
-          : 'حاضري — ${context.cal.monthYear(month)}',
+          ? tr('حاضري — د {0} کال', [locale.num(context.cal.parts(month).year)])
+          : tr('حاضري — {0}', [context.cal.monthYear(month)]),
       subtitle: _yearly
-          ? 'میاشت‌په‌میاشت لنډیز. پر یوه میاشت کېکاږئ چې ورځې يې وګورئ.'
+          ? tr('میاشت‌په‌میاشت لنډیز. پر یوه میاشت کېکاږئ چې ورځې يې وګورئ.')
           : (canEdit
-                ? 'پر یوه ورځ کېکاږئ چې حالت يې بدل کړئ.'
-                : 'د بدلولو اجازه نه لرئ.'),
+                ? tr('پر یوه ورځ کېکاږئ چې حالت يې بدل کړئ.')
+                : tr('د بدلولو اجازه نه لرئ.')),
       icon: Icons.calendar_month_rounded,
       color: AppColors.modAttendance,
       actions: [
         SegmentedChoice<String>(
           value: span,
           color: AppColors.modAttendance,
-          options: const [
-            (value: 'month', label: 'میاشت', icon: null),
-            (value: 'year', label: 'کال', icon: null),
+          options: [
+            (value: 'month', label: tr('میاشت'), icon: null),
+            (value: 'year', label: tr('کال'), icon: null),
           ],
           onChanged: onSpan,
         ),
         const SizedBox(width: 8),
         IconButton(
-          tooltip: _yearly ? 'تېر کال' : 'تېره میاشت',
+          tooltip: _yearly ? tr('تېر کال') : tr('تېره میاشت'),
           onPressed: () => onMonth(_shift(context, _yearly ? -12 : -1)),
           icon: const Icon(Icons.chevron_left_rounded, size: 20),
         ),
         IconButton(
-          tooltip: _yearly ? 'راتلونکی کال' : 'راتلونکې میاشت',
+          tooltip: _yearly ? tr('راتلونکی کال') : tr('راتلونکې میاشت'),
           onPressed: () => onMonth(_shift(context, _yearly ? 12 : 1)),
           icon: const Icon(Icons.chevron_right_rounded, size: 20),
         ),
@@ -1264,7 +1284,9 @@ class _YearView extends StatelessWidget {
         padding: const EdgeInsets.symmetric(vertical: 26),
         child: Center(
           child: Text(
-            'د ${locale.num(context.cal.parts(base).year)} کال هېڅ حاضري نشته.',
+            tr('د {0} کال هېڅ حاضري نشته.', [
+              locale.num(context.cal.parts(base).year),
+            ]),
             style: TextStyle(fontSize: 12.5, color: p.muted),
           ),
         ),
@@ -1318,8 +1340,9 @@ class _YearView extends StatelessWidget {
               color: AppColors.modReports,
               text: totalP + totalA == 0
                   ? '—'
-                  : 'سلنه: '
-                        '${locale.num((totalP * 100 / (totalP + totalA)).round())}٪',
+                  : tr('سلنه: {0}٪', [
+                      locale.num((totalP * 100 / (totalP + totalA)).round()),
+                    ]),
             ),
           ],
         ),

@@ -4,6 +4,7 @@ import '../../core/utils/clock.dart';
 import '../db/database.dart';
 import 'actor.dart';
 import 'attendance_repository.dart' show dateOnly;
+import '../../core/l10n/tr.dart';
 
 /// د حفظ درې ورځنۍ برخې.
 enum HifzKind {
@@ -12,9 +13,11 @@ enum HifzKind {
   manzil('manzil', 'منزل', 'د زړو پارو دوره');
 
   final String key;
-  final String label;
-  final String hint;
-  const HifzKind(this.key, this.label, this.hint);
+  final String _label;
+  String get label => tr(_label);
+  final String _hint;
+  String get hint => tr(_hint);
+  const HifzKind(this.key, this._label, this._hint);
 
   static HifzKind of(String k) => values.firstWhere((v) => v.key == k);
 }
@@ -28,9 +31,10 @@ enum HifzGrade {
   missed('missed', 'نه دی ویلی', 0);
 
   final String key;
-  final String label;
+  final String _label;
+  String get label => tr(_label);
   final int score;
-  const HifzGrade(this.key, this.label, this.score);
+  const HifzGrade(this.key, this._label, this.score);
 
   static HifzGrade of(String k) =>
       values.where((v) => v.key == k).firstOrNull ?? HifzGrade.good;
@@ -124,10 +128,9 @@ class HifzRepository {
     var n = 0;
     await db.transaction(() async {
       for (final id in studentIds) {
-        final had =
-            await (db.select(db.hifzProfiles)
-                  ..where((h) => h.studentId.equals(id)))
-                .getSingleOrNull();
+        final had = await (db.select(
+          db.hifzProfiles,
+        )..where((h) => h.studentId.equals(id))).getSingleOrNull();
         if (had != null) continue;
         await db
             .into(db.hifzProfiles)
@@ -174,9 +177,10 @@ class HifzRepository {
     int? teacherId,
     double? targetPages,
     String? note,
-  }) => (db.update(db.hifzProfiles)
-        ..where((h) => h.studentId.equals(studentId)))
-      .write(
+  }) =>
+      (db.update(
+        db.hifzProfiles,
+      )..where((h) => h.studentId.equals(studentId))).write(
         HifzProfilesCompanion(
           teacherId: Value(teacherId),
           targetPages: targetPages == null
@@ -188,26 +192,20 @@ class HifzRepository {
 
   /// یوه پاره «بشپړه» یا «نا‌بشپړه» نښه کوي. د ۳۰مې له بشپړېدو سره
   /// د حفظ د ختم نېټه هم لیکل کېږي.
-  Future<Set<int>> togglePara(
-    int studentId,
-    int para, {
-    DateTime? at,
-  }) async {
+  Future<Set<int>> togglePara(int studentId, int para, {DateTime? at}) async {
     final p = await profile(studentId);
     if (p == null) return const {};
     final set = parseParas(p.doneParas);
     set.contains(para) ? set.remove(para) : set.add(para);
     final sorted = set.toList()..sort();
-    await (db.update(db.hifzProfiles)
-          ..where((h) => h.studentId.equals(studentId)))
-        .write(
-          HifzProfilesCompanion(
-            doneParas: Value(sorted.join(',')),
-            completedOn: Value(
-              set.length == 30 ? dateOnly(at ?? appNow()) : null,
-            ),
-          ),
-        );
+    await (db.update(
+      db.hifzProfiles,
+    )..where((h) => h.studentId.equals(studentId))).write(
+      HifzProfilesCompanion(
+        doneParas: Value(sorted.join(',')),
+        completedOn: Value(set.length == 30 ? dateOnly(at ?? appNow()) : null),
+      ),
+    );
     return set;
   }
 
@@ -253,9 +251,9 @@ ORDER BY s.first_name, s.last_name
     if (rows.isEmpty) return const [];
 
     final today = <int, Map<HifzKind, HifzRecord>>{};
-    for (final r
-        in await (db.select(db.hifzRecords)..where((r) => r.date.equals(day)))
-            .get()) {
+    for (final r in await (db.select(
+      db.hifzRecords,
+    )..where((r) => r.date.equals(day))).get()) {
       today.putIfAbsent(r.studentId, () => {})[HifzKind.of(r.kind)] = r;
     }
 

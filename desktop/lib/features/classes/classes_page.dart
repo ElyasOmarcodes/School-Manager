@@ -10,6 +10,7 @@ import '../../core/widgets/panel.dart';
 import '../../data/db/database.dart';
 import '../../data/repositories/academic_repository.dart';
 import '../../data/repositories/teacher_repository.dart';
+import '../../core/l10n/tr.dart';
 
 /// د ټولګیو او بخشونو اداره.
 ///
@@ -182,7 +183,7 @@ class _ClassesPageState extends State<ClassesPage>
     final want = r.parts;
     if (want.isNotEmpty) {
       final have = {
-        for (final x in g.sections) x.isWhole ? 'الف' : x.sectionName,
+        for (final x in g.sections) x.isWhole ? tr('الف') : x.sectionName,
       };
       for (final part in want) {
         if (have.contains(part)) continue;
@@ -200,10 +201,10 @@ class _ClassesPageState extends State<ClassesPage>
   Future<void> _deleteGrade(GradeWithSections g) async {
     final ok = await _confirm(
       context,
-      title: '«${g.grade.name}» ړنګ شي؟',
-      body:
-          'د دې ټولګي ټول بخشونه هم ړنګېږي. که پکې شاګردان وي، '
-          'ړنګېدی نه شي.',
+      title: tr('«{0}» ړنګ شي؟', [g.grade.name]),
+      body: tr(
+        'د دې ټولګي ټول بخشونه هم ړنګېږي. که پکې شاګردان وي، ړنګېدی نه شي.',
+      ),
     );
     if (ok != true) return;
     final err = await widget.academic.deleteGrade(g.grade.id);
@@ -217,12 +218,20 @@ class _ClassesPageState extends State<ClassesPage>
 
   Future<void> _addSection(GradeWithSections g) async {
     // راتلونکی نوم پخپله وړاندیزېږي — الف، ب، ج…
-    const alphabet = ['الف', 'ب', 'ج', 'د', 'هـ', 'و', 'ز'];
+    final alphabet = [
+      tr('الف'),
+      tr('ب'),
+      tr('ج'),
+      tr('د'),
+      tr('هـ'),
+      tr('و'),
+      tr('ز'),
+    ];
 
     // د بې‌نومه جز نومول پخپله په ذخیره کې کېږي — دلته يې یوازې
     // د نوم د وړاندیز لپاره حساب کوو.
     final used = {
-      for (final x in g.sections) x.isWhole ? 'الف' : x.sectionName,
+      for (final x in g.sections) x.isWhole ? tr('الف') : x.sectionName,
     };
     final next = alphabet.firstWhere(
       (a) => !used.contains(a),
@@ -232,7 +241,7 @@ class _ClassesPageState extends State<ClassesPage>
     final result = await showDialog<({String name, int capacity})>(
       context: context,
       builder: (_) => _SectionDialog(
-        title: 'نوی جز — ${g.grade.name}',
+        title: tr('نوی جز — {0}', [g.grade.name]),
         initialName: next,
         initialCapacity: _defaultCapacity,
       ),
@@ -250,7 +259,7 @@ class _ClassesPageState extends State<ClassesPage>
     final result = await showDialog<({String name, int capacity})>(
       context: context,
       builder: (_) => _SectionDialog(
-        title: 'د جز سمون — ${s.label}',
+        title: tr('د جز سمون — {0}', [s.label]),
         initialName: s.sectionName,
         initialCapacity: s.capacity,
         minCapacity: s.enrolledCount,
@@ -268,8 +277,8 @@ class _ClassesPageState extends State<ClassesPage>
   Future<void> _deleteSection(SectionOption s) async {
     final ok = await _confirm(
       context,
-      title: '«${s.label}» ړنګ شي؟',
-      body: 'که پکې شاګردان وي، ړنګېدی نه شي.',
+      title: tr('«{0}» ړنګ شي؟', [s.label]),
+      body: tr('که پکې شاګردان وي، ړنګېدی نه شي.'),
     );
     if (ok != true) return;
     final err = await widget.academic.deleteSection(s.sectionId);
@@ -301,7 +310,7 @@ class _ClassesPageState extends State<ClassesPage>
           child: Row(
             children: [
               Text(
-                'د زده‌کړې کال ${locale.num(_yearLabel)}',
+                tr('د زده‌کړې کال {0}', [locale.num(_yearLabel)]),
                 style: TextStyle(
                   fontSize: 15,
                   fontWeight: FontWeight.w700,
@@ -313,8 +322,8 @@ class _ClassesPageState extends State<ClassesPage>
                 icon: Icons.meeting_room_rounded,
                 color: AppColors.modClasses,
                 text: _madrasa
-                    ? '${locale.num(_grades.length)} درجې'
-                    : '${locale.num(allSections.length)} بخشونه',
+                    ? tr('{0} درجې', [locale.num(_grades.length)])
+                    : tr('{0} بخشونه', [locale.num(allSections.length)]),
               ),
               const SizedBox(width: 8),
               Pill(
@@ -322,8 +331,10 @@ class _ClassesPageState extends State<ClassesPage>
                 color: taken >= totalSeats
                     ? AppColors.danger
                     : AppColors.success,
-                text:
-                    '${locale.num(taken)} له ${locale.num(totalSeats)} ځایونو',
+                text: tr('{0} له {1} ځایونو', [
+                  locale.num(taken),
+                  locale.num(totalSeats),
+                ]),
               ),
               const Spacer(),
               SegmentedChoice<String>(
@@ -351,7 +362,7 @@ class _ClassesPageState extends State<ClassesPage>
                 FilledButton.icon(
                   onPressed: _addGrade,
                   icon: const Icon(Icons.add_rounded, size: 17),
-                  label: Text(_madrasa ? 'نوې درجه' : 'نوی ټولګی'),
+                  label: Text(_madrasa ? tr('نوې درجه') : tr('نوی ټولګی')),
                   style: FilledButton.styleFrom(
                     backgroundColor: AppColors.modClasses,
                   ),
@@ -365,12 +376,14 @@ class _ClassesPageState extends State<ClassesPage>
           child: _grades.isEmpty
               ? EmptyState(
                   icon: Icons.meeting_room_rounded,
-                  text: 'لا هېڅ ټولګی نه دی جوړ شوی.',
+                  text: tr('لا هېڅ ټولګی نه دی جوړ شوی.'),
                   action: widget.canEdit
                       ? FilledButton.icon(
                           onPressed: _addGrade,
                           icon: const Icon(Icons.add_rounded, size: 17),
-                          label: Text(_madrasa ? 'نوې درجه' : 'نوی ټولګی'),
+                          label: Text(
+                            _madrasa ? tr('نوې درجه') : tr('نوی ټولګی'),
+                          ),
                         )
                       : null,
                 )
@@ -482,17 +495,17 @@ class _RowsView extends StatelessWidget {
                         const SizedBox(width: 4),
                         _MiniButton(
                           icon: Icons.edit_rounded,
-                          tooltip: 'نوم بدلول',
+                          tooltip: tr('نوم بدلول'),
                           onTap: () => onRename(grades[i]),
                         ),
                         _MiniButton(
                           icon: Icons.add_rounded,
-                          tooltip: 'نوی بخش',
+                          tooltip: tr('نوی بخش'),
                           onTap: () => onAddSection(grades[i]),
                         ),
                         _MiniButton(
                           icon: Icons.delete_outline_rounded,
-                          tooltip: 'ړنګول',
+                          tooltip: tr('ړنګول'),
                           color: AppColors.danger,
                           onTap: () => onDeleteGrade(grades[i]),
                         ),
@@ -502,7 +515,7 @@ class _RowsView extends StatelessWidget {
                   const SizedBox(height: 10),
                   if (grades[i].sections.isEmpty)
                     Text(
-                      'بخش نشته.',
+                      tr('بخش نشته.'),
                       style: TextStyle(fontSize: 12, color: p.faint),
                     )
                   else
@@ -763,12 +776,12 @@ class _GradeTileState extends State<_GradeTile> {
                       children: [
                         _MiniButton(
                           icon: Icons.edit_rounded,
-                          tooltip: 'نوم بدلول',
+                          tooltip: tr('نوم بدلول'),
                           onTap: widget.onRename,
                         ),
                         _MiniButton(
                           icon: Icons.delete_outline_rounded,
-                          tooltip: 'ړنګول',
+                          tooltip: tr('ړنګول'),
                           color: AppColors.danger,
                           onTap: widget.onDelete,
                         ),
@@ -931,12 +944,12 @@ class _SectionCardState extends State<_SectionCard> {
                       children: [
                         _MiniButton(
                           icon: Icons.edit_rounded,
-                          tooltip: 'سمون',
+                          tooltip: tr('سمون'),
                           onTap: widget.onEdit,
                         ),
                         _MiniButton(
                           icon: Icons.delete_outline_rounded,
-                          tooltip: 'ړنګول',
+                          tooltip: tr('ړنګول'),
                           color: AppColors.danger,
                           onTap: widget.onDelete,
                         ),
@@ -962,7 +975,9 @@ class _SectionCardState extends State<_SectionCard> {
                 ),
                 const Spacer(),
                 Text(
-                  option.isFull ? 'ډک' : '${locale.num(option.freeSeats)} خالي',
+                  option.isFull
+                      ? tr('ډک')
+                      : tr('{0} خالي', [locale.num(option.freeSeats)]),
                   style: TextStyle(fontSize: 11.5, color: p.muted),
                 ),
               ],
@@ -988,18 +1003,18 @@ class _SectionCardState extends State<_SectionCard> {
               initialValue: widget.headTeacherId,
               isExpanded: true,
               isDense: true,
-              decoration: const InputDecoration(
-                labelText: 'مشر استاد',
+              decoration: InputDecoration(
+                labelText: tr('مشر استاد'),
                 isDense: true,
-                contentPadding: EdgeInsets.symmetric(
+                contentPadding: const EdgeInsets.symmetric(
                   horizontal: 12,
                   vertical: 12,
                 ),
               ),
               items: [
-                const DropdownMenuItem(
+                DropdownMenuItem(
                   value: null,
-                  child: Text('نه دی ټاکل شوی'),
+                  child: Text(tr('نه دی ټاکل شوی')),
                 ),
                 for (final t in widget.teachers)
                   DropdownMenuItem(
@@ -1065,13 +1080,20 @@ class _GradeDialog extends StatefulWidget {
 }
 
 class _GradeDialogState extends State<_GradeDialog> {
-  static const _alphabet = ['الف', 'ب', 'ج', 'د', 'هـ', 'و'];
+  static List<String> get _alphabet => [
+    tr('الف'),
+    tr('ب'),
+    tr('ج'),
+    tr('د'),
+    tr('هـ'),
+    tr('و'),
+  ];
 
   late final _name = TextEditingController(
     text: widget.existing?.grade.name ?? '',
   );
   late final _cap = TextEditingController(
-    text: Numerals.toEastern('${widget.initialCapacity}'),
+    text: Numerals.local('${widget.initialCapacity}'),
   );
 
   late bool _split = (widget.existing?.sections.length ?? 0) > 1;
@@ -1106,11 +1128,11 @@ class _GradeDialogState extends State<_GradeDialog> {
     final name = _name.text.trim();
     final cap = int.tryParse(Numerals.toLatin(_cap.text)) ?? 0;
     if (name.isEmpty) {
-      setState(() => _error = 'نوم اړین دی.');
+      setState(() => _error = tr('نوم اړین دی.'));
       return;
     }
     if (cap <= 0) {
-      setState(() => _error = 'ظرفیت باید له صفره لوړ وي.');
+      setState(() => _error = tr('ظرفیت باید له صفره لوړ وي.'));
       return;
     }
     Navigator.pop(
@@ -1129,13 +1151,13 @@ class _GradeDialogState extends State<_GradeDialog> {
     final s = S.of(context);
     final locale = s.locale;
     final p = context.palette;
-    final unit = widget.madrasa ? 'درجه' : 'ټولګی';
+    final unit = widget.madrasa ? tr('درجه') : tr('ټولګی');
 
     return AlertDialog(
       title: Text(
         widget.existing != null
-            ? 'د $unit سمون'
-            : (widget.madrasa ? 'نوې درجه' : 'نوی ټولګی'),
+            ? tr('د {0} سمون', [unit])
+            : (widget.madrasa ? tr('نوې درجه') : tr('نوی ټولګی')),
         style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w700),
       ),
       content: SizedBox(
@@ -1148,8 +1170,8 @@ class _GradeDialogState extends State<_GradeDialog> {
               controller: _name,
               autofocus: true,
               decoration: InputDecoration(
-                labelText: 'د $unit نوم',
-                hintText: widget.madrasa ? 'درجه اولی' : 'اووم',
+                labelText: tr('د {0} نوم', [unit]),
+                hintText: widget.madrasa ? tr('درجه اولی') : tr('اووم'),
                 isDense: true,
               ),
             ),
@@ -1157,7 +1179,7 @@ class _GradeDialogState extends State<_GradeDialog> {
             TextField(
               controller: _cap,
               decoration: InputDecoration(
-                labelText: '${s.capacity} (د هر جز)',
+                labelText: tr('{0} (د هر جز)', [s.capacity]),
                 isDense: true,
                 errorText: _error,
               ),
@@ -1169,15 +1191,15 @@ class _GradeDialogState extends State<_GradeDialog> {
                 initialValue: _headTeacherId,
                 isExpanded: true,
                 isDense: true,
-                decoration: const InputDecoration(
-                  labelText: 'سرپرست استاد (اختیاري)',
+                decoration: InputDecoration(
+                  labelText: tr('سرپرست استاد (اختیاري)'),
                   isDense: true,
-                  prefixIcon: Icon(Icons.person_rounded, size: 18),
+                  prefixIcon: const Icon(Icons.person_rounded, size: 18),
                 ),
                 items: [
-                  const DropdownMenuItem(
+                  DropdownMenuItem(
                     value: null,
-                    child: Text('نه دی ټاکل شوی'),
+                    child: Text(tr('نه دی ټاکل شوی')),
                   ),
                   for (final t in widget.teachers)
                     DropdownMenuItem(value: t.id, child: Text(t.fullName)),
@@ -1187,7 +1209,7 @@ class _GradeDialogState extends State<_GradeDialog> {
             ],
             const SizedBox(height: 18),
             Text(
-              'اجزا',
+              tr('اجزا'),
               style: TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.w700,
@@ -1201,12 +1223,12 @@ class _GradeDialogState extends State<_GradeDialog> {
               options: [
                 (
                   value: false,
-                  label: 'یو $unit',
+                  label: tr('یو {0}', [unit]),
                   icon: Icons.crop_square_rounded,
                 ),
                 (
                   value: true,
-                  label: 'په اجزاوو ووېشه',
+                  label: tr('په اجزاوو ووېشه'),
                   icon: Icons.grid_view_rounded,
                 ),
               ],
@@ -1223,7 +1245,7 @@ class _GradeDialogState extends State<_GradeDialog> {
                       child: Row(
                         children: [
                           Text(
-                            'څو اجزا؟',
+                            tr('څو اجزا؟'),
                             style: TextStyle(fontSize: 12.5, color: p.inkSoft),
                           ),
                           const SizedBox(width: 12),
@@ -1242,11 +1264,12 @@ class _GradeDialogState extends State<_GradeDialog> {
             const SizedBox(height: 12),
             Text(
               _parts.isEmpty
-                  ? 'یوه بشپړه $unit — بې اجزاوو.'
+                  ? tr('یوه بشپړه {0} — بې اجزاوو.', [unit])
                   : (widget.existing == null
-                        ? 'جوړېږي: ${_parts.join('، ')}'
-                        : 'اجزا: ${_parts.join('، ')} — نوي يې '
-                              'زیاتېږي، زاړه نه ړنګېږي.'),
+                        ? tr('جوړېږي: {0}', [_parts.join(tr('، '))])
+                        : tr('اجزا: {0} — نوي يې زیاتېږي، زاړه نه ړنګېږي.', [
+                            _parts.join(tr('، ')),
+                          ])),
               style: TextStyle(fontSize: 11.5, color: p.muted),
             ),
           ],
@@ -1324,7 +1347,7 @@ class _SectionDialog extends StatefulWidget {
 class _SectionDialogState extends State<_SectionDialog> {
   late final _name = TextEditingController(text: widget.initialName);
   late final _cap = TextEditingController(
-    text: Numerals.toEastern('${widget.initialCapacity}'),
+    text: Numerals.local('${widget.initialCapacity}'),
   );
   String? _error;
 
@@ -1339,15 +1362,16 @@ class _SectionDialogState extends State<_SectionDialog> {
     final name = _name.text.trim();
     final cap = int.tryParse(Numerals.toLatin(_cap.text)) ?? 0;
     if (name.isEmpty) {
-      setState(() => _error = 'نوم اړین دی.');
+      setState(() => _error = tr('نوم اړین دی.'));
       return;
     }
     // **ظرفیت له اوسنیو شاګردانو کم نه شي.** که شوی وای، بخش به
     // سمدستي «ډک څخه ډېر» شوی و او د داخلې ویزارډ به يې پټ کړ.
     if (cap < widget.minCapacity) {
       setState(
-        () =>
-            _error = 'ظرفیت له اوسنیو ${widget.minCapacity} شاګردانو کم نه شي.',
+        () => _error = tr('ظرفیت له اوسنیو {0} شاګردانو کم نه شي.', [
+          widget.minCapacity,
+        ]),
       );
       return;
     }
@@ -1370,8 +1394,8 @@ class _SectionDialogState extends State<_SectionDialog> {
             TextField(
               controller: _name,
               autofocus: true,
-              decoration: const InputDecoration(
-                labelText: 'د جز نوم',
+              decoration: InputDecoration(
+                labelText: tr('د جز نوم'),
                 isDense: true,
               ),
             ),

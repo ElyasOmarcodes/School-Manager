@@ -17,6 +17,7 @@ import '../../widgets/filter_bar.dart';
 import '../auth/auth_service.dart';
 import 'paper_editor.dart';
 import 'paper_print.dart';
+import '../../core/l10n/tr.dart';
 
 /// **سوالیه پاڼې** — جوړول، ساتل، بیا کارول، چاپول.
 class QuestionPapersPage extends StatefulWidget {
@@ -122,10 +123,10 @@ class _QuestionPapersPageState extends State<QuestionPapersPage>
           FilterBar(
             searchController: _search,
             onSearchChanged: (_) => _load(),
-            searchHint: 'د پاڼې یا کتاب نوم…',
+            searchHint: tr('د پاڼې یا کتاب نوم…'),
             primary: [
               QuickFilter<int>(
-                label: 'ټول ټولګي',
+                label: tr('ټول ټولګي'),
                 icon: Icons.meeting_room_rounded,
                 value: _grade,
                 options: [
@@ -137,7 +138,7 @@ class _QuestionPapersPageState extends State<QuestionPapersPage>
                 },
               ),
               QuickFilter<int>(
-                label: 'ټولې ازموینې',
+                label: tr('ټولې ازموینې'),
                 icon: Icons.assignment_rounded,
                 value: _exam,
                 options: [for (final e in _exams) (value: e.id, label: e.name)],
@@ -147,13 +148,13 @@ class _QuestionPapersPageState extends State<QuestionPapersPage>
                 },
               ),
             ],
-            countLabel: '${l.num(rows.length)} پاڼې',
+            countLabel: tr('{0} پاڼې', [l.num(rows.length)]),
             actions: [
               if (canAdd)
                 FilledButton.icon(
                   onPressed: () => setState(() => _creating = true),
                   icon: const Icon(Icons.add_rounded, size: 18),
-                  label: const Text('نوې پاڼه'),
+                  label: Text(tr('نوې پاڼه')),
                 ),
             ],
           ),
@@ -162,24 +163,25 @@ class _QuestionPapersPageState extends State<QuestionPapersPage>
             child: DataTableView<PaperRow>(
               rows: rows,
               emptyIcon: Icons.description_rounded,
-              emptyTitle: 'لا هېڅ سوالیه پاڼه نشته',
-              emptyHint:
-                  'یوه پاڼه جوړه کړئ — راتلونکی کال يې په یوه کېکاږلو بیا کاروئ.',
+              emptyTitle: tr('لا هېڅ سوالیه پاڼه نشته'),
+              emptyHint: tr(
+                'یوه پاڼه جوړه کړئ — راتلونکی کال يې په یوه کېکاږلو بیا کاروئ.',
+              ),
               onRowTap: canEdit ? (r) => setState(() => _editing = r) : null,
               columns: [
                 TableColumn(
-                  title: 'پاڼه',
+                  title: tr('پاڼه'),
                   flex: 4,
                   cell: (_, r) => TwoLine(l.num(r.paper.title), r.examName),
                 ),
                 TableColumn(
-                  title: 'ټولګی او کتاب',
+                  title: tr('ټولګی او کتاب'),
                   flex: 3,
                   cell: (_, r) =>
-                      TwoLine(r.gradeName ?? 'هر ټولګی', r.subjectName),
+                      TwoLine(r.gradeName ?? tr('هر ټولګی'), r.subjectName),
                 ),
                 TableColumn(
-                  title: 'پوښتنې',
+                  title: tr('پوښتنې'),
                   width: 90,
                   cell: (_, r) => Text(
                     l.num(r.questions.length),
@@ -187,7 +189,7 @@ class _QuestionPapersPageState extends State<QuestionPapersPage>
                   ),
                 ),
                 TableColumn(
-                  title: 'نمرې',
+                  title: tr('نمرې'),
                   width: 130,
                   cell: (_, r) => Row(
                     children: [
@@ -197,10 +199,11 @@ class _QuestionPapersPageState extends State<QuestionPapersPage>
                       ),
                       if (!r.balanced) ...[
                         const SizedBox(width: 6),
-                        const Tooltip(
-                          message:
-                              'د پوښتنو نمرې له بشپړې نمرې سره نه برابرېږي',
-                          child: Icon(
+                        Tooltip(
+                          message: tr(
+                            'د پوښتنو نمرې له بشپړې نمرې سره نه برابرېږي',
+                          ),
+                          child: const Icon(
                             Icons.warning_amber_rounded,
                             size: 16,
                             color: AppColors.warning,
@@ -211,17 +214,19 @@ class _QuestionPapersPageState extends State<QuestionPapersPage>
                   ),
                 ),
                 TableColumn(
-                  title: 'حالت',
+                  title: tr('حالت'),
                   width: 90,
                   cell: (_, r) => StatusChip(
-                    label: r.paper.status == 'ready' ? 'تیاره' : 'مسوده',
+                    label: r.paper.status == 'ready'
+                        ? tr('تیاره')
+                        : tr('مسوده'),
                     color: r.paper.status == 'ready'
                         ? AppColors.success
                         : AppColors.modSettings,
                   ),
                 ),
                 TableColumn(
-                  title: 'وروستی بدلون',
+                  title: tr('وروستی بدلون'),
                   flex: 2,
                   cell: (_, r) => Text(
                     context.cal.long(r.paper.updatedAt),
@@ -237,29 +242,29 @@ class _QuestionPapersPageState extends State<QuestionPapersPage>
                       TextButton.icon(
                         onPressed: () => _print(r),
                         icon: const Icon(Icons.print_rounded, size: 16),
-                        label: const Text(
-                          'چاپ',
-                          style: TextStyle(fontSize: 12.5),
+                        label: Text(
+                          tr('چاپ'),
+                          style: const TextStyle(fontSize: 12.5),
                         ),
                       ),
                       if (canEdit)
                         RowMenu(
-                          items: const [
+                          items: [
                             (
                               key: 'edit',
-                              label: 'سمول',
+                              label: tr('سمول'),
                               icon: Icons.edit_rounded,
                               danger: false,
                             ),
                             (
                               key: 'copy',
-                              label: 'کاپي جوړول',
+                              label: tr('کاپي جوړول'),
                               icon: Icons.copy_rounded,
                               danger: false,
                             ),
                             (
                               key: 'delete',
-                              label: 'ړنګول',
+                              label: tr('ړنګول'),
                               icon: Icons.delete_outline_rounded,
                               danger: true,
                             ),
@@ -276,9 +281,9 @@ class _QuestionPapersPageState extends State<QuestionPapersPage>
                               case 'delete':
                                 final ok = await confirmDialog(
                                   context,
-                                  title: '«${r.paper.title}» ړنګه شي؟',
-                                  detail: 'ټولې پوښتنې يې هم ورسره ځي.',
-                                  yes: 'ړنګه يې کړه',
+                                  title: tr('«{0}» ړنګه شي؟', [r.paper.title]),
+                                  detail: tr('ټولې پوښتنې يې هم ورسره ځي.'),
+                                  yes: tr('ړنګه يې کړه'),
                                 );
                                 if (ok) {
                                   await _repo.remove(

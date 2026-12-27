@@ -4,21 +4,22 @@ import '../../core/utils/clock.dart';
 import '../../core/utils/qr_token.dart';
 import '../db/database.dart';
 import 'student_repository.dart' show Paged;
+import '../../core/l10n/tr.dart';
 
 /// هغه څانګې چې یو ښوونځی يې لري.
 ///
 /// **ولې لیست، نه ازاد متن؟** ځکه چې «مالي»، «مالي برخه» او
 /// «محاسبه» دې کمپیوټر ته درې بېلې څانګې دي — او د معاشونو رپوټ
 /// به درې کرښې ښودلې. لیست دا مخنیوی کوي، خو «بل» هم پکې دی.
-const List<String> staffDepartments = [
-  'اداري',
-  'مالي',
-  'کتابتون',
-  'روغتیا',
-  'ساتنه',
-  'پاکوالی',
-  'ترانسپورت',
-  'بل',
+List<String> get staffDepartments => [
+  tr('اداري'),
+  tr('مالي'),
+  tr('کتابتون'),
+  tr('روغتیا'),
+  tr('ساتنه'),
+  tr('پاکوالی'),
+  tr('ترانسپورت'),
+  tr('بل'),
 ];
 
 class StaffRow {

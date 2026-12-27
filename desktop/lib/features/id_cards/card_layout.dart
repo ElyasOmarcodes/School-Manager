@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import '../../core/l10n/tr.dart';
 
 export 'card_art.dart' show CardPalette, cardPalettes, paletteOf;
 export 'card_templates.dart';
@@ -35,26 +36,26 @@ enum CardFieldKind {
   signature;
 
   String get label => switch (this) {
-    CardFieldKind.schoolName => 'د ښوونځي نوم',
-    CardFieldKind.logo => 'لوګو',
-    CardFieldKind.photo => 'انځور',
-    CardFieldKind.fullName => 'بشپړ نوم',
-    CardFieldKind.fatherName => 'د پلار نوم',
-    CardFieldKind.idNo => 'نمبر',
-    CardFieldKind.className => 'ټولګی',
-    CardFieldKind.jobTitle => 'دنده',
-    CardFieldKind.year => 'درسي کال',
-    CardFieldKind.expiry => 'د پای نېټه',
-    CardFieldKind.phone => 'تلیفون',
-    CardFieldKind.qr => 'QR کوډ',
-    CardFieldKind.text => 'ثابت متن',
-    CardFieldKind.box => 'رنګه څلورضلعی',
-    CardFieldKind.address => 'د ښوونځي پته',
-    CardFieldKind.schoolPhone => 'د ښوونځي تلیفون',
-    CardFieldKind.issued => 'د صادرېدو نېټه',
-    CardFieldKind.birthDate => 'د زېږېدو نېټه',
-    CardFieldKind.bloodGroup => 'د وینې ګروپ',
-    CardFieldKind.signature => 'لاسلیک',
+    CardFieldKind.schoolName => tr('د ښوونځي نوم'),
+    CardFieldKind.logo => tr('لوګو'),
+    CardFieldKind.photo => tr('انځور'),
+    CardFieldKind.fullName => tr('بشپړ نوم'),
+    CardFieldKind.fatherName => tr('د پلار نوم'),
+    CardFieldKind.idNo => tr('نمبر'),
+    CardFieldKind.className => tr('ټولګی'),
+    CardFieldKind.jobTitle => tr('دنده'),
+    CardFieldKind.year => tr('درسي کال'),
+    CardFieldKind.expiry => tr('د پای نېټه'),
+    CardFieldKind.phone => tr('تلیفون'),
+    CardFieldKind.qr => tr('QR کوډ'),
+    CardFieldKind.text => tr('ثابت متن'),
+    CardFieldKind.box => tr('رنګه څلورضلعی'),
+    CardFieldKind.address => tr('د ښوونځي پته'),
+    CardFieldKind.schoolPhone => tr('د ښوونځي تلیفون'),
+    CardFieldKind.issued => tr('د صادرېدو نېټه'),
+    CardFieldKind.birthDate => tr('د زېږېدو نېټه'),
+    CardFieldKind.bloodGroup => tr('د وینې ګروپ'),
+    CardFieldKind.signature => tr('لاسلیک'),
   };
 
   IconData get icon => switch (this) {
@@ -511,10 +512,10 @@ enum BandSide {
   none;
 
   String get label => switch (this) {
-    BandSide.top => 'پاس',
-    BandSide.bottom => 'ښکته',
-    BandSide.side => 'څنډه',
-    BandSide.none => 'نشته',
+    BandSide.top => tr('پاس'),
+    BandSide.bottom => tr('ښکته'),
+    BandSide.side => tr('څنډه'),
+    BandSide.none => tr('نشته'),
   };
 }
 

@@ -7,21 +7,22 @@ import '../../core/utils/numerals.dart';
 import '../../core/widgets/form_kit.dart';
 import '../../data/repositories/exam_repository.dart';
 import '../../widgets/filter_bar.dart';
+import '../../core/l10n/tr.dart';
 
 /// د پایلې فلټرونه — د ټولې ازموینې، ټولګي او مضمون لپاره یو شان.
-const outcomeOptions = <({String value, String label})>[
-  (value: 'passed', label: 'کامیاب'),
-  (value: 'failed', label: 'ناکام'),
-  (value: 'top', label: 'ممتاز'),
-  (value: 'first3', label: 'لومړي درې'),
-  (value: 'absent', label: 'غیرحاضر'),
-  (value: 'pending', label: 'نمرې يې نیمګړې دي'),
+List<({String value, String label})> get outcomeOptions => [
+  (value: 'passed', label: tr('کامیاب')),
+  (value: 'failed', label: tr('ناکام')),
+  (value: 'top', label: tr('ممتاز')),
+  (value: 'first3', label: tr('لومړي درې')),
+  (value: 'absent', label: tr('غیرحاضر')),
+  (value: 'pending', label: tr('نمرې يې نیمګړې دي')),
 ];
 
-const _sorts = <({String value, String label})>[
-  (value: 'rank', label: 'لوړه نمره'),
-  (value: 'roll', label: 'د حاضرۍ نمبر'),
-  (value: 'name', label: 'د نوم له مخې'),
+List<({String value, String label})> get _sorts => [
+  (value: 'rank', label: tr('لوړه نمره')),
+  (value: 'roll', label: tr('د حاضرۍ نمبر')),
+  (value: 'name', label: tr('د نوم له مخې')),
 ];
 
 /// **د پایلو فلټر کرښه — په هره کچه هماغه یوه.**
@@ -95,13 +96,13 @@ class _ResultFilterBarState extends State<ResultFilterBar> {
       children: [
         FilterBar(
           searchController: _search,
-          searchHint: 'د شاګرد نوم یا نمبر…',
+          searchHint: tr('د شاګرد نوم یا نمبر…'),
           searchWidth: 240,
           onSearchChanged: (v) => widget.onChanged(f.copyWith(query: v)),
           primary: [
             if (widget.sections.isNotEmpty)
               QuickFilter<int>(
-                label: widget.madrasa ? 'ټولې درجې' : 'ټول ټولګي',
+                label: widget.madrasa ? tr('ټولې درجې') : tr('ټول ټولګي'),
                 icon: Icons.school_rounded,
                 value: f.sectionId,
                 options: widget.sections,
@@ -111,7 +112,7 @@ class _ResultFilterBarState extends State<ResultFilterBar> {
                 ),
               ),
             QuickFilter<String>(
-              label: 'ټولې پایلې',
+              label: tr('ټولې پایلې'),
               icon: Icons.rule_rounded,
               value: f.outcome == 'all' ? null : f.outcome,
               options: outcomeOptions,
@@ -141,9 +142,9 @@ class _ResultFilterBarState extends State<ResultFilterBar> {
           children: [
             if (widget.subjects.isNotEmpty)
               FilterField(
-                label: 'مضمون',
+                label: tr('مضمون'),
                 child: QuickFilter<int>(
-                  label: 'ټول مضامین',
+                  label: tr('ټول مضامین'),
                   expand: true,
                   value: f.subjectId,
                   options: widget.subjects,
@@ -158,7 +159,7 @@ class _ResultFilterBarState extends State<ResultFilterBar> {
               onChanged: (t) => widget.onChanged(f.copyWith(mark: () => t)),
             ),
             FilterField(
-              label: 'ترتیب',
+              label: tr('ترتیب'),
               child: QuickFilter<String>(
                 label: _sorts
                     .firstWhere((o) => o.value == widget.defaultSort)
@@ -166,9 +167,8 @@ class _ResultFilterBarState extends State<ResultFilterBar> {
                 expand: true,
                 value: f.sort == widget.defaultSort ? null : f.sort,
                 options: sorts,
-                onChanged: (v) => widget.onChanged(
-                  f.copyWith(sort: v ?? widget.defaultSort),
-                ),
+                onChanged: (v) =>
+                    widget.onChanged(f.copyWith(sort: v ?? widget.defaultSort)),
               ),
             ),
           ],
@@ -205,8 +205,7 @@ class _MarkTestFieldState extends State<MarkTestField> {
     text: widget.value?.op == MarkOp.between ? _text(widget.value?.b) : '',
   );
 
-  static String _text(double? v) =>
-      v == null ? '' : Numerals.toEastern(rawMark(v));
+  static String _text(double? v) => v == null ? '' : Numerals.local(rawMark(v));
 
   @override
   void didUpdateWidget(MarkTestField old) {
@@ -229,7 +228,8 @@ class _MarkTestFieldState extends State<MarkTestField> {
     final a = double.tryParse(Numerals.toLatin(_a.text));
     final b = double.tryParse(Numerals.toLatin(_b.text));
     final op = _op;
-    final ready = op != null && a != null && (op != MarkOp.between || b != null);
+    final ready =
+        op != null && a != null && (op != MarkOp.between || b != null);
     widget.onChanged(ready ? MarkTest(op, a, b ?? 0) : null);
   }
 
@@ -249,7 +249,9 @@ class _MarkTestFieldState extends State<MarkTestField> {
     final locale = S.of(context).locale;
     final full = widget.fullMark;
     return FilterField(
-      label: full == null ? 'اوسط سلنه (٪)' : 'نمره (له ${locale.num(full)})',
+      label: full == null
+          ? tr('اوسط سلنه (٪)')
+          : tr('نمره (له {0})', [locale.num(full)]),
       width: _op == null
           ? 208
           : _op == MarkOp.between
@@ -259,14 +261,14 @@ class _MarkTestFieldState extends State<MarkTestField> {
         children: [
           Expanded(
             child: QuickFilter<MarkOp>(
-              label: 'هره نمره',
+              label: tr('هره نمره'),
               expand: true,
               value: _op,
-              options: const [
-                (value: MarkOp.atLeast, label: 'دومره او پورته'),
-                (value: MarkOp.atMost, label: 'دومره او ټیټ'),
-                (value: MarkOp.equal, label: 'مساوي له'),
-                (value: MarkOp.between, label: 'له … تر …'),
+              options: [
+                (value: MarkOp.atLeast, label: tr('دومره او پورته')),
+                (value: MarkOp.atMost, label: tr('دومره او ټیټ')),
+                (value: MarkOp.equal, label: tr('مساوي له')),
+                (value: MarkOp.between, label: tr('له … تر …')),
               ],
               onChanged: (v) {
                 setState(() => _op = v);
@@ -325,29 +327,29 @@ class OutcomeTiles extends StatelessWidget {
           Icons.groups_rounded,
           AppColors.modExams,
           stats.total,
-          'ټول شاګردان',
+          tr('ټول شاګردان'),
         ),
         tile(
           'passed',
           Icons.check_circle_rounded,
           AppColors.success,
           stats.passed,
-          'کامیاب',
+          tr('کامیاب'),
         ),
         tile(
           'failed',
           Icons.cancel_rounded,
           AppColors.danger,
           stats.failed,
-          'ناکام',
+          tr('ناکام'),
         ),
-        tile('top', Icons.emoji_events_rounded, gold, stats.top, 'ممتاز'),
+        tile('top', Icons.emoji_events_rounded, gold, stats.top, tr('ممتاز')),
         tile(
           'pending',
           Icons.hourglass_bottom_rounded,
           AppColors.warning,
           stats.pending,
-          'نمرې نیمګړې',
+          tr('نمرې نیمګړې'),
         ),
         StatTile(
           icon: Icons.donut_large_rounded,
@@ -355,9 +357,9 @@ class OutcomeTiles extends StatelessWidget {
           value: !stats.hasMarks
               ? '—'
               : full == null
-              ? '${l.num(stats.average.round())}٪'
+              ? tr('{0}٪', [l.num(stats.average.round())])
               : l.num(rawMark(_one(stats.average * full / 100))),
-          label: full == null ? 'اوسط' : 'اوسط له ${l.num(full)}',
+          label: full == null ? tr('اوسط') : tr('اوسط له {0}', [l.num(full)]),
         ),
       ],
     );
@@ -409,15 +411,15 @@ class ExportButton extends StatelessWidget {
       },
       itemBuilder: (_) => [
         if (onPrint != null)
-          _item('print', Icons.print_rounded, 'دا لیست چاپ کړه'),
+          _item('print', Icons.print_rounded, tr('دا لیست چاپ کړه')),
         if (onCards != null)
           _item(
             'cards',
             Icons.assignment_ind_rounded,
-            'د هر شاګرد کارنامه چاپ کړه',
+            tr('د هر شاګرد کارنامه چاپ کړه'),
           ),
         if (onCsv != null)
-          _item('csv', Icons.table_view_rounded, 'CSV — ایکسل ته'),
+          _item('csv', Icons.table_view_rounded, tr('CSV — ایکسل ته')),
       ],
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 12),
@@ -511,17 +513,20 @@ class MarkProgress extends StatelessWidget {
             Expanded(
               child: Text(
                 done
-                    ? 'ټولې نمرې ثبت شوې'
+                    ? tr('ټولې نمرې ثبت شوې')
                     : marked == 0
-                    ? 'نمرې لا نه دي پیل شوې'
-                    : '${l.num(marked)} له ${l.num(expected)} نمرو ثبت شوې',
+                    ? tr('نمرې لا نه دي پیل شوې')
+                    : tr('{0} له {1} نمرو ثبت شوې', [
+                        l.num(marked),
+                        l.num(expected),
+                      ]),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(fontSize: 12, color: p.muted),
               ),
             ),
             Text(
-              '${l.num((v * 100).floor())}٪',
+              tr('{0}٪', [l.num((v * 100).floor())]),
               style: AppTheme.tabular(
                 TextStyle(
                   fontSize: 12,
@@ -563,10 +568,10 @@ String markText(double? obtained, int full, AppLocale locale) =>
 
 /// د پایلې نوم — په لیست، پروفایل، CSV او کارنامه کې یو شان.
 String outcomeLabel(ExamOutcome o) => switch (o) {
-  ExamOutcome.none => 'نمرې نشته',
-  ExamOutcome.partial => 'نیمګړې',
-  ExamOutcome.passed => 'کامیاب',
-  ExamOutcome.failed => 'ناکام',
+  ExamOutcome.none => tr('نمرې نشته'),
+  ExamOutcome.partial => tr('نیمګړې'),
+  ExamOutcome.passed => tr('کامیاب'),
+  ExamOutcome.failed => tr('ناکام'),
 };
 
 Color outcomeColor(ExamOutcome o) => switch (o) {

@@ -22,6 +22,7 @@ import '../../data/repositories/academic_repository.dart';
 import '../../data/repositories/student_repository.dart';
 import '../auth/auth_service.dart';
 import 'photo_picker.dart';
+import '../../core/l10n/tr.dart';
 
 /// د داخلې نمبر مختاړی د زده‌کړې کال له نښې څخه.
 ///
@@ -243,8 +244,8 @@ class _AdmissionWizardState extends State<AdmissionWizard> {
         _submitting = false;
         // د داخلې نمبر ښايي پر منځ کې بل چا ونیولی وي.
         _error = e.toString().contains('UNIQUE')
-            ? 'دا د داخلې نمبر لا نیول شوی. پاڼه بیا پرانیزئ.'
-            : 'ثبت ونه شو: $e';
+            ? tr('دا د داخلې نمبر لا نیول شوی. پاڼه بیا پرانیزئ.')
+            : tr('ثبت ونه شو: {0}', [e]);
       });
     }
   }
@@ -339,8 +340,8 @@ class _AdmissionWizardState extends State<AdmissionWizard> {
     final p = context.palette;
 
     return _StepBody(
-      title: 'سکونت او انځور',
-      subtitle: 'ټول اختیاري دي — وروسته له پروفایل څخه هم ډکېدی شي.',
+      title: tr('سکونت او انځور'),
+      subtitle: tr('ټول اختیاري دي — وروسته له پروفایل څخه هم ډکېدی شي.'),
       children: [
         _Row2(
           left: TypeAheadField(
@@ -359,7 +360,7 @@ class _AdmissionWizardState extends State<AdmissionWizard> {
             label: s.district,
             icon: Icons.place_rounded,
             enabled: _province != null,
-            hint: _province == null ? 'لومړی ولایت وټاکئ' : null,
+            hint: _province == null ? tr('لومړی ولایت وټاکئ') : null,
             value: _district,
             options: districtsOf(_province),
             onChanged: (v) => setState(() => _district = v),
@@ -368,7 +369,7 @@ class _AdmissionWizardState extends State<AdmissionWizard> {
         _Row2(
           left: _Field(label: s.village, controller: _village),
           right: _Field(
-            label: '${s.fingerprint} — اختیاري',
+            label: tr('{0} — اختیاري', [s.fingerprint]),
             controller: _fingerprint,
           ),
         ),
@@ -411,7 +412,7 @@ class _AdmissionWizardState extends State<AdmissionWizard> {
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    'انځور د ډیټابیس تر څنګ ساتل کېږي، نو د بیک‌اپ سره ځي.',
+                    tr('انځور د ډیټابیس تر څنګ ساتل کېږي، نو د بیک‌اپ سره ځي.'),
                     style: TextStyle(fontSize: 11.5, color: p.muted),
                   ),
                   const SizedBox(height: 10),
@@ -423,7 +424,9 @@ class _AdmissionWizardState extends State<AdmissionWizard> {
                             ? null
                             : _pickPhoto,
                         icon: const Icon(Icons.add_a_photo_rounded, size: 16),
-                        label: Text(_photoPath == null ? s.photo : 'بدل کړه'),
+                        label: Text(
+                          _photoPath == null ? s.photo : tr('بدل کړه'),
+                        ),
                       ),
                       if (_photoPath != null) ...[
                         const SizedBox(width: 8),
@@ -459,43 +462,43 @@ class _AdmissionWizardState extends State<AdmissionWizard> {
 
   Widget _studentStep() {
     return _StepBody(
-      title: 'د شاګرد معلومات',
-      subtitle: 'ستوري لرونکې خانې اړینې دي.',
+      title: tr('د شاګرد معلومات'),
+      subtitle: tr('ستوري لرونکې خانې اړینې دي.'),
       children: [
         _Row2(
           left: _Field(
-            label: 'نوم *',
+            label: tr('نوم *'),
             controller: _firstName,
             onChanged: (_) => setState(() {}),
             autofocus: true,
           ),
-          right: _Field(label: 'تخلص', controller: _lastName),
+          right: _Field(label: tr('تخلص'), controller: _lastName),
         ),
         _Row2(
           left: _Field(
-            label: 'د پلار نوم *',
+            label: tr('د پلار نوم *'),
             controller: _fatherName,
             onChanged: (_) => setState(() {}),
           ),
-          right: _Field(label: 'د نیکه نوم', controller: _grandFather),
+          right: _Field(label: tr('د نیکه نوم'), controller: _grandFather),
         ),
         _Row2(
           left: _Choice(
-            label: 'جنس',
+            label: tr('جنس'),
             value: _gender,
-            options: const {'male': 'زلمی', 'female': 'نجلۍ'},
+            options: {'male': tr('زلمی'), 'female': tr('نجلۍ')},
             onChanged: (v) => setState(() => _gender = v),
           ),
           right: _DateField(
-            label: 'د زېږېدنې نېټه',
+            label: tr('د زېږېدنې نېټه'),
             value: _birthDate,
             onChanged: (d) => setState(() => _birthDate = d),
           ),
         ),
         _Row2(
-          left: _Field(label: 'د زېږېدنې ځای', controller: _birthPlace),
+          left: _Field(label: tr('د زېږېدنې ځای'), controller: _birthPlace),
           right: _Field(
-            label: 'د تذکرې نمبر',
+            label: tr('د تذکرې نمبر'),
             controller: _nationalId,
             digitsOnly: true,
           ),
@@ -508,12 +511,12 @@ class _AdmissionWizardState extends State<AdmissionWizard> {
 
   Widget _guardianStep() {
     return _StepBody(
-      title: 'سرپرست',
-      subtitle: 'د غیرحاضرۍ او فیس خبرتیاوې دې شمېرې ته ځي.',
+      title: tr('سرپرست'),
+      subtitle: tr('د غیرحاضرۍ او فیس خبرتیاوې دې شمېرې ته ځي.'),
       children: [
         _Row2(
           left: _Field(
-            label: 'بشپړ نوم *',
+            label: tr('بشپړ نوم *'),
             controller: _guardianName,
             onChanged: (_) {
               _guardianNameTouched = true;
@@ -521,46 +524,46 @@ class _AdmissionWizardState extends State<AdmissionWizard> {
             },
           ),
           right: _Choice(
-            label: 'اړیکه',
+            label: tr('اړیکه'),
             value: _relation,
-            options: const {
-              'father': 'پلار',
-              'mother': 'مور',
-              'brother': 'ورور',
-              'uncle': 'تره / ماما',
-              'other': 'بل',
+            options: {
+              'father': tr('پلار'),
+              'mother': tr('مور'),
+              'brother': tr('ورور'),
+              'uncle': tr('تره / ماما'),
+              'other': tr('بل'),
             },
             onChanged: (v) => setState(() => _relation = v),
           ),
         ),
         _Row2(
           left: _Field(
-            label: 'تلیفون',
+            label: tr('تلیفون'),
             controller: _guardianPhone,
             digitsOnly: true,
             hint: '07XXXXXXXX',
           ),
           right: _Field(
-            label: 'بل تلیفون',
+            label: tr('بل تلیفون'),
             controller: _guardianAltPhone,
             digitsOnly: true,
           ),
         ),
         _Row2(
-          left: _Field(label: 'دنده', controller: _guardianJob),
+          left: _Field(label: tr('دنده'), controller: _guardianJob),
           right: _Choice(
-            label: 'د پیغام لار',
+            label: tr('د پیغام لار'),
             value: _channel,
-            options: const {
+            options: {
               'sms': 'SMS',
-              'app': 'د والدینو اپ',
-              'whatsapp': 'واټس‌اپ',
-              'none': 'هېڅ',
+              'app': tr('د والدینو اپ'),
+              'whatsapp': tr('واټس‌اپ'),
+              'none': tr('هېڅ'),
             },
             onChanged: (v) => setState(() => _channel = v),
           ),
         ),
-        _Field(label: 'پته', controller: _address, maxLines: 2),
+        _Field(label: tr('پته'), controller: _address, maxLines: 2),
       ],
     );
   }
@@ -580,24 +583,24 @@ class _AdmissionWizardState extends State<AdmissionWizard> {
     }
 
     if (_sections.isEmpty) {
-      return const _StepBody(
-        title: 'ټولګی',
+      return _StepBody(
+        title: tr('ټولګی'),
         subtitle: '',
         children: [
           _Note(
             color: AppColors.warning,
             icon: Icons.info_outline_rounded,
-            text:
-                'لا هېڅ ټولګی نه دی جوړ شوی. شاګرد اوس هم ثبتېدی شي — '
-                'وروسته يې له تنظیماتو څخه ټولګي ته اضافه کولی شئ.',
+            text: tr(
+              'لا هېڅ ټولګی نه دی جوړ شوی. شاګرد اوس هم ثبتېدی شي — وروسته يې له تنظیماتو څخه ټولګي ته اضافه کولی شئ.',
+            ),
           ),
         ],
       );
     }
 
     return _StepBody(
-      title: 'ټولګی او بخش',
-      subtitle: 'اختیاري — وروسته هم بدلېدی شي.',
+      title: tr('ټولګی او بخش'),
+      subtitle: tr('اختیاري — وروسته هم بدلېدی شي.'),
       children: [
         Wrap(
           spacing: 10,
@@ -621,7 +624,7 @@ class _AdmissionWizardState extends State<AdmissionWizard> {
           Padding(
             padding: const EdgeInsets.only(top: 14),
             child: Text(
-              'هېڅ ټولګی نه دی ټاکل شوی — شاګرد به «بې‌ټولګي» ثبت شي.',
+              tr('هېڅ ټولګی نه دی ټاکل شوی — شاګرد به «بې‌ټولګي» ثبت شي.'),
               style: TextStyle(fontSize: 12.5, color: p.muted),
             ),
           ),
@@ -638,49 +641,49 @@ class _AdmissionWizardState extends State<AdmissionWizard> {
         .firstOrNull;
 
     return _StepBody(
-      title: 'بیاکتنه',
-      subtitle: 'وګورئ چې هر څه سم دي، بیا «ثبت کړه» ووهئ.',
+      title: tr('بیاکتنه'),
+      subtitle: tr('وګورئ چې هر څه سم دي، بیا «ثبت کړه» ووهئ.'),
       children: [
         _ReviewGroup(
-          title: 'شاګرد',
+          title: tr('شاګرد'),
           rows: {
-            'د داخلې نمبر': _admissionNo == null
+            tr('د داخلې نمبر'): _admissionNo == null
                 ? '…'
                 : s.locale.num(_admissionNo!),
-            'نوم': [
+            tr('نوم'): [
               _firstName.text.trim(),
               _lastName.text.trim(),
             ].where((e) => e.isNotEmpty).join(' '),
-            'د پلار نوم': _fatherName.text.trim(),
-            'جنس': _gender == 'male' ? 'زلمی' : 'نجلۍ',
+            tr('د پلار نوم'): _fatherName.text.trim(),
+            tr('جنس'): _gender == 'male' ? tr('زلمی') : tr('نجلۍ'),
             if (_birthDate != null)
-              'د زېږېدنې نېټه': context.cal.short(_birthDate!),
+              tr('د زېږېدنې نېټه'): context.cal.short(_birthDate!),
           },
         ),
         _ReviewGroup(
-          title: 'سرپرست',
+          title: tr('سرپرست'),
           rows: {
-            'نوم': _guardianName.text.trim(),
-            'اړیکه': switch (_relation) {
-              'father' => 'پلار',
-              'mother' => 'مور',
-              'brother' => 'ورور',
-              'uncle' => 'تره / ماما',
-              _ => 'بل',
+            tr('نوم'): _guardianName.text.trim(),
+            tr('اړیکه'): switch (_relation) {
+              'father' => tr('پلار'),
+              'mother' => tr('مور'),
+              'brother' => tr('ورور'),
+              'uncle' => tr('تره / ماما'),
+              _ => tr('بل'),
             },
-            'تلیفون': _guardianPhone.text.trim().isEmpty
+            tr('تلیفون'): _guardianPhone.text.trim().isEmpty
                 ? '—'
                 : s.locale.num(_digits(_guardianPhone) ?? ''),
-            'د پیغام لار': switch (_channel) {
+            tr('د پیغام لار'): switch (_channel) {
               'sms' => 'SMS',
-              'app' => 'د والدینو اپ',
-              'whatsapp' => 'واټس‌اپ',
-              _ => 'هېڅ',
+              'app' => tr('د والدینو اپ'),
+              'whatsapp' => tr('واټس‌اپ'),
+              _ => tr('هېڅ'),
             },
           },
         ),
         _ReviewGroup(
-          title: 'سکونت',
+          title: tr('سکونت'),
           rows: {
             s.province: _province ?? '—',
             s.district: _district ?? '—',
@@ -688,12 +691,12 @@ class _AdmissionWizardState extends State<AdmissionWizard> {
                 ? '—'
                 : _village.text.trim(),
             s.residency: _residency == 'boarding' ? s.boarder : s.dayScholar,
-            s.photo: _photoPath == null ? 'نشته' : 'ثبت شوی',
+            s.photo: _photoPath == null ? tr('نشته') : tr('ثبت شوی'),
           },
         ),
         _ReviewGroup(
-          title: 'ټولګی',
-          rows: {'بخش': section?.label ?? 'نه دی ټاکل شوی'},
+          title: tr('ټولګی'),
+          rows: {tr('بخش'): section?.label ?? tr('نه دی ټاکل شوی')},
         ),
       ],
     );
@@ -757,7 +760,7 @@ class _Header extends StatelessWidget {
         IconButton(
           onPressed: onCancel,
           icon: const Icon(Icons.arrow_back_rounded, size: 20),
-          tooltip: 'بېرته لیست ته',
+          tooltip: tr('بېرته لیست ته'),
         ),
         const SizedBox(width: 6),
         Column(
@@ -765,7 +768,7 @@ class _Header extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             Text(
-              'نوی شاګرد',
+              tr('نوی شاګرد'),
               style: TextStyle(
                 fontSize: 17,
                 fontWeight: FontWeight.w800,
@@ -773,7 +776,10 @@ class _Header extends StatelessWidget {
               ),
             ),
             Text(
-              'ګام ${locale.num(step + 1)} له ${locale.num(total)} څخه',
+              tr('ګام {0} له {1} څخه', [
+                locale.num(step + 1),
+                locale.num(total),
+              ]),
               style: TextStyle(fontSize: 12, color: p.muted),
             ),
           ],
@@ -897,7 +903,7 @@ class _Footer extends StatelessWidget {
                   isLast ? Icons.check_rounded : Icons.chevron_right_rounded,
                   size: 18,
                 ),
-          label: Text(isLast ? 'ثبت کړه' : s.next),
+          label: Text(isLast ? tr('ثبت کړه') : s.next),
         ),
       ],
     );
@@ -1135,8 +1141,8 @@ class _SectionTile extends StatelessWidget {
             const SizedBox(height: 5),
             Text(
               option.isFull
-                  ? 'ډک دی'
-                  : '${locale.num(option.freeSeats)} ځایونه خالي',
+                  ? tr('ډک دی')
+                  : tr('{0} ځایونه خالي', [locale.num(option.freeSeats)]),
               style: TextStyle(
                 fontSize: 11.5,
                 color: option.isFull ? AppColors.danger : p.muted,

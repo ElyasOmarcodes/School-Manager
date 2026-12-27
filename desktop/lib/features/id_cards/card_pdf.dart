@@ -14,6 +14,7 @@ import 'card_art.dart';
 import 'card_canvas.dart';
 import 'card_glyphs.dart';
 import 'card_layout.dart';
+import '../../core/l10n/tr.dart';
 
 /// **د آی‌ډي کارتونو چاپ — له ډیزاینه.**
 ///
@@ -471,7 +472,7 @@ class _CardPrinter {
             pw.Container(height: 0.0035 * h, color: PdfColor.fromInt(f.color)),
             pw.SizedBox(height: 0.006 * h),
             pw.Text(
-              f.text ?? 'لاسلیک',
+              f.text ?? tr('لاسلیک'),
               textAlign: pw.TextAlign.center,
               maxLines: 1,
               style: _style(f, h),

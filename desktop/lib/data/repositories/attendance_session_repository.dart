@@ -3,6 +3,7 @@ import 'package:drift/drift.dart';
 import '../../core/utils/clock.dart';
 import '../db/database.dart';
 import 'attendance_repository.dart';
+import '../../core/l10n/tr.dart';
 
 /// یوه ناسته له خپل ژوندي حال سره — څو کسان يې هدف دي او څو ثبت شوي.
 class SessionStatus {
@@ -143,7 +144,7 @@ class AttendanceSessionRepository {
   )..where((s) => s.id.equals(id))).getSingleOrNull();
 
   /// د لومړي ران تلواله ناسته — «د ورځې حاضري».
-  Future<void> seedDefault({String name = 'د ورځې حاضري'}) async {
+  Future<void> seedDefault({String? name}) async {
     final any = await (db.select(
       db.attendanceSessions,
     )..limit(1)).getSingleOrNull();
@@ -154,7 +155,7 @@ class AttendanceSessionRepository {
         .into(db.attendanceSessions)
         .insert(
           AttendanceSessionsCompanion.insert(
-            name: name,
+            name: name ?? tr('د ورځې حاضري'),
             target: const Value('all'),
             startTime: Value(school?.dayStart ?? '07:00'),
             endTime: Value(school?.dayEnd ?? '08:30'),
@@ -219,29 +220,28 @@ class AttendanceSessionRepository {
     int? absentAfterMinutes,
     bool? isActive,
   }) {
-    return (db.update(db.attendanceSessions)..where((s) => s.id.equals(id)))
-        .write(
-          AttendanceSessionsCompanion(
-            name: name == null ? const Value.absent() : Value(name),
-            target: target == null ? const Value.absent() : Value(target),
-            // د هدف په بدلولو سره، د پخواني هدف نښه پاکېږي — که نه،
-            // یوه ناسته چې «ټول» شوې وي به لا هم زوړ بخش یاد ساته.
-            sectionId: target == null
-                ? const Value.absent()
-                : Value(target == 'section' ? sectionId : null),
-            gradeId: target == null
-                ? const Value.absent()
-                : Value(target == 'grade' ? gradeId : null),
-            startTime: startTime == null
-                ? const Value.absent()
-                : Value(startTime),
-            endTime: endTime == null ? const Value.absent() : Value(endTime),
-            days: days == null ? const Value.absent() : Value(days),
-            lateAfterMinutes: Value(lateAfterMinutes),
-            absentAfterMinutes: Value(absentAfterMinutes),
-            isActive: isActive == null ? const Value.absent() : Value(isActive),
-          ),
-        );
+    return (db.update(
+      db.attendanceSessions,
+    )..where((s) => s.id.equals(id))).write(
+      AttendanceSessionsCompanion(
+        name: name == null ? const Value.absent() : Value(name),
+        target: target == null ? const Value.absent() : Value(target),
+        // د هدف په بدلولو سره، د پخواني هدف نښه پاکېږي — که نه،
+        // یوه ناسته چې «ټول» شوې وي به لا هم زوړ بخش یاد ساته.
+        sectionId: target == null
+            ? const Value.absent()
+            : Value(target == 'section' ? sectionId : null),
+        gradeId: target == null
+            ? const Value.absent()
+            : Value(target == 'grade' ? gradeId : null),
+        startTime: startTime == null ? const Value.absent() : Value(startTime),
+        endTime: endTime == null ? const Value.absent() : Value(endTime),
+        days: days == null ? const Value.absent() : Value(days),
+        lateAfterMinutes: Value(lateAfterMinutes),
+        absentAfterMinutes: Value(absentAfterMinutes),
+        isActive: isActive == null ? const Value.absent() : Value(isActive),
+      ),
+    );
   }
 
   /// ړنګول = پټول. د تېرو ورځو حاضري د دې ناستې پورې تړلې ده، نو
@@ -277,7 +277,9 @@ class AttendanceSessionRepository {
     // **د نیمې شپې تېرېدونکې کړکۍ.** د لیلیه د شپې حاضري ښايي
     // ۲۲:۳۰ پیل او ۰۰:۳۰ پای ته ورسېږي. که ساده پرتله کړو، دا
     // کړکۍ به هېڅکله ژوندۍ نه شوه.
-    return end >= start ? (at >= start && at <= end) : (at >= start || at <= end);
+    return end >= start
+        ? (at >= start && at <= end)
+        : (at >= start || at <= end);
   }
 
   /// هغه ناستې چې اوس ژوندۍ دي — د ډاشبورډ د «Live» نښې لپاره.
@@ -345,24 +347,20 @@ class AttendanceSessionRepository {
     final sid = session?.storageId ?? generalSessionId;
 
     await db.batch(
-      (b) => b.insertAll(
-        db.attendances,
-        [
-          for (final id in unmarked)
-            AttendancesCompanion.insert(
-              studentId: id,
-              date: day,
-              status: 'leave',
-              sessionId: Value(sid),
-              // **خپله طریقه** — چې وروسته معلومه شي دا کرښه د
-              // رخصتۍ له امله ده، نه د مدیر د لاس.
-              method: const Value('holiday'),
-              recordedByUserId: Value(byUserId),
-              recordedAt: Value(appNow()),
-            ),
-        ],
-        mode: InsertMode.insertOrIgnore,
-      ),
+      (b) => b.insertAll(db.attendances, [
+        for (final id in unmarked)
+          AttendancesCompanion.insert(
+            studentId: id,
+            date: day,
+            status: 'leave',
+            sessionId: Value(sid),
+            // **خپله طریقه** — چې وروسته معلومه شي دا کرښه د
+            // رخصتۍ له امله ده، نه د مدیر د لاس.
+            method: const Value('holiday'),
+            recordedByUserId: Value(byUserId),
+            recordedAt: Value(appNow()),
+          ),
+      ], mode: InsertMode.insertOrIgnore),
     );
     return unmarked.length;
   }
@@ -511,12 +509,7 @@ WHERE s.deleted_at IS NULL AND s.status = 'active' AND ${target.where}
             Variable<int>(sid),
             ...target.vars,
           ],
-          readsFrom: {
-            db.students,
-            db.enrollments,
-            db.sections,
-            db.attendances,
-          },
+          readsFrom: {db.students, db.enrollments, db.sections, db.attendances},
         )
         .getSingle();
 
@@ -525,7 +518,7 @@ WHERE s.deleted_at IS NULL AND s.status = 'active' AND ${target.where}
           session ??
           AttendanceSession(
             id: generalSessionId,
-            name: 'د ورځې حاضري',
+            name: tr('د ورځې حاضري'),
             target: 'all',
             startTime: '07:00',
             endTime: '08:30',

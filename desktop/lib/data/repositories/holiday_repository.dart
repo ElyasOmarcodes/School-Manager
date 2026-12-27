@@ -3,14 +3,15 @@ import 'package:drift/drift.dart';
 import '../../core/utils/clock.dart';
 import '../db/database.dart';
 import 'attendance_repository.dart' show dateOnly;
+import '../../core/l10n/tr.dart';
 
 /// د رخصتۍ ډولونه — د رنګ او د ډله‌بندۍ لپاره.
-const List<({String key, String label})> holidayKinds = [
-  (key: 'official', label: 'رسمي'),
-  (key: 'religious', label: 'دیني/اختر'),
-  (key: 'weather', label: 'د هوا له امله'),
-  (key: 'exam', label: 'د ازموینو رخصتي'),
-  (key: 'other', label: 'بل'),
+List<({String key, String label})> get holidayKinds => [
+  (key: 'official', label: tr('رسمي')),
+  (key: 'religious', label: tr('دیني/اختر')),
+  (key: 'weather', label: tr('د هوا له امله')),
+  (key: 'exam', label: tr('د ازموینو رخصتي')),
+  (key: 'other', label: tr('بل')),
 ];
 
 String holidayKindLabel(String key) =>
@@ -168,13 +169,13 @@ class HolidayRepository {
   Future<void> seedDefaults() async {
     if ((await db.select(db.holidays).get()).isNotEmpty) return;
 
-    const list = <(String, int, int, int, int, String)>[
-      ('د کوچني اختر رخصتي', 3, 20, 3, 23, 'religious'),
-      ('د لوی اختر رخصتي', 5, 27, 5, 31, 'religious'),
-      ('د استقلال ورځ', 8, 19, 8, 19, 'official'),
-      ('د عاشورا ورځ', 6, 26, 6, 26, 'religious'),
-      ('د میلاد النبي ﷺ ورځ', 9, 4, 9, 4, 'religious'),
-      ('د ژمي رخصتۍ', 12, 21, 12, 31, 'official'),
+    final list = <(String, int, int, int, int, String)>[
+      (tr('د کوچني اختر رخصتي'), 3, 20, 3, 23, 'religious'),
+      (tr('د لوی اختر رخصتي'), 5, 27, 5, 31, 'religious'),
+      (tr('د استقلال ورځ'), 8, 19, 8, 19, 'official'),
+      (tr('د عاشورا ورځ'), 6, 26, 6, 26, 'religious'),
+      (tr('د میلاد النبي ﷺ ورځ'), 9, 4, 9, 4, 'religious'),
+      (tr('د ژمي رخصتۍ'), 12, 21, 12, 31, 'official'),
     ];
 
     final year = appNow().year;

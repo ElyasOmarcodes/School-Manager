@@ -14,6 +14,7 @@ import '../../data/repositories/academic_repository.dart';
 import '../../data/repositories/teacher_repository.dart';
 import '../../data/repositories/timetable_repository.dart';
 import 'timetable_pdf.dart';
+import '../../core/l10n/tr.dart';
 
 /// د مهالویش پاڼه — د یوه بخش اونیز جدول.
 ///
@@ -55,29 +56,29 @@ String colorModeKey(CellColorMode m) => switch (m) {
   CellColorMode.difficulty => 'difficulty',
 };
 
-const List<({CellColorMode value, String label, String hint})>
-colorModeOptions = [
+List<({CellColorMode value, String label, String hint})>
+get colorModeOptions => [
   (
     value: CellColorMode.difficulty,
-    label: 'سختوالی',
-    hint:
-        'سور = سخت، نارنجي = منځنی، شنه = اسان. '
-        'ښیي چې ځیرک ترتیب سم کار کړی که نه.',
+    label: tr('سختوالی'),
+    hint: tr(
+      'سور = سخت، نارنجي = منځنی، شنه = اسان. ښیي چې ځیرک ترتیب سم کار کړی که نه.',
+    ),
   ),
   (
     value: CellColorMode.fan,
-    label: 'فن',
-    hint: 'د یوه فن ټول کتابونه یو رنګ — د تکرار لیدو لپاره.',
+    label: tr('فن'),
+    hint: tr('د یوه فن ټول کتابونه یو رنګ — د تکرار لیدو لپاره.'),
   ),
   (
     value: CellColorMode.kind,
-    label: 'دیني/عصري',
-    hint: 'ورځ څومره دیني او څومره عصري ده.',
+    label: tr('دیني/عصري'),
+    hint: tr('ورځ څومره دیني او څومره عصري ده.'),
   ),
   (
     value: CellColorMode.teacher,
-    label: 'استاد',
-    hint: 'د یوه استاد ټول درسونه یو رنګ — د بار د لیدو لپاره.',
+    label: tr('استاد'),
+    hint: tr('د یوه استاد ټول درسونه یو رنګ — د بار د لیدو لپاره.'),
   ),
 ];
 
@@ -247,7 +248,7 @@ class _TimetablePageState extends State<TimetablePage> {
             ),
             const SizedBox(width: 9),
             Text(
-              '${locale.num(_conflicts.length)} ټکرونه',
+              tr('{0} ټکرونه', [locale.num(_conflicts.length)]),
               style: const TextStyle(
                 fontSize: 15.5,
                 fontWeight: FontWeight.w700,
@@ -263,8 +264,9 @@ class _TimetablePageState extends State<TimetablePage> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Text(
-                  'هر کرښه یو استاد دی چې په یوه وخت کې دوه ځایه '
-                  'ټاکل شوی دی.',
+                  tr(
+                    'هر کرښه یو استاد دی چې په یوه وخت کې دوه ځایه ټاکل شوی دی.',
+                  ),
                   style: TextStyle(fontSize: 12, color: ctx.palette.muted),
                 ),
                 const SizedBox(height: 12),
@@ -460,9 +462,9 @@ class _TimetablePageState extends State<TimetablePage> {
       case SetEntryOk():
         await _load();
       case SetEntryTeacherBusy(teacherName: final t, otherSection: final other):
-        _warn('$t پر همدې ساعت په «$other» کې بوخت دی.');
+        _warn(tr('{0} پر همدې ساعت په «{1}» کې بوخت دی.', [t, other]));
       case SetEntryRoomBusy(room: final r, otherSection: final other):
-        _warn('خونه «$r» پر همدې ساعت «$other» نیولې ده.');
+        _warn(tr('خونه «{0}» پر همدې ساعت «{1}» نیولې ده.', [r, other]));
     }
   }
 
@@ -507,9 +509,9 @@ class _TimetablePageState extends State<TimetablePage> {
       case SetEntryOk():
         await _load();
       case SetEntryTeacherBusy(teacherName: final t, otherSection: final other):
-        _warn('$t پر همدې وخت په «$other» کې بوخت دی.');
+        _warn(tr('{0} پر همدې وخت په «{1}» کې بوخت دی.', [t, other]));
       case SetEntryRoomBusy(room: final r, otherSection: final other):
-        _warn('خونه «$r» پر همدې وخت «$other» نیولې ده.');
+        _warn(tr('خونه «{0}» پر همدې وخت «{1}» نیولې ده.', [r, other]));
     }
   }
 
@@ -575,7 +577,10 @@ class _TimetablePageState extends State<TimetablePage> {
     setState(() => _arranging = false);
 
     if (list.isEmpty) {
-      _toast('هېڅ ترتیب ونه شو — لومړی کتابونه ثبت کړئ.', AppColors.warning);
+      _toast(
+        tr('هېڅ ترتیب ونه شو — لومړی کتابونه ثبت کړئ.'),
+        AppColors.warning,
+      );
       return;
     }
 
@@ -597,9 +602,13 @@ class _TimetablePageState extends State<TimetablePage> {
 
     final locale = S.of(context).locale;
     _toast(
-      '${locale.num(picked.placed)} خانې ډکې شوې · '
-      '${locale.num(picked.difficultyScore.round())}٪ د سختوالي ترتیب · '
-      '${picked.teacherClashes == 0 ? 'هېڅ ټکر نشته' : '${locale.num(picked.teacherClashes)} ټکرونه'}',
+      tr('{0} خانې ډکې شوې · {1}٪ د سختوالي ترتیب · {2}', [
+        locale.num(picked.placed),
+        locale.num(picked.difficultyScore.round()),
+        picked.teacherClashes == 0
+            ? tr('هېڅ ټکر نشته')
+            : tr('{0} ټکرونه', [locale.num(picked.teacherClashes)]),
+      ]),
       picked.isClean ? AppColors.success : AppColors.warning,
     );
   }
@@ -642,8 +651,7 @@ class _TimetablePageState extends State<TimetablePage> {
       // يې ځای نه دی.
       _undo.removeLast();
       _warn(
-        'یو درس له یوه ټولګي بل ته نه لېږدېږي — د هرې درجې خپل '
-        'کتابونه دي.',
+        tr('یو درس له یوه ټولګي بل ته نه لېږدېږي — د هرې درجې خپل کتابونه دي.'),
       );
       return;
     }
@@ -694,15 +702,18 @@ class _TimetablePageState extends State<TimetablePage> {
                 ],
                 if (_isDaily && _daily != null)
                   Text(
-                    '${locale.num(_daily!.filled)} له '
-                    '${locale.num(_daily!.capacity)} خانو ډکې  ·  '
-                    'یو ترتیب چې هره ورځ تکرارېږي',
+                    tr('{0} له {1} خانو ډکې  ·  یو ترتیب چې هره ورځ تکرارېږي', [
+                      locale.num(_daily!.filled),
+                      locale.num(_daily!.capacity),
+                    ]),
                     style: TextStyle(fontSize: 12.5, color: p.muted),
                   )
                 else if (grid != null)
                   Text(
-                    '${locale.num(grid.filled)} له '
-                    '${locale.num(grid.capacity)} خانو ډکې',
+                    tr('{0} له {1} خانو ډکې', [
+                      locale.num(grid.filled),
+                      locale.num(grid.capacity),
+                    ]),
                     style: TextStyle(fontSize: 12.5, color: p.muted),
                   ),
                 const SizedBox(width: 14),
@@ -713,7 +724,7 @@ class _TimetablePageState extends State<TimetablePage> {
                 // پر کاري پاڼه ولاړ وي، هره ورځ ځای نیسي او یوازې
                 // د غلطې کېکاږنې خطر زیاتوي.
                 _SettingsHint(
-                  text: _isDaily ? 'درجې (مدرسه)' : 'اونیز (مکتب)',
+                  text: _isDaily ? tr('درجې (مدرسه)') : tr('اونیز (مکتب)'),
                   onTap: widget.onOpenSettings,
                 ),
                 const Spacer(),
@@ -766,7 +777,7 @@ class _TimetablePageState extends State<TimetablePage> {
                 : _sections.isEmpty
                 ? Center(
                     child: Text(
-                      'لومړی ټولګي جوړ کړئ.',
+                      tr('لومړی ټولګي جوړ کړئ.'),
                       style: TextStyle(fontSize: 13, color: p.muted),
                     ),
                   )
@@ -858,7 +869,7 @@ class _TimetablePageState extends State<TimetablePage> {
     if (daily.rows.isEmpty) {
       return Center(
         child: Text(
-          'لومړی درجې جوړې کړئ.',
+          tr('لومړی درجې جوړې کړئ.'),
           style: TextStyle(fontSize: 13, color: p.muted),
         ),
       );
@@ -1250,9 +1261,9 @@ class _CellState extends State<_Cell> with SingleTickerProviderStateMixin {
                     start: 3,
                     child: IgnorePointer(
                       child: Tooltip(
-                        message:
-                            'ټکر — دا استاد په دې وخت کې بل '
-                            'ځای هم ټاکل شوی دی.',
+                        message: tr(
+                          'ټکر — دا استاد په دې وخت کې بل ځای هم ټاکل شوی دی.',
+                        ),
                         child: Icon(
                           Icons.warning_amber_rounded,
                           size: 13,
@@ -1364,7 +1375,7 @@ class _CellState extends State<_Cell> with SingleTickerProviderStateMixin {
                     // **دویمه کرښه: استاد** — لږ کوچنی فونټ، چې
                     // کتاب لومړیتوب وساتي.
                     Text(
-                      cell.teacherName ?? 'استاد نه دی ټاکل شوی',
+                      cell.teacherName ?? tr('استاد نه دی ټاکل شوی'),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       textAlign: TextAlign.center,
@@ -1444,8 +1455,8 @@ class _ClashBadge extends StatelessWidget {
               const SizedBox(width: 8),
               Text(
                 clean
-                    ? 'هېڅ ټکر نشته'
-                    : '${locale.num(conflicts.length)} ټکرونه',
+                    ? tr('هېڅ ټکر نشته')
+                    : tr('{0} ټکرونه', [locale.num(conflicts.length)]),
                 style: TextStyle(
                   fontSize: 12.5,
                   fontWeight: FontWeight.w700,
@@ -1535,7 +1546,7 @@ class _SmartBar extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         IconButton(
-          tooltip: 'بېرته (انډو)',
+          tooltip: tr('بېرته (انډو)'),
           onPressed: busy ? null : onUndo,
           icon: Icon(
             Icons.undo_rounded,
@@ -1544,7 +1555,7 @@ class _SmartBar extends StatelessWidget {
           ),
         ),
         IconButton(
-          tooltip: 'بیا (ریډو)',
+          tooltip: tr('بیا (ریډو)'),
           onPressed: busy ? null : onRedo,
           icon: Icon(
             Icons.redo_rounded,
@@ -1568,7 +1579,7 @@ class _SmartBar extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 IconButton(
-                  tooltip: 'پخوانی بدیل',
+                  tooltip: tr('پخوانی بدیل'),
                   onPressed: busy ? null : onPrev,
                   visualDensity: VisualDensity.compact,
                   icon: Icon(
@@ -1579,8 +1590,8 @@ class _SmartBar extends StatelessWidget {
                 ),
                 Tooltip(
                   message: clashes > 0
-                      ? '${locale.num(clashes)} د استاد ټکرونه'
-                      : 'هېڅ ټکر نشته',
+                      ? tr('{0} د استاد ټکرونه', [locale.num(clashes)])
+                      : tr('هېڅ ټکر نشته'),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
@@ -1596,7 +1607,7 @@ class _SmartBar extends StatelessWidget {
                       ),
                       const SizedBox(width: 6),
                       Text(
-                        'بدیل ${locale.num(variant! + 1)}',
+                        tr('بدیل {0}', [locale.num(variant! + 1)]),
                         style: AppTheme.tabular(
                           TextStyle(
                             fontSize: 12,
@@ -1610,7 +1621,7 @@ class _SmartBar extends StatelessWidget {
                   ),
                 ),
                 IconButton(
-                  tooltip: 'راتلونکی بدیل',
+                  tooltip: tr('راتلونکی بدیل'),
                   onPressed: busy ? null : onNext,
                   visualDensity: VisualDensity.compact,
                   icon: Icon(
@@ -1635,7 +1646,7 @@ class _SmartBar extends StatelessWidget {
                   ),
                 )
               : const Icon(Icons.auto_fix_high_rounded, size: 17),
-          label: Text(variant == null ? 'ځیرک ترتیب' : 'بیا وټاکه'),
+          label: Text(variant == null ? tr('ځیرک ترتیب') : tr('بیا وټاکه')),
           style: FilledButton.styleFrom(
             backgroundColor: AppColors.modTimetable,
             minimumSize: const Size(0, 42),
@@ -1716,7 +1727,7 @@ class _CellDialogState extends State<_CellDialog> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const _Label('مضمون'),
+            _Label(tr('مضمون')),
             const SizedBox(height: 8),
             DropdownButtonFormField<int>(
               initialValue: _subjectId,
@@ -1731,15 +1742,18 @@ class _CellDialogState extends State<_CellDialog> {
               onChanged: (v) => setState(() => _subjectId = v),
             ),
             const SizedBox(height: 16),
-            const _Label('استاد'),
+            _Label(tr('استاد')),
             const SizedBox(height: 8),
             DropdownButtonFormField<int?>(
               initialValue: _teacherId,
               isExpanded: true,
               items: [
-                const DropdownMenuItem(
+                DropdownMenuItem(
                   value: null,
-                  child: Text('نه دی ټاکل شوی', style: TextStyle(fontSize: 13)),
+                  child: Text(
+                    tr('نه دی ټاکل شوی'),
+                    style: const TextStyle(fontSize: 13),
+                  ),
                 ),
                 for (final t in widget.teachers)
                   DropdownMenuItem(
@@ -1753,11 +1767,11 @@ class _CellDialogState extends State<_CellDialog> {
               onChanged: (v) => setState(() => _teacherId = v),
             ),
             const SizedBox(height: 16),
-            const _Label('خونه (اختیاري)'),
+            _Label(tr('خونه (اختیاري)')),
             const SizedBox(height: 8),
             TextField(
               controller: _room,
-              decoration: const InputDecoration(hintText: 'لکه ۱۰۱'),
+              decoration: InputDecoration(hintText: tr('لکه ۱۰۱')),
             ),
           ],
         ),
@@ -1767,11 +1781,11 @@ class _CellDialogState extends State<_CellDialog> {
           TextButton(
             onPressed: () => Navigator.pop(context, const _CellEdit.clear()),
             style: TextButton.styleFrom(foregroundColor: AppColors.danger),
-            child: const Text('پاک کړه'),
+            child: Text(tr('پاک کړه')),
           ),
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: const Text('بندول'),
+          child: Text(tr('بندول')),
         ),
         FilledButton(
           onPressed: _subjectId == null
@@ -1784,7 +1798,7 @@ class _CellDialogState extends State<_CellDialog> {
                     room: _room.text,
                   ),
                 ),
-          child: const Text('ثبت کړه'),
+          child: Text(tr('ثبت کړه')),
         ),
       ],
     );
@@ -1849,7 +1863,7 @@ class _SectionPicker extends StatelessWidget {
             ),
             const SizedBox(width: 9),
             Text(
-              selected?.label ?? 'ټولګی وټاکئ',
+              selected?.label ?? tr('ټولګی وټاکئ'),
               style: TextStyle(
                 fontSize: 13,
                 fontWeight: FontWeight.w700,
@@ -1901,13 +1915,13 @@ class _ProposalDialogState extends State<_ProposalDialog> {
             color: AppColors.modTimetable,
           ),
           const SizedBox(width: 9),
-          const Text(
-            'ځیرک ترتیب',
-            style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w700),
+          Text(
+            tr('ځیرک ترتیب'),
+            style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w700),
           ),
           const Spacer(),
           Text(
-            '${locale.num(widget.plans.length)} وړاندیزونه',
+            tr('{0} وړاندیزونه', [locale.num(widget.plans.length)]),
             style: TextStyle(fontSize: 12, color: p.muted),
           ),
         ],
@@ -1921,10 +1935,12 @@ class _ProposalDialogState extends State<_ProposalDialog> {
             children: [
               Text(
                 allClean
-                    ? 'ټول لاندې وړاندیزونه بې‌ټکره دي — یو استاد په '
-                          'هېڅ یوه کې دوه ځایه نه دی. یو غوره کړئ.'
-                    : 'هېڅ بشپړ پاک ترتیب ونه موندل شو — د استادانو '
-                          'شمېر لږ دی. غوره پاتې دا دي.',
+                    ? tr(
+                        'ټول لاندې وړاندیزونه بې‌ټکره دي — یو استاد په هېڅ یوه کې دوه ځایه نه دی. یو غوره کړئ.',
+                      )
+                    : tr(
+                        'هېڅ بشپړ پاک ترتیب ونه موندل شو — د استادانو شمېر لږ دی. غوره پاتې دا دي.',
+                      ),
                 style: TextStyle(fontSize: 12, color: p.muted),
               ),
               const SizedBox(height: 14),
@@ -1947,7 +1963,7 @@ class _ProposalDialogState extends State<_ProposalDialog> {
         FilledButton.icon(
           onPressed: () => Navigator.pop(context, widget.plans[_picked]),
           icon: const Icon(Icons.check_rounded, size: 17),
-          label: const Text('دا ترتیب پلی کړه'),
+          label: Text(tr('دا ترتیب پلی کړه')),
           style: FilledButton.styleFrom(
             backgroundColor: AppColors.modTimetable,
           ),
@@ -2009,7 +2025,7 @@ class _ProposalRow extends StatelessWidget {
                   Row(
                     children: [
                       Text(
-                        'وړاندیز ${locale.num(index + 1)}',
+                        tr('وړاندیز {0}', [locale.num(index + 1)]),
                         style: TextStyle(
                           fontSize: 13,
                           fontWeight: FontWeight.w700,
@@ -2018,7 +2034,7 @@ class _ProposalRow extends StatelessWidget {
                       ),
                       if (index == 0) ...[
                         const SizedBox(width: 8),
-                        const Pill(color: AppColors.success, text: 'غوره'),
+                        Pill(color: AppColors.success, text: tr('غوره')),
                       ],
                     ],
                   ),
@@ -2035,30 +2051,35 @@ class _ProposalRow extends StatelessWidget {
                             ? AppColors.success
                             : AppColors.danger,
                         text: plan.teacherClashes == 0
-                            ? 'بې ټکره'
-                            : '${locale.num(plan.teacherClashes)} ټکرونه',
+                            ? tr('بې ټکره')
+                            : tr('{0} ټکرونه', [
+                                locale.num(plan.teacherClashes),
+                              ]),
                       ),
                       _Metric(
                         icon: Icons.trending_up_rounded,
                         color: plan.difficultyScore >= 75
                             ? AppColors.success
                             : AppColors.warning,
-                        text:
-                            'سخت کتابونه سهار '
-                            '${locale.num(plan.difficultyScore.round())}٪',
+                        text: tr('سخت کتابونه سهار {0}٪', [
+                          locale.num(plan.difficultyScore.round()),
+                        ]),
                       ),
                       _Metric(
                         icon: Icons.grid_on_rounded,
                         color: p.muted,
-                        text:
-                            '${locale.num(plan.placed)} خانې '
-                            '(${locale.num(plan.fillPercent.round())}٪)',
+                        text: tr('{0} خانې ({1}٪)', [
+                          locale.num(plan.placed),
+                          locale.num(plan.fillPercent.round()),
+                        ]),
                       ),
                       if (plan.unstaffed > 0)
                         _Metric(
                           icon: Icons.person_off_rounded,
                           color: AppColors.warning,
-                          text: '${locale.num(plan.unstaffed)} بې‌استاده',
+                          text: tr('{0} بې‌استاده', [
+                            locale.num(plan.unstaffed),
+                          ]),
                         ),
                     ],
                   ),

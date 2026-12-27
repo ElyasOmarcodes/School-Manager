@@ -10,6 +10,7 @@ import '../../data/repositories/student_repository.dart';
 import '../auth/auth_service.dart';
 import 'admission_wizard.dart';
 import 'bulk_enroll_page.dart';
+import '../../core/l10n/tr.dart';
 
 /// «نوې نوم لیکنه» — دوه لارې، یو ځای.
 ///
@@ -74,9 +75,12 @@ class _EnrollPageState extends State<EnrollPage> {
               Expanded(
                 child: Text(
                   _mode == 'single'
-                      ? 'بشپړه دوسیه — پېژندنه، سکونت، سرپرست، انځور او ټولګی.'
-                      : 'یوازې نوم، د پلار نوم او درجه. پاتې يې وروسته '
-                            'د پروفایل له لارې بشپړېږي.',
+                      ? tr(
+                          'بشپړه دوسیه — پېژندنه، سکونت، سرپرست، انځور او ټولګی.',
+                        )
+                      : tr(
+                          'یوازې نوم، د پلار نوم او درجه. پاتې يې وروسته د پروفایل له لارې بشپړېږي.',
+                        ),
                   style: TextStyle(fontSize: 12.5, color: p.muted),
                 ),
               ),
@@ -100,9 +104,9 @@ class _EnrollPageState extends State<EnrollPage> {
                     databasePath: widget.databasePath,
                     onCancel: widget.onDone,
                     onAdmitted: (_, admissionNo) => widget.onDone(
-                      message:
-                          'شاګرد ثبت شو — د داخلې نمبر '
-                          '${S.of(context).locale.serial(admissionNo)}',
+                      message: tr('شاګرد ثبت شو — د داخلې نمبر {0}', [
+                        S.of(context).locale.serial(admissionNo),
+                      ]),
                     ),
                   )
                 : BulkEnrollPage(

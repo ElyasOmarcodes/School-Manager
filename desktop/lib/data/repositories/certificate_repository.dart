@@ -2,11 +2,11 @@ import 'package:drift/drift.dart';
 
 import '../../core/utils/clock.dart';
 import '../../core/utils/calendars.dart';
-import '../../core/l10n/strings.dart' show AppLocale;
 import '../../core/utils/numerals.dart';
 import '../db/database.dart';
 import 'actor.dart';
 import 'attendance_repository.dart' show dateOnly;
+import '../../core/l10n/tr.dart';
 
 /// د اسنادو ډولونه.
 enum CertificateKind {
@@ -20,26 +20,16 @@ enum CertificateKind {
     'د تبدیلۍ سند (سه‌پارچه)',
     'کله چې شاګرد بل ښوونځي یا مدرسې ته ځي.',
   ),
-  completion(
-    'completion',
-    'د فراغت سند',
-    'شاګرد خپل نصاب بشپړ کړی دی.',
-  ),
-  character(
-    'character',
-    'د ښه سلوک سند',
-    'د شاګرد د اخلاقو او نظم په اړه.',
-  ),
-  hifz(
-    'hifz',
-    'د حفظ سند',
-    'د قرآن کریم د حفظ د بشپړېدو یا یوې برخې سند.',
-  );
+  completion('completion', 'د فراغت سند', 'شاګرد خپل نصاب بشپړ کړی دی.'),
+  character('character', 'د ښه سلوک سند', 'د شاګرد د اخلاقو او نظم په اړه.'),
+  hifz('hifz', 'د حفظ سند', 'د قرآن کریم د حفظ د بشپړېدو یا یوې برخې سند.');
 
   final String key;
-  final String label;
-  final String hint;
-  const CertificateKind(this.key, this.label, this.hint);
+  final String _label;
+  String get label => tr(_label);
+  final String _hint;
+  String get hint => tr(_hint);
+  const CertificateKind(this.key, this._label, this._hint);
 
   static CertificateKind of(String k) =>
       values.where((v) => v.key == k).firstOrNull ?? CertificateKind.enrolment;
@@ -155,37 +145,57 @@ SELECT (SELECT done_paras FROM hifz_profiles WHERE student_id = ?) AS paras,
     // د ادارې نوم اکثره پخپله «د …» دی — «د د دارالعلوم» ونه لیکو.
     final school = ownerForm(schoolName);
     final s = f.student;
-    final who = s.gender == 'female' ? 'اغلې' : 'ښاغلی';
-    final son = s.gender == 'female' ? 'لور' : 'زوی';
+    final who = s.gender == 'female' ? tr('اغلې') : tr('ښاغلی');
+    final son = s.gender == 'female' ? tr('لور') : tr('زوی');
     final cls = f.className ?? '—';
     final admitted = e(calendarDate(s.admittedOn));
-    final head =
-        '$who ${f.fullName} د ${s.fatherName} $son، د داخلې نمبر ${AppLocale.ps.serial(s.admissionNo)}، ';
+    final head = tr('{0} {1} د {2} {3}، د داخلې نمبر {4}، ', [
+      who,
+      f.fullName,
+      s.fatherName,
+      son,
+      appLocale.serial(s.admissionNo),
+    ]);
     return switch (kind) {
-      CertificateKind.enrolment =>
-        '$head$school په $cls کې په ${e(f.yearLabel ?? '')} درسي کال کې '
-            'رسماً زده‌کړه کوي. نوموړی له $admitted نېټې راهیسې زموږ د ادارې '
-            'شاګرد دی.\n\nدا تصدیق‌پاڼه د نوموړي په غوښتنه ورکړل شوه.',
-      CertificateKind.transfer =>
-        '$headله $admitted نېټې تر نن پورې $school شاګرد و، او وروستۍ '
-            'زده‌کړه يې په $cls کې وه.'
-            '${f.lastPercent == null ? '' : ' د وروستۍ ازموینې پایله يې ${e(f.lastPercent!.toStringAsFixed(0))}٪ ده.'}'
-            '\n\nنوموړی د خپلې خوښې سره بلې ادارې ته ځي، او زموږ ادارې ته '
-            'هېڅ پور نه لري. هیله ده چې په نوې اداره کې ورسره لازمه '
-            'مرسته وشي.',
-      CertificateKind.completion =>
-        '$head$school د $cls نصاب په بریالیتوب سره بشپړ کړ او په '
-            '${e(f.yearLabel ?? '')} درسي کال کې فارغ شو.\n\nاداره ورته په '
-            'راتلونکي ژوند کې د لا زیاتو بریاوو هیله کوي.',
-      CertificateKind.character =>
-        '$headد زده‌کړې په موده کې د ${f.violations == 0 ? 'ښه اخلاقو، ادب او نظم' : 'مناسب سلوک'} '
-            'خاوند و، او د ادارې اصول يې مراعات کړي دي.\n\nاداره د نوموړي '
-            'ښه سلوک تصدیقوي.',
-      CertificateKind.hifz =>
-        '$headد الله ﷻ په فضل $school د حفظ په برخه کې د قرآن کریم '
-            '${f.hifzParas >= 30 ? 'بشپړ حفظ (دېرش پارې)' : '${e('${f.hifzParas}')} پارې'} '
-            'په بریالیتوب سره یاد کړي دي.\n\nالله تعالی دې د قرآن کریم د '
-            'خادمانو له ډلې يې وګرځوي.',
+      CertificateKind.enrolment => tr(
+        '{0}{1} په {2} کې په {3} درسي کال کې رسماً زده‌کړه کوي. نوموړی له {4} نېټې راهیسې زموږ د ادارې شاګرد دی.\n\nدا تصدیق‌پاڼه د نوموړي په غوښتنه ورکړل شوه.',
+        [head, school, cls, e(f.yearLabel ?? ''), admitted],
+      ),
+      CertificateKind.transfer => tr(
+        '{0}له {1} نېټې تر نن پورې {2} شاګرد و، او وروستۍ زده‌کړه يې په {3} کې وه.{4}\n\nنوموړی د خپلې خوښې سره بلې ادارې ته ځي، او زموږ ادارې ته هېڅ پور نه لري. هیله ده چې په نوې اداره کې ورسره لازمه مرسته وشي.',
+        [
+          head,
+          admitted,
+          school,
+          cls,
+          f.lastPercent == null
+              ? ''
+              : tr(' د وروستۍ ازموینې پایله يې {0}٪ ده.', [
+                  e(f.lastPercent!.toStringAsFixed(0)),
+                ]),
+        ],
+      ),
+      CertificateKind.completion => tr(
+        '{0}{1} د {2} نصاب په بریالیتوب سره بشپړ کړ او په {3} درسي کال کې فارغ شو.\n\nاداره ورته په راتلونکي ژوند کې د لا زیاتو بریاوو هیله کوي.',
+        [head, school, cls, e(f.yearLabel ?? '')],
+      ),
+      CertificateKind.character => tr(
+        '{0}د زده‌کړې په موده کې د {1} خاوند و، او د ادارې اصول يې مراعات کړي دي.\n\nاداره د نوموړي ښه سلوک تصدیقوي.',
+        [
+          head,
+          f.violations == 0 ? tr('ښه اخلاقو، ادب او نظم') : tr('مناسب سلوک'),
+        ],
+      ),
+      CertificateKind.hifz => tr(
+        '{0}د الله ﷻ په فضل {1} د حفظ په برخه کې د قرآن کریم {2} په بریالیتوب سره یاد کړي دي.\n\nالله تعالی دې د قرآن کریم د خادمانو له ډلې يې وګرځوي.',
+        [
+          head,
+          school,
+          f.hifzParas >= 30
+              ? tr('بشپړ حفظ (دېرش پارې)')
+              : tr('{0} پارې', [e('${f.hifzParas}')]),
+        ],
+      ),
     };
   }
 
@@ -282,8 +292,7 @@ ORDER BY c.id DESC LIMIT $limit
           variables: [
             if (kind != null) Variable<String>(kind.key),
             if (studentId != null) Variable<int>(studentId),
-            if (query.trim().isNotEmpty)
-              Variable<String>(query),
+            if (query.trim().isNotEmpty) Variable<String>(query),
           ],
           readsFrom: {db.certificates, db.students},
         )

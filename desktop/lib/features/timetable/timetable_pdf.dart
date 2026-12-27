@@ -8,6 +8,7 @@ import '../../core/utils/numerals.dart';
 import '../../core/utils/pdf_kit.dart';
 import '../../core/l10n/strings.dart';
 import '../../data/repositories/timetable_repository.dart';
+import '../../core/l10n/tr.dart';
 
 /// ═══════════════════════════════════════════════════════════
 ///  **د مهالویش چاپ — پرته له پرېدنې.**
@@ -38,7 +39,7 @@ Future<Uint8List> buildWeeklyTimetablePdf({
   required String Function(int day) dayName,
 }) async {
   final teaching = grid.slots.toList();
-  final columns = <String>['ساعت', for (final d in grid.days) dayName(d)];
+  final columns = <String>[tr('ساعت'), for (final d in grid.days) dayName(d)];
 
   final rows = <List<String>>[];
   for (final slot in teaching) {
@@ -46,7 +47,7 @@ Future<Uint8List> buildWeeklyTimetablePdf({
       rows.add([
         '${locale.num(slot.name)}\n'
             '${locale.num(slot.startTime)}–${locale.num(slot.endTime)}',
-        for (final _ in grid.days) '— تفریح —',
+        for (final _ in grid.days) tr('— تفریح —'),
       ]);
       continue;
     }
@@ -59,7 +60,7 @@ Future<Uint8List> buildWeeklyTimetablePdf({
 
   return _document(
     schoolName: schoolName,
-    title: 'اونیز مهالویش — $sectionLabel',
+    title: tr('اونیز مهالویش — {0}', [sectionLabel]),
     columns: columns,
     rows: rows,
     firstColumnWeight: 0.85,
@@ -75,10 +76,10 @@ Future<Uint8List> buildDailyTimetablePdf({
   final teaching = grid.slots.toList();
 
   final columns = <String>[
-    'درجه',
+    tr('درجه'),
     for (final slot in teaching)
       slot.isBreak
-          ? 'تفریح'
+          ? tr('تفریح')
           : '${locale.num(slot.name)}\n'
                 '${locale.num(slot.startTime)}–${locale.num(slot.endTime)}',
   ];
@@ -88,14 +89,16 @@ Future<Uint8List> buildDailyTimetablePdf({
       [
         row.label,
         for (final slot in teaching)
-          slot.isBreak ? '—' : _cellText(grid.at(row.sectionId, slot.id), locale),
+          slot.isBreak
+              ? '—'
+              : _cellText(grid.at(row.sectionId, slot.id), locale),
       ],
   ];
 
   return _document(
     schoolName: schoolName,
-    title: 'د مدرسې مهالویش',
-    subtitle: 'هره ورځ هماغه ترتیب تدریسېږي.',
+    title: tr('د مدرسې مهالویش'),
+    subtitle: tr('هره ورځ هماغه ترتیب تدریسېږي.'),
     columns: columns,
     rows: rows,
     firstColumnWeight: 1.1,

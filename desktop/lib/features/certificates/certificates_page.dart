@@ -15,6 +15,7 @@ import '../../widgets/data_table_view.dart';
 import '../../widgets/filter_bar.dart';
 import '../auth/auth_service.dart';
 import 'certificate_pdf.dart';
+import '../../core/l10n/tr.dart';
 
 (Color, IconData) certificateLook(CertificateKind k) => switch (k) {
   CertificateKind.enrolment => (AppColors.info, Icons.verified_user_rounded),
@@ -120,11 +121,11 @@ class _CertificatesPageState extends State<CertificatesPage>
           FilterBar(
             searchController: _search,
             onSearchChanged: (_) => _load(),
-            searchHint: 'د شاګرد نوم یا د سند ګڼه…',
-            countLabel: '${l.num(rows.length)} سندونه',
+            searchHint: tr('د شاګرد نوم یا د سند ګڼه…'),
+            countLabel: tr('{0} سندونه', [l.num(rows.length)]),
             primary: [
               QuickFilter<CertificateKind>(
-                label: 'ټول ډولونه',
+                label: tr('ټول ډولونه'),
                 icon: Icons.category_rounded,
                 value: _kind,
                 options: [
@@ -142,7 +143,7 @@ class _CertificatesPageState extends State<CertificatesPage>
                 FilledButton.icon(
                   onPressed: () => _issue(_kind),
                   icon: const Icon(Icons.add_rounded, size: 18),
-                  label: const Text('نوی سند'),
+                  label: Text(tr('نوی سند')),
                 ),
             ],
           ),
@@ -151,12 +152,14 @@ class _CertificatesPageState extends State<CertificatesPage>
             child: DataTableView<CertificateRow>(
               rows: rows,
               emptyIcon: Icons.workspace_premium_rounded,
-              emptyTitle: 'لا هېڅ سند نه دی ورکړل شوی',
-              emptyHint: 'شاګرد وټاکئ — متن پخپله جوړېږي، تاسو يې یوازې ګورئ.',
+              emptyTitle: tr('لا هېڅ سند نه دی ورکړل شوی'),
+              emptyHint: tr(
+                'شاګرد وټاکئ — متن پخپله جوړېږي، تاسو يې یوازې ګورئ.',
+              ),
               onRowTap: (r) => printCertificate(row: r, head: widget.head),
               columns: [
                 TableColumn(
-                  title: 'ګڼه',
+                  title: tr('ګڼه'),
                   width: 130,
                   cell: (_, r) => Text(
                     l.num(r.cert.serialNo),
@@ -170,16 +173,16 @@ class _CertificatesPageState extends State<CertificatesPage>
                   ),
                 ),
                 TableColumn(
-                  title: 'شاګرد',
+                  title: tr('شاګرد'),
                   flex: 3,
                   cell: (_, r) => PersonCell(
                     name: r.studentName,
-                    detail: 'ولد ${r.fatherName}',
+                    detail: tr('ولد {0}', [r.fatherName]),
                     photoPath: r.photoPath,
                   ),
                 ),
                 TableColumn(
-                  title: 'سند',
+                  title: tr('سند'),
                   flex: 3,
                   cell: (_, r) => Row(
                     children: [
@@ -194,7 +197,7 @@ class _CertificatesPageState extends State<CertificatesPage>
                   ),
                 ),
                 TableColumn(
-                  title: 'نېټه',
+                  title: tr('نېټه'),
                   flex: 2,
                   cell: (_, r) =>
                       TwoLine(cal.long(r.cert.issuedOn), r.cert.issuedByName),
@@ -206,23 +209,23 @@ class _CertificatesPageState extends State<CertificatesPage>
                     mainAxisAlignment: MainAxisAlignment.end,
                     children: [
                       if (r.isVoid)
-                        const StatusChip(label: 'باطل', color: AppColors.danger)
+                        StatusChip(label: tr('باطل'), color: AppColors.danger)
                       else
                         TextButton.icon(
                           onPressed: () =>
                               printCertificate(row: r, head: widget.head),
                           icon: const Icon(Icons.print_rounded, size: 16),
-                          label: const Text(
-                            'چاپ',
-                            style: TextStyle(fontSize: 12.5),
+                          label: Text(
+                            tr('چاپ'),
+                            style: const TextStyle(fontSize: 12.5),
                           ),
                         ),
                       if (canVoid && !r.isVoid)
                         RowMenu(
-                          items: const [
+                          items: [
                             (
                               key: 'void',
-                              label: 'باطلول',
+                              label: tr('باطلول'),
                               icon: Icons.block_rounded,
                               danger: true,
                             ),
@@ -230,11 +233,12 @@ class _CertificatesPageState extends State<CertificatesPage>
                           onSelected: (_) async {
                             final ok = await confirmDialog(
                               context,
-                              title: 'سند باطل شي؟',
-                              detail:
-                                  'ګڼه ${l.num(r.cert.serialNo)} به په دفتر کې '
-                                  'پاتې شي، خو «باطل» پرې لیکل کېږي. بېرته نه ګرځي.',
-                              yes: 'هو، باطل يې کړه',
+                              title: tr('سند باطل شي؟'),
+                              detail: tr(
+                                'ګڼه {0} به په دفتر کې پاتې شي، خو «باطل» پرې لیکل کېږي. بېرته نه ګرځي.',
+                                [l.num(r.cert.serialNo)],
+                              ),
+                              yes: tr('هو، باطل يې کړه'),
                             );
                             if (ok) {
                               await _repo.voidCertificate(
@@ -322,9 +326,9 @@ class _CertificateDialogState extends State<CertificateDialog> {
   }
 
   Future<void> _save() async {
-    if (_who == null) return setState(() => _error = 'شاګرد وټاکئ.');
+    if (_who == null) return setState(() => _error = tr('شاګرد وټاکئ.'));
     if (_body.text.trim().isEmpty) {
-      return setState(() => _error = 'د سند متن تش دی.');
+      return setState(() => _error = tr('د سند متن تش دی.'));
     }
     final c = await _repo.issue(
       studentId: _who!.id,
@@ -353,26 +357,28 @@ class _CertificateDialogState extends State<CertificateDialog> {
         _facts != null &&
             _kind == CertificateKind.hifz &&
             _facts!.hifzParas == 0
-        ? 'د دې شاګرد په حفظ کې لا هېڅ پاره نه ده بشپړه شوې.'
+        ? tr('د دې شاګرد په حفظ کې لا هېڅ پاره نه ده بشپړه شوې.')
         : _facts != null &&
               _kind == CertificateKind.character &&
               _facts!.violations > 0
-        ? 'دا شاګرد ${l.num(_facts!.violations)} منځنۍ یا جدي سرغړونې لري.'
+        ? tr('دا شاګرد {0} منځنۍ یا جدي سرغړونې لري.', [
+            l.num(_facts!.violations),
+          ])
         : null;
     return AppDialog(
       icon: Icons.workspace_premium_rounded,
       color: certificateLook(_kind).$1,
-      title: 'نوی سند',
-      hint: 'متن له دوسیې پخپله جوړېږي؛ که غواړئ سم يې کړئ.',
+      title: tr('نوی سند'),
+      hint: tr('متن له دوسیې پخپله جوړېږي؛ که غواړئ سم يې کړئ.'),
       width: 640,
-      saveLabel: 'ثبت او چاپ',
+      saveLabel: tr('ثبت او چاپ'),
       error: _error,
       onSave: _save,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           LabeledField(
-            label: 'شاګرد',
+            label: tr('شاګرد'),
             required: true,
             child: PersonPicker(
               db: widget.db,
@@ -386,7 +392,7 @@ class _CertificateDialogState extends State<CertificateDialog> {
           ),
           const SizedBox(height: 16),
           LabeledField(
-            label: 'کوم سند؟',
+            label: tr('کوم سند؟'),
             help: _kind.hint,
             child: ChipChoice<CertificateKind>(
               value: _kind,
@@ -427,19 +433,19 @@ class _CertificateDialogState extends State<CertificateDialog> {
             ),
           const SizedBox(height: 16),
           LabeledField(
-            label: 'چا ته (اختیاري)',
+            label: tr('چا ته (اختیاري)'),
             child: TextBox(
               controller: _to,
-              hint: 'لکه: د پوهنې محترم ریاست ته',
+              hint: tr('لکه: د پوهنې محترم ریاست ته'),
             ),
           ),
           const SizedBox(height: 16),
           LabeledField(
-            label: 'متن',
+            label: tr('متن'),
             child: TextBox(
               controller: _body,
               lines: 7,
-              hint: 'لومړی شاګرد وټاکئ…',
+              hint: tr('لومړی شاګرد وټاکئ…'),
               onChanged: (_) {
                 if (!_touched) setState(() => _touched = true);
               },
@@ -451,7 +457,7 @@ class _CertificateDialogState extends State<CertificateDialog> {
               child: TextButton.icon(
                 onPressed: _draft,
                 icon: const Icon(Icons.restart_alt_rounded, size: 16),
-                label: const Text('اصلي متن بېرته راوړه'),
+                label: Text(tr('اصلي متن بېرته راوړه')),
               ),
             ),
         ],

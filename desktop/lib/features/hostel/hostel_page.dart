@@ -19,6 +19,7 @@ import '../../data/repositories/user_repository.dart';
 import '../../widgets/data_table_view.dart';
 import '../../widgets/filter_bar.dart';
 import '../auth/auth_service.dart';
+import '../../core/l10n/tr.dart';
 
 /// **لیلیه** — هره خونه یو کارت، هر بستر یوه خانه.
 class HostelPage extends StatefulWidget {
@@ -104,9 +105,9 @@ class _HostelPageState extends State<HostelPage> with LiveReload<HostelPage> {
   ReportTable _table() {
     final cal = context.cal;
     return ReportTable(
-      title: 'د لیلیې لیست',
+      title: tr('د لیلیې لیست'),
       subtitle: cal.long(appNow()),
-      columns: const ['خونه', 'بستر', 'نوم', 'ټولګی', 'له کله'],
+      columns: [tr('خونه'), tr('بستر'), tr('نوم'), tr('ټولګی'), tr('له کله')],
       rows: [
         for (final r in _rooms!)
           for (final o in r.occupants)
@@ -132,15 +133,17 @@ class _HostelPageState extends State<HostelPage> with LiveReload<HostelPage> {
       return Center(
         child: EmptyState(
           icon: Icons.bed_rounded,
-          text: 'لا هېڅ خونه نشته',
+          text: tr('لا هېڅ خونه نشته'),
           hint: _unplaced.isEmpty
-              ? 'لومړی خونې جوړې کړئ، بیا شاګردان بسترونو ته وټاکئ.'
-              : '${l.num(_unplaced.length)} لیلیه شاګردان خونې ته په تمه دي.',
+              ? tr('لومړی خونې جوړې کړئ، بیا شاګردان بسترونو ته وټاکئ.')
+              : tr('{0} لیلیه شاګردان خونې ته په تمه دي.', [
+                  l.num(_unplaced.length),
+                ]),
           action: _canAdd
               ? FilledButton.icon(
                   onPressed: _room,
                   icon: const Icon(Icons.add_rounded, size: 18),
-                  label: const Text('لومړۍ خونه جوړه کړئ'),
+                  label: Text(tr('لومړۍ خونه جوړه کړئ')),
                 )
               : null,
         ),
@@ -168,19 +171,19 @@ class _HostelPageState extends State<HostelPage> with LiveReload<HostelPage> {
                 icon: Icons.meeting_room_rounded,
                 color: AppColors.modHostel,
                 value: l.num(rooms.length),
-                label: 'خونې',
+                label: tr('خونې'),
               ),
               StatTile(
                 icon: Icons.bed_rounded,
                 color: AppColors.info,
                 value: '${l.num(used)} / ${l.num(beds)}',
-                label: 'ډک بسترونه',
+                label: tr('ډک بسترونه'),
               ),
               StatTile(
                 icon: Icons.event_seat_rounded,
                 color: AppColors.success,
                 value: l.num(beds - used),
-                label: 'خالي بسترونه',
+                label: tr('خالي بسترونه'),
                 selected: _onlyFree,
                 onTap: () => setState(() => _onlyFree = !_onlyFree),
               ),
@@ -188,7 +191,7 @@ class _HostelPageState extends State<HostelPage> with LiveReload<HostelPage> {
                 icon: Icons.person_search_rounded,
                 color: AppColors.warning,
                 value: l.num(_unplaced.length),
-                label: 'لیلیه، خو بې‌خونې',
+                label: tr('لیلیه، خو بې‌خونې'),
               ),
             ],
           ),
@@ -196,35 +199,35 @@ class _HostelPageState extends State<HostelPage> with LiveReload<HostelPage> {
           FilterBar(
             searchController: _search,
             onSearchChanged: (_) => setState(() {}),
-            searchHint: 'د خونې یا شاګرد نوم…',
+            searchHint: tr('د خونې یا شاګرد نوم…'),
             primary: [
               if (buildings.isNotEmpty)
                 QuickFilter<String>(
-                  label: 'ټولې ودانۍ',
+                  label: tr('ټولې ودانۍ'),
                   icon: Icons.apartment_rounded,
                   value: _building,
                   options: [for (final b in buildings) (value: b, label: b)],
                   onChanged: (v) => setState(() => _building = v),
                 ),
             ],
-            countLabel: '${l.num(shown.length)} خونې',
+            countLabel: tr('{0} خونې', [l.num(shown.length)]),
             actions: [
               OutlinedButton.icon(
                 onPressed: used == 0 ? null : () => widget.onPrint(_table()),
                 icon: const Icon(Icons.print_rounded, size: 17),
-                label: const Text('لیست'),
+                label: Text(tr('لیست')),
               ),
               if (_canAdd)
                 OutlinedButton.icon(
                   onPressed: _room,
                   icon: const Icon(Icons.add_rounded, size: 18),
-                  label: const Text('نوې خونه'),
+                  label: Text(tr('نوې خونه')),
                 ),
               if (_canAdd)
                 FilledButton.icon(
                   onPressed: used >= beds ? null : _assign,
                   icon: const Icon(Icons.person_add_rounded, size: 18),
-                  label: const Text('شاګرد ځای پر ځای کړه'),
+                  label: Text(tr('شاګرد ځای پر ځای کړه')),
                 ),
             ],
           ),
@@ -233,7 +236,7 @@ class _HostelPageState extends State<HostelPage> with LiveReload<HostelPage> {
             Panel(
               icon: Icons.person_search_rounded,
               color: AppColors.warning,
-              title: 'دې شاګردانو ته خونه وټاکئ',
+              title: tr('دې شاګردانو ته خونه وټاکئ'),
               child: Wrap(
                 spacing: 8,
                 runSpacing: 8,
@@ -262,7 +265,7 @@ class _HostelPageState extends State<HostelPage> with LiveReload<HostelPage> {
                     Padding(
                       padding: const EdgeInsets.all(8),
                       child: Text(
-                        'او ${l.num(_unplaced.length - 24)} نور',
+                        tr('او {0} نور', [l.num(_unplaced.length - 24)]),
                         style: TextStyle(fontSize: 12.5, color: p.muted),
                       ),
                     ),
@@ -286,9 +289,9 @@ class _HostelPageState extends State<HostelPage> with LiveReload<HostelPage> {
             },
           ),
           if (shown.isEmpty)
-            const EmptyState(
+            EmptyState(
               icon: Icons.search_off_rounded,
-              text: 'هېڅ خونه ونه موندل شوه',
+              text: tr('هېڅ خونه ونه موندل شوه'),
             ),
         ],
       ),
@@ -303,26 +306,26 @@ class _HostelPageState extends State<HostelPage> with LiveReload<HostelPage> {
       title: r.room.name,
       subtitle: [
         if (r.room.building != null) r.room.building!,
-        if (r.supervisor != null) 'مسوول: ${r.supervisor}',
+        if (r.supervisor != null) tr('مسوول: {0}', [r.supervisor]),
       ].join(' · ').nullIfEmpty,
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
       actions: [
         StatusChip(
-          label: r.isFull ? 'ډکه' : '${l.num(r.free)} خالي',
+          label: r.isFull ? tr('ډکه') : tr('{0} خالي', [l.num(r.free)]),
           color: r.isFull ? AppColors.warning : AppColors.success,
         ),
         if (_canEdit)
           RowMenu(
-            items: const [
+            items: [
               (
                 key: 'edit',
-                label: 'سمول',
+                label: tr('سمول'),
                 icon: Icons.edit_rounded,
                 danger: false,
               ),
               (
                 key: 'delete',
-                label: 'ړنګول',
+                label: tr('ړنګول'),
                 icon: Icons.delete_outline_rounded,
                 danger: true,
               ),
@@ -331,9 +334,9 @@ class _HostelPageState extends State<HostelPage> with LiveReload<HostelPage> {
               if (k == 'edit') return _room(r);
               final ok = await confirmDialog(
                 context,
-                title: 'د ${r.room.name} خونه ړنګه شي؟',
-                detail: 'د پخوانیو اوسېدونکو تاریخچه پاتې کېږي.',
-                yes: 'ړنګه يې کړه',
+                title: tr('د {0} خونه ړنګه شي؟', [r.room.name]),
+                detail: tr('د پخوانیو اوسېدونکو تاریخچه پاتې کېږي.'),
+                yes: tr('ړنګه يې کړه'),
               );
               if (!ok) return;
               final err = await _repo.removeRoom(
@@ -383,7 +386,7 @@ class _HostelPageState extends State<HostelPage> with LiveReload<HostelPage> {
                       Expanded(
                         child: o == null
                             ? Text(
-                                _canAdd ? '+ خالي بستر' : 'خالي',
+                                _canAdd ? tr('+ خالي بستر') : tr('خالي'),
                                 style: TextStyle(
                                   fontSize: 12.5,
                                   color: p.muted,
@@ -393,16 +396,16 @@ class _HostelPageState extends State<HostelPage> with LiveReload<HostelPage> {
                       ),
                       if (o != null && _canEdit)
                         RowMenu(
-                          items: const [
+                          items: [
                             (
                               key: 'move',
-                              label: 'بلې خونې ته لېږد',
+                              label: tr('بلې خونې ته لېږد'),
                               icon: Icons.swap_horiz_rounded,
                               danger: false,
                             ),
                             (
                               key: 'out',
-                              label: 'له لیلیې وتل',
+                              label: tr('له لیلیې وتل'),
                               icon: Icons.logout_rounded,
                               danger: true,
                             ),
@@ -434,9 +437,9 @@ class _HostelPageState extends State<HostelPage> with LiveReload<HostelPage> {
     }
     final ok = await confirmDialog(
       context,
-      title: '${o.name} له لیلیې ووځي؟',
-      detail: 'بستر يې خالي کېږي او شاګرد «نهاري» کېږي.',
-      yes: 'هو، ویې باسه',
+      title: tr('{0} له لیلیې ووځي؟', [o.name]),
+      detail: tr('بستر يې خالي کېږي او شاګرد «نهاري» کېږي.'),
+      yes: tr('هو، ویې باسه'),
     );
     if (ok) await _repo.vacate(o.studentId, by: widget.session.actor);
   }
@@ -467,7 +470,7 @@ class _RoomDialogState extends State<_RoomDialog> {
   late final _name = TextEditingController(text: r?.name);
   late final _building = TextEditingController(text: r?.building);
   late final _cap = TextEditingController(
-    text: Numerals.toEastern('${r?.capacity ?? 8}'),
+    text: Numerals.local('${r?.capacity ?? 8}'),
   );
   late int? _sup = widget.teachers.any((t) => t.id == r?.supervisorTeacherId)
       ? r?.supervisorTeacherId
@@ -485,11 +488,11 @@ class _RoomDialogState extends State<_RoomDialog> {
   Future<void> _save() async {
     final l = S.of(context).locale;
     if (_name.text.trim().isEmpty) {
-      return setState(() => _error = 'د خونې نوم یا نمبر ولیکئ.');
+      return setState(() => _error = tr('د خونې نوم یا نمبر ولیکئ.'));
     }
     final cap = parseInt(_cap.text) ?? 0;
     if (cap < 1 || cap > 60) {
-      return setState(() => _error = 'بسترونه باید له ۱ تر ۶۰ وي.');
+      return setState(() => _error = tr('بسترونه باید له ۱ تر ۶۰ وي.'));
     }
     final top = widget.row?.occupants.fold(
       0,
@@ -497,8 +500,9 @@ class _RoomDialogState extends State<_RoomDialog> {
     );
     if (top != null && cap < top) {
       return setState(
-        () => _error =
-            '${l.num(top)}م بستر نیول شوی دی — لومړی هغه شاګرد ولېږدوئ.',
+        () => _error = tr('{0}م بستر نیول شوی دی — لومړی هغه شاګرد ولېږدوئ.', [
+          l.num(top),
+        ]),
       );
     }
     await widget.repo.saveRoom(
@@ -517,7 +521,7 @@ class _RoomDialogState extends State<_RoomDialog> {
   Widget build(BuildContext context) => AppDialog(
     icon: Icons.bed_rounded,
     color: AppColors.modHostel,
-    title: r == null ? 'نوې خونه' : 'خونه سمول',
+    title: r == null ? tr('نوې خونه') : tr('خونه سمول'),
     error: _error,
     onSave: _save,
     child: Column(
@@ -527,16 +531,16 @@ class _RoomDialogState extends State<_RoomDialog> {
           flex: const [2, 1],
           children: [
             LabeledField(
-              label: 'د خونې نوم یا نمبر',
+              label: tr('د خونې نوم یا نمبر'),
               required: true,
               child: TextBox(
                 controller: _name,
                 autofocus: true,
-                hint: 'لکه: ۱۰۱',
+                hint: tr('لکه: ۱۰۱'),
               ),
             ),
             LabeledField(
-              label: 'بسترونه',
+              label: tr('بسترونه'),
               child: TextBox(controller: _cap, number: true),
             ),
           ],
@@ -545,16 +549,16 @@ class _RoomDialogState extends State<_RoomDialog> {
         FieldRow(
           children: [
             LabeledField(
-              label: 'ودانۍ / پوړ',
-              child: TextBox(controller: _building, hint: 'اختیاري'),
+              label: tr('ودانۍ / پوړ'),
+              child: TextBox(controller: _building, hint: tr('اختیاري')),
             ),
             LabeledField(
-              label: 'مسوول استاد',
+              label: tr('مسوول استاد'),
               child: DropdownButtonFormField<int?>(
                 initialValue: _sup,
                 isExpanded: true,
                 items: [
-                  const DropdownMenuItem(child: Text('نه دی ټاکل شوی')),
+                  DropdownMenuItem(child: Text(tr('نه دی ټاکل شوی'))),
                   for (final t in widget.teachers)
                     DropdownMenuItem(
                       value: t.id,
@@ -601,8 +605,8 @@ class _AssignDialogState extends State<_AssignDialog> {
       widget.rooms.where((r) => r.room.id == _roomId).firstOrNull;
 
   Future<void> _save() async {
-    if (_who == null) return setState(() => _error = 'شاګرد وټاکئ.');
-    if (_roomId == null) return setState(() => _error = 'خونه وټاکئ.');
+    if (_who == null) return setState(() => _error = tr('شاګرد وټاکئ.'));
+    if (_roomId == null) return setState(() => _error = tr('خونه وټاکئ.'));
     final err = await HostelRepository(widget.db).assign(
       studentId: _who!.id,
       roomId: _roomId!,
@@ -625,15 +629,15 @@ class _AssignDialogState extends State<_AssignDialog> {
     return AppDialog(
       icon: Icons.person_add_rounded,
       color: AppColors.modHostel,
-      title: 'شاګرد ځای پر ځای کول',
-      hint: 'که لا بله خونه لري، هغه بستر پخپله خالي کېږي.',
+      title: tr('شاګرد ځای پر ځای کول'),
+      hint: tr('که لا بله خونه لري، هغه بستر پخپله خالي کېږي.'),
       error: _error,
       onSave: _save,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           LabeledField(
-            label: 'شاګرد',
+            label: tr('شاګرد'),
             required: true,
             child: PersonPicker(
               db: widget.db,
@@ -644,7 +648,7 @@ class _AssignDialogState extends State<_AssignDialog> {
           ),
           const SizedBox(height: 16),
           LabeledField(
-            label: 'خونه',
+            label: tr('خونه'),
             required: true,
             child: ChipChoice<int>(
               value: _roomId,
@@ -657,7 +661,7 @@ class _AssignDialogState extends State<_AssignDialog> {
                   if (!r.isFull)
                     (
                       value: r.room.id,
-                      label: '${r.room.name} (${l.num(r.free)} خالي)',
+                      label: tr('{0} ({1} خالي)', [r.room.name, l.num(r.free)]),
                       color: AppColors.modHostel,
                       icon: null,
                     ),
@@ -667,8 +671,8 @@ class _AssignDialogState extends State<_AssignDialog> {
           if (room != null) ...[
             const SizedBox(height: 16),
             LabeledField(
-              label: 'بستر',
-              help: 'که ونه ټاکئ، لومړی خالي بستر ورکول کېږي.',
+              label: tr('بستر'),
+              help: tr('که ونه ټاکئ، لومړی خالي بستر ورکول کېږي.'),
               child: Wrap(
                 spacing: 7,
                 runSpacing: 7,

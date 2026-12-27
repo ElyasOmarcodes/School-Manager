@@ -1,4 +1,5 @@
 import 'dart:convert';
+import '../../core/l10n/tr.dart';
 
 /// **د ازموینو طرحه — اداره څو ډوله ازموینې لري او هره څو نمرې ده.**
 ///
@@ -9,7 +10,10 @@ class ExamKind {
   /// هغه کلی چې په `exams.exam_type` کې ساتل کېږي — هېڅکله نه بدلېږي،
   /// که څه هم نوم بدل شي.
   final String key;
-  final String name;
+  final String _name;
+
+  /// تلواله نومونه په روانه ژبه ښکاري؛ د ادارې خپل نوم همداسې پاتې کېږي.
+  String get name => trData(_name);
 
   /// د هر مضمون بشپړه نمره.
   final int fullMark;
@@ -19,10 +23,10 @@ class ExamKind {
 
   const ExamKind({
     required this.key,
-    required this.name,
+    required String name,
     required this.fullMark,
     this.counts = false,
-  });
+  }) : _name = name;
 
   /// د کال په ۱۰۰ کې ونډه — `exams.weight_percent`.
   int get weight => counts ? fullMark : 0;
@@ -82,7 +86,7 @@ class ExamScheme {
     (k) => k.key == key,
     orElse: () => ExamScheme.standard.kinds.firstWhere(
       (k) => k.key == key,
-      orElse: () => const ExamKind(key: '?', name: 'بله', fullMark: 100),
+      orElse: () => ExamKind(key: '?', name: tr('بله'), fullMark: 100),
     ),
   );
 

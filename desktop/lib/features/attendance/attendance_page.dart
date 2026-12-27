@@ -21,6 +21,7 @@ import 'camera_scan.dart';
 import 'manual_roster.dart';
 import 'personnel_roster.dart';
 import 'scan_feedback.dart';
+import '../../core/l10n/tr.dart';
 
 /// د حاضرۍ پاڼه — د دروازې پرده.
 ///
@@ -214,7 +215,7 @@ class _AttendancePageState extends State<AttendancePage> {
       return ScanVisual(
         color: AppColors.danger,
         icon: Icons.person_search_rounded,
-        label: 'دا نمبر هېڅ استاد یا کارمند ته نه ورګرځي',
+        label: tr('دا نمبر هېڅ استاد یا کارمند ته نه ورګرځي'),
         name: raw,
       );
     }
@@ -294,10 +295,11 @@ class _AttendancePageState extends State<AttendancePage> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('ورځ بنده کړم؟'),
-        content: const Text(
-          'هغه شاګردان چې نن نه دي ثبت شوي، غیرحاضر ګڼل کېږي. '
-          'د اجازې لرونکي به «رخصت» پاتې شي.',
+        title: Text(tr('ورځ بنده کړم؟')),
+        content: Text(
+          tr(
+            'هغه شاګردان چې نن نه دي ثبت شوي، غیرحاضر ګڼل کېږي. د اجازې لرونکي به «رخصت» پاتې شي.',
+          ),
         ),
         actions: [
           OutlinedButton(
@@ -306,7 +308,7 @@ class _AttendancePageState extends State<AttendancePage> {
           ),
           FilledButton(
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('بنده کړه'),
+            child: Text(tr('بنده کړه')),
           ),
         ],
       ),
@@ -332,9 +334,10 @@ class _AttendancePageState extends State<AttendancePage> {
         backgroundColor: n > 0 ? AppColors.danger : AppColors.success,
         content: Text(
           n > 0
-              ? 'ورځ بنده شوه — ${locale.num(n)} غیرحاضران. '
-                    'د مدیر اپ ته خبرتیا ځي.'
-              : 'ورځ بنده شوه — هېڅ غیرحاضر نشته.',
+              ? tr('ورځ بنده شوه — {0} غیرحاضران. د مدیر اپ ته خبرتیا ځي.', [
+                  locale.num(n),
+                ])
+              : tr('ورځ بنده شوه — هېڅ غیرحاضر نشته.'),
         ),
       ),
     );
@@ -368,12 +371,12 @@ class _AttendancePageState extends State<AttendancePage> {
             children: [
               if (widget.onBack != null)
                 IconButton(
-                  tooltip: 'بېرته',
+                  tooltip: tr('بېرته'),
                   onPressed: widget.onBack,
                   icon: const Icon(Icons.arrow_back_rounded, size: 19),
                 ),
               Text(
-                session?.name ?? 'د ورځې حاضري',
+                session?.name ?? tr('د ورځې حاضري'),
                 style: TextStyle(
                   fontSize: 16,
                   fontWeight: FontWeight.w800,
@@ -395,18 +398,22 @@ class _AttendancePageState extends State<AttendancePage> {
               SegmentedChoice<String>(
                 value: _tab,
                 color: AppColors.modAttendance,
-                options: const [
+                options: [
                   (
                     value: 'scan',
-                    label: 'سکینر',
+                    label: tr('سکینر'),
                     icon: Icons.qr_code_scanner_rounded,
                   ),
                   (
                     value: 'camera',
-                    label: 'کیمره',
+                    label: tr('کیمره'),
                     icon: Icons.photo_camera_rounded,
                   ),
-                  (value: 'list', label: 'لیست', icon: Icons.checklist_rounded),
+                  (
+                    value: 'list',
+                    label: tr('لیست'),
+                    icon: Icons.checklist_rounded,
+                  ),
                 ],
                 onChanged: (v) {
                   setState(() => _tab = v);
@@ -435,14 +442,12 @@ class _AttendancePageState extends State<AttendancePage> {
             Expanded(
               child: EmptyState(
                 icon: Icons.event_busy_rounded,
-                text: 'نن رخصتي ده — سکینر بند دی',
-                hint:
-                    'که یو څوک راغلی وي، «لیست» ټب کې يې په لاس '
-                    'بدل کړئ.',
+                text: tr('نن رخصتي ده — سکینر بند دی'),
+                hint: tr('که یو څوک راغلی وي، «لیست» ټب کې يې په لاس بدل کړئ.'),
                 action: FilledButton.icon(
                   onPressed: () => setState(() => _tab = 'list'),
                   icon: const Icon(Icons.checklist_rounded, size: 17),
-                  label: const Text('لیست ته لاړ شه'),
+                  label: Text(tr('لیست ته لاړ شه')),
                   style: FilledButton.styleFrom(
                     backgroundColor: AppColors.modLeave,
                   ),
@@ -462,9 +467,9 @@ class _AttendancePageState extends State<AttendancePage> {
                       onStatus: (v) => setState(() => _rosterStatus = v),
                     )
                   : widget.sessions == null
-                  ? const EmptyState(
+                  ? EmptyState(
                       icon: Icons.checklist_rounded,
-                      text: 'لاسي لیست شتون نه لري.',
+                      text: tr('لاسي لیست شتون نه لري.'),
                     )
                   : ManualRoster(
                       sessions: widget.sessions!,
@@ -503,7 +508,7 @@ class _AttendancePageState extends State<AttendancePage> {
                               ),
                               const SizedBox(width: 9),
                               Text(
-                                'کارت د کیمرې مخې ته ونیسئ',
+                                tr('کارت د کیمرې مخې ته ونیسئ'),
                                 style: TextStyle(
                                   fontSize: 14,
                                   fontWeight: FontWeight.w700,
@@ -561,10 +566,12 @@ class _AttendancePageState extends State<AttendancePage> {
                               const SizedBox(width: 9),
                               Text(
                                 _personnel
-                                    ? 'د استاد/کارمند کارت سکین کړئ یا '
-                                          'د کارمند نمبر ولیکئ'
-                                    : 'کارت سکین کړئ، ګوته کېږدئ، یا '
-                                          'آی‌ډي نمبر ولیکئ',
+                                    ? tr(
+                                        'د استاد/کارمند کارت سکین کړئ یا د کارمند نمبر ولیکئ',
+                                      )
+                                    : tr(
+                                        'کارت سکین کړئ، ګوته کېږدئ، یا آی‌ډي نمبر ولیکئ',
+                                      ),
                                 style: TextStyle(
                                   fontSize: 14,
                                   fontWeight: FontWeight.w700,
@@ -637,7 +644,7 @@ class _AttendancePageState extends State<AttendancePage> {
           Row(
             children: [
               Text(
-                'وروستي',
+                tr('وروستي'),
                 style: TextStyle(
                   fontSize: 13.5,
                   fontWeight: FontWeight.w700,
@@ -656,7 +663,7 @@ class _AttendancePageState extends State<AttendancePage> {
                     padding: const EdgeInsets.symmetric(horizontal: 12),
                   ),
                   icon: const Icon(Icons.lock_clock_rounded, size: 15),
-                  label: const Text('ورځ بنده کړه'),
+                  label: Text(tr('ورځ بنده کړه')),
                 ),
             ],
           ),
@@ -665,7 +672,7 @@ class _AttendancePageState extends State<AttendancePage> {
             child: _recent.isEmpty
                 ? Center(
                     child: Text(
-                      'لا هېڅ سکین نه دی شوی.',
+                      tr('لا هېڅ سکین نه دی شوی.'),
                       style: TextStyle(fontSize: 12.5, color: p.muted),
                     ),
                   )
@@ -704,35 +711,35 @@ class _SummaryRow extends StatelessWidget {
     final items = <(String, String, int, Color, IconData)>[
       (
         'present',
-        'حاضر',
+        tr('حاضر'),
         s?.present ?? 0,
         AppColors.success,
         Icons.check_circle_rounded,
       ),
       (
         'late',
-        'ناوخته',
+        tr('ناوخته'),
         s?.late ?? 0,
         AppColors.warning,
         Icons.schedule_rounded,
       ),
       (
         'leave',
-        'رخصت',
+        tr('رخصت'),
         s?.onLeave ?? 0,
         AppColors.info,
         Icons.event_available_rounded,
       ),
       (
         'absent',
-        'غیرحاضر',
+        tr('غیرحاضر'),
         s?.absent ?? 0,
         AppColors.danger,
         Icons.cancel_rounded,
       ),
       (
         'unmarked',
-        'نه دي ثبت شوي',
+        tr('نه دي ثبت شوي'),
         s?.unmarked ?? 0,
         AppColors.modSettings,
         Icons.help_outline_rounded,
@@ -853,8 +860,10 @@ class _RuleHint extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.palette;
     return Text(
-      'پیل ${locale.num(rules.dayStart)} · '
-      'ناوخته له ${locale.num(rules.lateAfterMinutes)} دقیقو وروسته',
+      tr('پیل {0} · ناوخته له {1} دقیقو وروسته', [
+        locale.num(rules.dayStart),
+        locale.num(rules.lateAfterMinutes),
+      ]),
       style: TextStyle(fontSize: 11.5, color: p.muted),
     );
   }
@@ -941,7 +950,7 @@ class HolidayBanner extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 Text(
-                  'نن رسمي رخصتي ده — ${holiday.name}',
+                  tr('نن رسمي رخصتي ده — {0}', [holiday.name]),
                   style: const TextStyle(
                     fontSize: 13.5,
                     fontWeight: FontWeight.w700,
@@ -951,13 +960,14 @@ class HolidayBanner extends StatelessWidget {
                 const SizedBox(height: 2),
                 Text(
                   [
-                    if (days > 1) '${locale.num(days)} ورځې رخصتي.',
+                    if (days > 1) tr('{0} ورځې رخصتي.', [locale.num(days)]),
                     if (autoMarked > 0)
-                      '${locale.num(autoMarked)} شاګردان پخپله «رخصت» '
-                          'ثبت شول.'
+                      tr('{0} شاګردان پخپله «رخصت» ثبت شول.', [
+                        locale.num(autoMarked),
+                      ])
                     else
-                      'ټول شاګردان رخصت ګڼل کېږي.',
-                    'که څوک راغلی وي، په لیست کې يې بدل کړئ.',
+                      tr('ټول شاګردان رخصت ګڼل کېږي.'),
+                    tr('که څوک راغلی وي، په لیست کې يې بدل کړئ.'),
                   ].join(' '),
                   style: TextStyle(fontSize: 11.5, color: p.muted),
                 ),

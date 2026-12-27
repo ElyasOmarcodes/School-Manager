@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../core/l10n/strings.dart';
 import '../../core/theme/app_colors.dart';
 import '../../data/repositories/user_repository.dart';
+import '../../core/l10n/tr.dart';
 
 /// د یوه فرعي توکي تعریف — «شاګردان»، «نوې نوم لیکنه».
 ///
@@ -123,20 +124,20 @@ const _financeRoles = {'admin', 'accountant'};
 
 // د فرعي توکو نومونه — `const` لیستونه یوازې `const` فعالیتونه مني،
 // نو د لامبډا پر ځای نومول شوي فعالیتونه دي.
-String _lblReportStudents(S s) => 'د شاګردانو راپور';
-String _lblReportTeachers(S s) => 'د استادانو راپور';
-String _lblReportStaff(S s) => 'د کارمندانو راپور';
-String _lblReportSummary(S s) => 'عمومي راپورونه';
+String _lblReportStudents(S s) => tr('د شاګردانو راپور');
+String _lblReportTeachers(S s) => tr('د استادانو راپور');
+String _lblReportStaff(S s) => tr('د کارمندانو راپور');
+String _lblReportSummary(S s) => tr('عمومي راپورونه');
 
 String _lblStudentList(S s) => s.students;
 String _lblNewEnrolment(S s) => s.newEnrolment;
-String _lblBehaviour(S s) => 'سلوک او یادښتونه';
-String _lblCertificates(S s) => 'اسناد';
+String _lblBehaviour(S s) => tr('سلوک او یادښتونه');
+String _lblCertificates(S s) => tr('اسناد');
 String _lblClassList(S s) => s.classes;
-String _lblYears(S s) => 'درسي کالونه او ارتقا';
+String _lblYears(S s) => tr('درسي کالونه او ارتقا');
 String _lblTakeAttendance(S s) => s.attendanceTaking;
 String _lblSessionSettings(S s) => s.sessionSettings;
-String _lblHolidays(S s) => 'کلیز او رخصتۍ';
+String _lblHolidays(S s) => tr('کلیز او رخصتۍ');
 String _lblLeaveList(S s) => s.leaveRequests;
 String _lblNewLeave(S s) => s.newLeave;
 String _lblExamList(S s) => s.exams;
@@ -144,18 +145,18 @@ String _lblExamResults(S s) => s.results;
 String _lblExamSettings(S s) => s.examScheme;
 String _lblQuestionPapers(S s) => s.questionPapers;
 String _lblTimetableGrid(S s) => s.timetable;
-String _lblSubstitutes(S s) => 'عوضي استاد';
+String _lblSubstitutes(S s) => tr('عوضي استاد');
 String _lblTimetableSettings(S s) => s.timetableSettings;
 String _lblCardsStudents(S s) => s.students;
 String _lblCardsTeachers(S s) => s.teachers;
 String _lblCardsStaff(S s) => s.staff;
-String _lblBooks(S s) => 'کتابونه';
-String _lblLoans(S s) => 'امانتونه';
+String _lblBooks(S s) => tr('کتابونه');
+String _lblLoans(S s) => tr('امانتونه');
 String _lblUsers(S s) => s.users;
-String _lblAudit(S s) => 'د فعالیت تاریخچه';
+String _lblAudit(S s) => tr('د فعالیت تاریخچه');
 String _lblSettingsGeneral(S s) => s.settingsGeneral;
 String _lblSettingsSchool(S s) => s.settingsSchool;
-String _lblSettingsModules(S s) => 'د پروګرام برخې';
+String _lblSettingsModules(S s) => tr('د پروګرام برخې');
 String _lblSettingsDatabase(S s) => s.settingsDatabase;
 String _lblSettingsNetwork(S s) => s.settingsNetwork;
 
@@ -171,34 +172,34 @@ List<NavGroup> buildNav() => [
       icon: Icons.grid_view_rounded,
       color: AppColors.primary,
       label: (s) => s.dashboard,
-      hint: 'د نن ورځې لنډیز او هغه کارونه چې ستاسو په تمه دي',
+      hint: tr('د نن ورځې لنډیز او هغه کارونه چې ستاسو په تمه دي'),
     ),
   ]),
-  NavGroup((s) => 'ورځنی کار', [
+  NavGroup((s) => tr('ورځنی کار'), [
     NavItem(
       route: '/attendance',
       icon: Icons.fact_check_rounded,
       color: AppColors.modAttendance,
       label: (s) => s.attendance,
-      hint: 'حاضري له لیسته یا د کارت په سکینولو',
-      children: const [
+      hint: tr('حاضري له لیسته یا د کارت په سکینولو'),
+      children: [
         NavSubItem(
           route: '/attendance',
           icon: Icons.how_to_reg_rounded,
           label: _lblTakeAttendance,
-          hint: 'یوه ناسته پرانیزئ او حاضري واخلئ',
+          hint: tr('یوه ناسته پرانیزئ او حاضري واخلئ'),
         ),
         NavSubItem(
           route: '/attendance/holidays',
           icon: Icons.event_note_rounded,
           label: _lblHolidays,
-          hint: 'رخصتۍ، غونډې، مراسم او د ښوونځي پېښې',
+          hint: tr('رخصتۍ، غونډې، مراسم او د ښوونځي پېښې'),
         ),
         NavSubItem(
           route: '/attendance/settings',
           icon: Icons.tune_rounded,
           label: _lblSessionSettings,
-          hint: 'د حاضرۍ ناستې، وختونه او د ناوخته حد',
+          hint: tr('د حاضرۍ ناستې، وختونه او د ناوخته حد'),
         ),
       ],
     ),
@@ -207,19 +208,19 @@ List<NavGroup> buildNav() => [
       icon: Icons.event_available_rounded,
       color: AppColors.modLeave,
       label: (s) => s.leaveRequests,
-      hint: 'د رخصتۍ غوښتنې ومنئ یا نوې ولیکئ',
-      children: const [
+      hint: tr('د رخصتۍ غوښتنې ومنئ یا نوې ولیکئ'),
+      children: [
         NavSubItem(
           route: '/leave',
           icon: Icons.rule_folder_rounded,
           label: _lblLeaveList,
-          hint: 'هغه غوښتنې چې ستاسو پرېکړې ته په تمه دي',
+          hint: tr('هغه غوښتنې چې ستاسو پرېکړې ته په تمه دي'),
         ),
         NavSubItem(
           route: '/leave/new',
           icon: Icons.note_add_rounded,
           label: _lblNewLeave,
-          hint: 'یوه یا څو شاګردانو ته رخصت ولیکئ',
+          hint: tr('یوه یا څو شاګردانو ته رخصت ولیکئ'),
         ),
       ],
     ),
@@ -228,41 +229,41 @@ List<NavGroup> buildNav() => [
       icon: Icons.forum_rounded,
       color: AppColors.modMessages,
       label: (s) => s.messages,
-      hint: 'د غیرحاضرانو کورنیو ته خبر او نور پیغامونه',
+      hint: tr('د غیرحاضرانو کورنیو ته خبر او نور پیغامونه'),
     ),
   ]),
-  NavGroup((s) => 'شاګردان او زده‌کړه', [
+  NavGroup((s) => tr('شاګردان او زده‌کړه'), [
     NavItem(
       route: '/students',
       icon: Icons.school_rounded,
       color: AppColors.modStudents,
       label: (s) => s.students,
-      hint: 'ټول شاګردان، پروفایلونه او نوې نوم لیکنه',
-      children: const [
+      hint: tr('ټول شاګردان، پروفایلونه او نوې نوم لیکنه'),
+      children: [
         NavSubItem(
           route: '/students',
           icon: Icons.groups_rounded,
           label: _lblStudentList,
-          hint: 'شاګرد ومومئ او پروفایل يې پرانیزئ',
+          hint: tr('شاګرد ومومئ او پروفایل يې پرانیزئ'),
         ),
         NavSubItem(
           route: '/students/enroll',
           icon: Icons.person_add_alt_1_rounded,
           label: _lblNewEnrolment,
-          hint: 'یو شاګرد، یا ډېر یو ځای ثبت کړئ',
+          hint: tr('یو شاګرد، یا ډېر یو ځای ثبت کړئ'),
         ),
         NavSubItem(
           route: '/students/logs',
           icon: Icons.thumbs_up_down_rounded,
           label: _lblBehaviour,
-          hint: 'ستاینې، سرغړونې، طبي او نور یادښتونه',
+          hint: tr('ستاینې، سرغړونې، طبي او نور یادښتونه'),
           module: 'behaviour',
         ),
         NavSubItem(
           route: '/students/certificates',
           icon: Icons.workspace_premium_rounded,
           label: _lblCertificates,
-          hint: 'تصدیق‌پاڼه، سه‌پارچه، د فراغت سند — جوړ او چاپ کړئ',
+          hint: tr('تصدیق‌پاڼه، سه‌پارچه، د فراغت سند — جوړ او چاپ کړئ'),
           module: 'certificates',
         ),
       ],
@@ -272,19 +273,19 @@ List<NavGroup> buildNav() => [
       icon: Icons.meeting_room_rounded,
       color: AppColors.modClasses,
       label: (s) => s.classes,
-      hint: 'ټولګي، جزونه، ظرفیت او درسي کالونه',
-      children: const [
+      hint: tr('ټولګي، جزونه، ظرفیت او درسي کالونه'),
+      children: [
         NavSubItem(
           route: '/classes',
           icon: Icons.meeting_room_rounded,
           label: _lblClassList,
-          hint: 'ټولګي، جزونه، ظرفیت او سرپرست استاد',
+          hint: tr('ټولګي، جزونه، ظرفیت او سرپرست استاد'),
         ),
         NavSubItem(
           route: '/classes/years',
           icon: Icons.upgrade_rounded,
           label: _lblYears,
-          hint: 'کال وتړئ، شاګردان راتلونکي ټولګي ته پورته کړئ',
+          hint: tr('کال وتړئ، شاګردان راتلونکي ټولګي ته پورته کړئ'),
         ),
       ],
     ),
@@ -293,33 +294,33 @@ List<NavGroup> buildNav() => [
       icon: Icons.menu_book_rounded,
       color: AppColors.modSubjects,
       label: (s) => s.subjects,
-      hint: 'کتابونه، د هر ټولګي نصاب او استادان يې',
+      hint: tr('کتابونه، د هر ټولګي نصاب او استادان يې'),
     ),
     NavItem(
       route: '/timetable',
       icon: Icons.calendar_view_week_rounded,
       color: AppColors.modTimetable,
       label: (s) => s.timetable,
-      hint: 'د درسونو جدول، ځیرک ترتیب او عوضي استادان',
-      children: const [
+      hint: tr('د درسونو جدول، ځیرک ترتیب او عوضي استادان'),
+      children: [
         NavSubItem(
           route: '/timetable',
           icon: Icons.grid_on_rounded,
           label: _lblTimetableGrid,
-          hint: 'د درسونو جدول جوړ، سم او چاپ کړئ',
+          hint: tr('د درسونو جدول جوړ، سم او چاپ کړئ'),
         ),
         NavSubItem(
           route: '/timetable/substitutes',
           icon: Icons.swap_horiz_rounded,
           label: _lblSubstitutes,
-          hint: 'د نن غیرحاضر استاد درسونو ته بل استاد وټاکئ',
+          hint: tr('د نن غیرحاضر استاد درسونو ته بل استاد وټاکئ'),
           module: 'substitutes',
         ),
         NavSubItem(
           route: '/timetable/settings',
           icon: Icons.tune_rounded,
           label: _lblTimetableSettings,
-          hint: 'ساعتونه، تفریح، رنګونه او د جدول بڼه',
+          hint: tr('ساعتونه، تفریح، رنګونه او د جدول بڼه'),
         ),
       ],
     ),
@@ -328,32 +329,32 @@ List<NavGroup> buildNav() => [
       icon: Icons.assignment_rounded,
       color: AppColors.modExams,
       label: (s) => s.exams,
-      hint: 'ازموینې، نمرې، پایلې او سوالیه پاڼې',
-      children: const [
+      hint: tr('ازموینې، نمرې، پایلې او سوالیه پاڼې'),
+      children: [
         NavSubItem(
           route: '/exams',
           icon: Icons.assignment_turned_in_rounded,
           label: _lblExamList,
-          hint: 'ازموینه ‹ ټولګی ‹ مضمون ‹ د شاګردانو نمرې',
+          hint: tr('ازموینه ‹ ټولګی ‹ مضمون ‹ د شاګردانو نمرې'),
         ),
         NavSubItem(
           route: '/exams/results',
           icon: Icons.leaderboard_rounded,
           label: _lblExamResults,
-          hint: 'یوه ازموینه یا څو یوځای: مقام، کامیاب، ناکام، ممتاز',
+          hint: tr('یوه ازموینه یا څو یوځای: مقام، کامیاب، ناکام، ممتاز'),
         ),
         NavSubItem(
           route: '/exams/papers',
           icon: Icons.description_rounded,
           label: _lblQuestionPapers,
-          hint: 'د ازموینې پوښتنې ولیکئ او مسلکي پاڼه چاپ کړئ',
+          hint: tr('د ازموینې پوښتنې ولیکئ او مسلکي پاڼه چاپ کړئ'),
           module: 'papers',
         ),
         NavSubItem(
           route: '/exams/settings',
           icon: Icons.tune_rounded,
           label: _lblExamSettings,
-          hint: 'څلورنیم‌میاشتنۍ ۴۰، کلنۍ ۶۰، د بریا حد',
+          hint: tr('څلورنیم‌میاشتنۍ ۴۰، کلنۍ ۶۰، د بریا حد'),
         ),
       ],
     ),
@@ -361,8 +362,8 @@ List<NavGroup> buildNav() => [
       route: '/hifz',
       icon: Icons.auto_stories_rounded,
       color: AppColors.modHifz,
-      label: (s) => 'حفظ',
-      hint: 'د نن سبق، سبقي او منزل ثبت کړئ؛ د پارو پرمختګ وګورئ',
+      label: (s) => tr('حفظ'),
+      hint: tr('د نن سبق، سبقي او منزل ثبت کړئ؛ د پارو پرمختګ وګورئ'),
     ),
   ]),
   NavGroup((s) => s.grpAdmin, [
@@ -371,7 +372,7 @@ List<NavGroup> buildNav() => [
       icon: Icons.person_rounded,
       color: AppColors.modTeachers,
       label: (s) => s.teachers,
-      hint: 'د استادانو لیست، پروفایل، د تدریس بار او حاضري',
+      hint: tr('د استادانو لیست، پروفایل، د تدریس بار او حاضري'),
       roles: _staffRoles,
     ),
     NavItem(
@@ -379,7 +380,7 @@ List<NavGroup> buildNav() => [
       icon: Icons.badge_rounded,
       color: AppColors.modStaff,
       label: (s) => s.staff,
-      hint: 'اداري او خدماتي کارمندان',
+      hint: tr('اداري او خدماتي کارمندان'),
       roles: _staffRoles,
     ),
     NavItem(
@@ -387,25 +388,25 @@ List<NavGroup> buildNav() => [
       icon: Icons.qr_code_2_rounded,
       color: AppColors.modIdCards,
       label: (s) => s.idCards,
-      hint: 'کارتونه جوړ او چاپ کړئ',
-      children: const [
+      hint: tr('کارتونه جوړ او چاپ کړئ'),
+      children: [
         NavSubItem(
           route: '/id-cards',
           icon: Icons.school_rounded,
           label: _lblCardsStudents,
-          hint: 'د شاګردانو کارتونه وټاکئ او چاپ يې کړئ',
+          hint: tr('د شاګردانو کارتونه وټاکئ او چاپ يې کړئ'),
         ),
         NavSubItem(
           route: '/id-cards/teachers',
           icon: Icons.person_rounded,
           label: _lblCardsTeachers,
-          hint: 'د استادانو کارتونه وټاکئ او چاپ يې کړئ',
+          hint: tr('د استادانو کارتونه وټاکئ او چاپ يې کړئ'),
         ),
         NavSubItem(
           route: '/id-cards/staff',
           icon: Icons.badge_rounded,
           label: _lblCardsStaff,
-          hint: 'د کارمندانو کارتونه وټاکئ او چاپ يې کړئ',
+          hint: tr('د کارمندانو کارتونه وټاکئ او چاپ يې کړئ'),
         ),
       ],
     ),
@@ -416,7 +417,7 @@ List<NavGroup> buildNav() => [
       icon: Icons.payments_rounded,
       color: AppColors.modFees,
       label: (s) => s.fees,
-      hint: 'بلونه جوړ کړئ، تادیه واخلئ، پوروړي وګورئ',
+      hint: tr('بلونه جوړ کړئ، تادیه واخلئ، پوروړي وګورئ'),
       roles: _financeRoles,
     ),
     NavItem(
@@ -424,37 +425,37 @@ List<NavGroup> buildNav() => [
       icon: Icons.account_balance_wallet_rounded,
       color: AppColors.modPayroll,
       label: (s) => s.payroll,
-      hint: 'د میاشتې معاش جوړ، تایید او ورکړئ',
+      hint: tr('د میاشتې معاش جوړ، تایید او ورکړئ'),
       roles: _financeRoles,
     ),
     NavItem(
       route: '/cash',
       icon: Icons.savings_rounded,
       color: AppColors.gradEmerald.first,
-      label: (s) => 'صندوق',
-      hint: 'ټول عواید او لګښتونه په یوه کتاب کې',
+      label: (s) => tr('صندوق'),
+      hint: tr('ټول عواید او لګښتونه په یوه کتاب کې'),
       roles: _financeRoles,
     ),
   ]),
-  NavGroup((s) => 'خدمتونه', [
+  NavGroup((s) => tr('خدمتونه'), [
     NavItem(
       route: '/library',
       icon: Icons.local_library_rounded,
       color: AppColors.modLibrary,
-      label: (s) => 'کتابتون',
-      hint: 'کتابونه او امانتونه',
-      children: const [
+      label: (s) => tr('کتابتون'),
+      hint: tr('کتابونه او امانتونه'),
+      children: [
         NavSubItem(
           route: '/library',
           icon: Icons.menu_book_rounded,
           label: _lblBooks,
-          hint: 'د کتابتون کتابونه او د هر یوه شته نسخې',
+          hint: tr('د کتابتون کتابونه او د هر یوه شته نسخې'),
         ),
         NavSubItem(
           route: '/library/loans',
           icon: Icons.assignment_return_rounded,
           label: _lblLoans,
-          hint: 'چا کوم کتاب اخیستی، او کوم ځنډېدلی',
+          hint: tr('چا کوم کتاب اخیستی، او کوم ځنډېدلی'),
         ),
       ],
     ),
@@ -462,15 +463,15 @@ List<NavGroup> buildNav() => [
       route: '/hostel',
       icon: Icons.night_shelter_rounded,
       color: AppColors.modHostel,
-      label: (s) => 'لیلیه',
-      hint: 'خونې، بسترونه او اوسېدونکي شاګردان',
+      label: (s) => tr('لیلیه'),
+      hint: tr('خونې، بسترونه او اوسېدونکي شاګردان'),
     ),
     NavItem(
       route: '/inventory',
       icon: Icons.inventory_2_rounded,
       color: AppColors.modInventory,
-      label: (s) => 'ګدام',
-      hint: 'د ادارې شیان، شمېر يې او کم شوي توکي',
+      label: (s) => tr('ګدام'),
+      hint: tr('د ادارې شیان، شمېر يې او کم شوي توکي'),
     ),
   ]),
   NavGroup((s) => s.grpSystem, [
@@ -479,31 +480,31 @@ List<NavGroup> buildNav() => [
       icon: Icons.insights_rounded,
       color: AppColors.modReports,
       label: (s) => s.reports,
-      hint: 'تیار رپوټونه — چاپ یا اکسل ته',
-      children: const [
+      hint: tr('تیار رپوټونه — چاپ یا اکسل ته'),
+      children: [
         NavSubItem(
           route: '/reports',
           icon: Icons.school_rounded,
           label: _lblReportStudents,
-          hint: 'د هر شاګرد حاضري — ورځ، اونۍ، میاشت یا ټاکلې موده',
+          hint: tr('د هر شاګرد حاضري — ورځ، اونۍ، میاشت یا ټاکلې موده'),
         ),
         NavSubItem(
           route: '/reports/teachers',
           icon: Icons.person_rounded,
           label: _lblReportTeachers,
-          hint: 'د استادانو حاضري — ډله‌ییز یا انفرادي',
+          hint: tr('د استادانو حاضري — ډله‌ییز یا انفرادي'),
         ),
         NavSubItem(
           route: '/reports/staff',
           icon: Icons.badge_rounded,
           label: _lblReportStaff,
-          hint: 'د کارمندانو حاضري — ډله‌ییز یا انفرادي',
+          hint: tr('د کارمندانو حاضري — ډله‌ییز یا انفرادي'),
         ),
         NavSubItem(
           route: '/reports/summary',
           icon: Icons.query_stats_rounded,
           label: _lblReportSummary,
-          hint: 'د ټولې ادارې لوی انځور',
+          hint: tr('د ټولې ادارې لوی انځور'),
         ),
       ],
     ),
@@ -512,20 +513,20 @@ List<NavGroup> buildNav() => [
       icon: Icons.manage_accounts_rounded,
       color: AppColors.modUsers,
       label: (s) => s.users,
-      hint: 'څوک پروګرام کاروي، او څه کولی شي',
+      hint: tr('څوک پروګرام کاروي، او څه کولی شي'),
       roles: {_all},
-      children: const [
+      children: [
         NavSubItem(
           route: '/users',
           icon: Icons.manage_accounts_rounded,
           label: _lblUsers,
-          hint: 'کاروونکي، رولونه، پاسورډونه او اجازې',
+          hint: tr('کاروونکي، رولونه، پاسورډونه او اجازې'),
         ),
         NavSubItem(
           route: '/users/audit',
           icon: Icons.history_rounded,
           label: _lblAudit,
-          hint: 'چا، کله، څه بدل کړل',
+          hint: tr('چا، کله، څه بدل کړل'),
         ),
       ],
     ),
@@ -534,37 +535,37 @@ List<NavGroup> buildNav() => [
       icon: Icons.settings_rounded,
       color: AppColors.modSettings,
       label: (s) => s.settings,
-      hint: 'ژبه، کلیز، د ادارې پته، بیک‌اپ او شبکه',
-      children: const [
+      hint: tr('ژبه، کلیز، د ادارې پته، بیک‌اپ او شبکه'),
+      children: [
         NavSubItem(
           route: '/settings',
           icon: Icons.tune_rounded,
           label: _lblSettingsGeneral,
-          hint: 'ژبه، بڼه (روښانه/تیاره) او کلیز',
+          hint: tr('ژبه، بڼه (روښانه/تیاره) او کلیز'),
         ),
         NavSubItem(
           route: '/settings/school',
           icon: Icons.account_balance_rounded,
           label: _lblSettingsSchool,
-          hint: 'نوم، پته، لوګو — پر هر چاپ راځي',
+          hint: tr('نوم، پته، لوګو — پر هر چاپ راځي'),
         ),
         NavSubItem(
           route: '/settings/modules',
           icon: Icons.extension_rounded,
           label: _lblSettingsModules,
-          hint: 'هغه برخې پټې کړئ چې ستاسو اداره يې نه کاروي',
+          hint: tr('هغه برخې پټې کړئ چې ستاسو اداره يې نه کاروي'),
         ),
         NavSubItem(
           route: '/settings/database',
           icon: Icons.storage_rounded,
           label: _lblSettingsDatabase,
-          hint: 'بیک‌اپ، بېرته راوستل او د ډیټابیس روغتیا',
+          hint: tr('بیک‌اپ، بېرته راوستل او د ډیټابیس روغتیا'),
         ),
         NavSubItem(
           route: '/settings/network',
           icon: Icons.wifi_tethering_rounded,
           label: _lblSettingsNetwork,
-          hint: 'د مبایل اپ نښلول',
+          hint: tr('د مبایل اپ نښلول'),
         ),
       ],
     ),

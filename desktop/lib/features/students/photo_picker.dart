@@ -10,6 +10,7 @@ import '../../core/l10n/strings.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/photo_store.dart';
+import '../../core/l10n/tr.dart';
 
 /// د شاګرد د انځور اخیستل — **له فایل او له کیمرې دواړو**.
 ///
@@ -77,9 +78,9 @@ Future<String?> _pick(
   );
 
   if (choice == 'file') {
-    const group = XTypeGroup(
-      label: 'انځورونه',
-      extensions: ['jpg', 'jpeg', 'png'],
+    final group = XTypeGroup(
+      label: tr('انځورونه'),
+      extensions: const ['jpg', 'jpeg', 'png'],
     );
     final file = await openFile(acceptedTypeGroups: [group]);
     if (file == null) return null;
@@ -124,7 +125,7 @@ class _CameraDialogState extends State<_CameraDialog> {
     try {
       final cameras = await CameraPlatform.instance.availableCameras();
       if (cameras.isEmpty) {
-        setState(() => _error = 'هېڅ کیمره ونه موندل شوه.');
+        setState(() => _error = tr('هېڅ کیمره ونه موندل شوه.'));
         return;
       }
       final id = await CameraPlatform.instance.createCameraWithSettings(
@@ -138,7 +139,9 @@ class _CameraDialogState extends State<_CameraDialog> {
       // **کیمره یوه اسانتیا ده، نه یو شرط.** که سیسټم يې و نه لري
       // یا اجازه ورنکړي، کارن باید بیا هم د فایل له لارې انځور
       // کېښودی شي — نو دلته یوازې پیغام ښیو.
-      if (mounted) setState(() => _error = 'کیمره نه پرانیستل کېږي: $e');
+      if (mounted) {
+        setState(() => _error = tr('کیمره نه پرانیستل کېږي: {0}', [e]));
+      }
     }
   }
 
@@ -162,7 +165,7 @@ class _CameraDialogState extends State<_CameraDialog> {
     } catch (e) {
       if (mounted) {
         setState(() {
-          _error = 'انځور وانه خیستل شو: $e';
+          _error = tr('انځور وانه خیستل شو: {0}', [e]);
           _busy = false;
         });
       }
@@ -216,7 +219,7 @@ class _CameraDialogState extends State<_CameraDialog> {
         FilledButton.icon(
           onPressed: _cameraId == null || _busy ? null : _shoot,
           icon: const Icon(Icons.camera_rounded, size: 17),
-          label: const Text('انځور واخله'),
+          label: Text(tr('انځور واخله')),
         ),
       ],
     );

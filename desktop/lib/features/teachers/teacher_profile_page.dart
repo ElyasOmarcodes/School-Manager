@@ -17,6 +17,7 @@ import '../../data/repositories/user_repository.dart' show Perm;
 import '../auth/auth_service.dart';
 import '../staff/employee_form.dart';
 import '../students/student_profile_page.dart' show statusColor, statusLabelOf;
+import '../../core/l10n/tr.dart';
 
 /// **د یوه استاد پروفایل.**
 ///
@@ -145,9 +146,9 @@ class _TeacherProfilePageState extends State<TeacherProfilePage>
     if (_loading) return const Center(child: CircularProgressIndicator());
     final profile = _profile;
     if (profile == null) {
-      return const EmptyState(
+      return EmptyState(
         icon: Icons.person_off_rounded,
-        text: 'دا استاد ونه موندل شو.',
+        text: tr('دا استاد ونه موندل شو.'),
       );
     }
 
@@ -176,21 +177,21 @@ class _TeacherProfilePageState extends State<TeacherProfilePage>
             children: [
               _Stat(
                 icon: Icons.menu_book_rounded,
-                label: 'مضامین',
+                label: tr('مضامین'),
                 value: locale.num(profile.subjectCount),
                 color: AppColors.modSubjects,
               ),
               const SizedBox(width: 12),
               _Stat(
                 icon: Icons.schedule_rounded,
-                label: 'اوونیز ساعتونه',
+                label: tr('اوونیز ساعتونه'),
                 value: locale.num(profile.weeklyPeriods),
                 color: AppColors.modTimetable,
               ),
               const SizedBox(width: 12),
               _Stat(
                 icon: Icons.meeting_room_rounded,
-                label: 'د بخش مشري',
+                label: tr('د بخش مشري'),
                 value: locale.num(profile.homeroom.length),
                 color: AppColors.modClasses,
               ),
@@ -233,13 +234,13 @@ class _TeacherProfilePageState extends State<TeacherProfilePage>
         FadeSlideIn.staggered(
           index: 5,
           child: Panel(
-            title: 'حاضري',
+            title: tr('حاضري'),
             actions: [
               Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   IconButton(
-                    tooltip: 'تېره میاشت',
+                    tooltip: tr('تېره میاشت'),
                     onPressed: () => _shiftMonth(-1),
                     icon: const Icon(Icons.chevron_left_rounded, size: 20),
                   ),
@@ -254,7 +255,7 @@ class _TeacherProfilePageState extends State<TeacherProfilePage>
                     ),
                   ),
                   IconButton(
-                    tooltip: 'راتلونکې میاشت',
+                    tooltip: tr('راتلونکې میاشت'),
                     onPressed: () => _shiftMonth(1),
                     icon: const Icon(Icons.chevron_right_rounded, size: 20),
                   ),
@@ -300,7 +301,7 @@ class _Header extends StatelessWidget {
         children: [
           if (onBack != null)
             IconButton(
-              tooltip: 'بېرته',
+              tooltip: tr('بېرته'),
               onPressed: onBack,
               icon: const Icon(Icons.arrow_back_rounded, size: 19),
             ),
@@ -444,10 +445,10 @@ class _LoadPanel extends StatelessWidget {
     final p = context.palette;
 
     return Panel(
-      title: 'د تدریس بار',
+      title: tr('د تدریس بار'),
       actions: [
         Text(
-          '${locale.num(profile.weeklyPeriods)} ساعته',
+          tr('{0} ساعته', [locale.num(profile.weeklyPeriods)]),
           style: AppTheme.tabular(
             TextStyle(
               fontSize: 12,
@@ -462,7 +463,7 @@ class _LoadPanel extends StatelessWidget {
               padding: const EdgeInsets.symmetric(vertical: 22),
               child: Center(
                 child: Text(
-                  'لا په مهالویش کې هېڅ ساعت نه دی ورکړل شوی.',
+                  tr('لا په مهالویش کې هېڅ ساعت نه دی ورکړل شوی.'),
                   style: TextStyle(fontSize: 12.5, color: p.muted),
                 ),
               ),
@@ -506,7 +507,9 @@ class _LoadPanel extends StatelessWidget {
                       ),
                       Pill(
                         color: AppColors.modTimetable,
-                        text: '${locale.num(profile.load[i].periods)} ساعته',
+                        text: tr('{0} ساعته', [
+                          locale.num(profile.load[i].periods),
+                        ]),
                       ),
                     ],
                   ),
@@ -528,12 +531,12 @@ class _HomeroomPanel extends StatelessWidget {
     final p = context.palette;
 
     return Panel(
-      title: 'د بخش مشري',
+      title: tr('د بخش مشري'),
       child: profile.homeroom.isEmpty
           ? Padding(
               padding: const EdgeInsets.symmetric(vertical: 14),
               child: Text(
-                'د هېڅ بخش مشري نه کوي.',
+                tr('د هېڅ بخش مشري نه کوي.'),
                 style: TextStyle(fontSize: 12.5, color: p.muted),
               ),
             )
@@ -561,7 +564,7 @@ class _HomeroomPanel extends StatelessWidget {
                           ),
                         ),
                         Text(
-                          '${locale.num(h.students)} شاګردان',
+                          tr('{0} شاګردان', [locale.num(h.students)]),
                           style: AppTheme.tabular(
                             TextStyle(fontSize: 12, color: p.muted),
                           ),
@@ -587,23 +590,23 @@ class _InfoPanel extends StatelessWidget {
     final t = profile.teacher;
 
     return Panel(
-      title: 'شخصي معلومات',
+      title: tr('شخصي معلومات'),
       child: Column(
         children: [
-          _Row(label: 'د پلار نوم', value: t.fatherName),
+          _Row(label: tr('د پلار نوم'), value: t.fatherName),
           _Row(label: s.phone, value: t.phone, numeric: true),
-          _Row(label: 'برېښنالیک', value: t.email),
+          _Row(label: tr('برېښنالیک'), value: t.email),
           _Row(label: s.address, value: t.address),
           _Row(
-            label: 'د دندې پیل',
+            label: tr('د دندې پیل'),
             value: t.hiredOn == null ? null : context.cal.short(t.hiredOn!),
             numeric: true,
           ),
           _Row(
-            label: 'میاشتنی معاش',
+            label: tr('میاشتنی معاش'),
             value: t.monthlySalary == null
                 ? null
-                : '${locale.grouped(t.monthlySalary!)} افغانۍ',
+                : tr('{0} افغانۍ', [locale.grouped(t.monthlySalary!)]),
             numeric: true,
           ),
         ],
@@ -766,10 +769,10 @@ class _Day extends StatelessWidget {
 // ═══════════════════════════════════════════════════════════
 
 String teacherStatusLabel(String status) => switch (status) {
-  'active' => 'فعال',
-  'on_leave' => 'په رخصتۍ',
-  'resigned' => 'استعفا',
-  _ => 'ګوښه شوی',
+  'active' => tr('فعال'),
+  'on_leave' => tr('په رخصتۍ'),
+  'resigned' => tr('استعفا'),
+  _ => tr('ګوښه شوی'),
 };
 
 Color teacherStatusColor(String status) => switch (status) {

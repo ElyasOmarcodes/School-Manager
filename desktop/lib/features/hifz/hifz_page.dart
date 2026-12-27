@@ -20,6 +20,7 @@ import '../../data/repositories/user_repository.dart';
 import '../../widgets/data_table_view.dart';
 import '../../widgets/filter_bar.dart';
 import '../auth/auth_service.dart';
+import '../../core/l10n/tr.dart';
 
 Color hifzGradeColor(HifzGrade g) => switch (g) {
   HifzGrade.excellent => AppColors.success,
@@ -149,13 +150,13 @@ class _HifzPageState extends State<HifzPage> with LiveReload<HifzPage> {
       return Center(
         child: EmptyState(
           icon: Icons.auto_stories_rounded,
-          text: 'د حفظ هېڅ شاګرد نشته',
-          hint: 'هغه شاګردان وټاکئ چې قرآن کریم یادوي — یو ځل بس دی.',
+          text: tr('د حفظ هېڅ شاګرد نشته'),
+          hint: tr('هغه شاګردان وټاکئ چې قرآن کریم یادوي — یو ځل بس دی.'),
           action: _canEdit
               ? FilledButton.icon(
                   onPressed: _addStudents,
                   icon: const Icon(Icons.group_add_rounded, size: 18),
-                  label: const Text('شاګردان زیات کړئ'),
+                  label: Text(tr('شاګردان زیات کړئ')),
                 )
               : null,
         ),
@@ -169,7 +170,7 @@ class _HifzPageState extends State<HifzPage> with LiveReload<HifzPage> {
         children: [
           Row(
             children: [
-              _dayButton(Icons.chevron_left_rounded, 'مخکینۍ ورځ', () {
+              _dayButton(Icons.chevron_left_rounded, tr('مخکینۍ ورځ'), () {
                 _day = DateTime(_day.year, _day.month, _day.day - 1);
                 _load();
               }),
@@ -178,7 +179,7 @@ class _HifzPageState extends State<HifzPage> with LiveReload<HifzPage> {
                 width: 250,
                 child: PickerBox(
                   icon: Icons.calendar_today_rounded,
-                  text: '${isToday ? 'نن — ' : ''}${cal.full(_day)}',
+                  text: '${isToday ? tr('نن — ') : ''}${cal.full(_day)}',
                   hint: '',
                   onTap: () async {
                     final d = await pickDate(
@@ -196,7 +197,7 @@ class _HifzPageState extends State<HifzPage> with LiveReload<HifzPage> {
               const SizedBox(width: 6),
               _dayButton(
                 Icons.chevron_right_rounded,
-                'راتلونکې ورځ',
+                tr('راتلونکې ورځ'),
                 isToday
                     ? null
                     : () {
@@ -209,7 +210,7 @@ class _HifzPageState extends State<HifzPage> with LiveReload<HifzPage> {
                 FilledButton.icon(
                   onPressed: _addStudents,
                   icon: const Icon(Icons.group_add_rounded, size: 18),
-                  label: const Text('شاګردان زیات کړئ'),
+                  label: Text(tr('شاګردان زیات کړئ')),
                 ),
             ],
           ),
@@ -220,20 +221,20 @@ class _HifzPageState extends State<HifzPage> with LiveReload<HifzPage> {
                 icon: Icons.groups_rounded,
                 color: AppColors.modHifz,
                 value: l.num(rows.length),
-                label: 'د حفظ شاګردان',
+                label: tr('د حفظ شاګردان'),
               ),
               StatTile(
                 icon: Icons.menu_book_rounded,
                 color: AppColors.success,
                 value: '${l.num(done)} / ${l.num(rows.length)}',
-                label: 'سبق ثبت شوی',
+                label: tr('سبق ثبت شوی'),
               ),
               StatTile(
                 icon: Icons.pending_actions_rounded,
                 color: AppColors.warning,
                 value: l.num(rows.where((r) => !r.complete).length),
-                label: 'لا نیمګړي',
-                note: _onlyLeft ? 'یوازې همدا ښکاري' : null,
+                label: tr('لا نیمګړي'),
+                note: _onlyLeft ? tr('یوازې همدا ښکاري') : null,
                 selected: _onlyLeft,
                 onTap: () => setState(() => _onlyLeft = !_onlyLeft),
               ),
@@ -241,13 +242,13 @@ class _HifzPageState extends State<HifzPage> with LiveReload<HifzPage> {
                 icon: Icons.sentiment_dissatisfied_rounded,
                 color: AppColors.danger,
                 value: l.num(missed),
-                label: 'سبق يې نه دی ویلی',
+                label: tr('سبق يې نه دی ویلی'),
               ),
               StatTile(
                 icon: Icons.workspace_premium_rounded,
                 color: AppColors.accent,
                 value: l.num(finished),
-                label: 'بشپړ حافظان',
+                label: tr('بشپړ حافظان'),
               ),
             ],
           ),
@@ -255,10 +256,10 @@ class _HifzPageState extends State<HifzPage> with LiveReload<HifzPage> {
           FilterBar(
             searchController: _search,
             onSearchChanged: (_) => _load(),
-            searchHint: 'د شاګرد نوم…',
+            searchHint: tr('د شاګرد نوم…'),
             primary: [
               QuickFilter<int>(
-                label: 'ټول استادان',
+                label: tr('ټول استادان'),
                 icon: Icons.person_rounded,
                 value: _teacher,
                 options: [
@@ -270,7 +271,7 @@ class _HifzPageState extends State<HifzPage> with LiveReload<HifzPage> {
                 },
               ),
             ],
-            countLabel: '${l.num(shown.length)} شاګردان',
+            countLabel: tr('{0} شاګردان', [l.num(shown.length)]),
           ),
           const SizedBox(height: 12),
           Expanded(
@@ -279,21 +280,21 @@ class _HifzPageState extends State<HifzPage> with LiveReload<HifzPage> {
               onRowTap: (r) => setState(() => _open = r.studentId),
               emptyIcon: Icons.task_alt_rounded,
               emptyTitle: _onlyLeft
-                  ? 'د ټولو ثبت بشپړ دی'
-                  : 'هېڅوک ونه موندل شو',
+                  ? tr('د ټولو ثبت بشپړ دی')
+                  : tr('هېڅوک ونه موندل شو'),
               columns: [
                 TableColumn(
-                  title: 'شاګرد',
+                  title: tr('شاګرد'),
                   flex: 3,
                   cell: (_, r) => PersonCell(
                     name: r.name,
                     photoPath: r.photoPath,
                     color: AppColors.modHifz,
-                    detail: r.className ?? 'ولد ${r.fatherName}',
+                    detail: r.className ?? tr('ولد {0}', [r.fatherName]),
                   ),
                 ),
                 TableColumn(
-                  title: 'پارې',
+                  title: tr('پارې'),
                   flex: 2,
                   cell: (_, r) => Row(
                     children: [
@@ -364,7 +365,7 @@ class _KindCell extends StatelessWidget {
             foregroundColor: p.muted,
           ),
           icon: const Icon(Icons.add_rounded, size: 15),
-          label: const Text('ثبت', style: TextStyle(fontSize: 12)),
+          label: Text(tr('ثبت'), style: const TextStyle(fontSize: 12)),
         ),
       );
     }
@@ -381,7 +382,8 @@ class _KindCell extends StatelessWidget {
           borderRadius: BorderRadius.circular(10),
         ),
         child: TwoLine(
-          g.label + (r.mistakes > 0 ? ' · ${l.num(r.mistakes)} غلطي' : ''),
+          g.label +
+              (r.mistakes > 0 ? tr(' · {0} غلطي', [l.num(r.mistakes)]) : ''),
           hifzSpan(r, l),
           color: c,
         ),
@@ -395,9 +397,11 @@ String hifzSpan(HifzRecord r, AppLocale l) {
   final from = r.fromPage, to = r.toPage;
   final pages = from == null
       ? ''
-      : ' · مخ ${l.num(pageNo(from))}'
-            '${to == null || to == from ? '' : '–${l.num(pageNo(to))}'}';
-  return 'پاره ${l.num(r.para)}$pages';
+      : tr(' · مخ {0}{1}', [
+          l.num(pageNo(from)),
+          to == null || to == from ? '' : '–${l.num(pageNo(to))}',
+        ]);
+  return tr('پاره {0}{1}', [l.num(r.para), pages]);
 }
 
 /// **د یوې برخې ثبت.** ډګرونه د پرون له پایه تیار ډک راځي؛ زیاتره
@@ -462,11 +466,11 @@ class _HifzRecordDialogState extends State<HifzRecordDialog> {
           to = pagesPerPara + 0.0;
       }
     }
-    String t(double? v) => v == null ? '' : Numerals.toEastern(pageNo(v));
+    String t(double? v) => v == null ? '' : Numerals.local(pageNo(v));
     _from = TextEditingController(text: t(from));
     _to = TextEditingController(text: t(to));
     _mistakes = TextEditingController(
-      text: Numerals.toEastern('${r?.mistakes ?? 0}'),
+      text: Numerals.local('${r?.mistakes ?? 0}'),
     );
     _note = TextEditingController(text: r?.note ?? '');
     _grade = r == null ? HifzGrade.good : HifzGrade.of(r.grade);
@@ -484,11 +488,11 @@ class _HifzRecordDialogState extends State<HifzRecordDialog> {
     final from = parseNum(_from.text), to = parseNum(_to.text);
     if (_grade != HifzGrade.missed) {
       if (from == null || to == null) {
-        return setState(() => _error = 'له کوم مخ تر کوم مخ؟');
+        return setState(() => _error = tr('له کوم مخ تر کوم مخ؟'));
       }
       if (from < 1 || to > pagesPerPara || to < from) {
         return setState(
-          () => _error = 'مخونه باید له ۱ تر ۲۰ وي، او پای له پیله وروسته.',
+          () => _error = tr('مخونه باید له ۱ تر ۲۰ وي، او پای له پیله وروسته.'),
         );
       }
     }
@@ -533,9 +537,9 @@ class _HifzRecordDialogState extends State<HifzRecordDialog> {
               size: 16,
               color: AppColors.danger,
             ),
-            label: const Text(
-              'ړنګول',
-              style: TextStyle(color: AppColors.danger),
+            label: Text(
+              tr('ړنګول'),
+              style: const TextStyle(color: AppColors.danger),
             ),
           ),
       ],
@@ -543,7 +547,7 @@ class _HifzRecordDialogState extends State<HifzRecordDialog> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           LabeledField(
-            label: 'څنګه يې ووایه؟',
+            label: tr('څنګه يې ووایه؟'),
             child: ChipChoice<HifzGrade>(
               value: _grade,
               onChanged: (g) => setState(() => _grade = g),
@@ -564,7 +568,7 @@ class _HifzRecordDialogState extends State<HifzRecordDialog> {
             child: FieldRow(
               children: [
                 LabeledField(
-                  label: 'پاره',
+                  label: tr('پاره'),
                   child: DropdownButtonFormField<int>(
                     initialValue: _para,
                     isExpanded: true,
@@ -576,15 +580,15 @@ class _HifzRecordDialogState extends State<HifzRecordDialog> {
                   ),
                 ),
                 LabeledField(
-                  label: 'له مخ',
+                  label: tr('له مخ'),
                   child: TextBox(controller: _from, number: true),
                 ),
                 LabeledField(
-                  label: 'تر مخ',
+                  label: tr('تر مخ'),
                   child: TextBox(controller: _to, number: true),
                 ),
                 LabeledField(
-                  label: 'غلطۍ',
+                  label: tr('غلطۍ'),
                   child: TextBox(controller: _mistakes, number: true),
                 ),
               ],
@@ -592,10 +596,10 @@ class _HifzRecordDialogState extends State<HifzRecordDialog> {
           ),
           const SizedBox(height: 14),
           LabeledField(
-            label: 'یادونه (اختیاري)',
+            label: tr('یادونه (اختیاري)'),
             child: TextBox(
               controller: _note,
-              hint: 'لکه: په مد کې پاملرنه پکار ده',
+              hint: tr('لکه: په مد کې پاملرنه پکار ده'),
             ),
           ),
         ],
@@ -623,7 +627,7 @@ class _EnrollDialog extends StatefulWidget {
 
 class _EnrollDialogState extends State<_EnrollDialog> {
   final _q = TextEditingController();
-  final _target = TextEditingController(text: '۱');
+  final _target = TextEditingController(text: tr('۱'));
   List<SectionOption> _sections = const [];
   List<StudentRow> _rows = const [];
   Set<int> _already = const {};
@@ -685,12 +689,12 @@ class _EnrollDialogState extends State<_EnrollDialog> {
     return AppDialog(
       icon: Icons.group_add_rounded,
       color: AppColors.modHifz,
-      title: 'د حفظ برخې ته شاګردان',
-      hint: 'هغه وټاکئ چې قرآن کریم یادوي.',
+      title: tr('د حفظ برخې ته شاګردان'),
+      hint: tr('هغه وټاکئ چې قرآن کریم یادوي.'),
       width: 620,
       saveLabel: _picked.isEmpty
-          ? 'زیاتول'
-          : '${l.num(_picked.length)} شاګردان زیات کړه',
+          ? tr('زیاتول')
+          : tr('{0} شاګردان زیات کړه', [l.num(_picked.length)]),
       onSave: _picked.isEmpty ? null : _save,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -701,14 +705,14 @@ class _EnrollDialogState extends State<_EnrollDialog> {
               TextField(
                 controller: _q,
                 onChanged: (_) => _find(),
-                decoration: const InputDecoration(
-                  hintText: 'نوم یا نمبر…',
-                  prefixIcon: Icon(Icons.search_rounded, size: 18),
+                decoration: InputDecoration(
+                  hintText: tr('نوم یا نمبر…'),
+                  prefixIcon: const Icon(Icons.search_rounded, size: 18),
                   isDense: true,
                 ),
               ),
               QuickFilter<int>(
-                label: 'ټول ټولګي',
+                label: tr('ټول ټولګي'),
                 expand: true,
                 maxWidth: 230,
                 value: _section,
@@ -733,7 +737,7 @@ class _EnrollDialogState extends State<_EnrollDialog> {
             child: _rows.isEmpty
                 ? Center(
                     child: Text(
-                      'هېڅ شاګرد نشته.',
+                      tr('هېڅ شاګرد نشته.'),
                       style: TextStyle(color: p.muted),
                     ),
                   )
@@ -754,7 +758,10 @@ class _EnrollDialogState extends State<_EnrollDialog> {
                             style: TextStyle(fontSize: 13, color: p.ink),
                           ),
                           subtitle: Text(
-                            'ولد ${r.student.fatherName} · ${r.className}',
+                            tr('ولد {0} · {1}', [
+                              r.student.fatherName,
+                              r.className,
+                            ]),
                             style: TextStyle(fontSize: 11.5, color: p.muted),
                           ),
                         ),
@@ -765,11 +772,11 @@ class _EnrollDialogState extends State<_EnrollDialog> {
           FieldRow(
             children: [
               LabeledField(
-                label: 'د حفظ استاد',
+                label: tr('د حفظ استاد'),
                 child: DropdownButtonFormField<int>(
                   initialValue: _teacher,
                   isExpanded: true,
-                  hint: const Text('وروسته يې ټاکم'),
+                  hint: Text(tr('وروسته يې ټاکم')),
                   items: [
                     for (final t in widget.teachers)
                       DropdownMenuItem(
@@ -784,8 +791,8 @@ class _EnrollDialogState extends State<_EnrollDialog> {
                 ),
               ),
               LabeledField(
-                label: 'د ورځې سبق (مخونه)',
-                help: 'د نوي سبق پای پرې پخپله ډکېږي.',
+                label: tr('د ورځې سبق (مخونه)'),
+                help: tr('د نوي سبق پای پرې پخپله ډکېږي.'),
                 child: TextBox(controller: _target, number: true),
               ),
             ],
@@ -871,7 +878,7 @@ class _HifzStudentViewState extends State<HifzStudentView>
           Row(
             children: [
               IconButton(
-                tooltip: 'شاته',
+                tooltip: tr('شاته'),
                 onPressed: widget.onBack,
                 icon: const Icon(Icons.arrow_back_rounded, size: 20),
               ),
@@ -896,9 +903,17 @@ class _HifzStudentViewState extends State<HifzStudentView>
                       ),
                     ),
                     Text(
-                      'ولد ${st.fatherName}'
-                      '${teacher == null ? '' : ' · استاد: ${teacher.fullName}'}'
-                      '${pr == null ? '' : ' · هره ورځ ${l.num(pageNo(pr.targetPages))} مخ'}',
+                      tr('ولد {0}{1}{2}', [
+                        st.fatherName,
+                        teacher == null
+                            ? ''
+                            : tr(' · استاد: {0}', [teacher.fullName]),
+                        pr == null
+                            ? ''
+                            : tr(' · هره ورځ {0} مخ', [
+                                l.num(pageNo(pr.targetPages)),
+                              ]),
+                      ]),
                       style: TextStyle(fontSize: 12.5, color: p.muted),
                     ),
                   ],
@@ -915,14 +930,14 @@ class _HifzStudentViewState extends State<HifzStudentView>
                     ),
                   ),
                   icon: const Icon(Icons.edit_rounded, size: 16),
-                  label: const Text('استاد او موخه'),
+                  label: Text(tr('استاد او موخه')),
                 ),
                 const SizedBox(width: 8),
                 RowMenu(
-                  items: const [
+                  items: [
                     (
                       key: 'remove',
-                      label: 'له حفظ څخه وتل',
+                      label: tr('له حفظ څخه وتل'),
                       icon: Icons.logout_rounded,
                       danger: true,
                     ),
@@ -930,10 +945,11 @@ class _HifzStudentViewState extends State<HifzStudentView>
                   onSelected: (_) async {
                     final ok = await confirmDialog(
                       context,
-                      title: '$name له حفظ څخه وباسئ؟',
-                      detail:
-                          'په ورځني دفتر کې به نور نه ښکاري. تېر ثبتونه يې پاتې کېږي.',
-                      yes: 'هو، ویې باسه',
+                      title: tr('{0} له حفظ څخه وباسئ؟', [name]),
+                      detail: tr(
+                        'په ورځني دفتر کې به نور نه ښکاري. تېر ثبتونه يې پاتې کېږي.',
+                      ),
+                      yes: tr('هو، ویې باسه'),
                     );
                     if (!ok) return;
                     await _repo.removeFromHifz(
@@ -952,14 +968,18 @@ class _HifzStudentViewState extends State<HifzStudentView>
               StatTile(
                 icon: Icons.auto_stories_rounded,
                 color: AppColors.modHifz,
-                value: '${l.num(_progress.done.length)} پارې',
-                label: '${l.num(_progress.percent.round())}٪ د قرآن کریم',
+                value: tr('{0} پارې', [l.num(_progress.done.length)]),
+                label: tr('{0}٪ د قرآن کریم', [
+                  l.num(_progress.percent.round()),
+                ]),
               ),
               StatTile(
                 icon: Icons.calendar_month_rounded,
                 color: AppColors.info,
-                value: '${l.num(pageNo(_progress.pagesThisMonth))} مخونه',
-                label: 'دا میاشت',
+                value: tr('{0} مخونه', [
+                  l.num(pageNo(_progress.pagesThisMonth)),
+                ]),
+                label: tr('دا میاشت'),
               ),
               StatTile(
                 icon: Icons.star_rounded,
@@ -967,13 +987,13 @@ class _HifzStudentViewState extends State<HifzStudentView>
                 value: _progress.recordedDays == 0
                     ? '—'
                     : '${l.num(_progress.averageScore.toStringAsFixed(1))} / ${l.num(5)}',
-                label: 'منځنۍ درجه',
+                label: tr('منځنۍ درجه'),
               ),
               StatTile(
                 icon: Icons.event_busy_rounded,
                 color: AppColors.danger,
                 value: l.num(_progress.missedDays),
-                label: 'ورځې چې سبق يې نه دی ویلی',
+                label: tr('ورځې چې سبق يې نه دی ویلی'),
               ),
             ],
           ),
@@ -997,8 +1017,10 @@ class _HifzStudentViewState extends State<HifzStudentView>
                   const SizedBox(width: 10),
                   Expanded(
                     child: Text(
-                      'ماشاءالله! په ${cal.long(pr!.completedOn!)} يې د قرآن '
-                      'کریم حفظ بشپړ کړ. د «اسناد» له پاڼې ورته د حفظ سند جوړ کړئ.',
+                      tr(
+                        'ماشاءالله! په {0} يې د قرآن کریم حفظ بشپړ کړ. د «اسناد» له پاڼې ورته د حفظ سند جوړ کړئ.',
+                        [cal.long(pr!.completedOn!)],
+                      ),
                       style: TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.w600,
@@ -1014,9 +1036,9 @@ class _HifzStudentViewState extends State<HifzStudentView>
           Panel(
             icon: Icons.grid_view_rounded,
             color: AppColors.modHifz,
-            title: 'د دېرشو پارو نقشه',
+            title: tr('د دېرشو پارو نقشه'),
             subtitle: canEdit
-                ? 'پر پارې کېکاږئ چې بشپړه يا نا‌بشپړه يې کړئ'
+                ? tr('پر پارې کېکاږئ چې بشپړه يا نا‌بشپړه يې کړئ')
                 : null,
             child: Wrap(
               spacing: 9,
@@ -1065,10 +1087,10 @@ class _HifzStudentViewState extends State<HifzStudentView>
                             ),
                             Text(
                               done
-                                  ? 'یاده'
+                                  ? tr('یاده')
                                   : current
-                                  ? 'روانه'
-                                  : 'پاتې',
+                                  ? tr('روانه')
+                                  : tr('پاتې'),
                               style: TextStyle(
                                 fontSize: 10.5,
                                 color: done ? Colors.white : p.muted,
@@ -1086,12 +1108,12 @@ class _HifzStudentViewState extends State<HifzStudentView>
           Panel(
             icon: Icons.history_rounded,
             color: AppColors.modHifz,
-            title: 'وروستي ثبتونه',
+            title: tr('وروستي ثبتونه'),
             padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 6),
             child: _history.isEmpty
-                ? const EmptyState(
+                ? EmptyState(
                     icon: Icons.history_rounded,
-                    text: 'لا هېڅ نه دي ثبت شوي',
+                    text: tr('لا هېڅ نه دي ثبت شوي'),
                   )
                 : Column(
                     children: [
@@ -1124,7 +1146,7 @@ class _HifzStudentViewState extends State<HifzStudentView>
                               Expanded(
                                 child: Text(
                                   '${hifzSpan(r, l)}'
-                                  '${r.mistakes > 0 ? ' · ${l.num(r.mistakes)} غلطي' : ''}'
+                                  '${r.mistakes > 0 ? tr(' · {0} غلطي', [l.num(r.mistakes)]) : ''}'
                                   '${r.note == null ? '' : ' · ${r.note}'}',
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
@@ -1170,7 +1192,7 @@ class _ProfileDialogState extends State<_ProfileDialog> {
       ? widget.profile.teacherId
       : null;
   late final _target = TextEditingController(
-    text: Numerals.toEastern(pageNo(widget.profile.targetPages)),
+    text: Numerals.local(pageNo(widget.profile.targetPages)),
   );
   late final _note = TextEditingController(text: widget.profile.note ?? '');
 
@@ -1185,7 +1207,7 @@ class _ProfileDialogState extends State<_ProfileDialog> {
   Widget build(BuildContext context) => AppDialog(
     icon: Icons.flag_rounded,
     color: AppColors.modHifz,
-    title: 'استاد او ورځنۍ موخه',
+    title: tr('استاد او ورځنۍ موخه'),
     onSave: () async {
       await widget.repo.updateProfile(
         widget.profile.studentId,
@@ -1201,12 +1223,12 @@ class _ProfileDialogState extends State<_ProfileDialog> {
         FieldRow(
           children: [
             LabeledField(
-              label: 'د حفظ استاد',
+              label: tr('د حفظ استاد'),
               child: DropdownButtonFormField<int?>(
                 initialValue: _teacher,
                 isExpanded: true,
                 items: [
-                  const DropdownMenuItem(child: Text('نه دی ټاکل شوی')),
+                  DropdownMenuItem(child: Text(tr('نه دی ټاکل شوی'))),
                   for (final t in widget.teachers)
                     DropdownMenuItem(
                       value: t.id,
@@ -1217,14 +1239,14 @@ class _ProfileDialogState extends State<_ProfileDialog> {
               ),
             ),
             LabeledField(
-              label: 'د ورځې سبق (مخونه)',
+              label: tr('د ورځې سبق (مخونه)'),
               child: TextBox(controller: _target, number: true),
             ),
           ],
         ),
         const SizedBox(height: 14),
         LabeledField(
-          label: 'یادونه',
+          label: tr('یادونه'),
           child: TextBox(controller: _note, lines: 2),
         ),
       ],

@@ -4,6 +4,7 @@ import '../../core/utils/clock.dart';
 import '../db/database.dart';
 import 'actor.dart';
 import 'attendance_repository.dart' show dateOnly;
+import '../../core/l10n/tr.dart';
 
 class BookRow {
   final LibraryBook book;
@@ -25,9 +26,8 @@ class LoanRow {
   });
 
   bool get isOpen => loan.returnedOn == null;
-  int daysLate(DateTime today) => !isOpen
-      ? 0
-      : dateOnly(today).difference(dateOnly(loan.dueOn)).inDays;
+  int daysLate(DateTime today) =>
+      !isOpen ? 0 : dateOnly(today).difference(dateOnly(loan.dueOn)).inDays;
   bool isLate(DateTime today) => daysLate(today) > 0;
 }
 
@@ -111,7 +111,9 @@ ORDER BY b.title
       );
       return newId;
     }
-    await (db.update(db.libraryBooks)..where((b) => b.id.equals(id))).write(row);
+    await (db.update(
+      db.libraryBooks,
+    )..where((b) => b.id.equals(id))).write(row);
     return id;
   }
 
@@ -119,7 +121,9 @@ ORDER BY b.title
   /// بېرته ونه غوښتل شي. تېروتنه = د کارن لپاره یوه جمله.
   Future<String?> removeBook(int id, {required Actor by}) async {
     final open = await _openFor(id);
-    if (open > 0) return '$open نسخې لا په امانت کې دي — لومړی يې بېرته واخلئ.';
+    if (open > 0) {
+      return tr('{0} نسخې لا په امانت کې دي — لومړی يې بېرته واخلئ.', [open]);
+    }
     await (db.update(db.libraryBooks)..where((b) => b.id.equals(id))).write(
       LibraryBooksCompanion(deletedAt: Value(appNow())),
     );
@@ -158,9 +162,9 @@ ORDER BY b.title
     final book = await (db.select(
       db.libraryBooks,
     )..where((b) => b.id.equals(bookId))).getSingleOrNull();
-    if (book == null || book.deletedAt != null) return 'کتاب نشته.';
+    if (book == null || book.deletedAt != null) return tr('کتاب نشته.');
     if (await _openFor(bookId) >= book.copies) {
-      return 'د دې کتاب ټولې نسخې په امانت کې دي.';
+      return tr('د دې کتاب ټولې نسخې په امانت کې دي.');
     }
     final same = await db
         .customSelect(
@@ -174,9 +178,9 @@ ORDER BY b.title
           readsFrom: {db.libraryLoans},
         )
         .getSingleOrNull();
-    if (same != null) return 'دا کس لا دا کتاب لري.';
+    if (same != null) return tr('دا کس لا دا کتاب لري.');
     if (dateOnly(dueOn).isBefore(dateOnly(loanedOn))) {
-      return 'د بېرته راوړلو نېټه باید له ورکولو وروسته وي.';
+      return tr('د بېرته راوړلو نېټه باید له ورکولو وروسته وي.');
     }
     final id = await db
         .into(db.libraryLoans)

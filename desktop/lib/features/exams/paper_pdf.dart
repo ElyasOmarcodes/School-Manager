@@ -6,19 +6,27 @@ import 'package:pdf/widgets.dart' as pw;
 
 import '../../core/utils/pdf_kit.dart';
 import '../../data/repositories/paper_repository.dart';
+import '../../core/l10n/tr.dart';
 
-const paperLetters = ['الف', 'ب', 'ج', 'د', 'هـ', 'و'];
-const paperOrdinals = [
-  'لومړۍ',
-  'دویمه',
-  'درېیمه',
-  'څلورمه',
-  'پنځمه',
-  'شپږمه',
-  'اوومه',
-  'اتمه',
-  'نهمه',
-  'لسمه',
+List<String> get paperLetters => [
+  tr('الف'),
+  tr('ب'),
+  tr('ج'),
+  tr('د'),
+  tr('هـ'),
+  tr('و'),
+];
+List<String> get paperOrdinals => [
+  tr('لومړۍ'),
+  tr('دویمه'),
+  tr('درېیمه'),
+  tr('څلورمه'),
+  tr('پنځمه'),
+  tr('شپږمه'),
+  tr('اوومه'),
+  tr('اتمه'),
+  tr('نهمه'),
+  tr('لسمه'),
 ];
 
 /// د یوې برخې پوښتنې: څو پرله‌پسې پوښتنې چې یو ډول لري.
@@ -45,18 +53,18 @@ List<PaperSection> paperSections(List<PaperQuestion> qs) {
 String sectionHint(PaperSection s) => switch (s.type) {
   QuestionType.essay =>
     s.questions.every((q) => q.lines == 0)
-        ? 'ځوابونه په ځوابیه ورقه کې ولیکئ.'
-        : 'لاندې پوښتنو ته بشپړ ځواب ولیکئ.',
-  QuestionType.choice => 'یوازې یو سم ځواب په نښه کړئ.',
-  QuestionType.blank => 'خالي ځایونه په مناسبو کلمو ډک کړئ.',
+        ? tr('ځوابونه په ځوابیه ورقه کې ولیکئ.')
+        : tr('لاندې پوښتنو ته بشپړ ځواب ولیکئ.'),
+  QuestionType.choice => tr('یوازې یو سم ځواب په نښه کړئ.'),
+  QuestionType.blank => tr('خالي ځایونه په مناسبو کلمو ډک کړئ.'),
   QuestionType.truefalse =>
     s.questions.every((q) => q.style == MarkStyle.tick)
-        ? 'د سم ځواب خانه په نښه کړئ.'
-        : 'د صحیح جملې مخې ته «ص» او د غلطې مخې ته «غ» ولیکئ.',
+        ? tr('د سم ځواب خانه په نښه کړئ.')
+        : tr('د صحیح جملې مخې ته «ص» او د غلطې مخې ته «غ» ولیکئ.'),
 };
 
 /// «۱ نمره» خو «۲ نمرې».
-String marksLabel(int n) => '$n ${n == 1 ? 'نمره' : 'نمرې'}';
+String marksLabel(int n) => '$n ${n == 1 ? tr('نمره') : tr('نمرې')}';
 
 /// د ځوابونو ستنې: لنډ ځوابونه یوه کرښه، اوږد هر یو خپله کرښه.
 int choiceColumns(PaperQuestion q) {
@@ -193,8 +201,10 @@ pw.MultiPage _paper(PaperRow row, Letterhead head, int? total) {
       child: pw.Row(
         children: [
           pw.Text(
-            '${i < paperOrdinals.length ? paperOrdinals[i] : pdfNum(i + 1)}'
-            ' برخه — ${s.type.label}',
+            tr('{0} برخه — {1}', [
+              i < paperOrdinals.length ? paperOrdinals[i] : pdfNum(i + 1),
+              s.type.label,
+            ]),
             style: pw.TextStyle(fontSize: size, fontWeight: pw.FontWeight.bold),
           ),
           pw.SizedBox(width: 10),
@@ -257,7 +267,7 @@ pw.MultiPage _paper(PaperRow row, Letterhead head, int? total) {
                 ),
                 pw.SizedBox(
                   width: 190,
-                  child: pw.Row(children: [_info('نوم', null)]),
+                  child: pw.Row(children: [_info(tr('نوم'), null)]),
                 ),
               ],
             ),
@@ -269,12 +279,15 @@ pw.MultiPage _paper(PaperRow row, Letterhead head, int? total) {
         children: [
           pw.Text(
             c.pageNumber < (total ?? c.pagesCount)
-                ? 'بل مخ ته واړوئ'
-                : 'بریالي اوسئ!',
+                ? tr('بل مخ ته واړوئ')
+                : tr('بریالي اوسئ!'),
             style: const pw.TextStyle(fontSize: 9, color: pdfMuted),
           ),
           pw.Text(
-            'مخ ${pdfNum(c.pageNumber)} له ${pdfNum(total ?? c.pagesCount)}',
+            tr('مخ {0} له {1}', [
+              pdfNum(c.pageNumber),
+              pdfNum(total ?? c.pagesCount),
+            ]),
             style: const pw.TextStyle(fontSize: 9, color: pdfMuted),
           ),
         ],
@@ -283,7 +296,7 @@ pw.MultiPage _paper(PaperRow row, Letterhead head, int? total) {
     build: (_) => [
       pw.Center(
         child: pw.Text(
-          'بسم الله الرحمن الرحیم',
+          tr('بسم الله الرحمن الرحیم'),
           style: const pw.TextStyle(fontSize: 11, color: pdfMuted),
         ),
       ),
@@ -303,23 +316,23 @@ pw.MultiPage _paper(PaperRow row, Letterhead head, int? total) {
       pw.SizedBox(height: 9),
       _infoBox([
         [
-          _info('ټولګی', row.gradeName ?? '—', flex: 3),
-          _info('کتاب', row.subjectName ?? '—', flex: 4),
-          _info('وخت', '${pdfNum(p.minutes)} دقیقې', flex: 3),
-          _info('ټولې نمرې', pdfNum(p.fullMark), flex: 3),
+          _info(tr('ټولګی'), row.gradeName ?? '—', flex: 3),
+          _info(tr('کتاب'), row.subjectName ?? '—', flex: 4),
+          _info(tr('وخت'), tr('{0} دقیقې', [pdfNum(p.minutes)]), flex: 3),
+          _info(tr('ټولې نمرې'), pdfNum(p.fullMark), flex: 3),
         ],
         [
-          _info('نوم', null, flex: 4),
-          _info('د پلار نوم', null, flex: 4),
-          _info('نمبر', null, flex: 2),
-          _info('اخیستې نمرې', null, flex: 3),
+          _info(tr('نوم'), null, flex: 4),
+          _info(tr('د پلار نوم'), null, flex: 4),
+          _info(tr('نمبر'), null, flex: 2),
+          _info(tr('اخیستې نمرې'), null, flex: 3),
         ],
       ]),
       if ((p.instructions ?? '').isNotEmpty)
         pw.Padding(
           padding: const pw.EdgeInsets.only(top: 9),
           child: pw.Text(
-            'لارښوونه: ${pdfNum(p.instructions!)}',
+            tr('لارښوونه: {0}', [pdfNum(p.instructions!)]),
             style: const pw.TextStyle(fontSize: 10.5, color: pdfMuted),
           ),
         ),
@@ -443,7 +456,11 @@ pw.Widget _tf(MarkStyle style, double size) {
       ),
       MarkStyle.tick => pw.Row(
         mainAxisSize: pw.MainAxisSize.min,
-        children: [square('صحیح'), pw.SizedBox(width: 12), square('غلط')],
+        children: [
+          square(tr('صحیح')),
+          pw.SizedBox(width: 12),
+          square(tr('غلط')),
+        ],
       ),
     },
   );
@@ -515,7 +532,7 @@ pw.Page _sheet(PaperRow row, Letterhead head, int i, int total) {
         if (first) ...[pdfLetterhead(head, size: 14), pw.SizedBox(height: 6)],
         pw.Center(
           child: pw.Text(
-            'ځوابیه ورقه',
+            tr('ځوابیه ورقه'),
             style: pw.TextStyle(
               fontSize: first ? 17 : 13,
               fontWeight: pw.FontWeight.bold,
@@ -525,15 +542,15 @@ pw.Page _sheet(PaperRow row, Letterhead head, int i, int total) {
         pw.SizedBox(height: 8),
         _infoBox([
           [
-            _info('نوم', null, flex: 4),
-            _info('د پلار نوم', null, flex: 4),
-            _info('نمبر', null, flex: 2),
+            _info(tr('نوم'), null, flex: 4),
+            _info(tr('د پلار نوم'), null, flex: 4),
+            _info(tr('نمبر'), null, flex: 2),
           ],
           if (first)
             [
-              _info('ټولګی', row.gradeName, flex: 3),
-              _info('کتاب', row.subjectName, flex: 4),
-              _info('نېټه', null, flex: 3),
+              _info(tr('ټولګی'), row.gradeName, flex: 3),
+              _info(tr('کتاب'), row.subjectName, flex: 4),
+              _info(tr('نېټه'), null, flex: 3),
             ],
         ]),
         pw.SizedBox(height: 10),
@@ -567,7 +584,10 @@ pw.Page _sheet(PaperRow row, Letterhead head, int i, int total) {
               style: const pw.TextStyle(fontSize: 9, color: pdfMuted),
             ),
             pw.Text(
-              'پاڼه ${pdfNum(i + 1)}${total > 1 ? ' له ${pdfNum(total)}' : ''}',
+              tr('پاڼه {0}{1}', [
+                pdfNum(i + 1),
+                total > 1 ? tr(' له {0}', [pdfNum(total)]) : '',
+              ]),
               style: const pw.TextStyle(fontSize: 9, color: pdfMuted),
             ),
           ],
@@ -581,7 +601,7 @@ pw.Page _sheet(PaperRow row, Letterhead head, int i, int total) {
 pw.MultiPage _key(PaperRow row, Letterhead head) {
   final qs = row.questions;
   String answer(PaperQuestion q) => q.type == QuestionType.essay
-      ? 'استاد يې ارزوي'
+      ? tr('استاد يې ارزوي')
       : q.answerText.isEmpty
       ? '—'
       : q.type == QuestionType.choice
@@ -593,12 +613,18 @@ pw.MultiPage _key(PaperRow row, Letterhead head) {
     textDirection: pw.TextDirection.rtl,
     header: (_) => pdfHeader(
       schoolName: head.name,
-      title: 'د ځوابونو کیلي — ${pdfNum(row.paper.title)}',
-      subtitle: 'یوازې د استاد لپاره',
+      title: tr('د ځوابونو کیلي — {0}', [pdfNum(row.paper.title)]),
+      subtitle: tr('یوازې د استاد لپاره'),
     ),
     build: (_) => [
       pdfTable(
-        columns: const ['نمبر', 'ډول', 'پوښتنه', 'سم ځواب', 'نمرې'],
+        columns: [
+          tr('نمبر'),
+          tr('ډول'),
+          tr('پوښتنه'),
+          tr('سم ځواب'),
+          tr('نمرې'),
+        ],
         weights: const {2: 1.5, 3: 1.2},
         numericColumns: const [0, 1, 4],
         rows: [

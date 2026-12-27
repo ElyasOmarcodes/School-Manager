@@ -17,6 +17,7 @@ import '../auth/auth_service.dart';
 import '../teachers/teacher_profile_page.dart'
     show teacherStatusColor, teacherStatusLabel;
 import 'employee_form.dart';
+import '../../core/l10n/tr.dart';
 
 /// د کارمندانو پاڼه — هغه چې استادان نه دي.
 ///
@@ -117,15 +118,20 @@ class _StaffPageState extends State<StaffPage> with LiveReload<StaffPage> {
     if (saved != true || !mounted) return;
     await _load();
     if (!mounted) return;
-    showToast(context, old == null ? 'کارمند ثبت شو.' : 'بدلونونه ثبت شول.');
+    showToast(
+      context,
+      old == null ? tr('کارمند ثبت شو.') : tr('بدلونونه ثبت شول.'),
+    );
   }
 
   Future<void> _remove(StaffMember m) async {
     final yes = await confirmDialog(
       context,
-      title: '«${m.fullName}» ړنګ شي؟',
-      detail: 'له لیسته لرې کېږي. د معاش او حاضرۍ پخوانی تاریخچه يې پاتې کېږي.',
-      yes: 'ړنګ کړه',
+      title: tr('«{0}» ړنګ شي؟', [m.fullName]),
+      detail: tr(
+        'له لیسته لرې کېږي. د معاش او حاضرۍ پخوانی تاریخچه يې پاتې کېږي.',
+      ),
+      yes: tr('ړنګ کړه'),
       icon: Icons.delete_outline_rounded,
     );
     if (!yes) return;
@@ -158,10 +164,10 @@ class _StaffPageState extends State<StaffPage> with LiveReload<StaffPage> {
                 });
                 _load();
               },
-              searchHint: 'نوم، نمبر یا دنده…',
+              searchHint: tr('نوم، نمبر یا دنده…'),
               primary: [
                 QuickFilter<String>(
-                  label: 'ټولې څانګې',
+                  label: tr('ټولې څانګې'),
                   icon: Icons.apartment_rounded,
                   value: _filter.department,
                   options: [
@@ -183,14 +189,14 @@ class _StaffPageState extends State<StaffPage> with LiveReload<StaffPage> {
               onToggle: () => setState(() => _showFilters = !_showFilters),
               countLabel: _wages == null
                   ? null
-                  : 'میاشتنی معاش: '
-                        '${locale.grouped(_wages!.staffTotal + _wages!.teacherTotal)}'
-                        ' افغانۍ',
+                  : tr('میاشتنی معاش: {0} افغانۍ', [
+                      locale.grouped(_wages!.staffTotal + _wages!.teacherTotal),
+                    ]),
               actions: [
                 FilledButton.icon(
                   onPressed: _edit,
                   icon: const Icon(Icons.person_add_rounded, size: 18),
-                  label: const Text('نوی کارمند'),
+                  label: Text(tr('نوی کارمند')),
                   style: FilledButton.styleFrom(
                     backgroundColor: AppColors.modStaff,
                     minimumSize: const Size(0, 42),
@@ -220,14 +226,14 @@ class _StaffPageState extends State<StaffPage> with LiveReload<StaffPage> {
             },
             children: [
               FilterDropdown<String>(
-                label: 'حالت',
-                allLabel: 'ټول حالتونه',
+                label: tr('حالت'),
+                allLabel: tr('ټول حالتونه'),
                 value: _filter.status,
-                options: const [
-                  (value: 'active', label: 'فعال'),
-                  (value: 'on_leave', label: 'په رخصتۍ'),
-                  (value: 'resigned', label: 'استعفا'),
-                  (value: 'terminated', label: 'ګوښه شوی'),
+                options: [
+                  (value: 'active', label: tr('فعال')),
+                  (value: 'on_leave', label: tr('په رخصتۍ')),
+                  (value: 'resigned', label: tr('استعفا')),
+                  (value: 'terminated', label: tr('ګوښه شوی')),
                 ],
                 onChanged: (v) {
                   setState(() {
@@ -240,12 +246,12 @@ class _StaffPageState extends State<StaffPage> with LiveReload<StaffPage> {
                 },
               ),
               FilterDropdown<String>(
-                label: 'جنس',
-                allLabel: 'ټول جنس',
+                label: tr('جنس'),
+                allLabel: tr('ټول جنس'),
                 value: _filter.gender,
-                options: const [
-                  (value: 'male', label: 'نارینه'),
-                  (value: 'female', label: 'ښځینه'),
+                options: [
+                  (value: 'male', label: tr('نارینه')),
+                  (value: 'female', label: tr('ښځینه')),
                 ],
                 onChanged: (v) {
                   setState(() {
@@ -290,11 +296,11 @@ class _StaffPageState extends State<StaffPage> with LiveReload<StaffPage> {
       loading: _loading,
       rows: _page.items,
       emptyIcon: Icons.badge_rounded,
-      emptyTitle: 'لا هېڅ کارمند نه دی ثبت شوی',
-      emptyHint: 'سرایدار، محاسب، ساتونکی — هغه چې استادان نه دي.',
+      emptyTitle: tr('لا هېڅ کارمند نه دی ثبت شوی'),
+      emptyHint: tr('سرایدار، محاسب، ساتونکی — هغه چې استادان نه دي.'),
       columns: [
         TableColumn(
-          title: 'کارمند',
+          title: tr('کارمند'),
           flex: 5,
           cell: (context, r) => Row(
             children: [
@@ -332,7 +338,7 @@ class _StaffPageState extends State<StaffPage> with LiveReload<StaffPage> {
           ),
         ),
         TableColumn(
-          title: 'دنده',
+          title: tr('دنده'),
           flex: 2,
           cell: (context, r) => Text(
             r.staff.jobTitle,
@@ -342,15 +348,15 @@ class _StaffPageState extends State<StaffPage> with LiveReload<StaffPage> {
           ),
         ),
         TableColumn(
-          title: 'څانګه',
+          title: tr('څانګه'),
           width: 120,
           cell: (context, r) => StatusChip(
-            label: r.staff.department ?? 'بل',
+            label: r.staff.department ?? tr('بل'),
             color: AppColors.modStaff,
           ),
         ),
         TableColumn(
-          title: 'تلیفون',
+          title: tr('تلیفون'),
           width: 130,
           cell: (context, r) => Text(
             r.staff.phone == null ? '—' : locale.serial(r.staff.phone!),
@@ -358,7 +364,7 @@ class _StaffPageState extends State<StaffPage> with LiveReload<StaffPage> {
           ),
         ),
         TableColumn(
-          title: 'معاش',
+          title: tr('معاش'),
           width: 118,
           cell: (context, r) => Text(
             r.staff.monthlySalary == null
@@ -374,7 +380,7 @@ class _StaffPageState extends State<StaffPage> with LiveReload<StaffPage> {
           ),
         ),
         TableColumn(
-          title: 'حالت',
+          title: tr('حالت'),
           width: 104,
           cell: (context, r) => StatusChip(
             label: teacherStatusLabel(r.staff.status),
@@ -388,12 +394,12 @@ class _StaffPageState extends State<StaffPage> with LiveReload<StaffPage> {
             mainAxisAlignment: MainAxisAlignment.end,
             children: [
               IconButton(
-                tooltip: 'سمول',
+                tooltip: tr('سمول'),
                 onPressed: () => _edit(r.staff),
                 icon: Icon(Icons.edit_rounded, size: 16, color: p.muted),
               ),
               IconButton(
-                tooltip: 'ړنګول',
+                tooltip: tr('ړنګول'),
                 onPressed: () => _remove(r.staff),
                 icon: Icon(
                   Icons.delete_outline_rounded,
@@ -424,7 +430,7 @@ class _StaffPageState extends State<StaffPage> with LiveReload<StaffPage> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
-            'د څانګو معاشونه',
+            tr('د څانګو معاشونه'),
             style: TextStyle(
               fontSize: 13,
               fontWeight: FontWeight.w700,
@@ -433,7 +439,7 @@ class _StaffPageState extends State<StaffPage> with LiveReload<StaffPage> {
           ),
           const SizedBox(height: 6),
           Text(
-            'یوازې فعال کارمندان — استادان دلته نه شمېرل کېږي.',
+            tr('یوازې فعال کارمندان — استادان دلته نه شمېرل کېږي.'),
             style: TextStyle(fontSize: 11.5, height: 1.7, color: p.muted),
           ),
           const SizedBox(height: 16),
@@ -466,7 +472,7 @@ class _StaffPageState extends State<StaffPage> with LiveReload<StaffPage> {
                                 ),
                               ),
                               Text(
-                                '${locale.num(d.headcount)} تنه',
+                                tr('{0} تنه', [locale.num(d.headcount)]),
                                 style: TextStyle(
                                   fontSize: 11.5,
                                   color: p.muted,
@@ -496,7 +502,7 @@ class _StaffPageState extends State<StaffPage> with LiveReload<StaffPage> {
                           ),
                           const SizedBox(height: 5),
                           Text(
-                            '${locale.grouped(d.monthlyTotal)} افغانۍ',
+                            tr('{0} افغانۍ', [locale.grouped(d.monthlyTotal)]),
                             style: AppTheme.tabular(
                               TextStyle(fontSize: 11.5, color: p.faint),
                             ),
@@ -509,17 +515,17 @@ class _StaffPageState extends State<StaffPage> with LiveReload<StaffPage> {
           if (_wages != null) ...[
             Divider(color: p.line, height: 26),
             _WageRow(
-              label: 'استادان',
+              label: tr('استادان'),
               value: locale.grouped(_wages!.teacherTotal),
             ),
             const SizedBox(height: 7),
             _WageRow(
-              label: 'کارمندان',
+              label: tr('کارمندان'),
               value: locale.grouped(_wages!.staffTotal),
             ),
             const SizedBox(height: 7),
             _WageRow(
-              label: 'ټول',
+              label: tr('ټول'),
               value: locale.grouped(_wages!.teacherTotal + _wages!.staffTotal),
               bold: true,
             ),

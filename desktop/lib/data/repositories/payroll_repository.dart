@@ -4,6 +4,7 @@ import '../../core/utils/clock.dart';
 import '../../core/utils/calendars.dart';
 import '../db/database.dart';
 import 'actor.dart';
+import '../../core/l10n/tr.dart';
 
 /// د یوې دورې د معاشونو لنډیز.
 class PayrollSummary {
@@ -76,10 +77,7 @@ ORDER BY r.period DESC
   /// **معاش له کارکوونکي څخه کاپي کېږي، نه تړل کېږي.** که چا معاش
   /// راتلونکې میاشت پورته شي، د تېرې میاشتې رسید باید هماغه زړه
   /// اندازه وښيي — نه نوې.
-  Future<int> createRun({
-    required String period,
-    required int byUserId,
-  }) async {
+  Future<int> createRun({required String period, required int byUserId}) async {
     final existing =
         await (db.select(db.payrollRuns)
               ..where((r) => r.period.equals(period))
@@ -116,7 +114,7 @@ ORDER BY r.period DESC
                 employeeKind: 'teacher',
                 employeeId: t.id,
                 employeeName: t.fullName,
-                jobTitle: Value(t.specialization ?? 'استاد'),
+                jobTitle: Value(t.specialization ?? tr('استاد')),
                 baseSalary: base,
                 netPay: base,
                 absentDays: Value(absences[('teacher', t.id)] ?? 0),
@@ -210,27 +208,26 @@ ORDER BY r.period DESC
   }
 
   /// یوه غلطه مسوده لرې کول.
-  Future<void> removeDraft(int runId, {required Actor by}) =>
-      db.transaction(() async {
-        final run = await (db.select(
-          db.payrollRuns,
-        )..where((r) => r.id.equals(runId))).getSingle();
-        if (run.status != 'draft') return;
-        await (db.delete(
-          db.payrollItems,
-        )..where((i) => i.runId.equals(runId))).go();
-        await (db.delete(
-          db.payrollRuns,
-        )..where((r) => r.id.equals(runId))).go();
-        await logAudit(
-          db,
-          action: 'delete',
-          entity: 'payroll_runs',
-          entityId: runId,
-          by: by,
-          changes: {'period': run.period},
-        );
-      });
+  Future<void> removeDraft(int runId, {required Actor by}) => db.transaction(
+    () async {
+      final run = await (db.select(
+        db.payrollRuns,
+      )..where((r) => r.id.equals(runId))).getSingle();
+      if (run.status != 'draft') return;
+      await (db.delete(
+        db.payrollItems,
+      )..where((i) => i.runId.equals(runId))).go();
+      await (db.delete(db.payrollRuns)..where((r) => r.id.equals(runId))).go();
+      await logAudit(
+        db,
+        action: 'delete',
+        entity: 'payroll_runs',
+        entityId: runId,
+        by: by,
+        changes: {'period': run.period},
+      );
+    },
+  );
 
   Future<List<PayrollItem>> items(int runId) =>
       (db.select(db.payrollItems)
@@ -262,20 +259,19 @@ ORDER BY r.period DESC
     final ad = absenceDeduction ?? item.absenceDeduction;
     final net = item.baseSalary + a - d - ad;
 
-    await (db.update(db.payrollItems)..where((i) => i.id.equals(itemId)))
-        .write(
-          PayrollItemsCompanion(
-            allowances: Value(a),
-            deductions: Value(d),
-            absenceDeduction: Value(ad),
-            absentDays: Value(absentDays ?? item.absentDays),
-            // **صفر تر کچې ښکته نه ځي.** یو کارکوونکی ښوونځي ته
-            // پور نه ورکوي — که کسرونه له معاشه ډېر شي، خالص صفر
-            // دی او پاتې يې د مدیر پرېکړه ده.
-            netPay: Value(net < 0 ? 0 : net),
-            note: Value(note ?? item.note),
-          ),
-        );
+    await (db.update(db.payrollItems)..where((i) => i.id.equals(itemId))).write(
+      PayrollItemsCompanion(
+        allowances: Value(a),
+        deductions: Value(d),
+        absenceDeduction: Value(ad),
+        absentDays: Value(absentDays ?? item.absentDays),
+        // **صفر تر کچې ښکته نه ځي.** یو کارکوونکی ښوونځي ته
+        // پور نه ورکوي — که کسرونه له معاشه ډېر شي، خالص صفر
+        // دی او پاتې يې د مدیر پرېکړه ده.
+        netPay: Value(net < 0 ? 0 : net),
+        note: Value(note ?? item.note),
+      ),
+    );
   }
 
   Future<void> approve(int runId, {required int byUserId}) =>
@@ -290,10 +286,11 @@ ORDER BY r.period DESC
   /// ټوله دوره «ورکړل شوې» نښه کوي.
   Future<int> markPaid(int runId, {DateTime? at}) async {
     final now = at ?? appNow();
-    final n = await (db.update(db.payrollItems)
-          ..where((i) => i.runId.equals(runId))
-          ..where((i) => i.paidAt.isNull()))
-        .write(PayrollItemsCompanion(paidAt: Value(now)));
+    final n =
+        await (db.update(db.payrollItems)
+              ..where((i) => i.runId.equals(runId))
+              ..where((i) => i.paidAt.isNull()))
+            .write(PayrollItemsCompanion(paidAt: Value(now)));
 
     await (db.update(db.payrollRuns)..where((r) => r.id.equals(runId))).write(
       const PayrollRunsCompanion(status: Value('paid')),

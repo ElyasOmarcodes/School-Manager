@@ -5,6 +5,7 @@ import '../../core/utils/numerals.dart';
 import '../../core/utils/qr_token.dart';
 import '../../core/utils/calendars.dart';
 import '../db/database.dart';
+import '../../core/l10n/tr.dart';
 
 /// یوازې نېټه، پرته له وخته.
 ///
@@ -473,7 +474,7 @@ ORDER BY e.roll_no, s.first_name
                 LeaveRequestsCompanion.insert(
                   studentId: entry.key,
                   reasonType: 'other',
-                  reasonText: const Value('له حاضرۍ څخه په لاس نښه شوې'),
+                  reasonText: Value(tr('له حاضرۍ څخه په لاس نښه شوې')),
                   fromDate: day,
                   toDate: day,
                   status: const Value('approved'),

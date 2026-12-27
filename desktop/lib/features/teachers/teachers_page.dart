@@ -19,6 +19,7 @@ import '../../widgets/filter_bar.dart';
 import '../auth/auth_service.dart';
 import '../staff/employee_form.dart';
 import 'teacher_profile_page.dart' show teacherStatusColor, teacherStatusLabel;
+import '../../core/l10n/tr.dart';
 
 /// د استادانو لیست — د شاګردانو له لیسته په جوړښت کې یو شان.
 ///
@@ -192,14 +193,15 @@ class _TeachersPageState extends State<TeachersPage>
     final ok = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text('${t.fullName} ړنګ کړم؟'),
+        title: Text(tr('{0} ړنګ کړم؟', [t.fullName])),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
-              'استاد پټېږي — ریکارډ يې نه ورکېږي، نو پخوانی مهالویش '
-              'او حاضري خوندي پاتې کېږي.',
+            Text(
+              tr(
+                'استاد پټېږي — ریکارډ يې نه ورکېږي، نو پخوانی مهالویش او حاضري خوندي پاتې کېږي.',
+              ),
             ),
             if (row.homeroomOf.isNotEmpty) ...[
               const SizedBox(height: 12),
@@ -219,7 +221,7 @@ class _TeachersPageState extends State<TeachersPage>
                     const SizedBox(width: 9),
                     Expanded(
                       child: Text(
-                        'د «${row.homeroomOf}» مشري به بې‌خاونده شي.',
+                        tr('د «{0}» مشري به بې‌خاونده شي.', [row.homeroomOf]),
                         style: const TextStyle(fontSize: 12.5),
                       ),
                     ),
@@ -266,12 +268,12 @@ class _TeachersPageState extends State<TeachersPage>
             child: FilterBar(
               searchController: _search,
               onSearchChanged: _onSearch,
-              searchHint: 'نوم، نمبر، تلیفون یا تخصص…',
+              searchHint: tr('نوم، نمبر، تلیفون یا تخصص…'),
               searchWidth: 320,
               primary: [
                 if (_specializations.isNotEmpty)
                   QuickFilter<String>(
-                    label: 'ټول تخصصونه',
+                    label: tr('ټول تخصصونه'),
                     icon: Icons.psychology_rounded,
                     value: _filter.specialization,
                     options: [
@@ -301,7 +303,7 @@ class _TeachersPageState extends State<TeachersPage>
                     ),
                   ),
                   icon: const Icon(Icons.person_add_rounded, size: 17),
-                  label: const Text('نوی استاد'),
+                  label: Text(tr('نوی استاد')),
                 ),
               ],
             ),
@@ -318,12 +320,12 @@ class _TeachersPageState extends State<TeachersPage>
             ),
             children: [
               FilterDropdown<String>(
-                label: 'جنس',
-                allLabel: 'ټول جنس',
+                label: tr('جنس'),
+                allLabel: tr('ټول جنس'),
                 value: _filter.gender,
-                options: const [
-                  (value: 'male', label: 'نارینه'),
-                  (value: 'female', label: 'ښځینه'),
+                options: [
+                  (value: 'male', label: tr('نارینه')),
+                  (value: 'female', label: tr('ښځینه')),
                 ],
                 onChanged: (v) => _setFilter(
                   v == null
@@ -332,14 +334,14 @@ class _TeachersPageState extends State<TeachersPage>
                 ),
               ),
               FilterDropdown<String>(
-                label: 'حالت',
-                allLabel: 'ټول حالتونه',
+                label: tr('حالت'),
+                allLabel: tr('ټول حالتونه'),
                 value: _filter.status,
-                options: const [
-                  (value: 'active', label: 'فعال'),
-                  (value: 'on_leave', label: 'په رخصتۍ'),
-                  (value: 'resigned', label: 'استعفا'),
-                  (value: 'terminated', label: 'ګوښه شوی'),
+                options: [
+                  (value: 'active', label: tr('فعال')),
+                  (value: 'on_leave', label: tr('په رخصتۍ')),
+                  (value: 'resigned', label: tr('استعفا')),
+                  (value: 'terminated', label: tr('ګوښه شوی')),
                 ],
                 onChanged: (v) => _setFilter(
                   v == null
@@ -348,8 +350,8 @@ class _TeachersPageState extends State<TeachersPage>
                 ),
               ),
               FilterDropdown<String>(
-                label: 'تحصیل',
-                allLabel: 'ټول تحصیلونه',
+                label: tr('تحصیل'),
+                allLabel: tr('ټول تحصیلونه'),
                 icon: Icons.school_rounded,
                 value: _filter.qualification,
                 options: [
@@ -363,7 +365,7 @@ class _TeachersPageState extends State<TeachersPage>
               ),
               if (_subjects.isNotEmpty)
                 FilterDropdown<int>(
-                  label: 'مضمون ورکوي',
+                  label: tr('مضمون ورکوي'),
                   value: _filter.subjectId,
                   options: [
                     for (final sub in _subjects)
@@ -376,13 +378,13 @@ class _TeachersPageState extends State<TeachersPage>
                   ),
                 ),
               FilterDropdown<bool>(
-                label: 'مشري',
-                allLabel: 'مشر او بې‌مشرۍ',
+                label: tr('مشري'),
+                allLabel: tr('مشر او بې‌مشرۍ'),
                 icon: Icons.meeting_room_rounded,
                 value: _filter.homeroom,
-                options: const [
-                  (value: true, label: 'مشر استاد'),
-                  (value: false, label: 'بې‌مشرۍ'),
+                options: [
+                  (value: true, label: tr('مشر استاد')),
+                  (value: false, label: tr('بې‌مشرۍ')),
                 ],
                 onChanged: (v) => _setFilter(
                   v == null
@@ -391,21 +393,21 @@ class _TeachersPageState extends State<TeachersPage>
                 ),
               ),
               FilterField(
-                label: 'ترتیب',
+                label: tr('ترتیب'),
                 width: 258,
                 child: Row(
                   children: [
                     Expanded(
                       child: QuickFilter<String>(
-                        label: 'په نوم',
+                        label: tr('په نوم'),
                         icon: Icons.sort_rounded,
                         expand: true,
                         maxWidth: 210,
                         value: _filter.sort,
-                        options: const [
-                          (value: 'name', label: 'په نوم'),
-                          (value: 'salary', label: 'په معاش'),
-                          (value: 'hired', label: 'د دندې پیل'),
+                        options: [
+                          (value: 'name', label: tr('په نوم')),
+                          (value: 'salary', label: tr('په معاش')),
+                          (value: 'hired', label: tr('د دندې پیل')),
                         ],
                         onChanged: (v) =>
                             _setFilter(_filter.copyWith(sort: v ?? 'name')),
@@ -413,8 +415,8 @@ class _TeachersPageState extends State<TeachersPage>
                     ),
                     IconButton(
                       tooltip: _filter.descending
-                          ? 'له لوړ ښکته'
-                          : 'له ټیټ پورته',
+                          ? tr('له لوړ ښکته')
+                          : tr('له ټیټ پورته'),
                       onPressed: () => _setFilter(
                         _filter.copyWith(descending: !_filter.descending),
                       ),
@@ -441,14 +443,14 @@ class _TeachersPageState extends State<TeachersPage>
                   : (r) => widget.onOpenTeacher!(r.teacher.id),
               emptyIcon: Icons.person_rounded,
               emptyTitle: _filter.query.isEmpty && _filter.activeCount == 0
-                  ? 'لا هېڅ استاد نه دی ثبت شوی'
-                  : 'هېڅ پایله ونه موندل شوه',
+                  ? tr('لا هېڅ استاد نه دی ثبت شوی')
+                  : tr('هېڅ پایله ونه موندل شوه'),
               emptyHint: _filter.query.isEmpty && _filter.activeCount == 0
-                  ? 'د «نوی استاد» تڼۍ ووهئ.'
-                  : 'د لټون کلمه بدله کړئ یا فلټرونه لرې کړئ.',
+                  ? tr('د «نوی استاد» تڼۍ ووهئ.')
+                  : tr('د لټون کلمه بدله کړئ یا فلټرونه لرې کړئ.'),
               columns: [
                 TableColumn(
-                  title: 'نمبر',
+                  title: tr('نمبر'),
                   width: 84,
                   cell: (context, r) => Text(
                     locale.num(r.teacher.employeeNo),
@@ -500,7 +502,7 @@ class _TeachersPageState extends State<TeachersPage>
                   ),
                 ),
                 TableColumn(
-                  title: 'د ټولګي مشري',
+                  title: tr('د ټولګي مشري'),
                   flex: 2,
                   cell: (context, r) => Text(
                     r.homeroomOf.isEmpty ? '—' : r.homeroomOf,
@@ -525,7 +527,7 @@ class _TeachersPageState extends State<TeachersPage>
                   ),
                 ),
                 TableColumn(
-                  title: 'حالت',
+                  title: tr('حالت'),
                   width: 96,
                   cell: (context, r) => StatusChip(
                     label: teacherStatusLabel(r.teacher.status),
@@ -600,7 +602,7 @@ class _RowActionsState extends State<_RowActions> {
             if (widget.onOpen != null)
               _MiniButton(
                 icon: Icons.person_search_rounded,
-                tooltip: 'پروفایل',
+                tooltip: tr('پروفایل'),
                 color: AppColors.modTeachers,
                 onTap: widget.onOpen!,
               ),

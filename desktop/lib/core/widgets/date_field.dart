@@ -6,6 +6,7 @@ import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
 import '../utils/calendars.dart';
 import '../utils/numerals.dart';
+import '../../core/l10n/tr.dart';
 
 // ═══════════════════════════════════════════════════════════
 //  **د نېټې ټاکل — د ادارې په خپل کلیز کې.**
@@ -24,11 +25,11 @@ Future<DateTime?> pickDate(
   DateTime? initial,
   DateTime? first,
   DateTime? last,
-  String title = 'نېټه وټاکئ',
+  String? title,
 }) => showDialog<DateTime>(
   context: context,
   builder: (_) => _CalendarDialog(
-    title: title,
+    title: title ?? tr('نېټه وټاکئ'),
     initial: initial ?? appNow(),
     first: first,
     last: last,
@@ -41,11 +42,11 @@ Future<DateTimeRange?> pickDateRange(
   DateTimeRange? initial,
   DateTime? first,
   DateTime? last,
-  String title = 'موده وټاکئ',
+  String? title,
 }) => showDialog<DateTimeRange>(
   context: context,
   builder: (_) => _CalendarDialog(
-    title: title,
+    title: title ?? tr('موده وټاکئ'),
     initial: initial?.start ?? appNow(),
     range: initial,
     isRange: true,
@@ -79,7 +80,9 @@ class _CalendarDialogState extends State<_CalendarDialog> {
   int? _year;
   int? _month;
   late final DateTime _selected = _day(widget.initial);
-  late DateTime? _from = widget.range == null ? null : _day(widget.range!.start);
+  late DateTime? _from = widget.range == null
+      ? null
+      : _day(widget.range!.start);
   late DateTime? _to = widget.range == null ? null : _day(widget.range!.end);
 
   /// `days` | `months` | `years` — سرلیک يې بدلوي.
@@ -134,11 +137,14 @@ class _CalendarDialogState extends State<_CalendarDialog> {
     final l = S.of(context).locale;
     final cal = _cal;
     final today = _day(appNow());
-    final names = switch (cal.system) {
-      CalendarSystem.jalali => jalaliMonths,
-      CalendarSystem.hijri => hijriMonths,
-      CalendarSystem.gregorian => gregorianMonths,
-    };
+    final names = [
+      for (final m in switch (cal.system) {
+        CalendarSystem.jalali => jalaliMonths,
+        CalendarSystem.hijri => hijriMonths,
+        CalendarSystem.gregorian => gregorianMonths,
+      })
+        trIn(l, m),
+    ];
 
     return Dialog(
       backgroundColor: p.surface,
@@ -162,9 +168,9 @@ class _CalendarDialogState extends State<_CalendarDialog> {
               Text(
                 widget.isRange
                     ? (_from == null
-                          ? 'د پیل ورځ وټاکئ'
+                          ? tr('د پیل ورځ وټاکئ')
                           : _to == null
-                          ? '${cal.long(_from!)} تر …'
+                          ? tr('{0} تر …', [cal.long(_from!)])
                           : cal.range(_from!, _to!))
                     : cal.full(_selected),
                 style: TextStyle(
@@ -176,7 +182,7 @@ class _CalendarDialogState extends State<_CalendarDialog> {
               const SizedBox(height: 12),
               Row(
                 children: [
-                  _arrow(Icons.chevron_left_rounded, 'مخکینۍ', () {
+                  _arrow(Icons.chevron_left_rounded, tr('مخکینۍ'), () {
                     _mode == 'years'
                         ? setState(() => _year = _year! - 12)
                         : _mode == 'months'
@@ -218,7 +224,7 @@ class _CalendarDialogState extends State<_CalendarDialog> {
                       ),
                     ),
                   ),
-                  _arrow(Icons.chevron_right_rounded, 'راتلونکې', () {
+                  _arrow(Icons.chevron_right_rounded, tr('راتلونکې'), () {
                     _mode == 'years'
                         ? setState(() => _year = _year! + 12)
                         : _mode == 'months'
@@ -265,12 +271,12 @@ class _CalendarDialogState extends State<_CalendarDialog> {
                       });
                       if (!widget.isRange && _allowed(today)) _tap(today);
                     },
-                    child: const Text('نن'),
+                    child: Text(tr('نن')),
                   ),
                   const Spacer(),
                   TextButton(
                     onPressed: () => Navigator.of(context).pop(),
-                    child: const Text('لغوه'),
+                    child: Text(tr('لغوه')),
                   ),
                   if (widget.isRange) ...[
                     const SizedBox(width: 8),
@@ -280,7 +286,7 @@ class _CalendarDialogState extends State<_CalendarDialog> {
                           : () => Navigator.of(context).pop(
                               DateTimeRange(start: _from!, end: _to ?? _from!),
                             ),
-                      child: const Text('ټاکل'),
+                      child: Text(tr('ټاکل')),
                     ),
                   ],
                 ],
@@ -335,7 +341,15 @@ class _CalendarDialogState extends State<_CalendarDialog> {
     final count = cal.daysInMonth(_year!, _month!);
     // اونۍ له شنبې پیلېږي.
     final lead = (first.weekday + 1) % 7;
-    const heads = ['ش', 'ی', 'د', 'س', 'چ', 'پ', 'ج'];
+    final heads = [
+      tr('ش'),
+      tr('ی'),
+      tr('د'),
+      tr('س'),
+      tr('چ'),
+      tr('پ'),
+      tr('ج'),
+    ];
 
     return Column(
       children: [
@@ -367,7 +381,11 @@ class _CalendarDialogState extends State<_CalendarDialog> {
                     child: () {
                       final n = w * 7 + i - lead + 1;
                       if (n < 1 || n > count) return const SizedBox();
-                      final d = DateTime(first.year, first.month, first.day + n - 1);
+                      final d = DateTime(
+                        first.year,
+                        first.month,
+                        first.day + n - 1,
+                      );
                       return _dayCell(d, n, i == 6, today, l, p);
                     }(),
                   ),
@@ -387,9 +405,7 @@ class _CalendarDialogState extends State<_CalendarDialog> {
     AppPalette p,
   ) {
     final ok = _allowed(d);
-    final isEnd = widget.isRange
-        ? (d == _from || d == _to)
-        : d == _selected;
+    final isEnd = widget.isRange ? (d == _from || d == _to) : d == _selected;
     final inside =
         widget.isRange &&
         _from != null &&
@@ -438,7 +454,7 @@ class DateField extends StatelessWidget {
   final ValueChanged<DateTime> onChanged;
   final DateTime? first;
   final DateTime? last;
-  final String hint;
+  final String? hint;
   final bool enabled;
 
   const DateField({
@@ -447,7 +463,7 @@ class DateField extends StatelessWidget {
     required this.onChanged,
     this.first,
     this.last,
-    this.hint = 'نېټه وټاکئ',
+    this.hint,
     this.enabled = true,
   });
 
@@ -455,7 +471,7 @@ class DateField extends StatelessWidget {
   Widget build(BuildContext context) => PickerBox(
     icon: Icons.calendar_today_rounded,
     text: value == null ? null : context.cal.long(value!),
-    hint: hint,
+    hint: hint ?? tr('نېټه وټاکئ'),
     enabled: enabled,
     onTap: () async {
       final d = await pickDate(
@@ -581,7 +597,7 @@ class PeriodStepper extends StatelessWidget {
         children: [
           btn(
             Icons.chevron_left_rounded,
-            'مخکینۍ میاشت',
+            tr('مخکینۍ میاشت'),
             () => onChanged(shiftPeriod(period, -1)),
           ),
           SizedBox(
@@ -598,7 +614,7 @@ class PeriodStepper extends StatelessWidget {
           ),
           btn(
             Icons.chevron_right_rounded,
-            'راتلونکې میاشت',
+            tr('راتلونکې میاشت'),
             atMax ? null : () => onChanged(shiftPeriod(period, 1)),
           ),
         ],

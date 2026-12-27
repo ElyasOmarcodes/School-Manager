@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 
 import 'card_glyphs.dart';
 import 'card_layout.dart';
+import '../../core/l10n/tr.dart';
 
 part 'card_security.dart';
 
@@ -28,7 +29,8 @@ part 'card_security.dart';
 @immutable
 class CardPalette {
   final String key;
-  final String name;
+  final String _name;
+  String get name => tr(_name);
 
   /// تیاره، اصلي، روښانه، او د معلوماتو د متن رنګ.
   final int deep;
@@ -47,7 +49,7 @@ class CardPalette {
 
   const CardPalette(
     this.key,
-    this.name, {
+    this._name, {
     required this.deep,
     required this.main,
     required this.bright,
@@ -141,10 +143,10 @@ List<CardPalette> cardPalettes(String style) => switch (style) {
   'plainTop' => _plainFrom(0),
   'plainSide' => _plainFrom(1),
   'plainBase' => _plainFrom(2),
-  'diploma' => const [
+  'diploma' => [
     CardPalette(
       'azure',
-      'آسماني',
+      tr('آسماني'),
       deep: 0xFF0B2A5B,
       main: 0xFF1F5FBF,
       bright: 0xFF5AA2F0,
@@ -154,7 +156,7 @@ List<CardPalette> cardPalettes(String style) => switch (style) {
     ),
     CardPalette(
       'mint',
-      'زرغون',
+      tr('زرغون'),
       deep: 0xFF0B3B33,
       main: 0xFF12806A,
       bright: 0xFF4CC3A5,
@@ -164,7 +166,7 @@ List<CardPalette> cardPalettes(String style) => switch (style) {
     ),
     CardPalette(
       'rose',
-      'ګلابي',
+      tr('ګلابي'),
       deep: 0xFF5A1533,
       main: 0xFFB83265,
       bright: 0xFFF08FB0,
@@ -174,7 +176,7 @@ List<CardPalette> cardPalettes(String style) => switch (style) {
     ),
     CardPalette(
       'lilac',
-      'بنفش',
+      tr('بنفش'),
       deep: 0xFF2E1A5E,
       main: 0xFF6741C4,
       bright: 0xFFA78BFA,
@@ -183,10 +185,10 @@ List<CardPalette> cardPalettes(String style) => switch (style) {
       accent2: 0xFFE07AA8,
     ),
   ],
-  'banknote' => const [
+  'banknote' => [
     CardPalette(
       'olive',
-      'زرغون نوټ',
+      tr('زرغون نوټ'),
       deep: 0xFF1C3A26,
       main: 0xFF2F7A4C,
       bright: 0xFF8CBF8A,
@@ -196,7 +198,7 @@ List<CardPalette> cardPalettes(String style) => switch (style) {
     ),
     CardPalette(
       'sepia',
-      'نسواري',
+      tr('نسواري'),
       deep: 0xFF43260F,
       main: 0xFF9A5B22,
       bright: 0xFFD9A05B,
@@ -206,7 +208,7 @@ List<CardPalette> cardPalettes(String style) => switch (style) {
     ),
     CardPalette(
       'marine',
-      'سمندري',
+      tr('سمندري'),
       deep: 0xFF0C2F4A,
       main: 0xFF1E6A9E,
       bright: 0xFF6DB3DC,
@@ -216,7 +218,7 @@ List<CardPalette> cardPalettes(String style) => switch (style) {
     ),
     CardPalette(
       'wine',
-      'عنابي',
+      tr('عنابي'),
       deep: 0xFF4A1024,
       main: 0xFF9C2F4F,
       bright: 0xFFD98098,
@@ -225,10 +227,10 @@ List<CardPalette> cardPalettes(String style) => switch (style) {
       accent2: 0xFF4C5FB8,
     ),
   ],
-  'passport' => const [
+  'passport' => [
     CardPalette(
       'aurora',
-      'شفق',
+      tr('شفق'),
       deep: 0xFF14204A,
       main: 0xFF3B4CC0,
       bright: 0xFF7F9CF5,
@@ -238,7 +240,7 @@ List<CardPalette> cardPalettes(String style) => switch (style) {
     ),
     CardPalette(
       'lagoon',
-      'فیروزه‌یي',
+      tr('فیروزه‌یي'),
       deep: 0xFF06343B,
       main: 0xFF0E7C86,
       bright: 0xFF5CC8CF,
@@ -248,7 +250,7 @@ List<CardPalette> cardPalettes(String style) => switch (style) {
     ),
     CardPalette(
       'coral',
-      'مرجاني',
+      tr('مرجاني'),
       deep: 0xFF5B1E12,
       main: 0xFFC94F35,
       bright: 0xFFF5A48D,
@@ -258,7 +260,7 @@ List<CardPalette> cardPalettes(String style) => switch (style) {
     ),
     CardPalette(
       'steel',
-      'خړ',
+      tr('خړ'),
       deep: 0xFF1B2733,
       main: 0xFF4A6178,
       bright: 0xFF93A8BC,
@@ -268,10 +270,10 @@ List<CardPalette> cardPalettes(String style) => switch (style) {
       metal: 'silver',
     ),
   ],
-  'heritage' => const [
+  'heritage' => [
     CardPalette(
       'emerald',
-      'زمردي',
+      tr('زمردي'),
       deep: 0xFF04231C,
       main: 0xFF0B4A39,
       bright: 0xFF1C7A5E,
@@ -279,7 +281,7 @@ List<CardPalette> cardPalettes(String style) => switch (style) {
     ),
     CardPalette(
       'navy',
-      'سرمه‌یي',
+      tr('سرمه‌یي'),
       deep: 0xFF0A1530,
       main: 0xFF16295A,
       bright: 0xFF2C4A94,
@@ -287,7 +289,7 @@ List<CardPalette> cardPalettes(String style) => switch (style) {
     ),
     CardPalette(
       'burgundy',
-      'عنابي',
+      tr('عنابي'),
       deep: 0xFF2C0913,
       main: 0xFF641A2E,
       bright: 0xFF9A2F4B,
@@ -295,7 +297,7 @@ List<CardPalette> cardPalettes(String style) => switch (style) {
     ),
     CardPalette(
       'graphite',
-      'تور او سپین‌زر',
+      tr('تور او سپین‌زر'),
       deep: 0xFF111418,
       main: 0xFF262C35,
       bright: 0xFF4A5463,
@@ -303,10 +305,10 @@ List<CardPalette> cardPalettes(String style) => switch (style) {
       metal: 'silver',
     ),
   ],
-  'modern' => const [
+  'modern' => [
     CardPalette(
       'indigo',
-      'بنفش',
+      tr('بنفش'),
       deep: 0xFF1B1140,
       main: 0xFF4527A0,
       bright: 0xFF8B5CF6,
@@ -314,7 +316,7 @@ List<CardPalette> cardPalettes(String style) => switch (style) {
     ),
     CardPalette(
       'teal',
-      'فیروزه‌یي',
+      tr('فیروزه‌یي'),
       deep: 0xFF062B33,
       main: 0xFF0E6574,
       bright: 0xFF22B8C7,
@@ -322,7 +324,7 @@ List<CardPalette> cardPalettes(String style) => switch (style) {
     ),
     CardPalette(
       'ember',
-      'نارنجي',
+      tr('نارنجي'),
       deep: 0xFF2B1408,
       main: 0xFF9A3412,
       bright: 0xFFF97316,
@@ -331,7 +333,7 @@ List<CardPalette> cardPalettes(String style) => switch (style) {
     ),
     CardPalette(
       'slate',
-      'خړ',
+      tr('خړ'),
       deep: 0xFF12181F,
       main: 0xFF334155,
       bright: 0xFF7C8CA3,
@@ -339,10 +341,10 @@ List<CardPalette> cardPalettes(String style) => switch (style) {
       metal: 'silver',
     ),
   ],
-  _ => const [
+  _ => [
     CardPalette(
       'sapphire',
-      'نیلي',
+      tr('نیلي'),
       deep: 0xFF07184E,
       main: 0xFF1440B8,
       bright: 0xFF4C8DFF,
@@ -350,7 +352,7 @@ List<CardPalette> cardPalettes(String style) => switch (style) {
     ),
     CardPalette(
       'green',
-      'شین',
+      tr('شین'),
       deep: 0xFF052E1F,
       main: 0xFF0B7A50,
       bright: 0xFF34D399,
@@ -358,7 +360,7 @@ List<CardPalette> cardPalettes(String style) => switch (style) {
     ),
     CardPalette(
       'ruby',
-      'سور',
+      tr('سور'),
       deep: 0xFF3D0713,
       main: 0xFFA3122F,
       bright: 0xFFFB7185,
@@ -366,7 +368,7 @@ List<CardPalette> cardPalettes(String style) => switch (style) {
     ),
     CardPalette(
       'violet',
-      'بنفش',
+      tr('بنفش'),
       deep: 0xFF1F0F4B,
       main: 0xFF5B21B6,
       bright: 0xFFA78BFA,

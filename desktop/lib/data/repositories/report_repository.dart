@@ -1,10 +1,10 @@
 import 'package:drift/drift.dart';
 
-import '../../core/l10n/strings.dart' show AppLocale;
 import '../../core/utils/clock.dart';
 import '../../core/utils/calendars.dart';
 import '../db/database.dart';
 import 'attendance_repository.dart' show dateOnly;
+import '../../core/l10n/tr.dart';
 
 /// د یوه رپوټ بشپړ محتوا — سرلیک، ستنې، کرښې او لنډیز.
 ///
@@ -47,8 +47,9 @@ enum ReportKind {
   enrollment('د شاګردانو شمېرې'),
   staff('د کارکوونکو او معاشونو');
 
-  final String label;
-  const ReportKind(this.label);
+  final String _label;
+  String get label => tr(_label);
+  const ReportKind(this._label);
 }
 
 // ═══════════════════════════════════════════════════════════
@@ -62,8 +63,9 @@ enum ReportRange {
   month('میاشتنی'),
   custom('ټاکلې دوره');
 
-  final String label;
-  const ReportRange(this.label);
+  final String _label;
+  String get label => tr(_label);
+  const ReportRange(this._label);
 }
 
 /// ډله‌ییز که انفرادي.
@@ -76,8 +78,9 @@ enum ReportScope {
   group('ډله‌ییز'),
   individual('انفرادي');
 
-  final String label;
-  const ReportScope(this.label);
+  final String _label;
+  String get label => tr(_label);
+  const ReportScope(this._label);
 }
 
 /// د یوه کس لنډه پېژندنه — د «انفرادي» د ټاکلو لپاره.
@@ -214,10 +217,7 @@ class PeopleReportFilter {
         final start = d.subtract(Duration(days: back));
         return (start, start.add(const Duration(days: 6)));
       }(),
-      ReportRange.month => (
-        calendarMonth(d).from,
-        calendarMonth(d).to,
-      ),
+      ReportRange.month => (calendarMonth(d).from, calendarMonth(d).to),
       ReportRange.custom => (d, d),
     };
   }
@@ -236,7 +236,7 @@ class ReportRepository {
   ReportRepository(this.db, {this.clock = appNow});
 
   static String _n(num v) => v.toStringAsFixed(0);
-  static String _pct(num v) => '${v.toStringAsFixed(0)}٪';
+  static String _pct(num v) => tr('{0}٪', [v.toStringAsFixed(0)]);
 
   /// د رپوټ نېټه — د پروګرام په کلیز (شمسي/قمري/میلادي).
   static String _iso(DateTime t) => calendarDate(t);
@@ -362,22 +362,22 @@ ORDER BY g.level, sec.name, s.first_name
     return ReportTable(
       title: ReportKind.attendance.label,
       subtitle:
-          '${sectionLabel ?? 'ټول ښوونځی'} — '
+          '${sectionLabel ?? tr('ټول ښوونځی')} — '
           '${periodLabel ?? '${month.year}/${month.month.toString().padLeft(2, '0')}'}',
-      columns: const [
-        'شاګرد',
-        'د داخلې نمبر',
-        'ټولګی',
-        'حاضر',
-        'ناوخته',
-        'غیرحاضر',
-        'رخصت',
-        'سلنه',
+      columns: [
+        tr('شاګرد'),
+        tr('د داخلې نمبر'),
+        tr('ټولګی'),
+        tr('حاضر'),
+        tr('ناوخته'),
+        tr('غیرحاضر'),
+        tr('رخصت'),
+        tr('سلنه'),
       ],
       rows: out,
       totals: [
-        'ټول',
-        '${out.length} تنه',
+        tr('ټول'),
+        tr('{0} تنه', [out.length]),
         '',
         _n(tPresent),
         _n(tLate),
@@ -386,10 +386,10 @@ ORDER BY g.level, sec.name, s.first_name
         _pct(overall),
       ],
       highlights: [
-        (label: 'شاګردان', value: _n(out.length), warn: false),
-        (label: 'د حاضرۍ سلنه', value: _pct(overall), warn: overall < 85),
-        (label: 'ثبت شوې ورځې', value: _n(tMarked), warn: tMarked == 0),
-        (label: 'غیرحاضري', value: _n(tAbsent), warn: tAbsent > 0),
+        (label: tr('شاګردان'), value: _n(out.length), warn: false),
+        (label: tr('د حاضرۍ سلنه'), value: _pct(overall), warn: overall < 85),
+        (label: tr('ثبت شوې ورځې'), value: _n(tMarked), warn: tMarked == 0),
+        (label: tr('غیرحاضري'), value: _n(tAbsent), warn: tAbsent > 0),
       ],
     );
   }
@@ -463,21 +463,21 @@ ORDER BY g.level, sec.name
     return ReportTable(
       title: ReportKind.fees.label,
       subtitle: period == null
-          ? 'ټولې دورې'
-          : periodLabel(period, AppLocale.ps),
+          ? tr('ټولې دورې')
+          : periodLabel(period, appLocale),
       money: const {2, 3, 4, 5},
-      columns: const [
-        'ټولګی',
-        'شاګردان',
-        'بل شوی',
-        'تخفیف',
-        'راټول شوی',
-        'پاتې',
-        'سلنه',
+      columns: [
+        tr('ټولګی'),
+        tr('شاګردان'),
+        tr('بل شوی'),
+        tr('تخفیف'),
+        tr('راټول شوی'),
+        tr('پاتې'),
+        tr('سلنه'),
       ],
       rows: out,
       totals: [
-        'ټول',
+        tr('ټول'),
         _n(tStudents),
         _n(tInvoiced),
         _n(tDiscount),
@@ -486,14 +486,14 @@ ORDER BY g.level, sec.name
         _pct(tPct),
       ],
       highlights: [
-        (label: 'د ورکړې وړ', value: _n(tPayable), warn: false),
-        (label: 'راټول شوی', value: _n(tCollected), warn: false),
+        (label: tr('د ورکړې وړ'), value: _n(tPayable), warn: false),
+        (label: tr('راټول شوی'), value: _n(tCollected), warn: false),
         (
-          label: 'پاتې',
+          label: tr('پاتې'),
           value: _n(tPayable - tCollected),
           warn: tPayable - tCollected > 0,
         ),
-        (label: 'د راټولولو سلنه', value: _pct(tPct), warn: tPct < 70),
+        (label: tr('د راټولولو سلنه'), value: _pct(tPct), warn: tPct < 70),
       ],
     );
   }
@@ -508,8 +508,8 @@ ORDER BY g.level, sec.name
       db.exams,
     )..where((e) => e.id.equals(examId))).getSingleOrNull();
     if (exam == null) {
-      return const ReportTable(
-        title: 'د ازموینې پایلې',
+      return ReportTable(
+        title: tr('د ازموینې پایلې'),
         subtitle: '—',
         columns: [],
         rows: [],
@@ -602,18 +602,18 @@ GROUP BY en.student_id
     return ReportTable(
       title: ReportKind.exam.label,
       subtitle: exam.name,
-      columns: const [
-        'ټولګی',
-        'شاګردان',
-        'کامیاب',
-        'ناکام',
-        'د کامیابۍ سلنه',
-        'اوسط',
-        'لوړه',
+      columns: [
+        tr('ټولګی'),
+        tr('شاګردان'),
+        tr('کامیاب'),
+        tr('ناکام'),
+        tr('د کامیابۍ سلنه'),
+        tr('اوسط'),
+        tr('لوړه'),
       ],
       rows: out,
       totals: [
-        'ټول',
+        tr('ټول'),
         _n(tStudents),
         _n(tPassed),
         _n(tStudents - tPassed),
@@ -622,15 +622,15 @@ GROUP BY en.student_id
         '',
       ],
       highlights: [
-        (label: 'شاګردان', value: _n(tStudents), warn: false),
-        (label: 'کامیاب', value: _n(tPassed), warn: false),
+        (label: tr('شاګردان'), value: _n(tStudents), warn: false),
+        (label: tr('کامیاب'), value: _n(tPassed), warn: false),
         (
-          label: 'ناکام',
+          label: tr('ناکام'),
           value: _n(tStudents - tPassed),
           warn: tStudents - tPassed > 0,
         ),
         (
-          label: 'د کامیابۍ سلنه',
+          label: tr('د کامیابۍ سلنه'),
           value: _pct(tStudents == 0 ? 0 : (tPassed / tStudents) * 100),
           warn: tStudents > 0 && tPassed / tStudents < 0.7,
         ),
@@ -707,19 +707,19 @@ WHERE s.deleted_at IS NULL AND s.status = 'active'
 
     return ReportTable(
       title: ReportKind.enrollment.label,
-      subtitle: 'د ${_iso(dateOnly(clock()))} حالت',
-      columns: const [
-        'ټولګی',
-        'هلکان',
-        'نجونې',
-        'ټول',
-        'ظرفیت',
-        'خالي',
-        'ډکوالی',
+      subtitle: tr('د {0} حالت', [_iso(dateOnly(clock()))]),
+      columns: [
+        tr('ټولګی'),
+        tr('هلکان'),
+        tr('نجونې'),
+        tr('ټول'),
+        tr('ظرفیت'),
+        tr('خالي'),
+        tr('ډکوالی'),
       ],
       rows: out,
       totals: [
-        'ټول',
+        tr('ټول'),
         _n(tBoys),
         _n(tGirls),
         _n(tTotal),
@@ -728,11 +728,11 @@ WHERE s.deleted_at IS NULL AND s.status = 'active'
         _pct(tCapacity == 0 ? 0 : (tTotal / tCapacity) * 100),
       ],
       highlights: [
-        (label: 'ټول شاګردان', value: _n(tTotal), warn: false),
-        (label: 'هلکان', value: _n(tBoys), warn: false),
-        (label: 'نجونې', value: _n(tGirls), warn: false),
+        (label: tr('ټول شاګردان'), value: _n(tTotal), warn: false),
+        (label: tr('هلکان'), value: _n(tBoys), warn: false),
+        (label: tr('نجونې'), value: _n(tGirls), warn: false),
         (
-          label: 'بې‌ټولګي',
+          label: tr('بې‌ټولګي'),
           value: _n(orphan.read<int>('c')),
           warn: orphan.read<int>('c') > 0,
         ),
@@ -784,22 +784,22 @@ GROUP BY department
 
     return ReportTable(
       title: ReportKind.staff.label,
-      subtitle: 'میاشتنی — د ${_iso(dateOnly(clock()))} حالت',
-      columns: const ['څانګه', 'کارکوونکي', 'میاشتنی معاش', 'اوسط'],
+      subtitle: tr('میاشتنی — د {0} حالت', [_iso(dateOnly(clock()))]),
+      columns: [tr('څانګه'), tr('کارکوونکي'), tr('میاشتنی معاش'), tr('اوسط')],
       money: const {2, 3},
       rows: out,
       totals: [
-        'ټول',
+        tr('ټول'),
         _n(tHead),
         _n(tTotal),
         _n(tHead == 0 ? 0 : tTotal / tHead),
       ],
       highlights: [
-        (label: 'کارکوونکي', value: _n(tHead), warn: false),
-        (label: 'میاشتنی معاش', value: _n(tTotal), warn: false),
-        (label: 'کلنی', value: _n(tTotal * 12), warn: false),
+        (label: tr('کارکوونکي'), value: _n(tHead), warn: false),
+        (label: tr('میاشتنی معاش'), value: _n(tTotal), warn: false),
+        (label: tr('کلنی'), value: _n(tTotal * 12), warn: false),
         (
-          label: 'اوسط معاش',
+          label: tr('اوسط معاش'),
           value: _n(tHead == 0 ? 0 : tTotal / tHead),
           warn: false,
         ),
@@ -942,9 +942,9 @@ ORDER BY full_name
   /// **د کسانو راپور** — ډله‌ییز یا انفرادي.
   Future<ReportTable> peopleReport(PeopleReportFilter f) async {
     final title = switch (f.audience) {
-      'teacher' => 'د استادانو راپور',
-      'staff' => 'د کارمندانو راپور',
-      _ => 'د شاګردانو راپور',
+      'teacher' => tr('د استادانو راپور'),
+      'staff' => tr('د کارمندانو راپور'),
+      _ => tr('د شاګردانو راپور'),
     };
     final span = f.from == f.to
         ? _iso(f.from)
@@ -954,7 +954,7 @@ ORDER BY full_name
     if (roster.isEmpty) {
       return ReportTable(
         title: title,
-        subtitle: '$span — هېڅ کس ونه موندل شو',
+        subtitle: tr('{0} — هېڅ کس ونه موندل شو', [span]),
         columns: const [],
         rows: const [],
       );
@@ -1012,18 +1012,18 @@ ORDER BY full_name
       title: title,
       subtitle: '$span  ·  ${f.range.label}  ·  ${f.scope.label}',
       columns: [
-        'نوم',
-        'نمبر',
-        f.audience == 'student' ? 'ټولګی' : 'څانګه',
-        'حاضر',
-        'ناوخته',
-        'غیرحاضر',
-        'رخصت',
-        'سلنه',
+        tr('نوم'),
+        tr('نمبر'),
+        f.audience == 'student' ? tr('ټولګی') : tr('څانګه'),
+        tr('حاضر'),
+        tr('ناوخته'),
+        tr('غیرحاضر'),
+        tr('رخصت'),
+        tr('سلنه'),
       ],
       rows: rows,
       totals: [
-        'ټول (${_n(rows.length)})',
+        tr('ټول ({0})', [_n(rows.length)]),
         '',
         '',
         _n(tPresent),
@@ -1033,18 +1033,18 @@ ORDER BY full_name
         totalMarked == 0 ? '—' : _pct((tPresent + tLate) / totalMarked * 100),
       ],
       highlights: [
-        (label: 'کسان', value: _n(rows.length), warn: false),
-        (label: 'حاضر', value: _n(tPresent), warn: false),
-        (label: 'غیرحاضر', value: _n(tAbsent), warn: tAbsent > 0),
+        (label: tr('کسان'), value: _n(rows.length), warn: false),
+        (label: tr('حاضر'), value: _n(tPresent), warn: false),
+        (label: tr('غیرحاضر'), value: _n(tAbsent), warn: tAbsent > 0),
         (
-          label: 'اوسط حاضري',
+          label: tr('اوسط حاضري'),
           value: totalMarked == 0
               ? '—'
               : _pct((tPresent + tLate) / totalMarked * 100),
           warn: totalMarked > 0 && (tPresent + tLate) / totalMarked < 0.85,
         ),
         if (f.belowPercent != null)
-          (label: 'ښودل شوي', value: _n(flagged), warn: flagged > 0),
+          (label: tr('ښودل شوي'), value: _n(flagged), warn: flagged > 0),
       ],
     );
   }
@@ -1081,11 +1081,11 @@ ORDER BY full_name
         )
         .get();
 
-    const names = {
-      'present': 'حاضر',
-      'late': 'ناوخته',
-      'absent': 'غیرحاضر',
-      'leave': 'رخصت',
+    final names = {
+      'present': tr('حاضر'),
+      'late': tr('ناوخته'),
+      'absent': tr('غیرحاضر'),
+      'leave': tr('رخصت'),
     };
     final counts = <String, int>{};
     final out = <List<String>>[];
@@ -1123,10 +1123,10 @@ ORDER BY full_name
       subtitle:
           '$span  ·  ${person.idNo}'
           '${person.group.isEmpty ? '' : '  ·  ${person.group}'}',
-      columns: const ['نېټه', 'ورځ', 'حالت', 'د راتګ وخت'],
+      columns: [tr('نېټه'), tr('ورځ'), tr('حالت'), tr('د راتګ وخت')],
       rows: out,
       totals: [
-        'ثبت شوې ورځې',
+        tr('ثبت شوې ورځې'),
         _n(marked),
         marked == 0 ? '—' : _pct(ok / marked * 100),
         '',
@@ -1187,14 +1187,14 @@ GROUP BY person_id, status
     return out;
   }
 
-  static String _weekday(DateTime d) => const {
-    1: 'دوشنبه',
-    2: 'سه‌شنبه',
-    3: 'چهارشنبه',
-    4: 'پنجشنبه',
-    5: 'جمعه',
-    6: 'شنبه',
-    7: 'یکشنبه',
+  static String _weekday(DateTime d) => {
+    1: tr('دوشنبه'),
+    2: tr('سه‌شنبه'),
+    3: tr('چهارشنبه'),
+    4: tr('پنجشنبه'),
+    5: tr('جمعه'),
+    6: tr('شنبه'),
+    7: tr('یکشنبه'),
   }[d.weekday]!;
 }
 

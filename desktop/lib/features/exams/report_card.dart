@@ -7,6 +7,7 @@ import 'package:printing/printing.dart';
 import '../../core/utils/calendars.dart';
 import '../../core/utils/pdf_kit.dart';
 import '../../data/repositories/exam_repository.dart';
+import '../../core/l10n/tr.dart';
 
 /// د شاګرد کارنامه — چاپي بڼه.
 ///
@@ -103,8 +104,10 @@ pw.Widget _card(
           children: [
             pw.Text(
               multi
-                  ? 'د کال کارنامه — ${exams.map((e) => e.name).join(' + ')}'
-                  : 'د زده‌کړې کارنامه — ${exams.first.name}',
+                  ? tr('د کال کارنامه — {0}', [
+                      exams.map((e) => e.name).join(' + '),
+                    ])
+                  : tr('د زده‌کړې کارنامه — {0}', [exams.first.name]),
               style: const pw.TextStyle(
                 fontSize: 13,
                 fontWeight: pw.FontWeight.bold,
@@ -112,7 +115,10 @@ pw.Widget _card(
               ),
             ),
             pw.Text(
-              'درسي کال ${pdfNum(yearLabel)}  ·  ${pdfNum(calendarDate(exams.last.endsOn))}',
+              tr('درسي کال {0}  ·  {1}', [
+                pdfNum(yearLabel),
+                pdfNum(calendarDate(exams.last.endsOn)),
+              ]),
               style: const pw.TextStyle(fontSize: 10, color: _muted),
             ),
           ],
@@ -124,15 +130,15 @@ pw.Widget _card(
       pw.Row(
         children: [
           _field(
-            'نوم',
+            tr('نوم'),
             [
               r.student.firstName,
               if (r.student.lastName?.isNotEmpty ?? false) r.student.lastName!,
             ].join(' '),
           ),
-          _field('د پلار نوم', r.student.fatherName),
-          _field('ټولګی', card.className),
-          _field('د داخلې نمبر', pdfNum(r.student.admissionNo)),
+          _field(tr('د پلار نوم'), r.student.fatherName),
+          _field(tr('ټولګی'), card.className),
+          _field(tr('د داخلې نمبر'), pdfNum(r.student.admissionNo)),
         ],
       ),
       pw.SizedBox(height: 18),
@@ -152,17 +158,18 @@ pw.Widget _card(
             ),
             verticalAlignment: pw.TableCellVerticalAlignment.middle,
             children: [
-              _th('مضمون'),
+              _th(tr('مضمون')),
               if (multi) ...[
-                for (var i = 0; i < exams.length; i++)
-                  _th(_partHead(card, i)),
-                _th('مجموعه\n(له ${pdfNum(r.subjects.first.fullMark)})'),
+                for (var i = 0; i < exams.length; i++) _th(_partHead(card, i)),
+                _th(
+                  tr('مجموعه\n(له {0})', [pdfNum(r.subjects.first.fullMark)]),
+                ),
               ] else ...[
-                _th('بشپړه'),
-                _th('لاسته راغلې'),
-                _th('سلنه'),
+                _th(tr('بشپړه')),
+                _th(tr('لاسته راغلې')),
+                _th(tr('سلنه')),
               ],
-              _th('پایله'),
+              _th(tr('پایله')),
             ],
           ),
           for (final s in r.subjects)
@@ -184,25 +191,21 @@ pw.Widget _card(
                   _td(pad: pad, _mark(s), bold: true),
                 ] else ...[
                   _td(pad: pad, pdfNum(s.fullMark)),
-                  _td(
-                    pad: pad,
-                    _mark(s),
-                    color: s.isAbsent ? _bad : _ink,
-                  ),
+                  _td(pad: pad, _mark(s), color: s.isAbsent ? _bad : _ink),
                   _td(
                     pad: pad,
                     s.isAbsent || s.obtained == null
                         ? '—'
-                        : '${pdfNum(s.percent.round())}٪',
+                        : tr('{0}٪', [pdfNum(s.percent.round())]),
                   ),
                 ],
                 _td(
                   pad: pad,
                   !s.isEntered
-                      ? 'لا نشته'
+                      ? tr('لا نشته')
                       : s.passed
-                      ? 'کامیاب'
-                      : 'ناکام',
+                      ? tr('کامیاب')
+                      : tr('ناکام'),
                   color: !s.isEntered
                       ? _ink
                       : s.passed
@@ -220,20 +223,24 @@ pw.Widget _card(
       pw.Row(
         children: [
           _summary(
-            'مجموعه',
-            '${_fmt(r.obtainedTotal)} له ${pdfNum(r.enteredFull)}',
+            tr('مجموعه'),
+            tr('{0} له {1}', [_fmt(r.obtainedTotal), pdfNum(r.enteredFull)]),
           ),
-          _summary('سلنه', '${pdfNum(r.percent.round())}٪'),
-          _summary('ارزونه', r.hasMarks ? r.band.label : '—'),
+          _summary(tr('سلنه'), tr('{0}٪', [pdfNum(r.percent.round())])),
+          _summary(tr('ارزونه'), r.hasMarks ? r.band.label : '—'),
           _summary(
-            'مقام',
-            r.rank == 0 ? '—' : '${pdfNum(r.rank)}م له ${pdfNum(r.outOf)}',
+            tr('مقام'),
+            r.rank == 0
+                ? '—'
+                : tr('{0}م له {1}', [pdfNum(r.rank), pdfNum(r.outOf)]),
           ),
           _summary(
-            'حاضري',
+            tr('حاضري'),
             card.marked == 0
                 ? '—'
-                : '${pdfNum((card.present * 100 / card.marked).round())}٪',
+                : tr('{0}٪', [
+                    pdfNum((card.present * 100 / card.marked).round()),
+                  ]),
           ),
         ],
       ),
@@ -248,11 +255,13 @@ pw.Widget _card(
         ),
         child: pw.Text(
           !r.isComplete
-              ? 'پایله: لا نیمګړې ده — ټولې نمرې نه دي ثبت شوې'
+              ? tr('پایله: لا نیمګړې ده — ټولې نمرې نه دي ثبت شوې')
               : r.passedAll
-              ? 'پایله: کامیاب'
-              : 'پایله: په ${pdfNum(r.failed.length)} مضمون کې ناکام — '
-                    '${r.failed.map((f) => f.subjectName).join('، ')}',
+              ? tr('پایله: کامیاب')
+              : tr('پایله: په {0} مضمون کې ناکام — {1}', [
+                  pdfNum(r.failed.length),
+                  r.failed.map((f) => f.subjectName).join(tr('، ')),
+                ]),
           textAlign: pw.TextAlign.center,
           style: pw.TextStyle(
             fontSize: 12,
@@ -265,8 +274,11 @@ pw.Widget _card(
       if (card.marked > 0) ...[
         pw.SizedBox(height: 10),
         pw.Text(
-          'د کال حاضري: ${pdfNum(card.present)} ورځې حاضر، '
-          '${pdfNum(card.absent)} غیرحاضر، ${pdfNum(card.leave)} رخصت.',
+          tr('د کال حاضري: {0} ورځې حاضر، {1} غیرحاضر، {2} رخصت.', [
+            pdfNum(card.present),
+            pdfNum(card.absent),
+            pdfNum(card.leave),
+          ]),
           style: const pw.TextStyle(fontSize: 10, color: _muted),
         ),
       ],
@@ -274,7 +286,7 @@ pw.Widget _card(
       // ── د استاد خبره — په لاس لیکل کېږي ───────────────
       pw.SizedBox(height: 16),
       pw.Text(
-        'د سرپرست استاد نظر او لارښوونه:',
+        tr('د سرپرست استاد نظر او لارښوونه:'),
         style: const pw.TextStyle(
           fontSize: 10,
           fontWeight: pw.FontWeight.bold,
@@ -295,9 +307,9 @@ pw.Widget _card(
       pw.Row(
         mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
         children: [
-          pdfSign('د سرپرست استاد لاسلیک'),
-          pdfSign('د مدیر لاسلیک او مهر'),
-          pdfSign('د والدینو لاسلیک'),
+          pdfSign(tr('د سرپرست استاد لاسلیک')),
+          pdfSign(tr('د مدیر لاسلیک او مهر')),
+          pdfSign(tr('د والدینو لاسلیک')),
         ],
       ),
     ],
@@ -310,11 +322,11 @@ String _partHead(ReportCard card, int i) {
       .map((s) => s.parts[i]?.fullMark)
       .nonNulls
       .firstOrNull;
-  return '${card.exams[i].name}${full == null ? '' : '\n(له ${pdfNum(full)})'}';
+  return '${card.exams[i].name}${full == null ? '' : tr('\n(له {0})', [pdfNum(full)])}';
 }
 
 String _mark(SubjectResult s) => s.isAbsent
-    ? 'غیرحاضر'
+    ? tr('غیرحاضر')
     : s.obtained == null
     ? '—'
     : _fmt(s.obtained!);

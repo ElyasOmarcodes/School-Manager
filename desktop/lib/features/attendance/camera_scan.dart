@@ -14,6 +14,7 @@ import '../../core/theme/app_motion.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/numerals.dart';
 import '../../core/utils/tone.dart';
+import '../../core/l10n/tr.dart';
 
 /// **د کیمرې له لارې د QR لوستل.**
 ///
@@ -74,7 +75,7 @@ class _CameraScanPanelState extends State<CameraScanPanel> {
     try {
       final cams = await CameraPlatform.instance.availableCameras();
       if (cams.isEmpty) {
-        if (mounted) setState(() => _error = 'هېڅ کیمره ونه موندل شوه.');
+        if (mounted) setState(() => _error = tr('هېڅ کیمره ونه موندل شوه.'));
         return;
       }
       final id = await CameraPlatform.instance.createCameraWithSettings(
@@ -89,7 +90,9 @@ class _CameraScanPanelState extends State<CameraScanPanel> {
       // عکس اخیستلو وروسته نه و بشپړ شوی او کتار به جوړ شوی و.
       _loop = Timer.periodic(const Duration(milliseconds: 500), (_) => _tick());
     } catch (e) {
-      if (mounted) setState(() => _error = 'کیمره نه پرانیستل کېږي: $e');
+      if (mounted) {
+        setState(() => _error = tr('کیمره نه پرانیستل کېږي: {0}', [e]));
+      }
     }
   }
 
@@ -146,7 +149,7 @@ class _CameraScanPanelState extends State<CameraScanPanel> {
             const SizedBox(width: 12),
             Expanded(
               child: Text(
-                '$_error\nد USB سکینر یا لاسي آی‌ډي لا هم کار کوي.',
+                tr('{0}\nد USB سکینر یا لاسي آی‌ډي لا هم کار کوي.', [_error]),
                 style: TextStyle(fontSize: 12.5, color: p.muted),
               ),
             ),
@@ -197,8 +200,8 @@ class _CameraScanPanelState extends State<CameraScanPanel> {
               ),
               child: Text(
                 _reads == 0
-                    ? 'کارت د چوکاټ مخې ته ونیسئ'
-                    : '${s.locale.num(_reads)} لوستل شوي',
+                    ? tr('کارت د چوکاټ مخې ته ونیسئ')
+                    : tr('{0} لوستل شوي', [s.locale.num(_reads)]),
                 style: const TextStyle(fontSize: 11.5, color: Colors.white),
               ),
             ),

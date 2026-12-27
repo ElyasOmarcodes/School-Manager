@@ -15,6 +15,7 @@ import '../data/repositories/leave_repository.dart';
 import '../data/repositories/message_repository.dart';
 import '../data/repositories/notification_repository.dart';
 import 'local_server.dart' show ServerStats;
+import '../core/l10n/tr.dart';
 
 /// د API نسخه — اپ يې ګوري چې پوه شي ډیسکټاپ زوړ خو نه دی.
 const String apiVersion = '1';
@@ -53,16 +54,17 @@ class ApiDeps {
     ServerStats? stats,
   }) : stats = stats ?? ServerStats();
 
-  factory ApiDeps.of(AppDatabase db, {String Function()? schoolName}) => ApiDeps(
-    db: db,
-    devices: DeviceRepository(db),
-    attendance: AttendanceRepository(db),
-    leave: LeaveRepository(db),
-    exams: ExamRepository(db),
-    messages: MessageRepository(db),
-    notifications: NotificationRepository(db),
-    schoolName: schoolName ?? () => '',
-  );
+  factory ApiDeps.of(AppDatabase db, {String Function()? schoolName}) =>
+      ApiDeps(
+        db: db,
+        devices: DeviceRepository(db),
+        attendance: AttendanceRepository(db),
+        leave: LeaveRepository(db),
+        exams: ExamRepository(db),
+        messages: MessageRepository(db),
+        notifications: NotificationRepository(db),
+        schoolName: schoolName ?? () => '',
+      );
 }
 
 Response _json(Object? body, {int status = 200}) => Response(
@@ -104,9 +106,9 @@ Middleware _requireDevice(ApiDeps d, {String? role}) {
           : null;
 
       final id = await d.devices.authenticate(token, ip: _clientIp(req));
-      if (id == null) return _err(401, 'توکن نه دی سم یا باطل شوی');
+      if (id == null) return _err(401, tr('توکن نه دی سم یا باطل شوی'));
       if (role != null && id.role != role) {
-        return _err(403, 'دې برخې ته اجازه نشته');
+        return _err(403, tr('دې برخې ته اجازه نشته'));
       }
       return inner(req.change(context: {_identityKey: id}));
     };
@@ -133,11 +135,11 @@ Handler buildApi(ApiDeps d) {
   root.post('/api/pair', (Request r) async {
     final b = await _body(r);
     final code = (b['code'] as String?)?.trim() ?? '';
-    if (code.isEmpty) return _err(400, 'کوډ ولیکئ');
+    if (code.isEmpty) return _err(400, tr('کوډ ولیکئ'));
 
     final result = await d.devices.redeem(
       code: code,
-      deviceName: (b['deviceName'] as String?) ?? 'وسیله',
+      deviceName: (b['deviceName'] as String?) ?? tr('وسیله'),
       platform: (b['platform'] as String?) ?? 'android',
       pushToken: b['pushToken'] as String?,
     );
@@ -155,10 +157,12 @@ Handler buildApi(ApiDeps d) {
       }),
       RedeemExpired(expiredAt: final at) => _err(
         410,
-        'کوډ ختم شوی (${at.hour}:${at.minute.toString().padLeft(2, '0')}). '
-        'له مدیر څخه نوی وغواړئ.',
+        tr('کوډ ختم شوی ({0}:{1}). له مدیر څخه نوی وغواړئ.', [
+          at.hour,
+          at.minute.toString().padLeft(2, '0'),
+        ]),
       ),
-      RedeemUnknown() => _err(404, 'دا کوډ نه پېژندل کېږي یا کارول شوی'),
+      RedeemUnknown() => _err(404, tr('دا کوډ نه پېژندل کېږي یا کارول شوی')),
     };
   });
 
@@ -180,7 +184,7 @@ Handler buildApi(ApiDeps d) {
     final me = _me(r);
     final b = await _body(r);
     final t = (b['pushToken'] as String?)?.trim();
-    if (t == null || t.isEmpty) return _err(400, 'pushToken تش دی');
+    if (t == null || t.isEmpty) return _err(400, tr('pushToken تش دی'));
     await d.devices.setPushToken(me.device.id, t);
     return _json({'ok': true});
   });
@@ -251,7 +255,9 @@ Handler buildApi(ApiDeps d) {
     final b = await _body(r);
     final date = _parseDate(b['date'] as String?);
 
-    var ids = (b['studentIds'] as List?)?.cast<num>().map((n) => n.toInt())
+    var ids = (b['studentIds'] as List?)
+        ?.cast<num>()
+        .map((n) => n.toInt())
         .toList();
 
     // `all` = نن ټول هغه غیرحاضران چې لا پیغام نه دی ورته تللی.
@@ -392,7 +398,7 @@ Handler buildApi(ApiDeps d) {
   parent.get('/children', (Request r) async {
     final me = _me(r);
     final gid = me.guardianId;
-    if (gid == null) return _err(403, 'دا وسیله سرپرست ته نه ده تړل شوې');
+    if (gid == null) return _err(403, tr('دا وسیله سرپرست ته نه ده تړل شوې'));
 
     final rows = await d.db
         .customSelect(
@@ -456,7 +462,7 @@ ORDER BY s.first_name
     final me = _me(r);
     final sid = int.parse(id);
     if (!await _guardianOwns(d, me.guardianId, sid)) {
-      return _err(403, 'دا شاګرد ستاسو نه دی');
+      return _err(403, tr('دا شاګرد ستاسو نه دی'));
     }
 
     final q = r.url.queryParameters['month'];
@@ -501,7 +507,7 @@ ORDER BY s.first_name
     final me = _me(r);
     final sid = int.parse(id);
     if (!await _guardianOwns(d, me.guardianId, sid)) {
-      return _err(403, 'دا شاګرد ستاسو نه دی');
+      return _err(403, tr('دا شاګرد ستاسو نه دی'));
     }
 
     final results = await d.exams.publishedResultsFor(sid);
@@ -542,7 +548,7 @@ ORDER BY s.first_name
   parent.get('/messages', (Request r) async {
     final me = _me(r);
     final gid = me.guardianId;
-    if (gid == null) return _err(403, 'دا وسیله سرپرست ته نه ده تړل شوې');
+    if (gid == null) return _err(403, tr('دا وسیله سرپرست ته نه ده تړل شوې'));
 
     final rows = await d.messages.inboxFor(gid);
     // د لوستلو نښه دلته نه ږدو — اپ يې پخپله د پرانیستلو پر مهال
@@ -574,9 +580,9 @@ ORDER BY s.first_name
     final me = _me(r);
     final b = await _body(r);
     final sid = (b['studentId'] as num?)?.toInt();
-    if (sid == null) return _err(400, 'شاګرد نه دی ټاکل شوی');
+    if (sid == null) return _err(400, tr('شاګرد نه دی ټاکل شوی'));
     if (!await _guardianOwns(d, me.guardianId, sid)) {
-      return _err(403, 'دا شاګرد ستاسو نه دی');
+      return _err(403, tr('دا شاګرد ستاسو نه دی'));
     }
 
     final from = _parseDate(b['fromDate'] as String?);
@@ -613,7 +619,7 @@ ORDER BY s.first_name
         .addHandler(parent.call),
   );
 
-  root.all('/<ignored|.*>', (Request r) => _err(404, 'دا لار نشته'));
+  root.all('/<ignored|.*>', (Request r) => _err(404, tr('دا لار نشته')));
 
   return const Pipeline()
       .addMiddleware(_count(d))
@@ -627,41 +633,45 @@ ORDER BY s.first_name
 ///
 /// **ولې ناکامې هم؟** ځکه چې پوښتنه دا ده: «ایا څوک راورسېد؟»
 /// یو ناسم توکن هم دا ثابتوي چې شبکه او فایروال کار کوي.
-Middleware _count(ApiDeps d) => (inner) => (req) async {
-  d.stats.record(_clientIp(req));
-  return inner(req);
-};
+Middleware _count(ApiDeps d) =>
+    (inner) => (req) async {
+      d.stats.record(_clientIp(req));
+      return inner(req);
+    };
 
 /// یوه استثنا باید د JSON غلطي شي، نه د HTML پاڼه.
 ///
 /// **ولې دا مهمه ده؟** د دروازې پر مخ د تلیفون کارن یوازې دومره
 /// ویني چې «نه کېږي». که سرور یوه HTML صفحه ورولېږي، اپ به يې
 /// د تجزیې پر مهال مات شو. دلته هر څه JSON دي.
-Middleware _jsonErrors() => (inner) => (req) async {
-  try {
-    return await inner(req);
-  } catch (e) {
-    return _err(500, 'د سرور تېروتنه: $e');
-  }
-};
+Middleware _jsonErrors() =>
+    (inner) => (req) async {
+      try {
+        return await inner(req);
+      } catch (e) {
+        return _err(500, tr('د سرور تېروتنه: {0}', [e]));
+      }
+    };
 
-Middleware _noCache() => (inner) => (req) async {
-  final res = await inner(req);
-  return res.change(headers: {'cache-control': 'no-store'});
-};
+Middleware _noCache() =>
+    (inner) => (req) async {
+      final res = await inner(req);
+      return res.change(headers: {'cache-control': 'no-store'});
+    };
 
 /// د ادارې کلیز له هر ځواب سره ځي — نو د تلیفون اپ خپلې نېټې په هماغه
 /// کلیز ښیي چې په کمپیوټر کې ټاکل شوی، او بدلون يې سمدلاسه رسېږي.
-Middleware _calendar() => (inner) => (req) async {
-  final res = await inner(req);
-  return res.change(
-    headers: {
-      'x-school-calendar': calendarKey(
-        activeCalendarSystem ?? CalendarSystem.jalali,
-      ),
-    },
-  );
-};
+Middleware _calendar() =>
+    (inner) => (req) async {
+      final res = await inner(req);
+      return res.change(
+        headers: {
+          'x-school-calendar': calendarKey(
+            activeCalendarSystem ?? CalendarSystem.jalali,
+          ),
+        },
+      );
+    };
 
 Future<bool> _guardianOwns(ApiDeps d, int? guardianId, int studentId) async {
   if (guardianId == null) return false;

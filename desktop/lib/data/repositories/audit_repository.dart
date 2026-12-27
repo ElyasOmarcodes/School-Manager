@@ -5,45 +5,46 @@ import 'package:drift/drift.dart';
 import '../../core/utils/calendars.dart';
 import '../db/database.dart';
 import 'attendance_repository.dart' show dateOnly;
+import '../../core/l10n/tr.dart';
 
 /// د جدول نوم ← هغه څه چې کارن يې پېژني.
-const Map<String, String> auditEntities = {
-  'students': 'شاګرد',
-  'teachers': 'استاد',
-  'staff_members': 'کارمند',
-  'app_users': 'د سیسټم کارن',
-  'attendance': 'حاضري',
-  'attendance_lock': 'د حاضرۍ پاڼه',
-  'marks': 'نمرې',
-  'fee_invoices': 'فیس',
-  'payroll_runs': 'معاشات',
-  'cash_entries': 'صندوق',
-  'leave_requests': 'رخصتي',
-  'messages': 'پیغام',
-  'student_logs': 'سلوک',
-  'certificates': 'سند',
-  'hifz_profiles': 'حفظ',
-  'question_papers': 'سوالیه پاڼه',
-  'library_books': 'کتاب',
-  'library_loans': 'د کتاب امانت',
-  'hostel_rooms': 'د لیلیې خونه',
-  'hostel_stays': 'د لیلیې بستر',
-  'inventory_items': 'د ګدام توکی',
-  'calendar_events': 'پېښه',
-  'academic_years': 'درسي کال',
-  'devices': 'موبایل',
-  'database': 'ډیټابیس',
+Map<String, String> get auditEntities => {
+  'students': tr('شاګرد'),
+  'teachers': tr('استاد'),
+  'staff_members': tr('کارمند'),
+  'app_users': tr('د سیسټم کارن'),
+  'attendance': tr('حاضري'),
+  'attendance_lock': tr('د حاضرۍ پاڼه'),
+  'marks': tr('نمرې'),
+  'fee_invoices': tr('فیس'),
+  'payroll_runs': tr('معاشات'),
+  'cash_entries': tr('صندوق'),
+  'leave_requests': tr('رخصتي'),
+  'messages': tr('پیغام'),
+  'student_logs': tr('سلوک'),
+  'certificates': tr('سند'),
+  'hifz_profiles': tr('حفظ'),
+  'question_papers': tr('سوالیه پاڼه'),
+  'library_books': tr('کتاب'),
+  'library_loans': tr('د کتاب امانت'),
+  'hostel_rooms': tr('د لیلیې خونه'),
+  'hostel_stays': tr('د لیلیې بستر'),
+  'inventory_items': tr('د ګدام توکی'),
+  'calendar_events': tr('پېښه'),
+  'academic_years': tr('درسي کال'),
+  'devices': tr('موبایل'),
+  'database': tr('ډیټابیس'),
 };
 
-const Map<String, String> auditActions = {
-  'create': 'زیات کړ',
-  'update': 'بدل کړ',
-  'delete': 'ړنګ کړ',
-  'login': 'ننوت',
-  'logout': 'ووت',
-  'rollover': 'کال وتاړه',
-  'repair': 'سم کړ',
-  'restore': 'له بیک‌اپه بېرته راوړ',
+Map<String, String> get auditActions => {
+  'create': tr('زیات کړ'),
+  'update': tr('بدل کړ'),
+  'delete': tr('ړنګ کړ'),
+  'login': tr('ننوت'),
+  'logout': tr('ووت'),
+  'rollover': tr('کال وتاړه'),
+  'repair': tr('سم کړ'),
+  'restore': tr('له بیک‌اپه بېرته راوړ'),
 };
 
 class AuditRow {
@@ -62,49 +63,49 @@ class AuditRow {
   /// «چا کړې؟» — د ننوتلو کرښه بل څه نه لري.
   bool get isSession => log.action == 'login' || log.action == 'logout';
 
-  static const _keys = {
-    'name': 'نوم',
-    'title': 'سرلیک',
-    'status': 'حالت',
-    'amount': 'اندازه',
-    'period': 'موده',
-    'count': 'شمېر',
-    'bulk': 'شمېر',
-    'role': 'رول',
-    'active': 'فعال',
-    'room': 'خونه',
-    'date': 'نېټه',
-    'method': 'طریقه',
-    'full_name': 'نوم',
+  static Map<String, String> get _keys => {
+    'name': tr('نوم'),
+    'title': tr('سرلیک'),
+    'status': tr('حالت'),
+    'amount': tr('اندازه'),
+    'period': tr('موده'),
+    'count': tr('شمېر'),
+    'bulk': tr('شمېر'),
+    'role': tr('رول'),
+    'active': tr('فعال'),
+    'room': tr('خونه'),
+    'date': tr('نېټه'),
+    'method': tr('طریقه'),
+    'full_name': tr('نوم'),
   };
-  static const _values = {
-    'manager': 'مدیر',
-    'deputy': 'مرستیال',
-    'reception': 'ریسیپشن',
-    'parent': 'والدین',
-    'guardian': 'والدین',
-    'waived': 'معاف',
-    'approved': 'منل شوې',
-    'rejected': 'رد شوې',
-    'active': 'فعال',
-    'graduated': 'فارغ',
-    'transferred': 'لېږدېدلی',
-    'withdrawn': 'وتلی',
-    'dropped': 'وتلی',
-    'suspended': 'ځنډول شوی',
-    'expelled': 'اخراج',
-    'admin': 'مدیر',
-    'principal': 'سرښوونکی',
-    'teacher': 'استاد',
-    'accountant': 'حسابدار',
-    'receptionist': 'د استقبال مسوول',
-    'librarian': 'د کتابتون مسوول',
-    'cash': 'نغدې',
-    'bank': 'بانک',
-    'true': 'هو',
-    'false': 'نه',
-    'violation': 'سرغړونه',
-    'praise': 'ستاینه',
+  static Map<String, String> get _values => {
+    'manager': tr('مدیر'),
+    'deputy': tr('مرستیال'),
+    'reception': tr('ریسیپشن'),
+    'parent': tr('والدین'),
+    'guardian': tr('والدین'),
+    'waived': tr('معاف'),
+    'approved': tr('منل شوې'),
+    'rejected': tr('رد شوې'),
+    'active': tr('فعال'),
+    'graduated': tr('فارغ'),
+    'transferred': tr('لېږدېدلی'),
+    'withdrawn': tr('وتلی'),
+    'dropped': tr('وتلی'),
+    'suspended': tr('ځنډول شوی'),
+    'expelled': tr('اخراج'),
+    'admin': tr('مدیر'),
+    'principal': tr('سرښوونکی'),
+    'teacher': tr('استاد'),
+    'accountant': tr('حسابدار'),
+    'receptionist': tr('د استقبال مسوول'),
+    'librarian': tr('د کتابتون مسوول'),
+    'cash': tr('نغدې'),
+    'bank': tr('بانک'),
+    'true': tr('هو'),
+    'false': tr('نه'),
+    'violation': tr('سرغړونه'),
+    'praise': tr('ستاینه'),
   };
 
   /// هغه تفصیل چې یو عادي کارن يې لوستلی شي — نه خام JSON.
@@ -126,7 +127,7 @@ class AuditRow {
             : _values[raw] ?? raw;
         out.add('$label: $text');
       }
-      return out.join('، ');
+      return out.join(tr('، '));
     } on Object {
       return '';
     }

@@ -17,6 +17,7 @@ import '../../data/repositories/student_repository.dart';
 import '../../data/repositories/user_repository.dart';
 import '../../widgets/filter_bar.dart';
 import '../auth/auth_service.dart';
+import '../../core/l10n/tr.dart';
 
 /// «د اجازت نامې جوړول» — فردي یا ډله‌ییز.
 ///
@@ -106,7 +107,7 @@ class _LeaveCreatePageState extends State<LeaveCreatePage> {
     final picked = await pickDate(
       context,
       initial: isFrom ? _from : _to,
-      title: isFrom ? 'رخصت له کومې ورځې؟' : 'رخصت تر کومې ورځې؟',
+      title: isFrom ? tr('رخصت له کومې ورځې؟') : tr('رخصت تر کومې ورځې؟'),
     );
     if (picked == null) return;
     setState(() {
@@ -144,8 +145,12 @@ class _LeaveCreatePageState extends State<LeaveCreatePage> {
         width: 460,
         backgroundColor: AppColors.success,
         content: Text(
-          'د ${S.of(context).locale.num(n)} کسانو اجازه '
-          '${_autoApprove && _canApprove ? 'جوړه او تصویب شوه' : 'ثبت شوه'}.',
+          tr('د {0} کسانو اجازه {1}.', [
+            S.of(context).locale.num(n),
+            _autoApprove && _canApprove
+                ? tr('جوړه او تصویب شوه')
+                : tr('ثبت شوه'),
+          ]),
         ),
       ),
     );
@@ -158,11 +163,11 @@ class _LeaveCreatePageState extends State<LeaveCreatePage> {
   Widget _filterBar(S s) => FilterBar(
     searchController: _search,
     onSearchChanged: (v) => _setFilter(_filter.copyWith(query: v)),
-    searchHint: 'نوم، د پلار نوم، آی‌ډي یا تلیفون…',
+    searchHint: tr('نوم، د پلار نوم، آی‌ډي یا تلیفون…'),
     primary: [
       if (_grades.isNotEmpty)
         QuickFilter<int>(
-          label: _madrasa ? 'ټولې درجې' : 'ټول ټولګي',
+          label: _madrasa ? tr('ټولې درجې') : tr('ټول ټولګي'),
           icon: Icons.class_rounded,
           value: _filter.gradeId,
           options: [for (final g in _grades) (value: g.id, label: g.name)],
@@ -187,7 +192,7 @@ class _LeaveCreatePageState extends State<LeaveCreatePage> {
     children: [
       FilterDropdown<String>(
         label: s.province,
-        allLabel: 'ټول ولایتونه',
+        allLabel: tr('ټول ولایتونه'),
         icon: Icons.map_rounded,
         value: _filter.province,
         options: [for (final x in provinceNames) (value: x, label: x)],
@@ -200,8 +205,8 @@ class _LeaveCreatePageState extends State<LeaveCreatePage> {
       FilterDropdown<String>(
         label: s.district,
         allLabel: _filter.province == null
-            ? 'لومړی ولایت وټاکئ'
-            : 'ټولې ولسوالۍ',
+            ? tr('لومړی ولایت وټاکئ')
+            : tr('ټولې ولسوالۍ'),
         icon: Icons.place_rounded,
         enabled: _filter.province != null,
         value: _filter.district,
@@ -215,8 +220,8 @@ class _LeaveCreatePageState extends State<LeaveCreatePage> {
         ),
       ),
       FilterDropdown<String>(
-        label: 'سکونت',
-        allLabel: 'ورځني او لیلیه',
+        label: tr('سکونت'),
+        allLabel: tr('ورځني او لیلیه'),
         icon: Icons.night_shelter_rounded,
         value: _filter.residency,
         options: [
@@ -273,7 +278,7 @@ class _LeaveCreatePageState extends State<LeaveCreatePage> {
                       }),
                     ),
                     Text(
-                      'ټول — ${locale.num(_rows.length)} کسان',
+                      tr('ټول — {0} کسان', [locale.num(_rows.length)]),
                       style: TextStyle(fontSize: 12.5, color: p.muted),
                     ),
                     const Spacer(),
@@ -281,7 +286,9 @@ class _LeaveCreatePageState extends State<LeaveCreatePage> {
                       Pill(
                         color: AppColors.modLeave,
                         icon: Icons.check_circle_rounded,
-                        text: '${locale.num(_selected.length)} ټاکل شوي',
+                        text: tr('{0} ټاکل شوي', [
+                          locale.num(_selected.length),
+                        ]),
                       ),
                   ],
                 ),
@@ -291,9 +298,9 @@ class _LeaveCreatePageState extends State<LeaveCreatePage> {
                 child: _loading
                     ? const Center(child: CircularProgressIndicator())
                     : _rows.isEmpty
-                    ? const EmptyState(
+                    ? EmptyState(
                         icon: Icons.person_search_rounded,
-                        text: 'د دې فلټر سره هېڅ شاګرد ونه موندل شو.',
+                        text: tr('د دې فلټر سره هېڅ شاګرد ونه موندل شو.'),
                       )
                     : ListView.builder(
                         padding: const EdgeInsets.fromLTRB(16, 6, 16, 20),
@@ -338,9 +345,10 @@ class _LeaveCreatePageState extends State<LeaveCreatePage> {
               const SizedBox(height: 4),
               Text(
                 _selected.length <= 1
-                    ? 'یو کس ټاکل شوی — فردي اجازه.'
-                    : '${locale.num(_selected.length)} کسان ټاکل شوي — '
-                          'ډله‌ییزه اجازه.',
+                    ? tr('یو کس ټاکل شوی — فردي اجازه.')
+                    : tr('{0} کسان ټاکل شوي — ډله‌ییزه اجازه.', [
+                        locale.num(_selected.length),
+                      ]),
                 style: TextStyle(fontSize: 12, color: p.muted),
               ),
               const SizedBox(height: 18),
@@ -349,16 +357,19 @@ class _LeaveCreatePageState extends State<LeaveCreatePage> {
                 initialValue: _reasonType,
                 isDense: true,
                 isExpanded: true,
-                decoration: const InputDecoration(
-                  labelText: 'د اجازې ډول',
+                decoration: InputDecoration(
+                  labelText: tr('د اجازې ډول'),
                   isDense: true,
                 ),
-                items: const [
-                  DropdownMenuItem(value: 'sick', child: Text('ناروغي')),
-                  DropdownMenuItem(value: 'family', child: Text('کورنۍ چاره')),
-                  DropdownMenuItem(value: 'travel', child: Text('سفر')),
-                  DropdownMenuItem(value: 'official', child: Text('رسمي')),
-                  DropdownMenuItem(value: 'other', child: Text('بل')),
+                items: [
+                  DropdownMenuItem(value: 'sick', child: Text(tr('ناروغي'))),
+                  DropdownMenuItem(
+                    value: 'family',
+                    child: Text(tr('کورنۍ چاره')),
+                  ),
+                  DropdownMenuItem(value: 'travel', child: Text(tr('سفر'))),
+                  DropdownMenuItem(value: 'official', child: Text(tr('رسمي'))),
+                  DropdownMenuItem(value: 'other', child: Text(tr('بل'))),
                 ],
                 onChanged: (v) => setState(() => _reasonType = v ?? 'other'),
               ),
@@ -367,8 +378,8 @@ class _LeaveCreatePageState extends State<LeaveCreatePage> {
               TextField(
                 controller: _reason,
                 maxLines: 3,
-                decoration: const InputDecoration(
-                  labelText: 'تفصیل (اختیاري)',
+                decoration: InputDecoration(
+                  labelText: tr('تفصیل (اختیاري)'),
                   isDense: true,
                 ),
               ),
@@ -378,7 +389,7 @@ class _LeaveCreatePageState extends State<LeaveCreatePage> {
                 children: [
                   Expanded(
                     child: _DateButton(
-                      label: 'له',
+                      label: tr('له'),
                       date: _from,
                       onTap: () => _pickDate(true),
                     ),
@@ -386,7 +397,7 @@ class _LeaveCreatePageState extends State<LeaveCreatePage> {
                   const SizedBox(width: 10),
                   Expanded(
                     child: _DateButton(
-                      label: 'تر',
+                      label: tr('تر'),
                       date: _to,
                       onTap: () => _pickDate(false),
                     ),
@@ -411,12 +422,12 @@ class _LeaveCreatePageState extends State<LeaveCreatePage> {
                   dense: true,
                   contentPadding: EdgeInsets.zero,
                   controlAffinity: ListTileControlAffinity.leading,
-                  title: const Text(
-                    'سمدستي تصویب کړه',
-                    style: TextStyle(fontSize: 13),
+                  title: Text(
+                    tr('سمدستي تصویب کړه'),
+                    style: const TextStyle(fontSize: 13),
                   ),
                   subtitle: Text(
-                    'د هغو ورځو غیرحاضري «رخصت» ته اوړي.',
+                    tr('د هغو ورځو غیرحاضري «رخصت» ته اوړي.'),
                     style: TextStyle(fontSize: 11, color: p.faint),
                   ),
                 ),
@@ -433,8 +444,10 @@ class _LeaveCreatePageState extends State<LeaveCreatePage> {
                     : const Icon(Icons.check_rounded, size: 17),
                 label: Text(
                   _selected.isEmpty
-                      ? 'شاګردان وټاکئ'
-                      : 'د ${locale.num(_selected.length)} کسانو اجازه جوړه کړه',
+                      ? tr('شاګردان وټاکئ')
+                      : tr('د {0} کسانو اجازه جوړه کړه', [
+                          locale.num(_selected.length),
+                        ]),
                 ),
                 style: FilledButton.styleFrom(
                   backgroundColor: AppColors.modLeave,
@@ -511,7 +524,10 @@ class _StudentTile extends StatelessWidget {
                     ),
                   ),
                   Text(
-                    'ولد ${row.student.fatherName}  ·  ${row.className}',
+                    tr('ولد {0}  ·  {1}', [
+                      row.student.fatherName,
+                      row.className,
+                    ]),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(fontSize: 11.5, color: p.muted),

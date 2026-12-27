@@ -5,6 +5,7 @@ import '../../core/utils/numerals.dart';
 import '../../core/utils/text_search.dart';
 import '../db/database.dart';
 import 'exam_scheme.dart';
+import '../../core/l10n/tr.dart';
 
 export 'exam_scheme.dart';
 
@@ -16,8 +17,9 @@ export 'exam_scheme.dart';
 class GradeBand {
   final double minPercent;
   final String letter;
-  final String label;
-  const GradeBand(this.minPercent, this.letter, this.label);
+  final String _label;
+  String get label => tr(_label);
+  const GradeBand(this.minPercent, this.letter, this._label);
 }
 
 /// **دا کچه ولې دا شان ده؟** په افغانستان کې د پوهنې وزارت کچه له
@@ -1100,11 +1102,10 @@ ORDER BY g.sort_order, g.level, sec.name, en.roll_no, s.id,
         _ => true,
       };
 
-  static bool _named(Student s, String q) =>
-      textHit(
-        '${s.firstName} ${s.lastName ?? ''} ${s.fatherName} ${s.admissionNo}',
-        q,
-      );
+  static bool _named(Student s, String q) => textHit(
+    '${s.firstName} ${s.lastName ?? ''} ${s.fatherName} ${s.admissionNo}',
+    q,
+  );
 
   /// د یوې ازموینې پایلې — لنډه لار.
   Future<List<ResultRow>> results({
@@ -1308,8 +1309,9 @@ WHERE exam_subject_id IN (SELECT id FROM exam_subjects WHERE exam_id = ?)
         .getSingle();
 
     if (row.read<int>('c') > 0) {
-      return 'دې ازموینې کې نمرې ثبت شوې — ړنګېدی نه شي. '
-          'پر ځای يې نوم او نېټې بدلولی شئ.';
+      return tr(
+        'دې ازموینې کې نمرې ثبت شوې — ړنګېدی نه شي. پر ځای يې نوم او نېټې بدلولی شئ.',
+      );
     }
 
     await db.transaction(() async {
@@ -1359,12 +1361,13 @@ WHERE exam_subject_id IN (SELECT id FROM exam_subjects WHERE exam_id = ?)
         if (!wanted.contains('${e.gradeId}:${e.subjectId}')) e,
     ];
     if (drop.any((e) => stats.containsKey(e.id))) {
-      return 'یو مضمون چې نمرې لري، له ازموینې نه ایستل کېږي.';
+      return tr('یو مضمون چې نمرې لري، له ازموینې نه ایستل کېږي.');
     }
     final highest = stats.values.fold(0.0, (a, b) => a > b ? a : b);
     if (highest > fullMark) {
-      return 'یو شاګرد ${Numerals.toEastern(_plain(highest))} نمرې اخیستې — '
-          'بشپړه نمره له دې کمه نه شي کېدی.';
+      return tr('یو شاګرد {0} نمرې اخیستې — بشپړه نمره له دې کمه نه شي کېدی.', [
+        Numerals.local(_plain(highest)),
+      ]);
     }
 
     await db.transaction(() async {

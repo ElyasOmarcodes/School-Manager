@@ -1,4 +1,5 @@
 import '../l10n/strings.dart';
+import '../l10n/tr.dart';
 
 /// د شمېرو ښودنه د ژبې له مخې.
 ///
@@ -17,11 +18,16 @@ class Numerals {
   ];
 
   /// لاتیني شمېرې ختیځو ته اړوي. نور توري نه بدلېږي.
-  static String toEastern(String input) {
+  static String toEastern(String input) => _shift(input, 0x6f0);
+
+  /// عربي هم ختیځې شمېرې لري، خو ۴، ۵ او ۶ يې بل ډول دي (٤ ٥ ٦).
+  static String toArabic(String input) => _shift(input, 0x660);
+
+  static String _shift(String input, int zero) {
     final buffer = StringBuffer();
     for (final rune in input.runes) {
       if (rune >= 0x30 && rune <= 0x39) {
-        buffer.write(_eastern[rune - 0x30]);
+        buffer.writeCharCode(rune - 0x30 + zero);
       } else {
         buffer.writeCharCode(rune);
       }
@@ -54,10 +60,18 @@ class Numerals {
     return buffer.toString();
   }
 
+  /// په روانه ژبه — د هغو ځایونو لپاره چې `BuildContext` نه لري (PDF،
+  /// د فورمې د خانې پیل ارزښت).
+  static String local(Object value) => forLocale(value, appLocale);
+
   /// د ژبې له مخې بڼه ورکوي — انګلیسي لاتیني ساتي.
   static String forLocale(Object value, AppLocale locale) {
     final text = value.toString();
-    return locale == AppLocale.en ? text : toEastern(text);
+    return switch (locale) {
+      AppLocale.en => text,
+      AppLocale.ar => toArabic(text),
+      _ => toEastern(text),
+    };
   }
 
   /// د زرګونو جلا کوونکي سره — «۱۲,۴۵۰».
@@ -68,8 +82,7 @@ class Numerals {
       if (i > 0 && (digits.length - i) % 3 == 0) buffer.write(',');
       buffer.write(digits[i]);
     }
-    final text = '${value < 0 ? '-' : ''}$buffer';
-    return locale == AppLocale.en ? text : toEastern(text);
+    return forLocale('${value < 0 ? '-' : ''}$buffer', locale);
   }
 }
 
@@ -78,7 +91,7 @@ extension NumeralsX on AppLocale {
   String grouped(int value) => Numerals.grouped(value, this);
 
   /// «۱ ورځ»، «۲ ورځې».
-  String days(int n) => '${num(n)} ${n == 1 ? 'ورځ' : 'ورځې'}';
+  String days(int n) => trIn(this, '{0} {0|ورځ|ورځې}', [num(n)]);
 
   /// **د پښتو کرښې په منځ کې کوډ** (`1405-0012`، `C-1405-0004`).
   ///
@@ -95,5 +108,9 @@ String ltrText(String value) => '\u2066$value\u2069';
 ///
 /// د ادارو نومونه اکثره پخپله «د …» دي — نو «د + نوم» به «د د
 /// دارالعلوم» لیکلی، او پر رسمي سند دا ښکاره تېروتنه ده.
+///
+/// یوازې په پښتو کې؛ نورې ژبې اضافت پخپله په جمله کې لري.
 String ownerForm(String name) =>
-    name.trimLeft().startsWith('د ') ? name.trimLeft() : 'د $name';
+    appLocale != AppLocale.ps || name.trimLeft().startsWith('د ')
+    ? name.trimLeft()
+    : 'د $name';

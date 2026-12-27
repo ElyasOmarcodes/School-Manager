@@ -16,6 +16,7 @@ import '../../data/repositories/report_repository.dart';
 import '../../data/repositories/substitution_repository.dart';
 import '../../data/repositories/user_repository.dart';
 import '../auth/auth_service.dart';
+import '../../core/l10n/tr.dart';
 
 /// **عوضي استادان** — نن څوک نشته، او د هغوی ټولګي ته څوک ځي؟
 class SubstitutesPage extends StatefulWidget {
@@ -95,16 +96,28 @@ class _SubstitutesPageState extends State<SubstitutesPage>
     showToast(
       context,
       left == 0
-          ? '${l.num(n)} درسونو ته عوضي وټاکل شو — هېڅ ټولګی خالي نه دی.'
-          : '${l.num(n)} وټاکل شول؛ ${l.num(left)} ته هېڅ وزګار استاد نشته.',
+          ? tr('{0} درسونو ته عوضي وټاکل شو — هېڅ ټولګی خالي نه دی.', [
+              l.num(n),
+            ])
+          : tr('{0} وټاکل شول؛ {1} ته هېڅ وزګار استاد نشته.', [
+              l.num(n),
+              l.num(left),
+            ]),
       color: left == 0 ? AppColors.success : AppColors.warning,
     );
   }
 
   ReportTable _table() => ReportTable(
-    title: 'د عوضي استادانو مهالویش',
+    title: tr('د عوضي استادانو مهالویش'),
     subtitle: context.cal.full(_day),
-    columns: const ['ساعت', 'وخت', 'ټولګی', 'کتاب', 'غیرحاضر', 'عوضي'],
+    columns: [
+      tr('ساعت'),
+      tr('وخت'),
+      tr('ټولګی'),
+      tr('کتاب'),
+      tr('غیرحاضر'),
+      tr('عوضي'),
+    ],
     rows: [
       for (final t in _plan!)
         for (final x in t.lessons)
@@ -137,7 +150,7 @@ class _SubstitutesPageState extends State<SubstitutesPage>
           Row(
             children: [
               IconButton(
-                tooltip: 'مخکینۍ ورځ',
+                tooltip: tr('مخکینۍ ورځ'),
                 onPressed: () =>
                     _go(DateTime(_day.year, _day.month, _day.day - 1)),
                 icon: const Icon(Icons.chevron_left_rounded, size: 20),
@@ -155,7 +168,7 @@ class _SubstitutesPageState extends State<SubstitutesPage>
                 ),
               ),
               IconButton(
-                tooltip: 'راتلونکې ورځ',
+                tooltip: tr('راتلونکې ورځ'),
                 onPressed: () =>
                     _go(DateTime(_day.year, _day.month, _day.day + 1)),
                 icon: const Icon(Icons.chevron_right_rounded, size: 20),
@@ -164,20 +177,20 @@ class _SubstitutesPageState extends State<SubstitutesPage>
               OutlinedButton.icon(
                 onPressed: lessons == 0 ? null : () => widget.onPrint(_table()),
                 icon: const Icon(Icons.print_rounded, size: 17),
-                label: const Text('چاپ'),
+                label: Text(tr('چاپ')),
               ),
               if (_canEdit) ...[
                 const SizedBox(width: 8),
                 OutlinedButton.icon(
                   onPressed: () => setState(() => _adding = !_adding),
                   icon: const Icon(Icons.person_off_rounded, size: 17),
-                  label: const Text('یو استاد نشته'),
+                  label: Text(tr('یو استاد نشته')),
                 ),
                 const SizedBox(width: 8),
                 FilledButton.icon(
                   onPressed: open == 0 || _busy ? null : _auto,
                   icon: const Icon(Icons.auto_fix_high_rounded, size: 18),
-                  label: const Text('پخپله وټاکه'),
+                  label: Text(tr('پخپله وټاکه')),
                 ),
               ],
             ],
@@ -187,14 +200,16 @@ class _SubstitutesPageState extends State<SubstitutesPage>
             Panel(
               icon: Icons.person_off_rounded,
               color: AppColors.warning,
-              title: 'کوم استاد نن نشته؟',
-              subtitle: 'که د استادانو حاضري واخلئ، غیرحاضر پخپله دلته راځي',
+              title: tr('کوم استاد نن نشته؟'),
+              subtitle: tr(
+                'که د استادانو حاضري واخلئ، غیرحاضر پخپله دلته راځي',
+              ),
               child: PersonPicker(
                 db: widget.db,
                 value: null,
                 kinds: const {'teacher'},
                 autofocus: true,
-                hint: 'د استاد نوم…',
+                hint: tr('د استاد نوم…'),
                 onChanged: (PersonHit? h) {
                   if (h == null) return;
                   _manual.add(h.id);
@@ -209,18 +224,18 @@ class _SubstitutesPageState extends State<SubstitutesPage>
             Panel(
               child: EmptyState(
                 icon: Icons.celebration_rounded,
-                text: 'نن رخصتي ده — ${_holiday!.name}',
-                hint: 'درسونه نشته، نو عوضي ته اړتیا نشته.',
+                text: tr('نن رخصتي ده — {0}', [_holiday!.name]),
+                hint: tr('درسونه نشته، نو عوضي ته اړتیا نشته.'),
               ),
             )
           else if (plan.isEmpty)
-            const Panel(
+            Panel(
               child: EmptyState(
                 icon: Icons.task_alt_rounded,
-                text: 'ټول استادان حاضر دي',
-                hint:
-                    'کله چې یو استاد غیرحاضر یا رخصت ثبت شي، درسونه يې دلته '
-                    'راځي او وزګار استادان ورته وړاندیز کېږي.',
+                text: tr('ټول استادان حاضر دي'),
+                hint: tr(
+                  'کله چې یو استاد غیرحاضر یا رخصت ثبت شي، درسونه يې دلته راځي او وزګار استادان ورته وړاندیز کېږي.',
+                ),
               ),
             )
           else ...[
@@ -230,13 +245,13 @@ class _SubstitutesPageState extends State<SubstitutesPage>
                   icon: Icons.person_off_rounded,
                   color: AppColors.danger,
                   value: l.num(plan.length),
-                  label: 'استادان نشته',
+                  label: tr('استادان نشته'),
                 ),
                 StatTile(
                   icon: Icons.schedule_rounded,
                   color: AppColors.modTimetable,
                   value: l.num(lessons),
-                  label: 'اغېزمن درسونه',
+                  label: tr('اغېزمن درسونه'),
                 ),
                 StatTile(
                   icon: open == 0
@@ -244,7 +259,7 @@ class _SubstitutesPageState extends State<SubstitutesPage>
                       : Icons.warning_amber_rounded,
                   color: open == 0 ? AppColors.success : AppColors.warning,
                   value: l.num(open),
-                  label: open == 0 ? 'ټول پوښل شوي' : 'لا بې‌استاده',
+                  label: open == 0 ? tr('ټول پوښل شوي') : tr('لا بې‌استاده'),
                 ),
               ],
             ),
@@ -255,9 +270,9 @@ class _SubstitutesPageState extends State<SubstitutesPage>
                 color: AppColors.modTeachers,
                 title: t.name,
                 subtitle: switch (t.reason) {
-                  'absent' => 'غیرحاضر',
-                  'leave' => 'رخصت',
-                  _ => 'په لاس ټاکل شوی',
+                  'absent' => tr('غیرحاضر'),
+                  'leave' => tr('رخصت'),
+                  _ => tr('په لاس ټاکل شوی'),
                 },
                 actions: [
                   if (t.reason == 'manual' &&
@@ -268,12 +283,12 @@ class _SubstitutesPageState extends State<SubstitutesPage>
                         _manual.remove(t.id);
                         _load();
                       },
-                      child: const Text('حاضر دی'),
+                      child: Text(tr('حاضر دی')),
                     ),
                 ],
                 child: t.lessons.isEmpty
                     ? Text(
-                        'نن هېڅ درس نه لري.',
+                        tr('نن هېڅ درس نه لري.'),
                         style: TextStyle(fontSize: 13, color: p.muted),
                       )
                     : Column(
@@ -317,8 +332,10 @@ class _SubstitutesPageState extends State<SubstitutesPage>
               isExpanded: true,
               hint: Text(
                 x.candidates.isEmpty
-                    ? 'په دې ساعت هېڅوک وزګار نه دی'
-                    : 'عوضي وټاکئ — ${l.num(x.candidates.length)} وزګار',
+                    ? tr('په دې ساعت هېڅوک وزګار نه دی')
+                    : tr('عوضي وټاکئ — {0} وزګار', [
+                        l.num(x.candidates.length),
+                      ]),
                 style: TextStyle(fontSize: 13, color: p.muted),
               ),
               items: [
@@ -340,15 +357,15 @@ class _SubstitutesPageState extends State<SubstitutesPage>
                         ),
                         const SizedBox(width: 8),
                         if (c.sameSubject)
-                          const Padding(
-                            padding: EdgeInsetsDirectional.only(end: 6),
+                          Padding(
+                            padding: const EdgeInsetsDirectional.only(end: 6),
                             child: Pill(
                               color: AppColors.success,
-                              text: 'هماغه مضمون',
+                              text: tr('هماغه مضمون'),
                             ),
                           ),
                         Text(
-                          'نن ${l.num(c.lessonsToday)} درسه',
+                          tr('نن {0} درسه', [l.num(c.lessonsToday)]),
                           style: TextStyle(fontSize: 11.5, color: p.muted),
                         ),
                       ],
@@ -373,7 +390,7 @@ class _SubstitutesPageState extends State<SubstitutesPage>
             width: 40,
             child: x.covered && _canEdit
                 ? IconButton(
-                    tooltip: 'لرې کول',
+                    tooltip: tr('لرې کول'),
                     onPressed: () => _repo.clear(_day, x.entryId),
                     icon: Icon(Icons.close_rounded, size: 17, color: p.muted),
                   )

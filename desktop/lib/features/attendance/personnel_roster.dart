@@ -16,6 +16,7 @@ import '../../widgets/filter_bar.dart';
 import '../auth/auth_service.dart';
 import 'manual_roster.dart'
     show AllPresentButton, StatusFilter, attendanceColor, statusText;
+import '../../core/l10n/tr.dart';
 
 /// **د استادانو او کارمندانو لاسي حاضري.**
 ///
@@ -139,12 +140,12 @@ class _PersonnelRosterState extends State<PersonnelRoster> {
         FilterBar(
           searchController: _search,
           onSearchChanged: (_) => _load(),
-          searchHint: 'نوم یا د کار نمبر…',
+          searchHint: tr('نوم یا د کار نمبر…'),
           primary: [
             // که ناسته يې خپله ټاکلې وي، دا ټاکنه نشته.
             if (widget.session?.personnelKind == null)
               QuickFilter<String>(
-                label: 'استادان او کارمندان',
+                label: tr('استادان او کارمندان'),
                 icon: Icons.groups_2_rounded,
                 value: _kindFilter,
                 options: [
@@ -160,7 +161,7 @@ class _PersonnelRosterState extends State<PersonnelRoster> {
           activeCount: widget.status == null ? 0 : 1,
           open: _open,
           onToggle: () => setState(() => _open = !_open),
-          countLabel: '${locale.num(_rows.length)} کسان',
+          countLabel: tr('{0} کسان', [locale.num(_rows.length)]),
           actions: [
             AllPresentButton(
               unmarked: [
@@ -201,7 +202,7 @@ class _PersonnelRosterState extends State<PersonnelRoster> {
                     child: Row(
                       children: [
                         Text(
-                          '${locale.num(chosen.length)} کسان ټاکل شوي',
+                          tr('{0} کسان ټاکل شوي', [locale.num(chosen.length)]),
                           style: TextStyle(
                             fontSize: 12.5,
                             fontWeight: FontWeight.w700,
@@ -238,9 +239,9 @@ class _PersonnelRosterState extends State<PersonnelRoster> {
           child: _loading
               ? const Center(child: CircularProgressIndicator())
               : _rows.isEmpty
-              ? const EmptyState(
+              ? EmptyState(
                   icon: Icons.groups_2_rounded,
-                  text: 'هېڅ استاد یا کارمند ونه موندل شو.',
+                  text: tr('هېڅ استاد یا کارمند ونه موندل شو.'),
                 )
               : ListView.builder(
                   padding: const EdgeInsets.only(bottom: 12),
@@ -356,7 +357,7 @@ class _PersonRowState extends State<_PersonRow> {
                   ),
                   Text(
                     e.person.jobTitle ??
-                        (e.person.isTeacher ? 'استاد' : 'کارمند'),
+                        (e.person.isTeacher ? tr('استاد') : tr('کارمند')),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(fontSize: 11, color: p.faint),

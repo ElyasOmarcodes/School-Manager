@@ -12,6 +12,7 @@ import '../../data/repositories/exam_repository.dart';
 import '../../data/repositories/report_repository.dart' show ReportTable;
 import 'exam_filters.dart';
 import 'report_card.dart';
+import '../../core/l10n/tr.dart';
 
 /// **د پایلو جدول — یو ځل لیکل شوی، هر ځای کارېږي.**
 ///
@@ -95,8 +96,7 @@ class _ExamBoardViewState extends State<ExamBoardView>
     final wide = widget.sectionId != null
         ? null
         : await widget.exams.board(widget.examIds);
-    final scoped =
-        wide != null && f.sectionId == null && f.subjectId == null
+    final scoped = wide != null && f.sectionId == null && f.subjectId == null
         ? wide
         : await widget.exams.board(
             widget.examIds,
@@ -172,29 +172,29 @@ class _ExamBoardViewState extends State<ExamBoardView>
     final sub = _subjects.where((s) => s.value == _filter.subjectId);
     final out = outcomeOptions.where((o) => o.value == _filter.outcome);
     return ReportTable(
-      title: 'پایلې — $_names',
+      title: tr('پایلې — {0}', [_names]),
       subtitle: [
         if (widget.sectionId != null)
           _board.all.firstOrNull?.className ?? ''
         else
           sec.firstOrNull?.label ??
-              (widget.madrasa ? 'ټولې درجې' : 'ټول ټولګي'),
+              (widget.madrasa ? tr('ټولې درجې') : tr('ټول ټولګي')),
         if (sub.isNotEmpty) sub.first.label,
         if (out.isNotEmpty) out.first.label,
-        '${_board.rows.length} شاګردان',
+        tr('{0} شاګردان', [_board.rows.length]),
       ].join(' · '),
       columns: [
-        'مقام',
-        'د داخلې نمبر',
-        'نوم',
-        'د پلار نوم',
-        if (!_oneClass) 'ټولګی',
+        tr('مقام'),
+        tr('د داخلې نمبر'),
+        tr('نوم'),
+        tr('د پلار نوم'),
+        if (!_oneClass) tr('ټولګی'),
         for (final c in cols) c.subjectName,
         if (_board.isCombined)
           for (final e in _board.exams) e.name,
-        'مجموعه',
-        'سلنه',
-        'پایله',
+        tr('مجموعه'),
+        tr('سلنه'),
+        tr('پایله'),
       ],
       rows: [
         for (final r in _board.rows)
@@ -225,7 +225,7 @@ class _ExamBoardViewState extends State<ExamBoardView>
   static String _plainCell(SubjectResult? s) => s == null
       ? ''
       : s.isAbsent
-      ? 'غ'
+      ? tr('غ')
       : s.obtained == null
       ? '—'
       : rawMark(s.obtained!);
@@ -233,14 +233,14 @@ class _ExamBoardViewState extends State<ExamBoardView>
   /// «ناکام (۲)» — په څو مضامینو کې.
   static String _outcomeText(ResultRow r, String Function(int) n) =>
       r.outcome == ExamOutcome.failed && r.subjects.length > 1
-      ? 'ناکام (${n(r.failed.length)})'
+      ? tr('ناکام ({0})', [n(r.failed.length)])
       : outcomeLabel(r.outcome);
 
   void _exportCsv() {
     final t = _table();
     widget.onExport?.call(
       Csv.build(columns: t.columns, rows: t.rows),
-      '$_names-پایلې.csv',
+      tr('{0}-پایلې.csv', [_names]),
     );
   }
 
@@ -255,7 +255,7 @@ class _ExamBoardViewState extends State<ExamBoardView>
     if (ids.isEmpty) {
       showToast(
         context,
-        'لا د هېچا نمره نه ده ثبت شوې.',
+        tr('لا د هېچا نمره نه ده ثبت شوې.'),
         color: AppColors.warning,
       );
       return;
@@ -304,16 +304,20 @@ class _ExamBoardViewState extends State<ExamBoardView>
           subjects: _subjects,
           madrasa: widget.madrasa,
           fullMark: full,
-          countLabel: '${locale.num(_board.rows.length)} شاګردان',
+          countLabel: tr('{0} شاګردان', [locale.num(_board.rows.length)]),
           actions: [
             SegmentedChoice<bool>(
               value: _leaders,
               color: AppColors.modExams,
-              options: const [
-                (value: false, label: 'جدول', icon: Icons.table_rows_rounded),
+              options: [
+                (
+                  value: false,
+                  label: tr('جدول'),
+                  icon: Icons.table_rows_rounded,
+                ),
                 (
                   value: true,
-                  label: 'لومړي نمرې',
+                  label: tr('لومړي نمرې'),
                   icon: Icons.emoji_events_rounded,
                 ),
               ],
@@ -333,9 +337,9 @@ class _ExamBoardViewState extends State<ExamBoardView>
         const SizedBox(height: 14),
         Expanded(
           child: _board.all.isEmpty
-              ? const EmptyState(
+              ? EmptyState(
                   icon: Icons.assignment_rounded,
-                  text: 'دلته لا هېڅ شاګرد یا مضمون نشته.',
+                  text: tr('دلته لا هېڅ شاګرد یا مضمون نشته.'),
                 )
               : _leaders
               ? _Leaders(
@@ -347,13 +351,12 @@ class _ExamBoardViewState extends State<ExamBoardView>
               : _board.rows.isEmpty
               ? EmptyState(
                   icon: Icons.search_off_rounded,
-                  text: 'له دې فلټر سره هېڅ شاګرد نشته.',
+                  text: tr('له دې فلټر سره هېڅ شاګرد نشته.'),
                   action: OutlinedButton.icon(
-                    onPressed: () => _onFilter(
-                      ResultFilter(sectionId: widget.sectionId),
-                    ),
+                    onPressed: () =>
+                        _onFilter(ResultFilter(sectionId: widget.sectionId)),
                     icon: const Icon(Icons.clear_all_rounded, size: 17),
-                    label: const Text('ټول راوښیه'),
+                    label: Text(tr('ټول راوښیه')),
                   ),
                 )
               : _grid(context),
@@ -363,9 +366,18 @@ class _ExamBoardViewState extends State<ExamBoardView>
   }
 
   ReportTable _leaderTable() => ReportTable(
-    title: 'لومړي نمرې — $_names',
-    subtitle: _oneClass ? _board.all.first.className : 'د هر ټولګي لومړي درې',
-    columns: const ['ټولګی', 'مقام', 'نوم', 'د پلار نوم', 'مجموعه', 'سلنه'],
+    title: tr('لومړي نمرې — {0}', [_names]),
+    subtitle: _oneClass
+        ? _board.all.first.className
+        : tr('د هر ټولګي لومړي درې'),
+    columns: [
+      tr('ټولګی'),
+      tr('مقام'),
+      tr('نوم'),
+      tr('د پلار نوم'),
+      tr('مجموعه'),
+      tr('سلنه'),
+    ],
     rows: [
       for (final g in _board.leadersPerClass(3))
         for (final r in g.top)
@@ -407,12 +419,7 @@ class _ExamBoardViewState extends State<ExamBoardView>
             width: need < c.maxWidth ? c.maxWidth : need,
             child: Column(
               children: [
-                _line(
-                  context,
-                  null,
-                  cols,
-                  parts,
-                ),
+                _line(context, null, cols, parts),
                 Divider(height: 1, color: p.line),
                 Expanded(
                   child: ListView.separated(
@@ -470,7 +477,7 @@ class _ExamBoardViewState extends State<ExamBoardView>
           SizedBox(
             width: _kRank,
             child: r == null
-                ? h('مقام', align: TextAlign.start)
+                ? h(tr('مقام'), align: TextAlign.start)
                 : Align(
                     alignment: AlignmentDirectional.centerStart,
                     child: RankBadge(r.rank),
@@ -478,12 +485,13 @@ class _ExamBoardViewState extends State<ExamBoardView>
           ),
           Expanded(
             child: r == null
-                ? h('شاګرد', align: TextAlign.start)
+                ? h(tr('شاګرد'), align: TextAlign.start)
                 : PersonCell(
                     name: r.fullName,
-                    detail:
-                        'ولد ${r.student.fatherName} · '
-                        '${l.serial(r.student.admissionNo)}',
+                    detail: tr('ولد {0} · {1}', [
+                      r.student.fatherName,
+                      l.serial(r.student.admissionNo),
+                    ]),
                     photoPath: r.student.photoPath,
                     color: AppColors.modExams,
                   ),
@@ -492,7 +500,7 @@ class _ExamBoardViewState extends State<ExamBoardView>
             SizedBox(
               width: _kClass,
               child: r == null
-                  ? h(widget.madrasa ? 'درجه / جز' : 'ټولګی')
+                  ? h(widget.madrasa ? tr('درجه / جز') : tr('ټولګی'))
                   : Text(
                       r.className,
                       maxLines: 1,
@@ -527,7 +535,7 @@ class _ExamBoardViewState extends State<ExamBoardView>
           SizedBox(
             width: 120,
             child: r == null
-                ? h(_oneSubject ? 'نمره' : 'مجموعه')
+                ? h(_oneSubject ? tr('نمره') : tr('مجموعه'))
                 : Text(
                     r.hasMarks ? markText(r.obtained, r.full, l) : '—',
                     textAlign: TextAlign.center,
@@ -543,9 +551,9 @@ class _ExamBoardViewState extends State<ExamBoardView>
           SizedBox(
             width: 76,
             child: r == null
-                ? h('سلنه')
+                ? h(tr('سلنه'))
                 : Text(
-                    r.hasMarks ? '${l.num(rawMark(r.percent))}٪' : '—',
+                    r.hasMarks ? tr('{0}٪', [l.num(rawMark(r.percent))]) : '—',
                     textAlign: TextAlign.center,
                     style: AppTheme.tabular(
                       TextStyle(
@@ -559,13 +567,13 @@ class _ExamBoardViewState extends State<ExamBoardView>
           SizedBox(
             width: 134,
             child: r == null
-                ? h('پایله')
+                ? h(tr('پایله'))
                 : Center(
                     child: r.isTop(_board.scheme)
-                        ? const Pill(
+                        ? Pill(
                             color: gold,
                             icon: Icons.emoji_events_rounded,
-                            text: 'ممتاز',
+                            text: tr('ممتاز'),
                           )
                         : Pill(
                             color: outcomeColor(r.outcome),
@@ -598,9 +606,9 @@ class _SubjectCell extends StatelessWidget {
         q == null
             ? null
             : q.isAbsent
-            ? 'غ'
+            ? tr('غ')
             : q.obtained == null
-            ? '؟'
+            ? tr('؟')
             : l.num(rawMark(q.obtained!)),
     ].nonNulls;
     return Column(
@@ -608,7 +616,7 @@ class _SubjectCell extends StatelessWidget {
       children: [
         Text(
           x.isAbsent
-              ? 'غ'
+              ? tr('غ')
               : x.obtained == null
               ? '—'
               : l.num(rawMark(x.obtained!)),
@@ -627,9 +635,7 @@ class _SubjectCell extends StatelessWidget {
         if (parts.length > 1)
           Text(
             parts.join(' + '),
-            style: AppTheme.tabular(
-              TextStyle(fontSize: 10.5, color: p.muted),
-            ),
+            style: AppTheme.tabular(TextStyle(fontSize: 10.5, color: p.muted)),
           ),
       ],
     );
@@ -655,10 +661,10 @@ class _Leaders extends StatelessWidget {
     final p = context.palette;
     final all = board.leaders(oneClass ? 10 : 5);
     if (all.isEmpty) {
-      return const EmptyState(
+      return EmptyState(
         icon: Icons.emoji_events_rounded,
-        text: 'لا هېڅ نمره نه ده ثبت شوې.',
-        hint: 'کله چې نمرې ثبت شي، لومړي کسان پخپله راښکاره کېږي.',
+        text: tr('لا هېڅ نمره نه ده ثبت شوې.'),
+        hint: tr('کله چې نمرې ثبت شي، لومړي کسان پخپله راښکاره کېږي.'),
       );
     }
     final groups = oneClass
@@ -669,11 +675,13 @@ class _Leaders extends StatelessWidget {
       children: [
         Panel(
           title: oneClass
-              ? 'د ${all.first.className} لومړي کسان'
-              : 'د ${madrasa ? 'ټولې مدرسې' : 'ټول ښوونځي'} لومړي کسان',
+              ? tr('د {0} لومړي کسان', [all.first.className])
+              : tr('د {0} لومړي کسان', [
+                  madrasa ? tr('ټولې مدرسې') : tr('ټول ښوونځي'),
+                ]),
           subtitle: oneClass
               ? null
-              : 'د سلنې له مخې — ځکه چې ټولګي بېل بېل شمېر مضامین لري.',
+              : tr('د سلنې له مخې — ځکه چې ټولګي بېل بېل شمېر مضامین لري.'),
           icon: Icons.emoji_events_rounded,
           color: gold,
           child: Column(
@@ -686,7 +694,7 @@ class _Leaders extends StatelessWidget {
         if (groups.isNotEmpty) ...[
           const SizedBox(height: 18),
           Text(
-            madrasa ? 'د هرې درجې لومړي درې' : 'د هر ټولګي لومړي درې',
+            madrasa ? tr('د هرې درجې لومړي درې') : tr('د هر ټولګي لومړي درې'),
             style: TextStyle(
               fontSize: 14,
               fontWeight: FontWeight.w700,
@@ -763,7 +771,7 @@ class _LeaderRow extends StatelessWidget {
                 name: row.fullName,
                 detail: [
                   if (showClass) row.className,
-                  'ولد ${row.student.fatherName}',
+                  tr('ولد {0}', [row.student.fatherName]),
                 ].join(' · '),
                 photoPath: row.student.photoPath,
                 color: AppColors.modExams,
@@ -775,7 +783,7 @@ class _LeaderRow extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 Text(
-                  '${l.num(rawMark(row.percentOfAll))}٪',
+                  tr('{0}٪', [l.num(rawMark(row.percentOfAll))]),
                   style: AppTheme.tabular(
                     TextStyle(
                       fontSize: 14,
@@ -830,14 +838,16 @@ class StudentResultDialog extends StatelessWidget {
       color: p.muted,
     );
 
-    Widget cell(Widget child, {double width = 92}) =>
-        SizedBox(width: width, child: Center(child: child));
+    Widget cell(Widget child, {double width = 92}) => SizedBox(
+      width: width,
+      child: Center(child: child),
+    );
 
     Widget mark(SubjectResult? s, {bool bold = false}) => Text(
       s == null
           ? ''
           : s.isAbsent
-          ? 'غیرحاضر'
+          ? tr('غیرحاضر')
           : markText(s.obtained, s.fullMark, l),
       style: AppTheme.tabular(
         TextStyle(
@@ -852,21 +862,23 @@ class StudentResultDialog extends StatelessWidget {
       icon: Icons.assignment_ind_rounded,
       color: AppColors.modExams,
       title: row.fullName,
-      hint: 'ولد ${row.student.fatherName} · ${row.className}',
+      hint: tr('ولد {0} · {1}', [row.student.fatherName, row.className]),
       width: multi ? 680 : 540,
       viewOnly: true,
       extraActions: [
         OutlinedButton.icon(
-          onPressed: row.hasMarks ? () => Navigator.pop(context, 'print') : null,
+          onPressed: row.hasMarks
+              ? () => Navigator.pop(context, 'print')
+              : null,
           icon: const Icon(Icons.print_rounded, size: 16),
-          label: const Text('کارنامه چاپ کړه'),
+          label: Text(tr('کارنامه چاپ کړه')),
         ),
         if (canOpen) ...[
           const SizedBox(width: 8),
           TextButton.icon(
             onPressed: () => Navigator.pop(context, 'open'),
             icon: const Icon(Icons.person_rounded, size: 16),
-            label: const Text('د شاګرد پاڼه'),
+            label: Text(tr('د شاګرد پاڼه')),
           ),
         ],
       ],
@@ -879,31 +891,35 @@ class StudentResultDialog extends StatelessWidget {
               StatTile(
                 icon: Icons.emoji_events_rounded,
                 color: gold,
-                value: inClass.rank == 0 ? '—' : '${l.num(inClass.rank)}م',
-                label: 'په ټولګي کې له ${l.num(inClass.outOf)}',
+                value: inClass.rank == 0
+                    ? '—'
+                    : tr('{0}م', [l.num(inClass.rank)]),
+                label: tr('په ټولګي کې له {0}', [l.num(inClass.outOf)]),
               ),
               StatTile(
                 icon: Icons.percent_rounded,
                 color: row.hasMarks ? markColor(row.percent) : p.faint,
-                value: row.hasMarks ? '${l.num(rawMark(row.percent))}٪' : '—',
+                value: row.hasMarks
+                    ? tr('{0}٪', [l.num(rawMark(row.percent))])
+                    : '—',
                 label: row.hasMarks
                     ? markText(row.obtained, row.enteredFull, l)
-                    : 'لا نمرې نشته',
+                    : tr('لا نمرې نشته'),
               ),
               StatTile(
                 icon: Icons.rule_rounded,
                 color: top ? gold : outcomeColor(row.outcome),
-                value: top ? 'ممتاز' : outcomeLabel(row.outcome),
+                value: top ? tr('ممتاز') : outcomeLabel(row.outcome),
                 label: row.failed.isEmpty
-                    ? 'هېڅ ناکام مضمون نشته'
-                    : 'په ${l.num(row.failed.length)} مضمون کې ناکام',
+                    ? tr('هېڅ ناکام مضمون نشته')
+                    : tr('په {0} مضمون کې ناکام', [l.num(row.failed.length)]),
               ),
             ],
           ),
           const SizedBox(height: 14),
           Row(
             children: [
-              Expanded(child: Text('مضمون', style: small)),
+              Expanded(child: Text(tr('مضمون'), style: small)),
               if (multi)
                 for (final e in board.exams)
                   cell(
@@ -916,8 +932,8 @@ class StudentResultDialog extends StatelessWidget {
                     ),
                     width: 118,
                   ),
-              cell(Text(multi ? 'مجموعه' : 'نمره', style: small)),
-              cell(Text('پایله', style: small)),
+              cell(Text(multi ? tr('مجموعه') : tr('نمره'), style: small)),
+              cell(Text(tr('پایله'), style: small)),
             ],
           ),
           const SizedBox(height: 6),
@@ -948,10 +964,10 @@ class StudentResultDialog extends StatelessWidget {
                           ? AppColors.success
                           : AppColors.danger,
                       text: !s.isEntered
-                          ? 'لا نشته'
+                          ? tr('لا نشته')
                           : s.passed
-                          ? 'کامیاب'
-                          : 'ناکام',
+                          ? tr('کامیاب')
+                          : tr('ناکام'),
                     ),
                   ),
                 ],

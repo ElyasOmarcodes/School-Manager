@@ -16,6 +16,7 @@ import '../../data/repositories/user_repository.dart';
 import '../../widgets/data_table_view.dart';
 import '../../widgets/filter_bar.dart';
 import '../auth/auth_service.dart';
+import '../../core/l10n/tr.dart';
 
 /// رنګ او نښه د برخلیک لپاره — هر ځای یو شان.
 (Color, IconData) outcomeLook(YearOutcome o) => switch (o) {
@@ -105,19 +106,19 @@ class _YearsPageState extends State<YearsPage> with LiveReload<YearsPage> {
               child: Panel(
                 icon: Icons.today_rounded,
                 color: AppColors.modClasses,
-                title: 'روان درسي کال',
+                title: tr('روان درسي کال'),
                 actions: [
                   if (canEdit) ...[
                     OutlinedButton.icon(
                       onPressed: () => _edit(current),
                       icon: const Icon(Icons.edit_rounded, size: 16),
-                      label: const Text('سمول'),
+                      label: Text(tr('سمول')),
                     ),
                     const SizedBox(width: 9),
                     FilledButton.icon(
                       onPressed: () => setState(() => _closing = true),
                       icon: const Icon(Icons.upgrade_rounded, size: 18),
-                      label: const Text('کال تړل او ارتقا'),
+                      label: Text(tr('کال تړل او ارتقا')),
                     ),
                   ],
                 ],
@@ -150,19 +151,19 @@ class _YearsPageState extends State<YearsPage> with LiveReload<YearsPage> {
                           icon: Icons.groups_rounded,
                           color: AppColors.modStudents,
                           value: l.num(current.students),
-                          label: 'شاګردان',
+                          label: tr('شاګردان'),
                         ),
                         StatTile(
                           icon: Icons.meeting_room_rounded,
                           color: AppColors.modClasses,
                           value: l.num(current.sections),
-                          label: 'ټولګي او جزونه',
+                          label: tr('ټولګي او جزونه'),
                         ),
                         StatTile(
                           icon: Icons.assignment_rounded,
                           color: AppColors.modExams,
                           value: l.num(current.exams),
-                          label: 'ازموینې',
+                          label: tr('ازموینې'),
                         ),
                       ],
                     ),
@@ -176,13 +177,13 @@ class _YearsPageState extends State<YearsPage> with LiveReload<YearsPage> {
             child: Panel(
               icon: Icons.history_rounded,
               color: AppColors.modSettings,
-              title: 'تېر کالونه',
+              title: tr('تېر کالونه'),
               padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 6),
               child: past.isEmpty
-                  ? const EmptyState(
+                  ? EmptyState(
                       icon: Icons.history_rounded,
-                      text: 'لا هېڅ کال نه دی تړل شوی',
-                      hint: 'کله چې کال وتړئ، پایله به يې دلته پاتې شي.',
+                      text: tr('لا هېڅ کال نه دی تړل شوی'),
+                      hint: tr('کله چې کال وتړئ، پایله به يې دلته پاتې شي.'),
                     )
                   : Column(
                       children: [
@@ -204,8 +205,10 @@ class _YearsPageState extends State<YearsPage> with LiveReload<YearsPage> {
                                 ),
                                 Expanded(
                                   child: Text(
-                                    '${cal.range(y.year.startsOn, y.year.endsOn)}'
-                                    ' · ${l.num(y.students)} شاګردان',
+                                    tr('{0} · {1} شاګردان', [
+                                      cal.range(y.year.startsOn, y.year.endsOn),
+                                      l.num(y.students),
+                                    ]),
                                     style: TextStyle(
                                       fontSize: 12.5,
                                       color: p.muted,
@@ -270,8 +273,8 @@ class _YearBar extends StatelessWidget {
         const SizedBox(width: 12),
         Text(
           over
-              ? 'کال پای ته رسېدلی — اوس يې تړلی شئ'
-              : '${l.days(left)} پاتې',
+              ? tr('کال پای ته رسېدلی — اوس يې تړلی شئ')
+              : tr('{0} پاتې', [l.days(left)]),
           style: TextStyle(
             fontSize: 12.5,
             fontWeight: FontWeight.w700,
@@ -299,7 +302,7 @@ class _YearDialog extends StatefulWidget {
 
 class _YearDialogState extends State<_YearDialog> {
   late final _label = TextEditingController(
-    text: Numerals.toEastern(widget.year.label),
+    text: Numerals.local(widget.year.label),
   );
   late DateTime _from = widget.year.startsOn;
   late DateTime _to = widget.year.endsOn;
@@ -313,10 +316,10 @@ class _YearDialogState extends State<_YearDialog> {
 
   Future<void> _save() async {
     if (_label.text.trim().isEmpty) {
-      return setState(() => _error = 'د کال نوم ولیکئ.');
+      return setState(() => _error = tr('د کال نوم ولیکئ.'));
     }
     if (!_to.isAfter(_from)) {
-      return setState(() => _error = 'پای باید له پیله وروسته وي.');
+      return setState(() => _error = tr('پای باید له پیله وروسته وي.'));
     }
     await widget.repo.updateYear(
       id: widget.year.id,
@@ -332,7 +335,7 @@ class _YearDialogState extends State<_YearDialog> {
   Widget build(BuildContext context) => AppDialog(
     icon: Icons.edit_calendar_rounded,
     color: AppColors.modClasses,
-    title: 'روان کال سمول',
+    title: tr('روان کال سمول'),
     onSave: _save,
     error: _error,
     child: _YearFields(
@@ -363,17 +366,17 @@ class _YearFields extends StatelessWidget {
   Widget build(BuildContext context) => FieldRow(
     children: [
       LabeledField(
-        label: 'د کال نوم',
+        label: tr('د کال نوم'),
         required: true,
-        child: TextBox(controller: label, hint: 'لکه ۱۴۰۶'),
+        child: TextBox(controller: label, hint: tr('لکه ۱۴۰۶')),
       ),
       LabeledField(
-        label: 'پیل',
+        label: tr('پیل'),
         required: true,
         child: DateField(value: from, onChanged: onFrom),
       ),
       LabeledField(
-        label: 'پای',
+        label: tr('پای'),
         required: true,
         child: DateField(value: to, onChanged: onTo),
       ),
@@ -407,8 +410,8 @@ class _RolloverView extends StatefulWidget {
 class _RolloverViewState extends State<_RolloverView> {
   final _search = TextEditingController();
   final _label = TextEditingController();
-  final _pass = TextEditingController(text: '۴۰');
-  final _fail = TextEditingController(text: '۲');
+  final _pass = TextEditingController(text: tr('۴۰'));
+  final _fail = TextEditingController(text: tr('۲'));
   List<PromotionRow>? _plan;
   final Map<int, YearOutcome> _manual = {};
   int? _section;
@@ -440,7 +443,7 @@ class _RolloverViewState extends State<_RolloverView> {
       final y = await widget.repo.current();
       if (y != null) {
         final n = int.tryParse(Numerals.toLatin(y.label).trim());
-        _label.text = Numerals.toEastern(n == null ? '' : '${n + 1}');
+        _label.text = Numerals.local(n == null ? '' : '${n + 1}');
         _from = y.endsOn.add(const Duration(days: 1));
         final len = y.endsOn.difference(y.startsOn);
         _to = DateTime(_from.year, _from.month, _from.day + len.inDays);
@@ -455,13 +458,13 @@ class _RolloverViewState extends State<_RolloverView> {
     final plan = _plan!;
     final l = S.of(context).locale;
     if (_label.text.trim().isEmpty) {
-      showToast(context, 'د نوي کال نوم ولیکئ.', color: AppColors.danger);
+      showToast(context, tr('د نوي کال نوم ولیکئ.'), color: AppColors.danger);
       return;
     }
     if (!_to.isAfter(_from)) {
       showToast(
         context,
-        'د کال پای باید له پیله وروسته وي.',
+        tr('د کال پای باید له پیله وروسته وي.'),
         color: AppColors.danger,
       );
       return;
@@ -474,14 +477,17 @@ class _RolloverViewState extends State<_RolloverView> {
       context,
       icon: Icons.upgrade_rounded,
       danger: false,
-      title: 'کال وتړل شي؟',
-      detail:
-          '${l.num(n[YearOutcome.promoted]!)} شاګردان راتلونکي ټولګي ته ځي، '
-          '${l.num(n[YearOutcome.repeated]!)} تکرار کوي، '
-          '${l.num(n[YearOutcome.graduated]!)} فارغېږي، '
-          'او ${l.num(n[YearOutcome.left]!)} وځي.\n\n'
-          'مخکې له بدلون یو بشپړ بیک‌اپ پخپله اخیستل کېږي.',
-      yes: 'هو، کال وتړه',
+      title: tr('کال وتړل شي؟'),
+      detail: tr(
+        '{0} شاګردان راتلونکي ټولګي ته ځي، {1} تکرار کوي، {2} فارغېږي، او {3} وځي.\n\nمخکې له بدلون یو بشپړ بیک‌اپ پخپله اخیستل کېږي.',
+        [
+          l.num(n[YearOutcome.promoted]!),
+          l.num(n[YearOutcome.repeated]!),
+          l.num(n[YearOutcome.graduated]!),
+          l.num(n[YearOutcome.left]!),
+        ],
+      ),
+      yes: tr('هو، کال وتړه'),
     );
     if (!ok || !mounted) return;
     setState(() => _busy = true);
@@ -498,9 +504,11 @@ class _RolloverViewState extends State<_RolloverView> {
       showToast(
         context,
         r.unplaced.isEmpty
-            ? 'نوی کال پیل شو — ټول شاګردان په خپلو ټولګیو کې دي.'
-            : 'نوی کال پیل شو. ${l.num(r.unplaced.length)} شاګردانو ته '
-                  'ټولګی ونه موندل شو — په پروفایل کې يې وټاکئ.',
+            ? tr('نوی کال پیل شو — ټول شاګردان په خپلو ټولګیو کې دي.')
+            : tr(
+                'نوی کال پیل شو. {0} شاګردانو ته ټولګی ونه موندل شو — په پروفایل کې يې وټاکئ.',
+                [l.num(r.unplaced.length)],
+              ),
         color: r.unplaced.isEmpty ? AppColors.success : AppColors.warning,
       );
       widget.onDone();
@@ -509,7 +517,7 @@ class _RolloverViewState extends State<_RolloverView> {
       setState(() => _busy = false);
       showToast(
         context,
-        'ونه شو: ${e is StateError ? e.message : e}',
+        tr('ونه شو: {0}', [e is StateError ? e.message : e]),
         color: AppColors.danger,
       );
     }
@@ -543,7 +551,7 @@ class _RolloverViewState extends State<_RolloverView> {
           Row(
             children: [
               IconButton(
-                tooltip: 'شاته',
+                tooltip: tr('شاته'),
                 onPressed: _busy ? null : widget.onBack,
                 icon: const Icon(Icons.arrow_back_rounded, size: 20),
               ),
@@ -553,7 +561,7 @@ class _RolloverViewState extends State<_RolloverView> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'کال تړل او ارتقا',
+                      tr('کال تړل او ارتقا'),
                       style: TextStyle(
                         fontSize: 18,
                         fontWeight: FontWeight.w800,
@@ -561,7 +569,9 @@ class _RolloverViewState extends State<_RolloverView> {
                       ),
                     ),
                     Text(
-                      'وړاندیزونه د نمرو له مخې دي — د هر چا پرېکړه بدلولی شئ.',
+                      tr(
+                        'وړاندیزونه د نمرو له مخې دي — د هر چا پرېکړه بدلولی شئ.',
+                      ),
                       style: TextStyle(fontSize: 12.5, color: p.muted),
                     ),
                   ],
@@ -579,7 +589,7 @@ class _RolloverViewState extends State<_RolloverView> {
                         ),
                       )
                     : const Icon(Icons.check_rounded, size: 18),
-                label: const Text('نوی کال پیل کړه'),
+                label: Text(tr('نوی کال پیل کړه')),
               ),
             ],
           ),
@@ -605,7 +615,7 @@ class _RolloverViewState extends State<_RolloverView> {
                   child: FieldRow(
                     children: [
                       LabeledField(
-                        label: 'د ارتقا لږ تر لږه ٪',
+                        label: tr('د ارتقا لږ تر لږه ٪'),
                         child: TextBox(
                           controller: _pass,
                           number: true,
@@ -613,7 +623,7 @@ class _RolloverViewState extends State<_RolloverView> {
                         ),
                       ),
                       LabeledField(
-                        label: 'تر څو ناکام مضامین',
+                        label: tr('تر څو ناکام مضامین'),
                         child: TextBox(
                           controller: _fail,
                           number: true,
@@ -644,10 +654,10 @@ class _RolloverViewState extends State<_RolloverView> {
           FilterBar(
             searchController: _search,
             onSearchChanged: (_) => setState(() {}),
-            searchHint: 'د شاګرد نوم یا نمبر…',
+            searchHint: tr('د شاګرد نوم یا نمبر…'),
             primary: [
               QuickFilter<int>(
-                label: 'ټول ټولګي',
+                label: tr('ټول ټولګي'),
                 icon: Icons.meeting_room_rounded,
                 value: _section,
                 options: [
@@ -657,23 +667,25 @@ class _RolloverViewState extends State<_RolloverView> {
                 onChanged: (v) => setState(() => _section = v),
               ),
             ],
-            countLabel: '${l.num(rows.length)} شاګردان',
+            countLabel: tr('{0} شاګردان', [l.num(rows.length)]),
           ),
           const SizedBox(height: 12),
           Expanded(
             child: DataTableView<PromotionRow>(
               rows: rows,
               emptyIcon: Icons.groups_rounded,
-              emptyTitle: 'هېڅ شاګرد نشته',
+              emptyTitle: tr('هېڅ شاګرد نشته'),
               columns: [
                 TableColumn(
-                  title: 'شاګرد',
+                  title: tr('شاګرد'),
                   flex: 3,
-                  cell: (_, r) =>
-                      PersonCell(name: r.name, detail: 'ولد ${r.fatherName}'),
+                  cell: (_, r) => PersonCell(
+                    name: r.name,
+                    detail: tr('ولد {0}', [r.fatherName]),
+                  ),
                 ),
                 TableColumn(
-                  title: 'اوسنی ټولګی',
+                  title: tr('اوسنی ټولګی'),
                   flex: 2,
                   cell: (_, r) => Text(
                     r.sectionLabel,
@@ -683,7 +695,7 @@ class _RolloverViewState extends State<_RolloverView> {
                   ),
                 ),
                 TableColumn(
-                  title: 'د کال پایله',
+                  title: tr('د کال پایله'),
                   flex: 3,
                   cell: (_, r) => Text(
                     l.num(r.reason),
@@ -692,17 +704,17 @@ class _RolloverViewState extends State<_RolloverView> {
                   ),
                 ),
                 TableColumn(
-                  title: 'حاضري',
+                  title: tr('حاضري'),
                   width: 80,
                   cell: (_, r) => Text(
                     r.attendance == null
                         ? '—'
-                        : '${l.num(r.attendance!.round())}٪',
+                        : tr('{0}٪', [l.num(r.attendance!.round())]),
                     style: TextStyle(fontSize: 12.5, color: p.inkSoft),
                   ),
                 ),
                 TableColumn(
-                  title: 'پرېکړه',
+                  title: tr('پرېکړه'),
                   width: 330,
                   cell: (_, r) => ChipChoice<YearOutcome>(
                     dense: true,

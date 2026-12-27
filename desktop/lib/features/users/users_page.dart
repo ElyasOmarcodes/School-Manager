@@ -11,6 +11,7 @@ import '../../data/db/database.dart';
 import '../../data/repositories/user_repository.dart';
 import '../../widgets/data_table_view.dart';
 import '../auth/auth_service.dart';
+import '../../core/l10n/tr.dart';
 
 /// د کاروونکو پاڼه — حسابونه، رولونه او اجازې.
 class UsersPage extends StatefulWidget {
@@ -72,7 +73,7 @@ class _UsersPageState extends State<UsersPage> with LiveReload<UsersPage> {
     if (draft == null || !mounted) return;
 
     if (await widget.users.usernameTaken(draft.username)) {
-      if (mounted) _toast('دا کارن نوم مخکې نیول شوی.', AppColors.danger);
+      if (mounted) _toast(tr('دا کارن نوم مخکې نیول شوی.'), AppColors.danger);
       return;
     }
 
@@ -87,13 +88,13 @@ class _UsersPageState extends State<UsersPage> with LiveReload<UsersPage> {
     if (!mounted) return;
     await _load();
     if (!mounted) return;
-    _toast('کاروونکی جوړ شو.', AppColors.success);
+    _toast(tr('کاروونکی جوړ شو.'), AppColors.success);
   }
 
   Future<void> _editPermissions(UserRow row) async {
     if (row.user.role == 'admin') {
       _toast(
-        'د مدیر اجازې نه سمېږي — مدیر تل هرڅه کولی شي.',
+        tr('د مدیر اجازې نه سمېږي — مدیر تل هرڅه کولی شي.'),
         AppColors.warning,
       );
       return;
@@ -119,8 +120,9 @@ class _UsersPageState extends State<UsersPage> with LiveReload<UsersPage> {
         await widget.users.isLastActiveAdmin(row.user.id)) {
       if (mounted) {
         _toast(
-          'دا وروستی فعال مدیر دی — که بند شي، هېڅوک به سیسټم ته '
-          'لاره ونه لري. لومړی بل مدیر جوړ کړئ.',
+          tr(
+            'دا وروستی فعال مدیر دی — که بند شي، هېڅوک به سیسټم ته لاره ونه لري. لومړی بل مدیر جوړ کړئ.',
+          ),
           AppColors.danger,
         );
       }
@@ -181,7 +183,7 @@ class _UsersPageState extends State<UsersPage> with LiveReload<UsersPage> {
     await _load();
     if (!mounted) return;
     _toast(
-      ok ? 'پاسورډ بدل شو.' : 'زوړ پاسورډ سم نه دی.',
+      ok ? tr('پاسورډ بدل شو.') : tr('زوړ پاسورډ سم نه دی.'),
       ok ? AppColors.success : AppColors.danger,
     );
   }
@@ -202,7 +204,7 @@ class _UsersPageState extends State<UsersPage> with LiveReload<UsersPage> {
     if (!mounted) return;
     await _load();
     if (!mounted) return;
-    _toast('پاسورډ بدل شو.', AppColors.success);
+    _toast(tr('پاسورډ بدل شو.'), AppColors.success);
   }
 
   @override
@@ -218,14 +220,14 @@ class _UsersPageState extends State<UsersPage> with LiveReload<UsersPage> {
             child: Row(
               children: [
                 Text(
-                  '${S.of(context).locale.num(_users.length)} کاروونکي',
+                  tr('{0} کاروونکي', [S.of(context).locale.num(_users.length)]),
                   style: TextStyle(fontSize: 13, color: p.muted),
                 ),
                 const Spacer(),
                 OutlinedButton.icon(
                   onPressed: _changeOwnPassword,
                   icon: const Icon(Icons.key_rounded, size: 17),
-                  label: const Text('خپل پاسورډ'),
+                  label: Text(tr('خپل پاسورډ')),
                   style: OutlinedButton.styleFrom(
                     minimumSize: const Size(0, 42),
                     padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -236,7 +238,7 @@ class _UsersPageState extends State<UsersPage> with LiveReload<UsersPage> {
                   FilledButton.icon(
                     onPressed: _create,
                     icon: const Icon(Icons.person_add_rounded, size: 18),
-                    label: const Text('نوی کاروونکی'),
+                    label: Text(tr('نوی کاروونکی')),
                     style: FilledButton.styleFrom(
                       backgroundColor: AppColors.modUsers,
                       minimumSize: const Size(0, 42),
@@ -265,10 +267,10 @@ class _UsersPageState extends State<UsersPage> with LiveReload<UsersPage> {
       loading: _loading,
       rows: _users,
       emptyIcon: Icons.manage_accounts_rounded,
-      emptyTitle: 'هېڅ کاروونکی نشته',
+      emptyTitle: tr('هېڅ کاروونکی نشته'),
       columns: [
         TableColumn(
-          title: 'کاروونکی',
+          title: tr('کاروونکی'),
           flex: 3,
           cell: (context, r) => Row(
             children: [
@@ -305,7 +307,7 @@ class _UsersPageState extends State<UsersPage> with LiveReload<UsersPage> {
           ),
         ),
         TableColumn(
-          title: 'رول',
+          title: tr('رول'),
           width: 116,
           cell: (context, r) => StatusChip(
             label: roleLabel(r.user.role),
@@ -315,33 +317,35 @@ class _UsersPageState extends State<UsersPage> with LiveReload<UsersPage> {
           ),
         ),
         TableColumn(
-          title: 'اجازې',
+          title: tr('اجازې'),
           width: 130,
           cell: (context, r) => Text(
             r.user.role == 'admin'
-                ? 'ټولې'
-                : '${locale.num(r.permissions.visibleModules.length)} ماډلونه'
-                      '${r.user.permissionsJson == null ? '' : ' *'}',
+                ? tr('ټولې')
+                : tr('{0} ماډلونه{1}', [
+                    locale.num(r.permissions.visibleModules.length),
+                    r.user.permissionsJson == null ? '' : ' *',
+                  ]),
             style: TextStyle(fontSize: 12, color: p.inkSoft),
           ),
         ),
         TableColumn(
-          title: 'وروستی ننوتل',
+          title: tr('وروستی ننوتل'),
           width: 140,
           cell: (context, r) => Text(
             r.user.lastLoginAt == null
-                ? 'هېڅکله'
+                ? tr('هېڅکله')
                 : locale.num(_stamp(r.user.lastLoginAt!)),
             style: AppTheme.tabular(TextStyle(fontSize: 11.5, color: p.muted)),
           ),
         ),
         TableColumn(
-          title: 'حالت',
+          title: tr('حالت'),
           width: 108,
           cell: (context, r) => StatusChip(
             label: r.isLocked
-                ? 'بند شوی'
-                : (r.user.isActive ? 'فعال' : 'غیرفعال'),
+                ? tr('بند شوی')
+                : (r.user.isActive ? tr('فعال') : tr('غیرفعال')),
             color: r.isLocked
                 ? AppColors.danger
                 : (r.user.isActive ? AppColors.success : AppColors.modUsers),
@@ -357,12 +361,12 @@ class _UsersPageState extends State<UsersPage> with LiveReload<UsersPage> {
                 Padding(
                   padding: const EdgeInsetsDirectional.only(end: 8),
                   child: Tooltip(
-                    message: 'یوازې مدیر د نورو حسابونه سمولی شي',
+                    message: tr('یوازې مدیر د نورو حسابونه سمولی شي'),
                     child: Icon(Icons.lock_rounded, size: 15, color: p.faint),
                   ),
                 ),
               IconButton(
-                tooltip: 'نوم او کارن‌نوم',
+                tooltip: tr('نوم او کارن‌نوم'),
                 onPressed: _isAdmin ? () => _editProfile(r) : null,
                 icon: Icon(
                   Icons.badge_rounded,
@@ -371,7 +375,7 @@ class _UsersPageState extends State<UsersPage> with LiveReload<UsersPage> {
                 ),
               ),
               IconButton(
-                tooltip: 'اجازې',
+                tooltip: tr('اجازې'),
                 onPressed: _isAdmin ? () => _editPermissions(r) : null,
                 icon: Icon(
                   Icons.tune_rounded,
@@ -380,7 +384,9 @@ class _UsersPageState extends State<UsersPage> with LiveReload<UsersPage> {
                 ),
               ),
               IconButton(
-                tooltip: _isSelf(r) ? 'خپل پاسورډ بدل کړه' : 'پاسورډ بدل کړه',
+                tooltip: _isSelf(r)
+                    ? tr('خپل پاسورډ بدل کړه')
+                    : tr('پاسورډ بدل کړه'),
                 onPressed: _isSelf(r)
                     ? _changeOwnPassword
                     : (_isAdmin ? () => _resetPassword(r) : null),
@@ -392,7 +398,7 @@ class _UsersPageState extends State<UsersPage> with LiveReload<UsersPage> {
               ),
               if (r.isLocked)
                 IconButton(
-                  tooltip: 'خلاص کړه',
+                  tooltip: tr('خلاص کړه'),
                   onPressed: _isAdmin
                       ? () async {
                           await widget.users.unlock(r.user.id);
@@ -406,7 +412,7 @@ class _UsersPageState extends State<UsersPage> with LiveReload<UsersPage> {
                   ),
                 ),
               IconButton(
-                tooltip: r.user.isActive ? 'غیرفعال کړه' : 'فعال کړه',
+                tooltip: r.user.isActive ? tr('غیرفعال کړه') : tr('فعال کړه'),
                 onPressed: _isAdmin ? () => _toggleActive(r) : null,
                 icon: Icon(
                   r.user.isActive
@@ -482,9 +488,9 @@ class _UserDialogState extends State<_UserDialog> {
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(AppTheme.radiusLg),
       ),
-      title: const Text(
-        'نوی کاروونکی',
-        style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+      title: Text(
+        tr('نوی کاروونکی'),
+        style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
       ),
       content: SizedBox(
         width: 460,
@@ -496,15 +502,15 @@ class _UserDialogState extends State<_UserDialog> {
               controller: _fullName,
               autofocus: true,
               onChanged: (_) => setState(() {}),
-              decoration: const InputDecoration(labelText: 'بشپړ نوم *'),
+              decoration: InputDecoration(labelText: tr('بشپړ نوم *')),
             ),
             const SizedBox(height: 14),
             TextField(
               controller: _username,
               onChanged: (_) => setState(() {}),
-              decoration: const InputDecoration(
-                labelText: 'کارن نوم *',
-                hintText: 'لږ تر لږه درې توري',
+              decoration: InputDecoration(
+                labelText: tr('کارن نوم *'),
+                hintText: tr('لږ تر لږه درې توري'),
               ),
             ),
             const SizedBox(height: 14),
@@ -513,8 +519,8 @@ class _UserDialogState extends State<_UserDialog> {
               obscureText: !_show,
               onChanged: (_) => setState(() {}),
               decoration: InputDecoration(
-                labelText: 'پاسورډ *',
-                hintText: 'لږ تر لږه اته توري',
+                labelText: tr('پاسورډ *'),
+                hintText: tr('لږ تر لږه اته توري'),
                 suffixIcon: IconButton(
                   onPressed: () => setState(() => _show = !_show),
                   icon: Icon(
@@ -529,7 +535,7 @@ class _UserDialogState extends State<_UserDialog> {
             const SizedBox(height: 14),
             DropdownButtonFormField<String>(
               initialValue: _role,
-              decoration: const InputDecoration(labelText: 'رول'),
+              decoration: InputDecoration(labelText: tr('رول')),
               items: [
                 for (final r in appRoles)
                   DropdownMenuItem(
@@ -557,7 +563,7 @@ class _UserDialogState extends State<_UserDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: const Text('بندول'),
+          child: Text(tr('بندول')),
         ),
         FilledButton(
           onPressed: !ready
@@ -571,24 +577,24 @@ class _UserDialogState extends State<_UserDialog> {
                     role: _role,
                   ),
                 ),
-          child: const Text('جوړ کړه'),
+          child: Text(tr('جوړ کړه')),
         ),
       ],
     );
   }
 
   static String _roleDescription(String role) => switch (role) {
-    'admin' => 'مدیر: هر ماډل، هره کړنه. د مدیر اجازې نه محدودېږي.',
-    'deputy' =>
-      'مرستیال: شاګردان، حاضري، اجازې، مهالویش او ازموینې سموي؛ '
-          'پیسې او تنظیمات نه ویني.',
-    'teacher' =>
-      'استاد: حاضري نیسي، نمرې لیکي، مهالویش ویني. شاګرد نه شي '
-          'ړنګولی.',
-    'accountant' => 'محاسب: فیس او معاشونه سموي، رپوټونه ویني.',
-    _ =>
-      'ریسیپشن: شاګرد ثبتوي، حاضري نیسي، اجازه ثبتوي، فیس اخلي. '
-          'هېڅ شی نه ړنګوي.',
+    'admin' => tr('مدیر: هر ماډل، هره کړنه. د مدیر اجازې نه محدودېږي.'),
+    'deputy' => tr(
+      'مرستیال: شاګردان، حاضري، اجازې، مهالویش او ازموینې سموي؛ پیسې او تنظیمات نه ویني.',
+    ),
+    'teacher' => tr(
+      'استاد: حاضري نیسي، نمرې لیکي، مهالویش ویني. شاګرد نه شي ړنګولی.',
+    ),
+    'accountant' => tr('محاسب: فیس او معاشونه سموي، رپوټونه ویني.'),
+    _ => tr(
+      'ریسیپشن: شاګرد ثبتوي، حاضري نیسي، اجازه ثبتوي، فیس اخلي. هېڅ شی نه ړنګوي.',
+    ),
   };
 }
 
@@ -623,9 +629,9 @@ class _ProfileDialogState extends State<_ProfileDialog> {
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(AppTheme.radiusLg),
       ),
-      title: const Text(
-        'د کاروونکي پېژندنه',
-        style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+      title: Text(
+        tr('د کاروونکي پېژندنه'),
+        style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
       ),
       content: SizedBox(
         width: 400,
@@ -637,23 +643,23 @@ class _ProfileDialogState extends State<_ProfileDialog> {
               controller: _name,
               autofocus: true,
               onChanged: (_) => setState(() {}),
-              decoration: const InputDecoration(labelText: 'بشپړ نوم'),
+              decoration: InputDecoration(labelText: tr('بشپړ نوم')),
             ),
             const SizedBox(height: 14),
             TextField(
               controller: _username,
               textDirection: TextDirection.ltr,
               onChanged: (_) => setState(() {}),
-              decoration: const InputDecoration(
-                labelText: 'کارن‌نوم',
-                hintText: 'لږ تر لږه درې توري',
+              decoration: InputDecoration(
+                labelText: tr('کارن‌نوم'),
+                hintText: tr('لږ تر لږه درې توري'),
               ),
             ),
             const SizedBox(height: 12),
             Text(
-              'د کارن‌نوم بدلول د حساب تاریخچه نه ورکوي — هماغه حساب '
-              'دی، یوازې نوې پېژندنه لري. راتلونکی ځل به په نوي '
-              'کارن‌نوم ننوځي.',
+              tr(
+                'د کارن‌نوم بدلول د حساب تاریخچه نه ورکوي — هماغه حساب دی، یوازې نوې پېژندنه لري. راتلونکی ځل به په نوي کارن‌نوم ننوځي.',
+              ),
               style: TextStyle(fontSize: 11.5, height: 1.7, color: p.muted),
             ),
           ],
@@ -711,9 +717,9 @@ class _OwnPasswordDialogState extends State<_OwnPasswordDialog> {
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(AppTheme.radiusLg),
       ),
-      title: const Text(
-        'خپل پاسورډ بدل کړئ',
-        style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+      title: Text(
+        tr('خپل پاسورډ بدل کړئ'),
+        style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
       ),
       content: SizedBox(
         width: 400,
@@ -727,7 +733,7 @@ class _OwnPasswordDialogState extends State<_OwnPasswordDialog> {
               obscureText: !_show,
               onChanged: (_) => setState(() {}),
               decoration: InputDecoration(
-                labelText: 'اوسنی پاسورډ',
+                labelText: tr('اوسنی پاسورډ'),
                 suffixIcon: IconButton(
                   onPressed: () => setState(() => _show = !_show),
                   icon: Icon(
@@ -744,9 +750,9 @@ class _OwnPasswordDialogState extends State<_OwnPasswordDialog> {
               controller: _new,
               obscureText: !_show,
               onChanged: (_) => setState(() {}),
-              decoration: const InputDecoration(
-                labelText: 'نوی پاسورډ',
-                hintText: 'لږ تر لږه اته توري',
+              decoration: InputDecoration(
+                labelText: tr('نوی پاسورډ'),
+                hintText: tr('لږ تر لږه اته توري'),
               ),
             ),
             const SizedBox(height: 14),
@@ -755,10 +761,10 @@ class _OwnPasswordDialogState extends State<_OwnPasswordDialog> {
               obscureText: !_show,
               onChanged: (_) => setState(() {}),
               decoration: InputDecoration(
-                labelText: 'بیا يې ولیکئ',
+                labelText: tr('بیا يې ولیکئ'),
                 errorText: _repeat.text.isEmpty || match
                     ? null
-                    : 'دواړه یو شان نه دي',
+                    : tr('دواړه یو شان نه دي'),
               ),
             ),
           ],
@@ -776,7 +782,7 @@ class _OwnPasswordDialogState extends State<_OwnPasswordDialog> {
                   oldPass: _old.text,
                   newPass: _new.text,
                 )),
-          child: const Text('بدل کړه'),
+          child: Text(tr('بدل کړه')),
         ),
       ],
     );
@@ -810,7 +816,7 @@ class _PasswordDialogState extends State<_PasswordDialog> {
         borderRadius: BorderRadius.circular(AppTheme.radiusLg),
       ),
       title: Text(
-        'د ${widget.name} پاسورډ',
+        tr('د {0} پاسورډ', [widget.name]),
         style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
       ),
       content: SizedBox(
@@ -825,8 +831,8 @@ class _PasswordDialogState extends State<_PasswordDialog> {
               obscureText: !_show,
               onChanged: (_) => setState(() {}),
               decoration: InputDecoration(
-                labelText: 'نوی پاسورډ',
-                hintText: 'لږ تر لږه اته توري',
+                labelText: tr('نوی پاسورډ'),
+                hintText: tr('لږ تر لږه اته توري'),
                 suffixIcon: IconButton(
                   onPressed: () => setState(() => _show = !_show),
                   icon: Icon(
@@ -840,8 +846,9 @@ class _PasswordDialogState extends State<_PasswordDialog> {
             ),
             const SizedBox(height: 12),
             Text(
-              'زوړ پاسورډ نه لوستل کېږي — یوازې نوی ځای پرې نیسي. '
-              'د ناکامو هڅو شمېر هم پاکېږي.',
+              tr(
+                'زوړ پاسورډ نه لوستل کېږي — یوازې نوی ځای پرې نیسي. د ناکامو هڅو شمېر هم پاکېږي.',
+              ),
               style: TextStyle(fontSize: 11.5, height: 1.7, color: p.muted),
             ),
           ],
@@ -850,13 +857,13 @@ class _PasswordDialogState extends State<_PasswordDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: const Text('بندول'),
+          child: Text(tr('بندول')),
         ),
         FilledButton(
           onPressed: _c.text.length < 8
               ? null
               : () => Navigator.pop(context, _c.text),
-          child: const Text('بدل کړه'),
+          child: Text(tr('بدل کړه')),
         ),
       ],
     );
@@ -902,7 +909,7 @@ class _PermissionDialogState extends State<_PermissionDialog> {
         children: [
           Expanded(
             child: Text(
-              'د ${widget.row.user.fullName} اجازې',
+              tr('د {0} اجازې', [widget.row.user.fullName]),
               style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
             ),
           ),
@@ -914,7 +921,10 @@ class _PermissionDialogState extends State<_PermissionDialog> {
                   m.key: {...?roleDefaults[widget.row.user.role]?[m.key]},
               }..removeWhere((_, v) => v.isEmpty);
             }),
-            child: const Text('د رول تلوالې', style: TextStyle(fontSize: 12.5)),
+            child: Text(
+              tr('د رول تلوالې'),
+              style: const TextStyle(fontSize: 12.5),
+            ),
           ),
         ],
       ),
@@ -1001,12 +1011,12 @@ class _PermissionDialogState extends State<_PermissionDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: const Text('بندول'),
+          child: Text(tr('بندول')),
         ),
         FilledButton(
           onPressed: () => Navigator.pop(context, _perms),
           style: FilledButton.styleFrom(backgroundColor: AppColors.modUsers),
-          child: const Text('ثبت کړه'),
+          child: Text(tr('ثبت کړه')),
         ),
       ],
     );

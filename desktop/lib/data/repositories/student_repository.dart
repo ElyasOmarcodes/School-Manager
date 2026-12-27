@@ -4,6 +4,7 @@ import '../../core/utils/clock.dart';
 import '../../core/utils/qr_token.dart';
 import '../../core/data/afghanistan.dart';
 import '../db/database.dart';
+import '../../core/l10n/tr.dart';
 
 /// د یوې کرښې لپاره هغه څه چې جدول ښیي — د شاګرد له ټولګي سره یوځای.
 class StudentRow {
@@ -25,9 +26,8 @@ class StudentRow {
       student.lastName,
   ].join(' ');
 
-  String get className => gradeName == null
-      ? '—'
-      : sectionLabel(gradeName, sectionName);
+  String get className =>
+      gradeName == null ? '—' : sectionLabel(gradeName, sectionName);
 }
 
 /// د پاڼې پایله — د جدول د «۱۲۰ له ۸۴۲ څخه» ښودنې لپاره.
@@ -913,9 +913,8 @@ class StudentProfile {
       student.lastName,
   ].join(' ');
 
-  String get className => gradeName == null
-      ? '—'
-      : sectionLabel(gradeName, sectionName);
+  String get className =>
+      gradeName == null ? '—' : sectionLabel(gradeName, sectionName);
 
   Guardian? get primaryGuardian => guardians.isEmpty
       ? null
@@ -931,12 +930,12 @@ class StudentProfile {
 
   /// کومې ساحې لا تشې دي — د «نیمګړی پروفایل» نښې لپاره.
   List<String> get missingFields => [
-    if (student.birthDate == null) 'د زېږېدو نېټه',
-    if (student.province == null || student.province!.isEmpty) 'ولایت',
-    if (student.district == null || student.district!.isEmpty) 'ولسوالۍ',
-    if (student.photoPath == null || student.photoPath!.isEmpty) 'انځور',
+    if (student.birthDate == null) tr('د زېږېدو نېټه'),
+    if (student.province == null || student.province!.isEmpty) tr('ولایت'),
+    if (student.district == null || student.district!.isEmpty) tr('ولسوالۍ'),
+    if (student.photoPath == null || student.photoPath!.isEmpty) tr('انځور'),
     if (primaryGuardian?.phone == null || primaryGuardian!.phone!.isEmpty)
-      'د سرپرست ټیلیفون',
+      tr('د سرپرست ټیلیفون'),
   ];
 
   bool get isComplete => missingFields.isEmpty;

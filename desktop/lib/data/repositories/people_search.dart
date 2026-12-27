@@ -1,6 +1,7 @@
 import 'package:drift/drift.dart';
 
 import '../db/database.dart';
+import '../../core/l10n/tr.dart';
 
 /// یو کس د لټون په پایله کې.
 class PersonHit {
@@ -73,7 +74,7 @@ LIMIT $limit
             id: r.read<int>('id'),
             name: r.read<String>('name'),
             detail: [
-              'ولد ${r.read<String>('father')}',
+              tr('ولد {0}', [r.read<String>('father')]),
               if (r.data['label'] != null) r.read<String>('label'),
             ].join(' · '),
             code: r.read<String>('code'),
@@ -82,9 +83,9 @@ LIMIT $limit
       ]);
     }
 
-    for (final (kind, table, col, label) in const [
-      ('teacher', 'teachers', 'specialization', 'استاد'),
-      ('staff', 'staff_members', 'job_title', 'کارمند'),
+    for (final (kind, table, col, label) in [
+      ('teacher', 'teachers', 'specialization', tr('استاد')),
+      ('staff', 'staff_members', 'job_title', tr('کارمند')),
     ]) {
       if (!kinds.contains(kind)) continue;
       final rows = await db

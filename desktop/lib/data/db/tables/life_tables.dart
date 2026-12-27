@@ -2,6 +2,7 @@ import 'package:drift/drift.dart';
 
 import 'academic_tables.dart';
 import 'core_tables.dart';
+import '../../../core/l10n/tr.dart';
 
 // ═══════════════════════════════════════════════════════════
 //  نسخه ۱۲ — د ادارې پاتې ژوند
@@ -96,7 +97,8 @@ class StudentLogs extends Table {
   /// **خلاصه که تړلې؟** یوه جدي سرغړونه تر هغې «خلاصه» ده چې څوک يې
   /// تعقیب کړي — نو د ډاشبورډ په کارونو کې پاتې کېږي.
   DateTimeColumn get resolvedAt => dateTime().nullable()();
-  BoolColumn get parentNotified => boolean().withDefault(const Constant(false))();
+  BoolColumn get parentNotified =>
+      boolean().withDefault(const Constant(false))();
 
   IntColumn get createdByUserId => integer().nullable()();
   TextColumn get createdByName => text().nullable()();
@@ -292,6 +294,7 @@ class QuestionPapers extends Table {
 class Substitutions extends Table {
   IntColumn get id => integer().autoIncrement()();
   DateTimeColumn get date => dateTime()();
+
   /// درس ړنګ شي ← عوضي يې هم ځي (که نه، د مهالویش هر سمون به د دې
   /// تړاو له امله رد کېده).
   IntColumn get entryId => integer().references(
@@ -319,7 +322,7 @@ class InventoryItems extends Table {
 
   /// «فرنیچر»، «قرطاسیه»، «خواړه»، «برقي وسایل».
   TextColumn get category => text().nullable()();
-  TextColumn get unit => text().withDefault(const Constant('دانه'))();
+  TextColumn get unit => text().withDefault(Constant(tr('دانه')))();
   TextColumn get location => text().nullable()();
 
   /// تر دې چې کم شي، ډاشبورډ خبر ورکوي.

@@ -20,6 +20,7 @@ import 'exam_board_view.dart';
 import 'exam_filters.dart';
 import 'exam_form.dart';
 import 'exam_marks_view.dart';
+import '../../core/l10n/tr.dart';
 
 /// **ازموینې — یوه لار، څلور ګامه:**
 ///
@@ -137,11 +138,10 @@ class _ExamsPageState extends State<ExamsPage> with LiveReload<ExamsPage> {
   }
 
   /// هغه ازموینې چې د کال په نمره کې شمېرل کېږي — په خپل ترتیب.
-  List<ExamRow> get _counted =>
-      [
-        for (final r in _rows)
-          if (r.exam.weightPercent > 0) r,
-      ]..sort((a, b) => a.exam.startsOn.compareTo(b.exam.startsOn));
+  List<ExamRow> get _counted => [
+    for (final r in _rows)
+      if (r.exam.weightPercent > 0) r,
+  ]..sort((a, b) => a.exam.startsOn.compareTo(b.exam.startsOn));
 
   /// تلواله: هغه رسمي ازموینې چې نمرې لري. که هېڅ نه وي، وروستۍ هره یوه.
   Set<int> _defaultIds() {
@@ -241,11 +241,12 @@ class _ExamsPageState extends State<ExamsPage> with LiveReload<ExamsPage> {
     if (!e.isPublished) {
       final ok = await confirmDialog(
         context,
-        title: 'پایلې والدینو ته خپرې شي؟',
-        detail:
-            'د «${e.name}» نمرې به د والدینو په موبایل اپ کې ښکاره شي. '
-            'هر وخت يې بېرته پټولی شئ.',
-        yes: 'خپرې يې کړه',
+        title: tr('پایلې والدینو ته خپرې شي؟'),
+        detail: tr(
+          'د «{0}» نمرې به د والدینو په موبایل اپ کې ښکاره شي. هر وخت يې بېرته پټولی شئ.',
+          [e.name],
+        ),
+        yes: tr('خپرې يې کړه'),
         danger: false,
         icon: Icons.public_rounded,
       );
@@ -255,16 +256,18 @@ class _ExamsPageState extends State<ExamsPage> with LiveReload<ExamsPage> {
     if (!mounted) return;
     showToast(
       context,
-      e.isPublished ? 'پایلې له والدینو پټې شوې.' : 'پایلې والدینو ته خپرې شوې.',
+      e.isPublished
+          ? tr('پایلې له والدینو پټې شوې.')
+          : tr('پایلې والدینو ته خپرې شوې.'),
     );
   }
 
   Future<void> _delete(Exam e) async {
     final ok = await confirmDialog(
       context,
-      title: '«${e.name}» ړنګه شي؟',
-      detail: 'یوازې هغه ازموینه ړنګېږي چې لا هېڅ نمره نه وي پکې لیکل شوې.',
-      yes: 'ړنګه يې کړه',
+      title: tr('«{0}» ړنګه شي؟', [e.name]),
+      detail: tr('یوازې هغه ازموینه ړنګېږي چې لا هېڅ نمره نه وي پکې لیکل شوې.'),
+      yes: tr('ړنګه يې کړه'),
       icon: Icons.delete_outline_rounded,
     );
     if (!ok) return;
@@ -279,10 +282,12 @@ class _ExamsPageState extends State<ExamsPage> with LiveReload<ExamsPage> {
 
   Widget _menu(Exam e) => RowMenu(
     items: [
-      (key: 'edit', label: 'سمون', icon: Icons.edit_rounded, danger: false),
+      (key: 'edit', label: tr('سمون'), icon: Icons.edit_rounded, danger: false),
       (
         key: 'publish',
-        label: e.isPublished ? 'له والدینو پټې کړه' : 'والدینو ته خپرې کړه',
+        label: e.isPublished
+            ? tr('له والدینو پټې کړه')
+            : tr('والدینو ته خپرې کړه'),
         icon: e.isPublished
             ? Icons.visibility_off_rounded
             : Icons.public_rounded,
@@ -290,7 +295,7 @@ class _ExamsPageState extends State<ExamsPage> with LiveReload<ExamsPage> {
       ),
       (
         key: 'delete',
-        label: 'ړنګه کړه',
+        label: tr('ړنګه کړه'),
         icon: Icons.delete_outline_rounded,
         danger: true,
       ),
@@ -350,71 +355,75 @@ class _ExamsPageState extends State<ExamsPage> with LiveReload<ExamsPage> {
           Expanded(
             child: Row(
               children: [
-          IconButton(
-            tooltip: 'یو ګام بېرته',
-            onPressed: _back,
-            icon: const Icon(Icons.arrow_back_rounded, size: 19),
-          ),
-          const SizedBox(width: 4),
-          _Crumb(label: 'ازموینې', onTap: _home),
-          sep(),
-          if (_hub)
-            const _Crumb(label: 'پایلې')
-          else ...[
-            Flexible(
-              child: _Crumb(
-                label: e!.name,
-                onTap: cls == null
-                    ? null
-                    : () => _move(() {
-                        _sectionId = _subjectId = null;
-                        _showResults = false;
-                        _outcome = 'all';
+                IconButton(
+                  tooltip: tr('یو ګام بېرته'),
+                  onPressed: _back,
+                  icon: const Icon(Icons.arrow_back_rounded, size: 19),
+                ),
+                const SizedBox(width: 4),
+                _Crumb(label: tr('ازموینې'), onTap: _home),
+                sep(),
+                if (_hub)
+                  _Crumb(label: tr('پایلې'))
+                else ...[
+                  Flexible(
+                    child: _Crumb(
+                      label: e!.name,
+                      onTap: cls == null
+                          ? null
+                          : () => _move(() {
+                              _sectionId = _subjectId = null;
+                              _showResults = false;
+                              _outcome = 'all';
+                            }),
+                    ),
+                  ),
+                  if (cls != null) ...[
+                    sep(),
+                    _Crumb(
+                      label: cls.name,
+                      onTap: sub == null
+                          ? null
+                          : () => _move(() => _subjectId = null),
+                      siblings: [
+                        for (final c in _classes)
+                          (value: c.sectionId, label: c.name),
+                      ],
+                      current: cls.sectionId,
+                      onPick: (id) => _move(() {
+                        _sectionId = id;
+                        // هماغه مضمون که په نوي ټولګي کې هم وي.
+                        if (!_classBoard.classSubjects.any(
+                          (s) => s.subjectId == _subjectId,
+                        )) {
+                          _subjectId = null;
+                        }
                       }),
-              ),
-            ),
-            if (cls != null) ...[
-              sep(),
-              _Crumb(
-                label: cls.name,
-                onTap: sub == null ? null : () => _move(() => _subjectId = null),
-                siblings: [
-                  for (final c in _classes) (value: c.sectionId, label: c.name),
+                    ),
+                  ],
+                  if (sub != null) ...[
+                    sep(),
+                    _Crumb(
+                      label: sub.name,
+                      siblings: [
+                        for (final s in subjects!)
+                          (value: s.subjectId, label: s.name),
+                      ],
+                      current: sub.subjectId,
+                      onPick: _openSubject,
+                    ),
+                  ],
                 ],
-                current: cls.sectionId,
-                onPick: (id) => _move(() {
-                  _sectionId = id;
-                  // هماغه مضمون که په نوي ټولګي کې هم وي.
-                  if (!_classBoard.classSubjects.any(
-                    (s) => s.subjectId == _subjectId,
-                  )) {
-                    _subjectId = null;
-                  }
-                }),
-              ),
-            ],
-            if (sub != null) ...[
-              sep(),
-              _Crumb(
-                label: sub.name,
-                siblings: [
-                  for (final s in subjects!) (value: s.subjectId, label: s.name),
-                ],
-                current: sub.subjectId,
-                onPick: _openSubject,
-              ),
-            ],
-          ],
               ],
             ),
           ),
           const SizedBox(width: 12),
           if (e != null && !_hub) ...[
             if (e.isPublished) ...[
-              const Pill(
+              Pill(
                 color: AppColors.success,
                 icon: Icons.public_rounded,
-                text: 'خپره شوې',
+                text: tr('خپره شوې'),
               ),
               const SizedBox(width: 8),
             ],
@@ -451,7 +460,7 @@ class _ExamsPageState extends State<ExamsPage> with LiveReload<ExamsPage> {
           children: [
             if (_years.length > 1)
               QuickFilter<int>(
-                label: 'درسي کال',
+                label: tr('درسي کال'),
                 icon: Icons.calendar_month_rounded,
                 value: _yearId,
                 clearable: false,
@@ -459,7 +468,7 @@ class _ExamsPageState extends State<ExamsPage> with LiveReload<ExamsPage> {
                   for (final y in _years)
                     (
                       value: y.id,
-                      label: 'کال ${S.of(context).locale.num(y.label)}',
+                      label: tr('کال {0}', [S.of(context).locale.num(y.label)]),
                     ),
                 ],
                 onChanged: (v) {
@@ -470,8 +479,10 @@ class _ExamsPageState extends State<ExamsPage> with LiveReload<ExamsPage> {
             else
               Text(
                 year == null
-                    ? 'لا درسي کال نشته'
-                    : 'درسي کال ${S.of(context).locale.num(year.label)}',
+                    ? tr('لا درسي کال نشته')
+                    : tr('درسي کال {0}', [
+                        S.of(context).locale.num(year.label),
+                      ]),
                 style: TextStyle(fontSize: 13, color: p.muted),
               ),
             const Spacer(),
@@ -480,14 +491,14 @@ class _ExamsPageState extends State<ExamsPage> with LiveReload<ExamsPage> {
                   ? null
                   : () => _openResults(_defaultIds()),
               icon: const Icon(Icons.leaderboard_rounded, size: 17),
-              label: const Text('پایلې'),
+              label: Text(tr('پایلې')),
             ),
             if (_canCreate && current) ...[
               const SizedBox(width: 9),
               FilledButton.icon(
                 onPressed: () => _form(),
                 icon: const Icon(Icons.add_rounded, size: 17),
-                label: const Text('نوې ازموینه'),
+                label: Text(tr('نوې ازموینه')),
                 style: FilledButton.styleFrom(
                   backgroundColor: AppColors.modExams,
                 ),
@@ -503,15 +514,14 @@ class _ExamsPageState extends State<ExamsPage> with LiveReload<ExamsPage> {
             canCreate: _canCreate && current,
             onOpen: (r) => _openExam(r.exam.id),
             onCreate: (k) => _form(kind: k.key),
-            onTotal: () => _openResults({
-              for (final r in slots.values) ?r?.exam.id,
-            }),
+            onTotal: () =>
+                _openResults({for (final r in slots.values) ?r?.exam.id}),
             onScheme: widget.onScheme,
             menu: _canEdit ? _menu : null,
           ),
         const SizedBox(height: 24),
         Text(
-          'نورې ازموینې',
+          tr('نورې ازموینې'),
           style: TextStyle(
             fontSize: 14.5,
             fontWeight: FontWeight.w700,
@@ -520,8 +530,9 @@ class _ExamsPageState extends State<ExamsPage> with LiveReload<ExamsPage> {
         ),
         const SizedBox(height: 3),
         Text(
-          'میاشتنۍ، کوچنۍ او هره بله ازموینه چې ستاسو اداره يې غواړي — '
-          'د کال په نمره کې نه شمېرل کېږي.',
+          tr(
+            'میاشتنۍ، کوچنۍ او هره بله ازموینه چې ستاسو اداره يې غواړي — د کال په نمره کې نه شمېرل کېږي.',
+          ),
           style: TextStyle(fontSize: 12.5, color: p.muted),
         ),
         const SizedBox(height: 12),
@@ -534,7 +545,7 @@ class _ExamsPageState extends State<ExamsPage> with LiveReload<ExamsPage> {
               border: Border.all(color: p.line),
             ),
             child: Text(
-              'لا نشته. له «نوې ازموینه» يې جوړه کړئ.',
+              tr('لا نشته. له «نوې ازموینه» يې جوړه کړئ.'),
               style: TextStyle(fontSize: 13, color: p.muted),
             ),
           )
@@ -565,7 +576,7 @@ class _ExamsPageState extends State<ExamsPage> with LiveReload<ExamsPage> {
       (value: false, label: work, icon: icon),
       (
         value: true,
-        label: 'د شاګردانو پایلې',
+        label: tr('د شاګردانو پایلې'),
         icon: Icons.leaderboard_rounded,
       ),
     ],
@@ -605,13 +616,13 @@ class _ExamsPageState extends State<ExamsPage> with LiveReload<ExamsPage> {
         children: [
           Row(
             children: [
-              _tabs(_madrasa ? 'درجې' : 'ټولګي', Icons.school_rounded),
+              _tabs(_madrasa ? tr('درجې') : tr('ټولګي'), Icons.school_rounded),
               const SizedBox(width: 16),
               Expanded(
                 child: Text(
                   [
                     context.cal.range(e.exam.startsOn, e.exam.endsOn),
-                    if (full != null) 'هر مضمون ${l.num(full)} نمرې',
+                    if (full != null) tr('هر مضمون {0} نمرې', [l.num(full)]),
                   ].join('  ·  '),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
@@ -658,7 +669,7 @@ class _ExamsPageState extends State<ExamsPage> with LiveReload<ExamsPage> {
         children: [
           Row(
             children: [
-              _tabs('مضامین', Icons.menu_book_rounded),
+              _tabs(tr('مضامین'), Icons.menu_book_rounded),
               const Spacer(),
               SizedBox(
                 width: 250,
@@ -673,11 +684,7 @@ class _ExamsPageState extends State<ExamsPage> with LiveReload<ExamsPage> {
                 : Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      OutcomeTiles(
-                        stats: c.stats,
-                        outcome: '',
-                        onPick: _drill,
-                      ),
+                      OutcomeTiles(stats: c.stats, outcome: '', onPick: _drill),
                       const SizedBox(height: 14),
                       Expanded(
                         child: _SubjectList(
@@ -732,11 +739,11 @@ class _ExamsPageState extends State<ExamsPage> with LiveReload<ExamsPage> {
     if (_rows.isEmpty) {
       return EmptyState(
         icon: Icons.leaderboard_rounded,
-        text: 'لا هېڅ ازموینه نشته.',
-        hint: 'لومړی ازموینه جوړه کړئ او نمرې ولیکئ.',
+        text: tr('لا هېڅ ازموینه نشته.'),
+        hint: tr('لومړی ازموینه جوړه کړئ او نمرې ولیکئ.'),
         action: OutlinedButton(
           onPressed: _home,
-          child: const Text('ازموینې ته ولاړ شه'),
+          child: Text(tr('ازموینې ته ولاړ شه')),
         ),
       );
     }
@@ -774,7 +781,7 @@ class _ExamsPageState extends State<ExamsPage> with LiveReload<ExamsPage> {
                 ),
                 const SizedBox(width: 9),
                 Text(
-                  'د کومې ازموینې پایله؟',
+                  tr('د کومې ازموینې پایله؟'),
                   style: TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w700,
@@ -810,15 +817,15 @@ class _ExamsPageState extends State<ExamsPage> with LiveReload<ExamsPage> {
                 const SizedBox(width: 12),
                 Tooltip(
                   message: picked.length > 1
-                      ? 'د هرې ازموینې نمرې سره جمع کېږي'
-                      : 'بله ازموینه هم وټاکئ چې نمرې سره جمع شي',
+                      ? tr('د هرې ازموینې نمرې سره جمع کېږي')
+                      : tr('بله ازموینه هم وټاکئ چې نمرې سره جمع شي'),
                   child: Pill(
                     color: AppColors.modExams,
                     icon: Icons.functions_rounded,
                     text: shares.length > 1
                         ? '${shares.map(l.num).join(' + ')} = '
                               '${l.num(shares.fold<int>(0, (a, b) => a + b))}'
-                        : 'یوازې دا ازموینه',
+                        : tr('یوازې دا ازموینه'),
                   ),
                 ),
               ],
@@ -885,7 +892,7 @@ class _Crumb extends StatelessWidget {
         ),
         if (siblings.length > 1)
           PopupMenuButton<int>(
-            tooltip: 'بل وټاکه',
+            tooltip: tr('بل وټاکه'),
             initialValue: current,
             onSelected: onPick,
             constraints: const BoxConstraints(maxHeight: 420, minWidth: 180),
@@ -895,11 +902,7 @@ class _Crumb extends StatelessWidget {
             ],
             child: Padding(
               padding: const EdgeInsets.all(4),
-              child: Icon(
-                Icons.unfold_more_rounded,
-                size: 16,
-                color: p.muted,
-              ),
+              child: Icon(Icons.unfold_more_rounded, size: 16, color: p.muted),
             ),
           ),
       ],
@@ -959,7 +962,7 @@ class _YearPath extends StatelessWidget {
         Row(
           children: [
             Text(
-              'د کال نمره',
+              tr('د کال نمره'),
               style: TextStyle(
                 fontSize: 14.5,
                 fontWeight: FontWeight.w700,
@@ -977,7 +980,7 @@ class _YearPath extends StatelessWidget {
               TextButton.icon(
                 onPressed: onScheme,
                 icon: const Icon(Icons.tune_rounded, size: 16),
-                label: const Text('د نمرو طرحه بدله کړه'),
+                label: Text(tr('د نمرو طرحه بدله کړه')),
               ),
           ],
         ),
@@ -991,7 +994,8 @@ class _YearPath extends StatelessWidget {
                 spacing: 14,
                 runSpacing: 14,
                 children: [
-                  for (final x in cards) SizedBox(width: w, height: 190, child: x),
+                  for (final x in cards)
+                    SizedBox(width: w, height: 190, child: x),
                 ],
               );
             }
@@ -1046,7 +1050,7 @@ class _YearPath extends StatelessWidget {
                 child: TwoLine(
                   k.name,
                   r == null
-                      ? 'لا نه ده جوړه شوې'
+                      ? tr('لا نه ده جوړه شوې')
                       : context.cal.range(r.exam.startsOn, r.exam.endsOn),
                 ),
               ),
@@ -1070,16 +1074,16 @@ class _YearPath extends StatelessWidget {
               Padding(
                 padding: const EdgeInsets.only(bottom: 4),
                 child: Text(
-                  'نمرې',
+                  tr('نمرې'),
                   style: TextStyle(fontSize: 12.5, color: p.muted),
                 ),
               ),
               const Spacer(),
               if (r?.exam.isPublished ?? false)
-                const Pill(
+                Pill(
                   color: AppColors.success,
                   icon: Icons.public_rounded,
-                  text: 'خپره شوې',
+                  text: tr('خپره شوې'),
                 ),
             ],
           ),
@@ -1087,7 +1091,7 @@ class _YearPath extends StatelessWidget {
           if (r != null)
             MarkProgress(marked: r.markedCount, expected: r.expectedCount)
           else if (canCreate)
-            const _Go('جوړه يې کړه', color: c),
+            _Go(tr('جوړه يې کړه'), color: c),
         ],
       ),
     );
@@ -1110,12 +1114,12 @@ class _YearPath extends StatelessWidget {
               const SizedBox(width: 11),
               Expanded(
                 child: TwoLine(
-                  'د کال پایله',
+                  tr('د کال پایله'),
                   all
-                      ? 'ټولې نمرې بشپړې دي'
+                      ? tr('ټولې نمرې بشپړې دي')
                       : ready
-                      ? 'تر اوسه — لا نیمګړې ده'
-                      : 'د نمرو له لیکلو وروسته',
+                      ? tr('تر اوسه — لا نیمګړې ده')
+                      : tr('د نمرو له لیکلو وروسته'),
                 ),
               ),
             ],
@@ -1137,7 +1141,7 @@ class _YearPath extends StatelessWidget {
               Padding(
                 padding: const EdgeInsets.only(bottom: 4),
                 child: Text(
-                  'نمرې',
+                  tr('نمرې'),
                   style: TextStyle(fontSize: 12.5, color: p.muted),
                 ),
               ),
@@ -1145,9 +1149,12 @@ class _YearPath extends StatelessWidget {
           ),
           const Spacer(),
           ready
-              ? const _Go('مقام، کامیاب او ناکام وګوره', color: Color(0xFFA67C00))
+              ? _Go(
+                  tr('مقام، کامیاب او ناکام وګوره'),
+                  color: const Color(0xFFA67C00),
+                )
               : Text(
-                  'اول نمره، کامیاب او ناکام به دلته وي',
+                  tr('اول نمره، کامیاب او ناکام به دلته وي'),
                   style: TextStyle(fontSize: 13, color: p.muted),
                 ),
         ],
@@ -1293,10 +1300,10 @@ class _ExamCard extends StatelessWidget {
           Pill(color: AppColors.modReports, text: kind.name),
           if (e.isPublished) ...[
             const SizedBox(width: 6),
-            const Pill(
+            Pill(
               color: AppColors.success,
               icon: Icons.public_rounded,
-              text: 'خپره شوې',
+              text: tr('خپره شوې'),
             ),
           ],
           const SizedBox(width: 20),
@@ -1311,7 +1318,7 @@ class _ExamCard extends StatelessWidget {
           OutlinedButton.icon(
             onPressed: onResults,
             icon: const Icon(Icons.leaderboard_rounded, size: 16),
-            label: const Text('پایلې'),
+            label: Text(tr('پایلې')),
           ),
           if (menu != null) ...[const SizedBox(width: 4), menu!],
         ],
@@ -1358,14 +1365,14 @@ class _ClassGridState extends State<_ClassGrid> {
     if (widget.classes.isEmpty) {
       return EmptyState(
         icon: Icons.school_rounded,
-        text: 'په دې ازموینه کې لا شاګردان یا مضامین نشته.',
-        hint: 'مضامین د ازموینې له سمونه ټاکل کېږي.',
+        text: tr('په دې ازموینه کې لا شاګردان یا مضامین نشته.'),
+        hint: tr('مضامین د ازموینې له سمونه ټاکل کېږي.'),
         action: widget.onEdit == null
             ? null
             : FilledButton.icon(
                 onPressed: widget.onEdit,
                 icon: const Icon(Icons.edit_rounded, size: 16),
-                label: const Text('ازموینه سمه کړه'),
+                label: Text(tr('ازموینه سمه کړه')),
               ),
       );
     }
@@ -1380,30 +1387,28 @@ class _ClassGridState extends State<_ClassGrid> {
             })
           c,
     ];
-    final what = widget.madrasa ? 'درجې' : 'ټولګي';
+    final what = widget.madrasa ? tr('درجې') : tr('ټولګي');
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        OutcomeTiles(
-          stats: widget.stats,
-          outcome: '',
-          onPick: widget.onDrill,
-        ),
+        OutcomeTiles(stats: widget.stats, outcome: '', onPick: widget.onDrill),
         const SizedBox(height: 14),
         FilterBar(
           searchController: _search,
-          searchHint: 'د ${widget.madrasa ? 'درجې' : 'ټولګي'} نوم…',
+          searchHint: tr('د {0} نوم…', [
+            widget.madrasa ? tr('درجې') : tr('ټولګي'),
+          ]),
           searchWidth: 240,
           onSearchChanged: (_) => setState(() {}),
           primary: [
             QuickFilter<String>(
-              label: 'ټول حالتونه',
+              label: tr('ټول حالتونه'),
               icon: Icons.flag_rounded,
               value: _state,
-              options: const [
-                (value: 'done', label: 'نمرې بشپړې'),
-                (value: 'open', label: 'نمرې نیمګړې'),
-                (value: 'none', label: 'لا نه دي پیل شوې'),
+              options: [
+                (value: 'done', label: tr('نمرې بشپړې')),
+                (value: 'open', label: tr('نمرې نیمګړې')),
+                (value: 'none', label: tr('لا نه دي پیل شوې')),
               ],
               onChanged: (v) => setState(() => _state = v),
             ),
@@ -1415,7 +1420,7 @@ class _ClassGridState extends State<_ClassGrid> {
           child: list.isEmpty
               ? EmptyState(
                   icon: Icons.search_off_rounded,
-                  text: 'له دې فلټر سره هېڅ $what نشته.',
+                  text: tr('له دې فلټر سره هېڅ {0} نشته.', [what]),
                 )
               : LayoutBuilder(
                   builder: (context, c) {
@@ -1451,12 +1456,15 @@ class _ClassGridState extends State<_ClassGrid> {
               Expanded(
                 child: TwoLine(
                   c.name,
-                  '${l.num(s.total)} شاګردان · ${l.num(c.subjectCount)} مضامین',
+                  tr('{0} شاګردان · {1} مضامین', [
+                    l.num(s.total),
+                    l.num(c.subjectCount),
+                  ]),
                 ),
               ),
               if (s.hasMarks)
                 Text(
-                  '${l.num(s.average.round())}٪',
+                  tr('{0}٪', [l.num(s.average.round())]),
                   style: AppTheme.tabular(
                     TextStyle(
                       fontSize: 18,
@@ -1472,13 +1480,16 @@ class _ClassGridState extends State<_ClassGrid> {
             children: [
               Pill(
                 color: AppColors.success,
-                text: 'کامیاب ${l.num(s.passed)}',
+                text: tr('کامیاب {0}', [l.num(s.passed)]),
               ),
               const SizedBox(width: 6),
-              Pill(color: AppColors.danger, text: 'ناکام ${l.num(s.failed)}'),
+              Pill(
+                color: AppColors.danger,
+                text: tr('ناکام {0}', [l.num(s.failed)]),
+              ),
               if (s.top > 0) ...[
                 const SizedBox(width: 6),
-                Pill(color: gold, text: 'ممتاز ${l.num(s.top)}'),
+                Pill(color: gold, text: tr('ممتاز {0}', [l.num(s.top)])),
               ],
             ],
           ),
@@ -1494,8 +1505,8 @@ class _ClassGridState extends State<_ClassGrid> {
               Expanded(
                 child: Text(
                   c.first == null
-                      ? 'اول نمره لا نشته'
-                      : 'اول نمره: ${c.first!.fullName}',
+                      ? tr('اول نمره لا نشته')
+                      : tr('اول نمره: {0}', [c.first!.fullName]),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(fontSize: 12, color: p.muted),
@@ -1565,14 +1576,14 @@ class _SubjectList extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
             child: Row(
               children: [
-                Expanded(flex: 3, child: Text('مضمون', style: head)),
-                Expanded(flex: 3, child: Text('د نمرو ثبت', style: head)),
+                Expanded(flex: 3, child: Text(tr('مضمون'), style: head)),
+                Expanded(flex: 3, child: Text(tr('د نمرو ثبت'), style: head)),
                 const SizedBox(width: 12),
-                h('اوسط'),
-                h('لوړه'),
-                h('ټیټه'),
-                h('کامیاب'),
-                h('ناکام'),
+                h(tr('اوسط')),
+                h(tr('لوړه')),
+                h(tr('ټیټه')),
+                h(tr('کامیاب')),
+                h(tr('ناکام')),
                 const SizedBox(width: 132),
               ],
             ),
@@ -1600,7 +1611,10 @@ class _SubjectList extends StatelessWidget {
                           flex: 3,
                           child: TwoLine(
                             s.name,
-                            'له ${l.num(s.fullMark)} · بریا ${l.num(s.passMark)}',
+                            tr('له {0} · بریا {1}', [
+                              l.num(s.fullMark),
+                              l.num(s.passMark),
+                            ]),
                           ),
                         ),
                         Expanded(
@@ -1613,9 +1627,7 @@ class _SubjectList extends StatelessWidget {
                         const SizedBox(width: 12),
                         num(
                           m(st.average),
-                          color: st.hasMarks
-                              ? markColor(st.average)
-                              : p.faint,
+                          color: st.hasMarks ? markColor(st.average) : p.faint,
                         ),
                         num(m(st.highest)),
                         num(m(st.lowest)),
@@ -1632,8 +1644,8 @@ class _SubjectList extends StatelessWidget {
                               onPressed: () => onOpen(s.subjectId),
                               child: Text(
                                 !canEdit || s.isComplete
-                                    ? 'وګوره'
-                                    : 'نمرې ولیکه',
+                                    ? tr('وګوره')
+                                    : tr('نمرې ولیکه'),
                               ),
                             ),
                           ),

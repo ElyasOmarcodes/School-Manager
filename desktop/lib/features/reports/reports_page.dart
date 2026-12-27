@@ -16,6 +16,7 @@ import '../../data/repositories/academic_repository.dart';
 import '../../data/repositories/exam_repository.dart';
 import '../../data/repositories/report_repository.dart';
 import 'report_pdf.dart';
+import '../../core/l10n/tr.dart';
 
 /// د رپوټونو پاڼه.
 ///
@@ -120,9 +121,9 @@ class _ReportsPageState extends State<ReportsPage> {
       ReportKind.fees => await widget.reports.fees(period: _period),
       ReportKind.exam =>
         _exam == null
-            ? const ReportTable(
-                title: 'د ازموینې پایلې',
-                subtitle: 'هېڅ ازموینه نشته',
+            ? ReportTable(
+                title: tr('د ازموینې پایلې'),
+                subtitle: tr('هېڅ ازموینه نشته'),
                 columns: [],
                 rows: [],
               )
@@ -179,7 +180,7 @@ class _ReportsPageState extends State<ReportsPage> {
         behavior: SnackBarBehavior.floating,
         width: 560,
         backgroundColor: AppColors.success,
-        content: Text('فایل وساتل شو: ${ltrText(location.path)}'),
+        content: Text(tr('فایل وساتل شو: {0}', [ltrText(location.path)])),
       ),
     );
   }
@@ -231,7 +232,7 @@ class _ReportsPageState extends State<ReportsPage> {
                 FilledButton.icon(
                   onPressed: t == null || t.isEmpty ? null : _print,
                   icon: const Icon(Icons.print_rounded, size: 17),
-                  label: const Text('چاپ'),
+                  label: Text(tr('چاپ')),
                   style: FilledButton.styleFrom(
                     backgroundColor: AppColors.modReports,
                     minimumSize: const Size(0, 42),
@@ -283,9 +284,9 @@ class _ReportsPageState extends State<ReportsPage> {
           _Picker<SectionOption?>(
             icon: Icons.meeting_room_rounded,
             color: AppColors.modClasses,
-            label: _section?.label ?? 'ټول ښوونځی',
+            label: _section?.label ?? tr('ټول ښوونځی'),
             items: [null, ..._sections],
-            labelOf: (s) => s?.label ?? 'ټول ښوونځی',
+            labelOf: (s) => s?.label ?? tr('ټول ښوونځی'),
             onPicked: (s) {
               setState(() => _section = s);
               _load();
@@ -304,9 +305,9 @@ class _ReportsPageState extends State<ReportsPage> {
           _Picker<String?>(
             icon: Icons.calendar_month_rounded,
             color: AppColors.modFees,
-            label: _period == null ? 'ټولې دورې' : locale.num(_period!),
+            label: _period == null ? tr('ټولې دورې') : locale.num(_period!),
             items: [null, ..._periods],
-            labelOf: (v) => v == null ? 'ټولې دورې' : locale.num(v),
+            labelOf: (v) => v == null ? tr('ټولې دورې') : locale.num(v),
             onPicked: (v) {
               setState(() => _period = v);
               _load();
@@ -316,7 +317,7 @@ class _ReportsPageState extends State<ReportsPage> {
           _Picker<ExamRow>(
             icon: Icons.assignment_rounded,
             color: AppColors.modExams,
-            label: _exam?.exam.name ?? 'ازموینه',
+            label: _exam?.exam.name ?? tr('ازموینه'),
             items: _exams,
             labelOf: (e) => e.exam.name,
             onPicked: (e) {
@@ -349,7 +350,7 @@ class _ReportsPageState extends State<ReportsPage> {
         ),
         const SizedBox(height: 16),
         Text(
-          'دې رپوټ ته هېڅ معلومات نشته',
+          tr('دې رپوټ ته هېڅ معلومات نشته'),
           style: TextStyle(
             fontSize: 15,
             fontWeight: FontWeight.w700,
@@ -358,7 +359,7 @@ class _ReportsPageState extends State<ReportsPage> {
         ),
         const SizedBox(height: 7),
         Text(
-          'لومړی هغه برخه ډکه کړئ چې رپوټ يې غواړي.',
+          tr('لومړی هغه برخه ډکه کړئ چې رپوټ يې غواړي.'),
           style: TextStyle(fontSize: 12.5, color: p.muted),
         ),
       ],

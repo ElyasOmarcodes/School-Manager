@@ -1,4 +1,5 @@
 import '../../data/db/database.dart';
+import '../../core/l10n/tr.dart';
 
 /// **د پروګرام اختیاري برخې.**
 ///
@@ -12,21 +13,41 @@ class AppModule {
   const AppModule(this.key, this.label, this.hint);
 }
 
-const List<AppModule> optionalModules = [
-  AppModule('hifz', 'حفظ', 'د قرآن کریم ورځنی سبق، سبقي او منزل'),
-  AppModule('behaviour', 'سلوک او یادښتونه', 'ستاینې، سرغړونې، طبي یادښتونه'),
-  AppModule('certificates', 'اسناد', 'تصدیق‌پاڼه، سه‌پارچه، د فراغت سند'),
-  AppModule('leave', 'اجازت نامې', 'د رخصتۍ غوښتنې او منل'),
-  AppModule('substitutes', 'عوضي استاد', 'د غیرحاضر استاد پر ځای بل ټاکل'),
-  AppModule('papers', 'سوالیه پاڼې', 'د ازموینې د پاڼو جوړول او چاپ'),
-  AppModule('id_cards', 'آی‌ډي کارتونه', 'د شاګردانو او استادانو کارتونه'),
-  AppModule('messages', 'پیغامونه', 'د غیرحاضرانو کورنیو ته خبر، د موبایل اپ له لارې'),
-  AppModule('fees', 'فیس', 'د شاګردانو بلونه او تادیې'),
-  AppModule('payroll', 'معاشات', 'د استادانو او کارمندانو معاش'),
-  AppModule('cash', 'صندوق', 'عواید، لګښتونه او مرستې'),
-  AppModule('library', 'کتابتون', 'کتابونه او امانتونه'),
-  AppModule('hostel', 'لیلیه', 'خونې، بسترونه او اوسېدونکي'),
-  AppModule('inventory', 'ګدام', 'د ادارې شیان او شمېر يې'),
+List<AppModule> get optionalModules => [
+  AppModule('hifz', tr('حفظ'), tr('د قرآن کریم ورځنی سبق، سبقي او منزل')),
+  AppModule(
+    'behaviour',
+    tr('سلوک او یادښتونه'),
+    tr('ستاینې، سرغړونې، طبي یادښتونه'),
+  ),
+  AppModule(
+    'certificates',
+    tr('اسناد'),
+    tr('تصدیق‌پاڼه، سه‌پارچه، د فراغت سند'),
+  ),
+  AppModule('leave', tr('اجازت نامې'), tr('د رخصتۍ غوښتنې او منل')),
+  AppModule(
+    'substitutes',
+    tr('عوضي استاد'),
+    tr('د غیرحاضر استاد پر ځای بل ټاکل'),
+  ),
+  AppModule('papers', tr('سوالیه پاڼې'), tr('د ازموینې د پاڼو جوړول او چاپ')),
+  AppModule(
+    'id_cards',
+    tr('آی‌ډي کارتونه'),
+    tr('د شاګردانو او استادانو کارتونه'),
+  ),
+  AppModule(
+    'messages',
+    tr('پیغامونه'),
+    tr('د غیرحاضرانو کورنیو ته خبر، د موبایل اپ له لارې'),
+  ),
+  AppModule('fees', tr('فیس'), tr('د شاګردانو بلونه او تادیې')),
+  AppModule('payroll', tr('معاشات'), tr('د استادانو او کارمندانو معاش')),
+  AppModule('cash', tr('صندوق'), tr('عواید، لګښتونه او مرستې')),
+  AppModule('library', tr('کتابتون'), tr('کتابونه او امانتونه')),
+  AppModule('hostel', tr('لیلیه'), tr('خونې، بسترونه او اوسېدونکي')),
+  AppModule('inventory', tr('ګدام'), tr('د ادارې شیان او شمېر يې')),
 ];
 
 /// بندې برخې. که مدیر لا هېڅ نه وي ټاکلي (`null`)، د ادارې د ډول

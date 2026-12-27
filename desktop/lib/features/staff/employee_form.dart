@@ -13,20 +13,31 @@ import '../../data/db/database.dart';
 import '../../data/repositories/staff_repository.dart' show staffDepartments;
 import '../../widgets/data_table_view.dart' show AvatarCell;
 import '../students/photo_picker.dart';
+import '../../core/l10n/tr.dart';
 
 /// د استاد/کارمند حالت — **یو لیست، د ټول پروګرام لپاره**. (پخوا د
 /// کارمندانو فلټر `leave` لټاوه او د استاد فورمې `on_leave` ساته.)
-const List<({String value, String label, Color? color, IconData? icon})>
-employeeStatuses = [
-  (value: 'active', label: 'فعال', color: AppColors.success, icon: null),
-  (value: 'on_leave', label: 'په رخصتۍ', color: AppColors.warning, icon: null),
+List<({String value, String label, Color? color, IconData? icon})>
+get employeeStatuses => [
+  (value: 'active', label: tr('فعال'), color: AppColors.success, icon: null),
+  (
+    value: 'on_leave',
+    label: tr('په رخصتۍ'),
+    color: AppColors.warning,
+    icon: null,
+  ),
   (
     value: 'resigned',
-    label: 'استعفا',
+    label: tr('استعفا'),
     color: AppColors.modSettings,
     icon: null,
   ),
-  (value: 'terminated', label: 'ګوښه شوی', color: AppColors.danger, icon: null),
+  (
+    value: 'terminated',
+    label: tr('ګوښه شوی'),
+    color: AppColors.danger,
+    icon: null,
+  ),
 ];
 
 /// **د استاد یا کارمند فورمه — یوه فورمه، نوی او سمون دواړه.**
@@ -81,7 +92,7 @@ class _EmployeeFormState extends State<EmployeeForm> {
   late final _name = TextEditingController(text: _t?.fullName ?? _s?.fullName);
   late final _father = TextEditingController(text: _t?.fatherName);
   late final _phone = TextEditingController(
-    text: Numerals.toEastern(_t?.phone ?? _s?.phone ?? ''),
+    text: Numerals.local(_t?.phone ?? _s?.phone ?? ''),
   );
   late final _email = TextEditingController(text: _t?.email);
   late final _address = TextEditingController(text: _t?.address);
@@ -90,7 +101,7 @@ class _EmployeeFormState extends State<EmployeeForm> {
   );
   late final _qual = TextEditingController(text: _t?.qualification);
   late final _salary = TextEditingController(
-    text: Numerals.toEastern('${_t?.monthlySalary ?? _s?.monthlySalary ?? ''}'),
+    text: Numerals.local('${_t?.monthlySalary ?? _s?.monthlySalary ?? ''}'),
   );
   late String _gender = _t?.gender ?? _s?.gender ?? 'male';
   late String _status = _t?.status ?? _s?.status ?? 'active';
@@ -145,9 +156,9 @@ class _EmployeeFormState extends State<EmployeeForm> {
   Future<void> _save() async {
     final name = _name.text.trim();
     final job = _spec.text.trim();
-    if (name.isEmpty) return setState(() => _error = 'نوم ولیکئ.');
+    if (name.isEmpty) return setState(() => _error = tr('نوم ولیکئ.'));
     if (!_isTeacher && job.isEmpty) {
-      return setState(() => _error = 'دنده ولیکئ — لکه محاسب یا ساتونکی.');
+      return setState(() => _error = tr('دنده ولیکئ — لکه محاسب یا ساتونکی.'));
     }
     setState(() {
       _busy = true;
@@ -202,22 +213,22 @@ class _EmployeeFormState extends State<EmployeeForm> {
   Widget build(BuildContext context) {
     final l = S.of(context).locale;
     final color = _isTeacher ? AppColors.modTeachers : AppColors.modStaff;
-    final what = _isTeacher ? 'استاد' : 'کارمند';
+    final what = _isTeacher ? tr('استاد') : tr('کارمند');
 
     final job = LabeledField(
-      label: _isTeacher ? 'تخصص' : 'دنده',
+      label: _isTeacher ? tr('تخصص') : tr('دنده'),
       required: !_isTeacher,
       child: TextBox(
         controller: _spec,
-        hint: _isTeacher ? 'لکه فقه، نحو، حفظ' : 'لکه محاسب، ساتونکی',
+        hint: _isTeacher ? tr('لکه فقه، نحو، حفظ') : tr('لکه محاسب، ساتونکی'),
       ),
     );
     final phone = LabeledField(
-      label: 'تلیفون',
-      child: TextBox(controller: _phone, number: true, hint: '۰۷…'),
+      label: tr('تلیفون'),
+      child: TextBox(controller: _phone, number: true, hint: tr('۰۷…')),
     );
     final hired = LabeledField(
-      label: 'د دندې پیل',
+      label: tr('د دندې پیل'),
       child: DateField(
         value: _hired,
         last: appNow().add(const Duration(days: 365)),
@@ -225,15 +236,15 @@ class _EmployeeFormState extends State<EmployeeForm> {
       ),
     );
     final salary = LabeledField(
-      label: 'میاشتنی معاش',
-      child: TextBox(controller: _salary, number: true, suffix: 'افغانۍ'),
+      label: tr('میاشتنی معاش'),
+      child: TextBox(controller: _salary, number: true, suffix: tr('افغانۍ')),
     );
 
     return AppDialog(
       icon: _isTeacher ? Icons.person_rounded : Icons.badge_rounded,
       color: color,
-      title: _editing ? 'د $what سمون' : 'نوی $what',
-      hint: 'نمبر: ${l.serial(widget.employeeNo)}',
+      title: _editing ? tr('د {0} سمون', [what]) : tr('نوی {0}', [what]),
+      hint: tr('نمبر: {0}', [l.serial(widget.employeeNo)]),
       width: 620,
       busy: _busy,
       error: _error,
@@ -252,14 +263,14 @@ class _EmployeeFormState extends State<EmployeeForm> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     LabeledField(
-                      label: 'بشپړ نوم',
+                      label: tr('بشپړ نوم'),
                       required: true,
                       child: TextBox(controller: _name, autofocus: !_editing),
                     ),
                     const SizedBox(height: 14),
                     if (_isTeacher)
                       LabeledField(
-                        label: 'د پلار نوم',
+                        label: tr('د پلار نوم'),
                         child: TextBox(controller: _father),
                       )
                     else
@@ -271,13 +282,13 @@ class _EmployeeFormState extends State<EmployeeForm> {
           ),
           const SizedBox(height: 14),
           LabeledField(
-            label: 'جنس',
+            label: tr('جنس'),
             child: ChipChoice<String>(
               value: _gender,
               onChanged: (v) => setState(() => _gender = v),
-              options: const [
-                (value: 'male', label: 'نارینه', color: null, icon: null),
-                (value: 'female', label: 'ښځینه', color: null, icon: null),
+              options: [
+                (value: 'male', label: tr('نارینه'), color: null, icon: null),
+                (value: 'female', label: tr('ښځینه'), color: null, icon: null),
               ],
             ),
           ),
@@ -287,8 +298,11 @@ class _EmployeeFormState extends State<EmployeeForm> {
               children: [
                 job,
                 LabeledField(
-                  label: 'تحصیل',
-                  child: TextBox(controller: _qual, hint: 'لکه دورة الحدیث'),
+                  label: tr('تحصیل'),
+                  child: TextBox(
+                    controller: _qual,
+                    hint: tr('لکه دورة الحدیث'),
+                  ),
                 ),
               ],
             ),
@@ -297,21 +311,21 @@ class _EmployeeFormState extends State<EmployeeForm> {
               children: [
                 phone,
                 LabeledField(
-                  label: 'برېښنالیک',
+                  label: tr('برېښنالیک'),
                   child: TextBox(controller: _email),
                 ),
               ],
             ),
             const SizedBox(height: 14),
             LabeledField(
-              label: 'پته',
+              label: tr('پته'),
               child: TextBox(controller: _address),
             ),
             const SizedBox(height: 14),
             FieldRow(children: [hired, salary]),
           ] else ...[
             LabeledField(
-              label: 'څانګه',
+              label: tr('څانګه'),
               child: ChipChoice<String>(
                 value: _department,
                 onChanged: (v) => setState(() => _department = v),
@@ -329,8 +343,8 @@ class _EmployeeFormState extends State<EmployeeForm> {
           if (_editing) ...[
             const SizedBox(height: 14),
             LabeledField(
-              label: 'حالت',
-              help: 'یوازې «فعال» کسان په حاضري، معاش او مهالویش کې راځي.',
+              label: tr('حالت'),
+              help: tr('یوازې «فعال» کسان په حاضري، معاش او مهالویش کې راځي.'),
               child: ChipChoice<String>(
                 value: _status,
                 onChanged: (v) => setState(() => _status = v),
@@ -373,7 +387,7 @@ class _EmployeeFormState extends State<EmployeeForm> {
                       Icon(Icons.add_a_photo_rounded, size: 24, color: p.muted),
                       const SizedBox(height: 7),
                       Text(
-                        'عکس',
+                        tr('عکس'),
                         style: TextStyle(fontSize: 12, color: p.muted),
                       ),
                     ],
@@ -383,7 +397,7 @@ class _EmployeeFormState extends State<EmployeeForm> {
         if (_photo != null)
           TextButton(
             onPressed: () => setState(() => _photo = null),
-            child: const Text('لرې کول', style: TextStyle(fontSize: 11.5)),
+            child: Text(tr('لرې کول'), style: const TextStyle(fontSize: 11.5)),
           ),
       ],
     );

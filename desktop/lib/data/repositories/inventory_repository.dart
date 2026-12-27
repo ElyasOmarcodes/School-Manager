@@ -5,14 +5,15 @@ import '../../core/utils/clock.dart';
 import '../db/database.dart';
 import 'actor.dart';
 import 'attendance_repository.dart' show dateOnly;
+import '../../core/l10n/tr.dart';
 
 /// ولې شمېر بدل شو.
-const Map<String, String> moveReasons = {
-  'purchase': 'پېرودل شوی',
-  'donation': 'مرسته راغلې',
-  'use': 'وکارول شو',
-  'damage': 'خراب / ورک شو',
-  'count': 'د شمېرنې سمون',
+Map<String, String> get moveReasons => {
+  'purchase': tr('پېرودل شوی'),
+  'donation': tr('مرسته راغلې'),
+  'use': tr('وکارول شو'),
+  'damage': tr('خراب / ورک شو'),
+  'count': tr('د شمېرنې سمون'),
 };
 
 class ItemRow {
@@ -74,7 +75,7 @@ ORDER BY i.category, i.name
     int? id,
     required String name,
     String? category,
-    String unit = 'دانه',
+    String? unit,
     String? location,
     int minQuantity = 0,
     String? note,
@@ -86,7 +87,7 @@ ORDER BY i.category, i.name
     final row = InventoryItemsCompanion(
       name: Value(name.trim()),
       category: Value(_blank(category)),
-      unit: Value(unit.trim().isEmpty ? 'دانه' : unit.trim()),
+      unit: Value(_blank(unit) ?? tr('دانه')),
       location: Value(_blank(location)),
       minQuantity: Value(minQuantity < 0 ? 0 : minQuantity),
       note: Value(_blank(note)),
@@ -107,7 +108,7 @@ ORDER BY i.category, i.name
               quantity: openingQuantity,
               reason: 'count',
               date: dateOnly(appNow()),
-              note: const Value('د پیل شمېر'),
+              note: Value(tr('د پیل شمېر')),
               createdByUserId: Value(by.id == 0 ? null : by.id),
             ),
           );
@@ -137,13 +138,15 @@ ORDER BY i.category, i.name
     final now = await quantityOf(itemId);
     final int delta;
     if (reason == 'count') {
-      if (quantity < 0) return 'شمېر منفي نه شي کېدی.';
+      if (quantity < 0) return tr('شمېر منفي نه شي کېدی.');
       delta = quantity - now;
       if (delta == 0) return null;
     } else {
-      if (quantity <= 0) return 'شمېر باید تر صفر زیات وي.';
+      if (quantity <= 0) return tr('شمېر باید تر صفر زیات وي.');
       final out = reason == 'use' || reason == 'damage';
-      if (out && quantity > now) return 'په ګدام کې یوازې ${Numerals.toEastern('$now')} شته.';
+      if (out && quantity > now) {
+        return tr('په ګدام کې یوازې {0} شته.', [Numerals.local('$now')]);
+      }
       delta = out ? -quantity : quantity;
     }
     await db

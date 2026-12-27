@@ -24,6 +24,7 @@ import '../../data/repositories/device_repository.dart';
 import '../../data/repositories/user_repository.dart' show Perm, roleLabel;
 import '../../server/local_server.dart';
 import '../auth/auth_service.dart';
+import '../../core/l10n/tr.dart';
 
 /// د تنظیماتو پاڼه.
 ///
@@ -191,9 +192,12 @@ class _SettingsPageState extends State<SettingsPage> {
           backgroundColor: ok ? AppColors.success : AppColors.danger,
           content: Text(
             ok
-                ? 'د فایروال قاعده زیاته شوه. اوس په تلیفون کې بیا هڅه وکړئ.'
-                : 'قاعده زیاته نه شوه. بلنه کاپي کړئ او په '
-                      '«Command Prompt (Administrator)» کې يې وځغلوئ.',
+                ? tr(
+                    'د فایروال قاعده زیاته شوه. اوس په تلیفون کې بیا هڅه وکړئ.',
+                  )
+                : tr(
+                    'قاعده زیاته نه شوه. بلنه کاپي کړئ او په «Command Prompt (Administrator)» کې يې وځغلوئ.',
+                  ),
           ),
         ),
       );
@@ -203,11 +207,11 @@ class _SettingsPageState extends State<SettingsPage> {
   }
 
   Future<void> _pickLogo() async {
-    const group = XTypeGroup(
-      label: 'انځورونه',
-      extensions: ['png', 'jpg', 'jpeg'],
+    final group = XTypeGroup(
+      label: tr('انځورونه'),
+      extensions: const ['png', 'jpg', 'jpeg'],
     );
-    final file = await openFile(acceptedTypeGroups: const [group]);
+    final file = await openFile(acceptedTypeGroups: [group]);
     if (file == null || !mounted) return;
     // **کاپي، نه تړاو.** که يې یوازې پته ساتلې وای، د USB له ایستلو
     // وروسته به له هر رسید او کارت څخه لوګو ورکه وه.
@@ -282,7 +286,7 @@ class _SettingsPageState extends State<SettingsPage> {
     final dir = widget.config.backupPath;
     final dbPath = widget.config.databasePath;
     if (dir == null || dbPath == null) {
-      _say('لومړی د بیک‌اپ ځای وټاکئ.', AppColors.warning);
+      _say(tr('لومړی د بیک‌اپ ځای وټاکئ.'), AppColors.warning);
       return;
     }
 
@@ -301,11 +305,13 @@ class _SettingsPageState extends State<SettingsPage> {
     switch (result) {
       case BackupOk(file: final f):
         _say(
-          'بیک‌اپ واخیستل شو — ${S.of(context).locale.num(_stamp(f.takenAt))}',
+          tr('بیک‌اپ واخیستل شو — {0}', [
+            S.of(context).locale.num(_stamp(f.takenAt)),
+          ]),
           AppColors.success,
         );
       case BackupFailed(reason: final r):
-        _say('بیک‌اپ ونه شو: $r', AppColors.danger);
+        _say(tr('بیک‌اپ ونه شو: {0}', [r]), AppColors.danger);
     }
   }
 
@@ -351,21 +357,26 @@ class _SettingsPageState extends State<SettingsPage> {
     final l = S.of(context).locale;
     final about = [
       peek.schoolName!,
-      '${l.num(peek.studentCount)} شاګردان'
-          '${restore ? ' (اوس ${l.num(now.read<int>('c'))})' : ''}',
+      tr('{0} شاګردان{1}', [
+        l.num(peek.studentCount),
+        restore ? tr(' (اوس {0})', [l.num(now.read<int>('c'))]) : '',
+      ]),
       if (backup != null) l.num(_stamp(backup.takenAt)),
     ].join(' · ');
     final ok = await confirmDialog(
       context,
       icon: restore ? Icons.settings_backup_restore_rounded : Icons.storage,
-      title: restore ? 'دا بیک‌اپ بېرته راوړو؟' : 'دا ډیټابیس پرانیزو؟',
+      title: restore ? tr('دا بیک‌اپ بېرته راوړو؟') : tr('دا ډیټابیس پرانیزو؟'),
       detail: restore
-          ? '$about\n\nله دې بیک‌اپ وروسته چې هر څه ثبت شوي، له '
-                'پروګرامه به ووځي. ډاډه اوسئ: د اوسني ډیټابیس یوه کاپي '
-                'همدا اوس ساتل کېږي.\n\nورپسې به بیا ننوځئ.'
-          : '$about\n\nاوسنی ډیټابیس په خپل ځای روغ پاتې کېږي — هر وخت '
-                'ورته بېرته راتلی شئ.\n\nورپسې به د هغه ښوونځي په حساب ننوځئ.',
-      yes: restore ? 'هو، بېرته يې راوړه' : 'هو، پرانیزه',
+          ? tr(
+              '{0}\n\nله دې بیک‌اپ وروسته چې هر څه ثبت شوي، له پروګرامه به ووځي. ډاډه اوسئ: د اوسني ډیټابیس یوه کاپي همدا اوس ساتل کېږي.\n\nورپسې به بیا ننوځئ.',
+              [about],
+            )
+          : tr(
+              '{0}\n\nاوسنی ډیټابیس په خپل ځای روغ پاتې کېږي — هر وخت ورته بېرته راتلی شئ.\n\nورپسې به د هغه ښوونځي په حساب ننوځئ.',
+              [about],
+            ),
+      yes: restore ? tr('هو، بېرته يې راوړه') : tr('هو، پرانیزه'),
       danger: restore,
     );
     if (!ok) return;
@@ -401,7 +412,7 @@ class _SettingsPageState extends State<SettingsPage> {
             behavior: SnackBarBehavior.floating,
             width: 520,
             backgroundColor: AppColors.danger,
-            content: Text('سرور ونه چالانېد: $e'),
+            content: Text(tr('سرور ونه چالانېد: {0}', [e])),
           ),
         );
       }
@@ -428,7 +439,7 @@ class _SettingsPageState extends State<SettingsPage> {
     final p = context.palette;
     final locale = S.of(context).locale;
     final address = _endpoints.isEmpty
-        ? 'د شبکې پته ونه موندل شوه'
+        ? tr('د شبکې پته ونه موندل شوه')
         : _endpoints.first.url;
 
     return showDialog<void>(
@@ -438,9 +449,9 @@ class _SettingsPageState extends State<SettingsPage> {
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(AppTheme.radiusLg),
         ),
-        title: const Text(
-          'د تړلو کوډ',
-          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+        title: Text(
+          tr('د تړلو کوډ'),
+          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
         ),
         content: SizedBox(
           width: 380,
@@ -467,9 +478,9 @@ class _SettingsPageState extends State<SettingsPage> {
                 ),
               ),
               const SizedBox(height: 16),
-              _KeyValue(label: 'د سرور پته', value: address),
+              _KeyValue(label: tr('د سرور پته'), value: address),
               _KeyValue(
-                label: 'تر کومه وخته',
+                label: tr('تر کومه وخته'),
                 value: locale.num(
                   '${code.expiresAt.hour.toString().padLeft(2, '0')}:'
                   '${code.expiresAt.minute.toString().padLeft(2, '0')}',
@@ -477,9 +488,10 @@ class _SettingsPageState extends State<SettingsPage> {
               ),
               const SizedBox(height: 14),
               Text(
-                'په تلیفون کې اپ پرانیزئ، دا پته او کوډ ولیکئ. کوډ '
-                'یوازې یو ځل کار کوي او ${locale.num(DeviceRepository.codeLifetime.inMinutes)} '
-                'دقیقې وروسته ختمېږي.',
+                tr(
+                  'په تلیفون کې اپ پرانیزئ، دا پته او کوډ ولیکئ. کوډ یوازې یو ځل کار کوي او {0} دقیقې وروسته ختمېږي.',
+                  [locale.num(DeviceRepository.codeLifetime.inMinutes)],
+                ),
                 style: TextStyle(fontSize: 12, height: 1.8, color: p.muted),
               ),
             ],
@@ -491,11 +503,11 @@ class _SettingsPageState extends State<SettingsPage> {
               Clipboard.setData(ClipboardData(text: '$address\n${code.code}'));
               Navigator.pop(context);
             },
-            child: const Text('کاپي کړه'),
+            child: Text(tr('کاپي کړه')),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('ښه'),
+            child: Text(tr('ښه')),
           ),
         ],
       ),
@@ -537,17 +549,16 @@ class _SettingsPageState extends State<SettingsPage> {
     return ListView(
       children: [
         _Card(
-          title: 'ژبه',
-          hint:
-              'د پروګرام ټول متن او د شمېرو بڼه پرې بدلېږي. '
-              'ډیټابیس تل لاتیني شمېرې ساتي، نو بدلون پخوانیو '
-              'معلوماتو ته زیان نه رسوي.',
+          title: tr('ژبه'),
+          hint: tr(
+            'د پروګرام ټول متن او د شمېرو بڼه پرې بدلېږي. ډیټابیس تل لاتیني شمېرې ساتي، نو بدلون پخوانیو معلوماتو ته زیان نه رسوي.',
+          ),
           child: SegmentedChoice<AppLocale>(
             value: locale,
             color: AppColors.modSettings,
-            options: const [
-              (value: AppLocale.ps, label: 'پښتو', icon: null),
-              (value: AppLocale.fa, label: 'دري', icon: null),
+            options: [
+              (value: AppLocale.ps, label: tr('پښتو'), icon: null),
+              (value: AppLocale.fa, label: tr('دري'), icon: null),
               (value: AppLocale.en, label: 'English', icon: null),
             ],
             onChanged: scope.setLocale,
@@ -555,25 +566,25 @@ class _SettingsPageState extends State<SettingsPage> {
         ),
         const SizedBox(height: 14),
         _Card(
-          title: 'بڼه',
-          hint: 'تیاره حالت د شپې کار لپاره — سترګې لږ ستړې کوي.',
+          title: tr('بڼه'),
+          hint: tr('تیاره حالت د شپې کار لپاره — سترګې لږ ستړې کوي.'),
           child: SegmentedChoice<ThemeMode>(
             value: widget.themeMode,
             color: AppColors.modSettings,
-            options: const [
+            options: [
               (
                 value: ThemeMode.light,
-                label: 'روښانه',
+                label: tr('روښانه'),
                 icon: Icons.light_mode_rounded,
               ),
               (
                 value: ThemeMode.dark,
-                label: 'تیاره',
+                label: tr('تیاره'),
                 icon: Icons.dark_mode_rounded,
               ),
               (
                 value: ThemeMode.system,
-                label: 'د سیسټم په څېر',
+                label: tr('د سیسټم په څېر'),
                 icon: Icons.computer_rounded,
               ),
             ],
@@ -582,17 +593,17 @@ class _SettingsPageState extends State<SettingsPage> {
         ),
         const SizedBox(height: 14),
         _Card(
-          title: 'کلیز',
-          hint:
-              'نېټې پرې ښودل کېږي. په ډیټابیس کې تل میلادي ساتل '
-              'کېږي — نو د کلیز بدلول پخوانۍ نېټې نه ګډوډوي.',
+          title: tr('کلیز'),
+          hint: tr(
+            'نېټې پرې ښودل کېږي. په ډیټابیس کې تل میلادي ساتل کېږي — نو د کلیز بدلول پخوانۍ نېټې نه ګډوډوي.',
+          ),
           child: SegmentedChoice<String>(
             value: widget.config.calendar,
             color: AppColors.modSettings,
-            options: const [
-              (value: 'jalali', label: 'هجري شمسي', icon: null),
-              (value: 'hijri', label: 'هجري قمري', icon: null),
-              (value: 'gregorian', label: 'میلادي', icon: null),
+            options: [
+              (value: 'jalali', label: tr('هجري شمسي'), icon: null),
+              (value: 'hijri', label: tr('هجري قمري'), icon: null),
+              (value: 'gregorian', label: tr('میلادي'), icon: null),
             ],
             onChanged: (v) =>
                 widget.onConfigChanged(widget.config.copyWith(calendar: v)),
@@ -600,12 +611,15 @@ class _SettingsPageState extends State<SettingsPage> {
         ),
         const SizedBox(height: 14),
         _Card(
-          title: 'کارن',
+          title: tr('کارن'),
           child: Column(
             children: [
-              _KeyValue(label: 'نوم', value: widget.session.fullName),
-              _KeyValue(label: 'کارن‌نوم', value: widget.session.username),
-              _KeyValue(label: 'رول', value: roleLabel(widget.session.role)),
+              _KeyValue(label: tr('نوم'), value: widget.session.fullName),
+              _KeyValue(label: tr('کارن‌نوم'), value: widget.session.username),
+              _KeyValue(
+                label: tr('رول'),
+                value: roleLabel(widget.session.role),
+              ),
             ],
           ),
         ),
@@ -653,7 +667,7 @@ class _SettingsPageState extends State<SettingsPage> {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Text(
-                      running ? 'سرور روان دی' : 'سرور ولاړ دی',
+                      running ? tr('سرور روان دی') : tr('سرور ولاړ دی'),
                       style: TextStyle(
                         fontSize: 15,
                         fontWeight: FontWeight.w700,
@@ -663,11 +677,12 @@ class _SettingsPageState extends State<SettingsPage> {
                     const SizedBox(height: 4),
                     Text(
                       running
-                          ? 'تلیفونونه چې د ښوونځي Wi-Fi ته وصل وي، '
-                                'کولی شي دې کمپیوټر ته وصل شي. بل ځل چې '
-                                'پروګرام پرانیزئ، سرور پخپله چالانېږي.'
-                          : 'تر څو چې سرور ولاړ وي، موبایل اپ نه شي '
-                                'معلومات راښکلی.',
+                          ? tr(
+                              'تلیفونونه چې د ښوونځي Wi-Fi ته وصل وي، کولی شي دې کمپیوټر ته وصل شي. بل ځل چې پروګرام پرانیزئ، سرور پخپله چالانېږي.',
+                            )
+                          : tr(
+                              'تر څو چې سرور ولاړ وي، موبایل اپ نه شي معلومات راښکلی.',
+                            ),
                       style: TextStyle(
                         fontSize: 12.5,
                         height: 1.7,
@@ -691,7 +706,7 @@ class _SettingsPageState extends State<SettingsPage> {
                     fontSize: 13.5,
                   ),
                 ),
-                child: Text(running ? 'ودروه' : 'چالان کړه'),
+                child: Text(running ? tr('ودروه') : tr('چالان کړه')),
               ),
             ],
           ),
@@ -700,15 +715,19 @@ class _SettingsPageState extends State<SettingsPage> {
 
         // ── پتې ──────────────────────────────────────────
         _Card(
-          title: 'د شبکې پتې',
-          hint:
-              'دا هغه پتې دي چې په تلیفون کې ولیکل شي. که ډېرې وي، '
-              'هغه وټاکئ چې د ښوونځي له Wi-Fi سره سمون خوري.',
+          title: tr('د شبکې پتې'),
+          hint: tr(
+            'دا هغه پتې دي چې په تلیفون کې ولیکل شي. که ډېرې وي، هغه وټاکئ چې د ښوونځي له Wi-Fi سره سمون خوري.',
+          ),
           child: _endpoints.isEmpty
-              ? const Text(
-                  'هېڅ شبکه ونه موندل شوه — کمپیوټر Wi-Fi یا کیبل '
-                  'ته وصل کړئ.',
-                  style: TextStyle(fontSize: 12.5, color: AppColors.warning),
+              ? Text(
+                  tr(
+                    'هېڅ شبکه ونه موندل شوه — کمپیوټر Wi-Fi یا کیبل ته وصل کړئ.',
+                  ),
+                  style: const TextStyle(
+                    fontSize: 12.5,
+                    color: AppColors.warning,
+                  ),
                 )
               : Column(
                   children: [
@@ -736,7 +755,7 @@ class _SettingsPageState extends State<SettingsPage> {
                             ),
                             const Spacer(),
                             IconButton(
-                              tooltip: 'کاپي',
+                              tooltip: tr('کاپي'),
                               icon: Icon(
                                 Icons.copy_rounded,
                                 size: 15,
@@ -759,10 +778,10 @@ class _SettingsPageState extends State<SettingsPage> {
 
         // ── نوی تړاو ─────────────────────────────────────
         _Card(
-          title: 'نوې وسیله وتړئ',
-          hint:
-              'د مدیر لپاره یو کوډ، او د هر کور لپاره جلا کوډ. د '
-              'والدینو کوډ يوازې د هغوی د ماشومانو معلومات ښیي.',
+          title: tr('نوې وسیله وتړئ'),
+          hint: tr(
+            'د مدیر لپاره یو کوډ، او د هر کور لپاره جلا کوډ. د والدینو کوډ يوازې د هغوی د ماشومانو معلومات ښیي.',
+          ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -774,7 +793,7 @@ class _SettingsPageState extends State<SettingsPage> {
                       Icons.admin_panel_settings_rounded,
                       size: 17,
                     ),
-                    label: const Text('د مدیر کوډ'),
+                    label: Text(tr('د مدیر کوډ')),
                     style: FilledButton.styleFrom(
                       minimumSize: const Size(0, 42),
                       padding: const EdgeInsets.symmetric(horizontal: 18),
@@ -798,7 +817,7 @@ class _SettingsPageState extends State<SettingsPage> {
               if (_codes.isNotEmpty) ...[
                 const SizedBox(height: 16),
                 Text(
-                  'ژوندي کوډونه',
+                  tr('ژوندي کوډونه'),
                   style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w700,
@@ -836,7 +855,7 @@ class _SettingsPageState extends State<SettingsPage> {
                               ),
                               const SizedBox(width: 8),
                               Text(
-                                c.role == 'manager' ? 'مدیر' : 'والدین',
+                                c.role == 'manager' ? tr('مدیر') : tr('والدین'),
                                 style: TextStyle(fontSize: 11, color: p.muted),
                               ),
                             ],
@@ -853,7 +872,7 @@ class _SettingsPageState extends State<SettingsPage> {
 
         // ── تړل شوي وسایل ────────────────────────────────
         _Card(
-          title: 'تړل شوي وسایل (${locale.num(_devices.length)})',
+          title: tr('تړل شوي وسایل ({0})', [locale.num(_devices.length)]),
           child: _loading
               ? const Center(
                   child: Padding(
@@ -863,7 +882,7 @@ class _SettingsPageState extends State<SettingsPage> {
                 )
               : _devices.isEmpty
               ? Text(
-                  'لا هېڅ تلیفون نه دی تړل شوی.',
+                  tr('لا هېڅ تلیفون نه دی تړل شوی.'),
                   style: TextStyle(fontSize: 12.5, color: p.muted),
                 )
               : Column(
@@ -910,10 +929,13 @@ class _SettingsPageState extends State<SettingsPage> {
                                   ),
                                   Text(
                                     d.lastSeenAt == null
-                                        ? 'لا نه دی راغلی'
-                                        : 'وروستی ځل: '
-                                              '${locale.num(_stamp(d.lastSeenAt!))}'
-                                              '${d.lastIp == null ? '' : '  •  ${d.lastIp}'}',
+                                        ? tr('لا نه دی راغلی')
+                                        : tr('وروستی ځل: {0}{1}', [
+                                            locale.num(_stamp(d.lastSeenAt!)),
+                                            d.lastIp == null
+                                                ? ''
+                                                : '  •  ${d.lastIp}',
+                                          ]),
                                     style: TextStyle(
                                       fontSize: 11.5,
                                       color: p.faint,
@@ -933,9 +955,9 @@ class _SettingsPageState extends State<SettingsPage> {
                               style: TextButton.styleFrom(
                                 foregroundColor: AppColors.danger,
                               ),
-                              child: const Text(
-                                'باطل کړه',
-                                style: TextStyle(fontSize: 12.5),
+                              child: Text(
+                                tr('باطل کړه'),
+                                style: const TextStyle(fontSize: 12.5),
                               ),
                             ),
                           ],
@@ -958,7 +980,7 @@ class _SettingsPageState extends State<SettingsPage> {
     final silent = stats.silent;
 
     return _Card(
-      title: 'تشخیص',
+      title: tr('تشخیص'),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -988,8 +1010,10 @@ class _SettingsPageState extends State<SettingsPage> {
                   children: [
                     Text(
                       silent
-                          ? 'لا هېڅ غوښتنه نه ده راغلې'
-                          : '${locale.grouped(stats.requests)} غوښتنې راغلې',
+                          ? tr('لا هېڅ غوښتنه نه ده راغلې')
+                          : tr('{0} غوښتنې راغلې', [
+                              locale.grouped(stats.requests),
+                            ]),
                       style: TextStyle(
                         fontSize: 14,
                         fontWeight: FontWeight.w700,
@@ -999,11 +1023,12 @@ class _SettingsPageState extends State<SettingsPage> {
                     const SizedBox(height: 3),
                     Text(
                       silent
-                          ? 'د دې معنا دا ده چې تلیفون تر دې کمپیوټر '
-                                'پورې نه دی رسېدلی — نه دا چې کوډ غلط دی.'
-                          : 'له '
-                                '${locale.num(stats.clientIps.length)} '
-                                'وسیلو څخه — شبکه کار کوي.',
+                          ? tr(
+                              'د دې معنا دا ده چې تلیفون تر دې کمپیوټر پورې نه دی رسېدلی — نه دا چې کوډ غلط دی.',
+                            )
+                          : tr('له {0} وسیلو څخه — شبکه کار کوي.', [
+                              locale.num(stats.clientIps.length),
+                            ]),
                       style: TextStyle(
                         fontSize: 12.5,
                         height: 1.7,
@@ -1014,7 +1039,7 @@ class _SettingsPageState extends State<SettingsPage> {
                 ),
               ),
               IconButton(
-                tooltip: 'بیا وګوره',
+                tooltip: tr('بیا وګوره'),
                 onPressed: () => setState(() {}),
                 icon: Icon(Icons.refresh_rounded, size: 18, color: p.muted),
               ),
@@ -1026,7 +1051,7 @@ class _SettingsPageState extends State<SettingsPage> {
             Divider(color: p.line, height: 1),
             const SizedBox(height: 16),
             Text(
-              'دا درې شیان په ترتیب سره وګورئ',
+              tr('دا درې شیان په ترتیب سره وګورئ'),
               style: TextStyle(
                 fontSize: 12.5,
                 fontWeight: FontWeight.w700,
@@ -1034,30 +1059,26 @@ class _SettingsPageState extends State<SettingsPage> {
               ),
             ),
             const SizedBox(height: 12),
-            const _Step(
+            _Step(
               n: 1,
-              title: 'د ویندوز فایروال',
-              body:
-                  'تر ټولو ډېر ځله همدا لامل دی. ویندوز پرته له '
-                  'پوښتنې د بهرنیو اړیکو مخه نیسي. لاندې تڼۍ يې '
-                  'حل کوي — ویندوز به یوه پوښتنه وکړي، «هو» ورکړئ.',
+              title: tr('د ویندوز فایروال'),
+              body: tr(
+                'تر ټولو ډېر ځله همدا لامل دی. ویندوز پرته له پوښتنې د بهرنیو اړیکو مخه نیسي. لاندې تڼۍ يې حل کوي — ویندوز به یوه پوښتنه وکړي، «هو» ورکړئ.',
+              ),
             ),
-            const _Step(
+            _Step(
               n: 2,
-              title: 'یوه Wi-Fi، نه دوه',
-              body:
-                  'کمپیوټر ښايي په کیبل وصل وي او تلیفون په Wi-Fi — '
-                  'دا دوه بېلې شبکې دي. پورته پته وګورئ چې د تلیفون '
-                  'د Wi-Fi پتې سره سمون خوري (لومړي درې برخې يې یو '
-                  'شان وي).',
+              title: tr('یوه Wi-Fi، نه دوه'),
+              body: tr(
+                'کمپیوټر ښايي په کیبل وصل وي او تلیفون په Wi-Fi — دا دوه بېلې شبکې دي. پورته پته وګورئ چې د تلیفون د Wi-Fi پتې سره سمون خوري (لومړي درې برخې يې یو شان وي).',
+              ),
             ),
-            const _Step(
+            _Step(
               n: 3,
-              title: 'د راوټر جلاوالی',
-              body:
-                  'ځینې راوټرونه «AP Isolation» یا «Client Isolation» '
-                  'لري چې د تلیفونونو خبرې اترې بندوي. په راوټر کې يې '
-                  'وګورئ او بند يې کړئ.',
+              title: tr('د راوټر جلاوالی'),
+              body: tr(
+                'ځینې راوټرونه «AP Isolation» یا «Client Isolation» لري چې د تلیفونونو خبرې اترې بندوي. په راوټر کې يې وګورئ او بند يې کړئ.',
+              ),
             ),
             const SizedBox(height: 14),
 
@@ -1065,7 +1086,7 @@ class _SettingsPageState extends State<SettingsPage> {
               FilledButton.icon(
                 onPressed: _busy ? null : _addFirewallRule,
                 icon: const Icon(Icons.shield_rounded, size: 17),
-                label: const Text('د فایروال قاعده زیاته کړه'),
+                label: Text(tr('د فایروال قاعده زیاته کړه')),
                 style: FilledButton.styleFrom(
                   backgroundColor: AppColors.warning,
                   minimumSize: const Size.fromHeight(44),
@@ -1078,8 +1099,7 @@ class _SettingsPageState extends State<SettingsPage> {
               ),
             const SizedBox(height: 10),
             Text(
-              'یا دا بلنه په «Command Prompt (Administrator)» کې '
-              'وځغلوئ:',
+              tr('یا دا بلنه په «Command Prompt (Administrator)» کې وځغلوئ:'),
               style: TextStyle(fontSize: 11.5, color: p.muted),
             ),
             const SizedBox(height: 8),
@@ -1104,7 +1124,7 @@ class _SettingsPageState extends State<SettingsPage> {
                     ),
                   ),
                   IconButton(
-                    tooltip: 'کاپي',
+                    tooltip: tr('کاپي'),
                     icon: Icon(Icons.copy_rounded, size: 16, color: p.muted),
                     onPressed: () => Clipboard.setData(
                       ClipboardData(text: widget.server.firewallCommand()),
@@ -1130,11 +1150,12 @@ class _SettingsPageState extends State<SettingsPage> {
     return ListView(
       children: [
         _Card(
-          title: 'د ښوونځي پېژندنه',
+          title: tr('د ښوونځي پېژندنه'),
           hint: canEdit
-              ? 'په رپوټونو، کارتونو، رسیدونو او تصدیق پاڼو کې ښکاري. '
-                    'هر بدلون پخپله ساتل کېږي.'
-              : 'د سمولو اجازه نه لرئ.',
+              ? tr(
+                  'په رپوټونو، کارتونو، رسیدونو او تصدیق پاڼو کې ښکاري. هر بدلون پخپله ساتل کېږي.',
+                )
+              : tr('د سمولو اجازه نه لرئ.'),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -1155,43 +1176,44 @@ class _SettingsPageState extends State<SettingsPage> {
                   children: [
                     FieldRow(
                       children: [
-                        _field('نوم', _schoolNameCtrl, canEdit, must: true),
-                        _field('انګلیسي نوم', _schoolNameEnCtrl, canEdit),
+                        _field(tr('نوم'), _schoolNameCtrl, canEdit, must: true),
+                        _field(tr('انګلیسي نوم'), _schoolNameEnCtrl, canEdit),
                       ],
                     ),
                     const SizedBox(height: 14),
-                    _field('پته', _schoolAddressCtrl, canEdit),
+                    _field(tr('پته'), _schoolAddressCtrl, canEdit),
                     const SizedBox(height: 14),
                     FieldRow(
                       children: [
-                        _field('تلیفون', _schoolPhoneCtrl, canEdit),
-                        _field('برېښنالیک', _schoolEmailCtrl, canEdit),
+                        _field(tr('تلیفون'), _schoolPhoneCtrl, canEdit),
+                        _field(tr('برېښنالیک'), _schoolEmailCtrl, canEdit),
                       ],
                     ),
                     const SizedBox(height: 10),
                     SizedBox(
                       height: 20,
                       child: _schoolNameCtrl.text.trim().isEmpty
-                          ? const Text(
-                              'نوم نه شي تش پاتې کېدی — تر لیکلو پورې نه '
-                              'ساتل کېږي.',
-                              style: TextStyle(
+                          ? Text(
+                              tr(
+                                'نوم نه شي تش پاتې کېدی — تر لیکلو پورې نه ساتل کېږي.',
+                              ),
+                              style: const TextStyle(
                                 fontSize: 12,
                                 color: AppColors.danger,
                               ),
                             )
                           : _schoolSaved == true
-                          ? const Row(
+                          ? Row(
                               children: [
-                                Icon(
+                                const Icon(
                                   Icons.check_circle_rounded,
                                   size: 15,
                                   color: AppColors.success,
                                 ),
-                                SizedBox(width: 6),
+                                const SizedBox(width: 6),
                                 Text(
-                                  'وساتل شو',
-                                  style: TextStyle(
+                                  tr('وساتل شو'),
+                                  style: const TextStyle(
                                     fontSize: 12,
                                     color: AppColors.success,
                                   ),
@@ -1213,12 +1235,10 @@ class _SettingsPageState extends State<SettingsPage> {
         // که یوازې یو غیرفعال ډراپ‌ډاون ښودل کېده، کارن به فکر
         // کاوه چې پروګرام مات دی. دلیل يې پکار دی.
         _Card(
-          title: 'د ښوونځي ډول',
-          hint:
-              'ډول نه بدلېږي. په هغه پورې د نصاب جوړښت، د مهالویش '
-              'بڼه، د درجو نومونه او د حفظ ماډل تړلي دي — بدلول به '
-              'يې هغه معلومات بې‌ځایه کړل چې لا دمخه ثبت شوي دي. '
-              'که واقعاً بدلون پکار وي، نوی ډیټابیس جوړ کړئ.',
+          title: tr('د ښوونځي ډول'),
+          hint: tr(
+            'ډول نه بدلېږي. په هغه پورې د نصاب جوړښت، د مهالویش بڼه، د درجو نومونه او د حفظ ماډل تړلي دي — بدلول به يې هغه معلومات بې‌ځایه کړل چې لا دمخه ثبت شوي دي. که واقعاً بدلون پکار وي، نوی ډیټابیس جوړ کړئ.',
+          ),
           child: Row(
             children: [
               Container(
@@ -1243,9 +1263,9 @@ class _SettingsPageState extends State<SettingsPage> {
                     const SizedBox(width: 9),
                     Text(
                       switch (school?.kind) {
-                        'madrasa' => 'مدرسه',
-                        'both' => 'ښوونځی او مدرسه',
-                        _ => 'ښوونځی',
+                        'madrasa' => tr('مدرسه'),
+                        'both' => tr('ښوونځی او مدرسه'),
+                        _ => tr('ښوونځی'),
                       },
                       style: const TextStyle(
                         fontSize: 13,
@@ -1263,10 +1283,10 @@ class _SettingsPageState extends State<SettingsPage> {
         ),
         const SizedBox(height: 14),
         _Card(
-          title: 'د اونۍ رخصتي',
-          hint:
-              'په دې ورځو کې درس او حاضري نشته؛ کلیز او ډاشبورډ هم ترې خبر '
-              'دي. ټاکل شوې ورځ رخصتي ده.',
+          title: tr('د اونۍ رخصتي'),
+          hint: tr(
+            'په دې ورځو کې درس او حاضري نشته؛ کلیز او ډاشبورډ هم ترې خبر دي. ټاکل شوې ورځ رخصتي ده.',
+          ),
           child: Wrap(
             spacing: 8,
             runSpacing: 8,
@@ -1274,7 +1294,7 @@ class _SettingsPageState extends State<SettingsPage> {
               // د افغانستان اونۍ له شنبې پیلېږي.
               for (final d in const [6, 7, 1, 2, 3, 4, 5])
                 FilterChip(
-                  label: Text(weekdayNames[(d + 1) % 7]),
+                  label: Text(tr(weekdayNames[(d + 1) % 7])),
                   selected: weekendSet(school?.weekendDays).contains(d),
                   onSelected: canEdit ? (on) => _setWeekend(d, on) : null,
                   selectedColor: AppColors.warning.withValues(alpha: 0.18),
@@ -1285,16 +1305,16 @@ class _SettingsPageState extends State<SettingsPage> {
         ),
         const SizedBox(height: 14),
         _Card(
-          title: 'د درس وخت',
-          hint: 'دا وختونه د مهالویش له تنظیماتو راځي — هلته يې سمولی شئ.',
+          title: tr('د درس وخت'),
+          hint: tr('دا وختونه د مهالویش له تنظیماتو راځي — هلته يې سمولی شئ.'),
           child: Column(
             children: [
               _KeyValue(
-                label: 'پیل',
+                label: tr('پیل'),
                 value: S.of(context).locale.num(school?.dayStart ?? '—'),
               ),
               _KeyValue(
-                label: 'پای',
+                label: tr('پای'),
                 value: S.of(context).locale.num(school?.dayEnd ?? '—'),
               ),
             ],
@@ -1332,10 +1352,10 @@ class _SettingsPageState extends State<SettingsPage> {
         ),
         const SizedBox(height: 14),
         _Card(
-          title: 'د ډیټابیس مسیر',
-          hint:
-              'دا هغه فایل دی چې ټول معلومات پکې دي. له دې فایل څخه '
-              'منظم بیک‌اپ واخلئ — که ورک شي، هېڅ نه پاتې کېږي.',
+          title: tr('د ډیټابیس مسیر'),
+          hint: tr(
+            'دا هغه فایل دی چې ټول معلومات پکې دي. له دې فایل څخه منظم بیک‌اپ واخلئ — که ورک شي، هېڅ نه پاتې کېږي.',
+          ),
           child: Row(
             children: [
               Expanded(
@@ -1355,7 +1375,7 @@ class _SettingsPageState extends State<SettingsPage> {
                 OutlinedButton.icon(
                   onPressed: _busy ? null : _openOther,
                   icon: const Icon(Icons.storage_rounded, size: 17),
-                  label: const Text('بل ډیټابیس پرانیزه'),
+                  label: Text(tr('بل ډیټابیس پرانیزه')),
                 ),
               ],
             ],
@@ -1363,12 +1383,11 @@ class _SettingsPageState extends State<SettingsPage> {
         ),
         const SizedBox(height: 14),
         _Card(
-          title: 'بیک‌اپ',
-          hint:
-              'دا هغه یوازینی شی دی چې ستاسو ښوونځی له بشپړ زیان څخه '
-              'ژغوري. یو ځل د USB یا شبکې پوښۍ وټاکئ — پروګرام به هره ورځ '
-              'پخپله یو بیک‌اپ اخلي، له انځورونو سره. وروستي '
-              '${_keepLabel()} ساتل کېږي.',
+          title: tr('بیک‌اپ'),
+          hint: tr(
+            'دا هغه یوازینی شی دی چې ستاسو ښوونځی له بشپړ زیان څخه ژغوري. یو ځل د USB یا شبکې پوښۍ وټاکئ — پروګرام به هره ورځ پخپله یو بیک‌اپ اخلي، له انځورونو سره. وروستي {0} ساتل کېږي.',
+            [_keepLabel()],
+          ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -1386,7 +1405,7 @@ class _SettingsPageState extends State<SettingsPage> {
                       ),
                       child: Text(
                         widget.config.backupPath == null
-                            ? 'ځای نه دی ټاکل شوی'
+                            ? tr('ځای نه دی ټاکل شوی')
                             : ltrText(widget.config.backupPath!),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
@@ -1405,7 +1424,7 @@ class _SettingsPageState extends State<SettingsPage> {
                   OutlinedButton.icon(
                     onPressed: _busy ? null : _pickBackupDir,
                     icon: const Icon(Icons.folder_open_rounded, size: 17),
-                    label: const Text('ځای وټاکه'),
+                    label: Text(tr('ځای وټاکه')),
                     style: OutlinedButton.styleFrom(
                       minimumSize: const Size(0, 44),
                       padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -1424,7 +1443,7 @@ class _SettingsPageState extends State<SettingsPage> {
                             ),
                           )
                         : const Icon(Icons.backup_rounded, size: 17),
-                    label: const Text('اوس واخله'),
+                    label: Text(tr('اوس واخله')),
                     style: FilledButton.styleFrom(
                       backgroundColor: AppColors.modSettings,
                       minimumSize: const Size(0, 44),
@@ -1441,19 +1460,20 @@ class _SettingsPageState extends State<SettingsPage> {
 
               if (_backups.isEmpty) ...[
                 const SizedBox(height: 14),
-                const Row(
+                Row(
                   children: [
-                    Icon(
+                    const Icon(
                       Icons.warning_amber_rounded,
                       size: 16,
                       color: AppColors.warning,
                     ),
-                    SizedBox(width: 9),
+                    const SizedBox(width: 9),
                     Expanded(
                       child: Text(
-                        'لا هېڅ بیک‌اپ نشته. که د کمپیوټر هارډ خراب '
-                        'شي، ټول معلومات له منځه ځي.',
-                        style: TextStyle(
+                        tr(
+                          'لا هېڅ بیک‌اپ نشته. که د کمپیوټر هارډ خراب شي، ټول معلومات له منځه ځي.',
+                        ),
+                        style: const TextStyle(
                           fontSize: 12,
                           height: 1.7,
                           color: AppColors.warning,
@@ -1465,7 +1485,7 @@ class _SettingsPageState extends State<SettingsPage> {
               ] else ...[
                 const SizedBox(height: 16),
                 Text(
-                  'وروستي بیک‌اپونه',
+                  tr('وروستي بیک‌اپونه'),
                   style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w700,
@@ -1513,7 +1533,7 @@ class _SettingsPageState extends State<SettingsPage> {
                               Icons.settings_backup_restore_rounded,
                               size: 16,
                             ),
-                            label: const Text('بېرته راوړه'),
+                            label: Text(tr('بېرته راوړه')),
                           ),
                         ],
                       ],
@@ -1527,7 +1547,7 @@ class _SettingsPageState extends State<SettingsPage> {
                   child: TextButton.icon(
                     onPressed: _busy ? null : _restoreFromFile,
                     icon: const Icon(Icons.file_open_rounded, size: 17),
-                    label: const Text('له بل فایله بېرته راوړه'),
+                    label: Text(tr('له بل فایله بېرته راوړه')),
                   ),
                 ),
               ],
@@ -1598,7 +1618,7 @@ class _LogoBox extends StatelessWidget {
                         ),
                         const SizedBox(height: 6),
                         Text(
-                          'لوګو',
+                          tr('لوګو'),
                           style: TextStyle(fontSize: 11.5, color: p.faint),
                         ),
                       ],
@@ -1609,9 +1629,9 @@ class _LogoBox extends StatelessWidget {
         if (onClear != null)
           TextButton(
             onPressed: onClear,
-            child: const Text(
-              'لرې کړه',
-              style: TextStyle(fontSize: 11.5, color: AppColors.danger),
+            child: Text(
+              tr('لرې کړه'),
+              style: const TextStyle(fontSize: 11.5, color: AppColors.danger),
             ),
           ),
       ],
@@ -1743,8 +1763,8 @@ class _GuardianPicker extends StatelessWidget {
             const SizedBox(width: 9),
             Text(
               guardians.isEmpty
-                  ? 'لا هېڅ سرپرست نشته'
-                  : 'د یوه کور لپاره کوډ جوړ کړه',
+                  ? tr('لا هېڅ سرپرست نشته')
+                  : tr('د یوه کور لپاره کوډ جوړ کړه'),
               style: TextStyle(
                 fontSize: 13,
                 fontWeight: FontWeight.w600,
