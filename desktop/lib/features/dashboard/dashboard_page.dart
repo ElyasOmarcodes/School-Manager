@@ -263,9 +263,7 @@ class _LiveStrip extends StatelessWidget {
                     value: v,
                     minHeight: 6,
                     backgroundColor: p.surfaceAlt,
-                    valueColor: const AlwaysStoppedAnimation(
-                      AppColors.success,
-                    ),
+                    valueColor: const AlwaysStoppedAnimation(AppColors.success),
                   ),
                 ),
               ),
@@ -321,7 +319,13 @@ class _Greeting extends StatelessWidget {
         '/students/enroll',
         'students',
       ),
-      ('فیس اخیستل', Icons.payments_rounded, AppColors.modFees, '/fees', 'fees'),
+      (
+        'فیس اخیستل',
+        Icons.payments_rounded,
+        AppColors.modFees,
+        '/fees',
+        'fees',
+      ),
       (
         'پیغام',
         Icons.campaign_rounded,
@@ -390,7 +394,12 @@ class _Greeting extends StatelessWidget {
             children: [head, const SizedBox(height: 14), buttons],
           );
         }
-        return Row(children: [Expanded(child: head), buttons]);
+        return Row(
+          children: [
+            Expanded(child: head),
+            buttons,
+          ],
+        );
       },
     );
   }
@@ -446,9 +455,7 @@ class _KpiRow extends StatelessWidget {
       if (page.canView('fees'))
         _Kpi(
           label: 'راټول شوی فیس',
-          value: d.feesPayable == 0
-              ? '—'
-              : '${l.num(d.feePercent.round())}٪',
+          value: d.feesPayable == 0 ? '—' : '${l.num(d.feePercent.round())}٪',
           note: d.feesPayable == 0
               ? 'د دې میاشتې بلونه نشته'
               : '${l.grouped(d.feesCollected)} له ${l.grouped(d.feesPayable)} ؋',
@@ -1011,27 +1018,31 @@ class _UpcomingCard extends StatelessWidget {
               children: [
                 for (final u in data.upcoming.take(5))
                   () {
-                    final (IconData i, Color c, String kind, String route) =
-                        switch (u.kind) {
-                          'holiday' => (
-                            Icons.celebration_rounded,
-                            AppColors.danger,
-                            'رخصتي',
-                            '/attendance/holidays',
-                          ),
-                          'exam' => (
-                            Icons.assignment_rounded,
-                            AppColors.modExams,
-                            'ازموینه',
-                            '/exams',
-                          ),
-                          _ => (
-                            Icons.groups_rounded,
-                            AppColors.modCalendar,
-                            'پېښه',
-                            '/attendance/holidays',
-                          ),
-                        };
+                    final (
+                      IconData i,
+                      Color c,
+                      String kind,
+                      String route,
+                    ) = switch (u.kind) {
+                      'holiday' => (
+                        Icons.celebration_rounded,
+                        AppColors.danger,
+                        'رخصتي',
+                        '/attendance/holidays',
+                      ),
+                      'exam' => (
+                        Icons.assignment_rounded,
+                        AppColors.modExams,
+                        'ازموینه',
+                        '/exams',
+                      ),
+                      _ => (
+                        Icons.groups_rounded,
+                        AppColors.modCalendar,
+                        'پېښه',
+                        '/attendance/holidays',
+                      ),
+                    };
                     return _RowButton(
                       icon: i,
                       color: c,
@@ -1129,7 +1140,12 @@ class _MoneyCard extends StatelessWidget {
             AppColors.success,
             Icons.south_west_rounded,
           ),
-          line('تللې', data.cashOut, AppColors.danger, Icons.north_east_rounded),
+          line(
+            'تللې',
+            data.cashOut,
+            AppColors.danger,
+            Icons.north_east_rounded,
+          ),
           Row(
             children: [
               Text('پاتې', style: TextStyle(fontSize: 12.5, color: p.muted)),

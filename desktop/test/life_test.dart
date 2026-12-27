@@ -744,7 +744,7 @@ void main() {
       expect(await mv(4, 'use'), isNull);
       expect((await inv.items()).single.quantity, 6);
       expect((await inv.items()).single.isLow, isFalse);
-      expect(await mv(20, 'use'), contains('یوازې 6'));
+      expect(await mv(20, 'use'), contains('یوازې ۶'));
       expect(await mv(0, 'purchase'), isNotNull);
       expect(await mv(2, 'damage'), isNull);
       expect((await inv.items()).single.isLow, isTrue);

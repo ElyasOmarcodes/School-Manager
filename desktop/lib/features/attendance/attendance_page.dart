@@ -417,7 +417,8 @@ class _AttendancePageState extends State<AttendancePage> {
               child: EmptyState(
                 icon: Icons.event_busy_rounded,
                 text: 'نن رخصتي ده — سکینر بند دی',
-                hint: 'که یو څوک راغلی وي، «لیست» ټب کې يې په لاس '
+                hint:
+                    'که یو څوک راغلی وي، «لیست» ټب کې يې په لاس '
                     'بدل کړئ.',
                 action: FilledButton.icon(
                   onPressed: () => setState(() => _tab = 'list'),
@@ -835,7 +836,6 @@ class _RecentRow extends StatelessWidget {
     );
   }
 }
-
 
 /// **د رسمي رخصتۍ کرښه** — د حاضرۍ پر سر.
 class HolidayBanner extends StatelessWidget {

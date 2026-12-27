@@ -1177,7 +1177,6 @@ void main() {
           session: _session,
           clock: () => DateTime(2026, 5, 12, 9),
           onBack: () {},
-          onEdit: () {},
         ),
       ),
     );

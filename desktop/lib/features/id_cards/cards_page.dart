@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:printing/printing.dart';
 
+import '../../core/widgets/live_reload.dart';
 import '../../core/utils/clock.dart';
 import '../../core/l10n/strings.dart';
 import '../../core/theme/app_colors.dart';
@@ -17,6 +18,7 @@ import '../../data/repositories/academic_repository.dart';
 import '../../data/repositories/card_repository.dart';
 import '../../data/repositories/user_repository.dart' show Perm;
 import '../../widgets/data_table_view.dart' show AvatarCell;
+import '../../widgets/filter_bar.dart';
 import '../auth/auth_service.dart';
 import 'card_canvas.dart';
 import 'card_layout.dart';
@@ -56,7 +58,7 @@ class CardsPage extends StatefulWidget {
   State<CardsPage> createState() => _CardsPageState();
 }
 
-class _CardsPageState extends State<CardsPage> {
+class _CardsPageState extends State<CardsPage> with LiveReload<CardsPage> {
   final _search = TextEditingController();
   Timer? _debounce;
 
@@ -86,6 +88,15 @@ class _CardsPageState extends State<CardsPage> {
   @override
   void initState() {
     super.initState();
+    final db = widget.cards.db;
+    watchTables(db, [
+      db.students,
+      db.enrollments,
+      db.teachers,
+      db.staffMembers,
+      db.sections,
+      db.grades,
+    ], () => _load(live: true));
     _boot();
   }
 
@@ -120,8 +131,8 @@ class _CardsPageState extends State<CardsPage> {
     await _load();
   }
 
-  Future<void> _load() async {
-    setState(() => _loading = true);
+  Future<void> _load({bool live = false}) async {
+    if (!live) setState(() => _loading = true);
     final holders = await widget.cards.holders(
       audience: widget.audience,
       now: widget.clock(),
@@ -161,7 +172,7 @@ class _CardsPageState extends State<CardsPage> {
   double get _heightMm => _active?.heightMm ?? _default.heightMm;
   double get _aspect => _widthMm / _heightMm;
 
-  CardValues _valuesFor(CardHolder h) => CardValues(
+  CardValues _valuesFor(CardHolder h, {DateTime? expiry}) => CardValues(
     schoolName: widget.schoolName,
     fullName: h.fullName,
     fatherName: h.fatherName,
@@ -172,7 +183,7 @@ class _CardsPageState extends State<CardsPage> {
     phone: h.phone,
     photoPath: h.photoPath,
     logoPath: _school?.logoPath,
-    expiresOn: h.expiresOn,
+    expiresOn: expiry ?? h.expiresOn,
     // د شا مخ: پته، تلیفون، د صادرېدو ورځ (چاپ = صادرېدل).
     schoolAddress: _school?.address ?? '',
     schoolPhone: _school?.phone,
@@ -203,38 +214,24 @@ class _CardsPageState extends State<CardsPage> {
     final expiry = await widget.cards.defaultExpiry(widget.clock());
 
     try {
-      await widget.cards.issue(
-        audience: widget.audience,
-        ids: [for (final h in chosen) h.id],
-        expiresOn: expiry,
-      );
-      // نېټه اوس په ډیټابیس کې ده — نو کارت هم باید هماغه وښیي.
-      final withExpiry = [
-        for (final h in chosen)
-          CardValues(
-            schoolName: widget.schoolName,
-            fullName: h.fullName,
-            fatherName: h.fatherName,
-            idNo: h.idNo,
-            className: widget.audience == 'student' ? h.subtitle : '',
-            jobTitle: widget.audience == 'student' ? '' : h.subtitle,
-            yearLabel: _yearLabel,
-            phone: h.phone,
-            photoPath: h.photoPath,
-            logoPath: _school?.logoPath,
-            expiresOn: expiry,
-            qrPayload: _valuesFor(h).qrPayload,
-          ),
-      ];
-
       final bytes = await CardPdf.build(
-        cards: withExpiry,
+        // هماغه ارزښتونه چې پر پرده ښکاري — پخوا دلته یو لنډ لیست و،
+        // او د چاپ شوي کارت شا پته، تلیفون او د وینې ګروپ نه لرل.
+        cards: [for (final h in chosen) _valuesFor(h, expiry: expiry)],
         layout: _layout,
         locale: locale,
         widthMm: _widthMm,
         heightMm: _heightMm,
       );
-      await Printing.layoutPdf(onLayout: (_) async => bytes);
+      final printed = await Printing.layoutPdf(onLayout: (_) async => bytes);
+      // که کارن د چاپ کړکۍ لغوه کړي، کارت نه دی صادر شوی.
+      if (printed) {
+        await widget.cards.issue(
+          audience: widget.audience,
+          ids: [for (final h in chosen) h.id],
+          expiresOn: expiry,
+        );
+      }
     } finally {
       if (mounted) setState(() => _printing = false);
       await _load();
@@ -254,81 +251,60 @@ class _CardsPageState extends State<CardsPage> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           FadeSlideIn(
-            child: Wrap(
-              spacing: 10,
-              runSpacing: 10,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                SizedBox(
-                  width: 260,
-                  child: TextField(
-                    controller: _search,
-                    onChanged: _onSearch,
-                    decoration: InputDecoration(
-                      hintText: '${s.search} — نوم یا نمبر',
-                      prefixIcon: const Icon(Icons.search_rounded, size: 18),
-                      isDense: true,
-                    ),
-                  ),
-                ),
+            child: FilterBar(
+              searchController: _search,
+              searchHint: 'نوم یا نمبر…',
+              searchWidth: 240,
+              onSearchChanged: _onSearch,
+              primary: [
                 if (widget.audience == 'student' && _sections.isNotEmpty)
-                  SizedBox(
-                    width: 176,
-                    child: DropdownButtonFormField<int?>(
-                      initialValue: _sectionId,
-                      isDense: true,
-                      isExpanded: true,
-                      decoration: InputDecoration(
-                        labelText: s.classes,
-                        isDense: true,
-                      ),
-                      items: [
-                        DropdownMenuItem(value: null, child: Text(s.all)),
-                        for (final sec in _sections)
-                          DropdownMenuItem(
-                            value: sec.sectionId,
-                            child: Text(
-                              sec.label,
-                            ),
-                          ),
-                      ],
-                      onChanged: (v) {
-                        setState(() => _sectionId = v);
-                        _load();
-                      },
-                    ),
+                  QuickFilter<int>(
+                    label: 'ټول ${s.classes}',
+                    icon: Icons.school_rounded,
+                    value: _sectionId,
+                    options: [
+                      for (final sec in _sections)
+                        (value: sec.sectionId, label: sec.label),
+                    ],
+                    onChanged: (v) {
+                      setState(() => _sectionId = v);
+                      _load();
+                    },
                   ),
-                SegmentedChoice<String?>(
+                QuickFilter<String>(
+                  label: 'ټول کارتونه',
+                  icon: Icons.badge_rounded,
                   value: _state,
-                  color: AppColors.modIdCards,
-                  options: [
-                    (value: null, label: s.all, icon: null),
-                    (
-                      value: 'none',
-                      label: 'کارت نه لري',
-                      icon: Icons.credit_card_off_rounded,
-                    ),
-                    (
-                      value: 'expired',
-                      label: 'باطل',
-                      icon: Icons.event_busy_rounded,
-                    ),
-                    (
-                      value: 'soon',
-                      label: 'نژدې پای',
-                      icon: Icons.timelapse_rounded,
-                    ),
-                    (
-                      value: 'valid',
-                      label: 'روان',
-                      icon: Icons.verified_rounded,
-                    ),
+                  options: const [
+                    (value: 'none', label: 'کارت نه لري'),
+                    (value: 'valid', label: 'روان'),
+                    (value: 'soon', label: 'نژدې پای'),
+                    (value: 'expired', label: 'باطل'),
                   ],
                   onChanged: (v) {
                     setState(() => _state = v);
                     _load();
                   },
                 ),
+              ],
+              countLabel: '${locale.grouped(_holders.length)} کسان',
+              actions: [
+                // **مخ / شا** — دوه مخیز کارت دواړه مخونه لري؛ مدیر
+                // باید مخکې له چاپه شا هم ووینې.
+                if (_layout.hasBack && _view == 'grid')
+                  SegmentedChoice<String>(
+                    value: _side,
+                    color: AppColors.modIdCards,
+                    options: const [
+                      (value: 'front', label: 'مخ', icon: Icons.badge_rounded),
+                      (
+                        value: 'back',
+                        label: 'شا',
+                        icon: Icons.qr_code_2_rounded,
+                      ),
+                    ],
+                    onChanged: (v) => setState(() => _side = v),
+                  ),
                 SegmentedChoice<String>(
                   value: _view,
                   options: const [
@@ -345,24 +321,6 @@ class _CardsPageState extends State<CardsPage> {
                   ],
                   onChanged: (v) => setState(() => _view = v),
                 ),
-                // **مخ / شا** — دوه مخیز کارت دواړه مخونه لري؛ مدیر
-                // باید مخکې له چاپه شا هم ووینې.
-                if (_layout.hasBack && _view == 'grid') ...[
-                  const SizedBox(width: 10),
-                  SegmentedChoice<String>(
-                    value: _side,
-                    color: AppColors.modIdCards,
-                    options: const [
-                      (value: 'front', label: 'مخ', icon: Icons.badge_rounded),
-                      (
-                        value: 'back',
-                        label: 'شا',
-                        icon: Icons.qr_code_2_rounded,
-                      ),
-                    ],
-                    onChanged: (v) => setState(() => _side = v),
-                  ),
-                ],
               ],
             ),
           ),

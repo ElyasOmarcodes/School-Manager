@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../core/widgets/live_reload.dart';
 import '../../core/widgets/date_field.dart';
 import '../../core/utils/clock.dart';
 import '../../core/l10n/strings.dart';
@@ -34,7 +35,8 @@ class ExamSettingsPage extends StatefulWidget {
   State<ExamSettingsPage> createState() => _ExamSettingsPageState();
 }
 
-class _ExamSettingsPageState extends State<ExamSettingsPage> {
+class _ExamSettingsPageState extends State<ExamSettingsPage>
+    with LiveReload<ExamSettingsPage> {
   List<ExamRow> _rows = const [];
   List<Grade> _grades = const [];
   bool _madrasa = false;
@@ -43,6 +45,8 @@ class _ExamSettingsPageState extends State<ExamSettingsPage> {
   @override
   void initState() {
     super.initState();
+    final db = widget.exams.db;
+    watchTables(db, [db.exams, db.examSubjects, db.grades, db.marks], _load);
     _load().then((_) {
       if (widget.startWithNew && mounted) _openForm();
     });
@@ -324,7 +328,21 @@ class _SettingRow extends StatelessWidget {
               message: e.isPublished
                   ? 'خپره ده — والدین يې ویني'
                   : 'خپره نه ده',
-              child: Switch(value: e.isPublished, onChanged: onPublish),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    e.isPublished ? 'خپره شوې' : 'لا خپره نه ده',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: e.isPublished ? AppColors.success : p.muted,
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  Switch(value: e.isPublished, onChanged: onPublish),
+                ],
+              ),
             ),
             IconButton(
               tooltip: s.edit,
@@ -442,8 +460,7 @@ class _ExamFormDialogState extends State<ExamFormDialog> {
     setState(() => _loading = false);
   }
 
-  int get _totalSelected =>
-      _selected.values.fold(0, (a, s) => a + s.length);
+  int get _totalSelected => _selected.values.fold(0, (a, s) => a + s.length);
 
   Future<void> _pickDate(bool isFrom) async {
     final picked = await pickDate(
@@ -690,9 +707,7 @@ class _ExamFormDialogState extends State<ExamFormDialog> {
                     Row(
                       children: [
                         Text(
-                          widget.madrasa
-                              ? 'درجې او فنون'
-                              : 'ټولګي او مضامین',
+                          widget.madrasa ? 'درجې او فنون' : 'ټولګي او مضامین',
                           style: TextStyle(
                             fontSize: 13,
                             fontWeight: FontWeight.w700,
@@ -738,9 +753,7 @@ class _ExamFormDialogState extends State<ExamFormDialog> {
                         }),
                         onAll: (on) => setState(() {
                           _selected[g.id] = on
-                              ? _subjectsByGrade[g.id]!
-                                    .map((x) => x.id)
-                                    .toSet()
+                              ? _subjectsByGrade[g.id]!.map((x) => x.id).toSet()
                               : {};
                         }),
                       ),

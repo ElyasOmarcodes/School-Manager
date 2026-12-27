@@ -565,6 +565,9 @@ class ExamResultInfo {
   final int rank;
   final int outOf;
   final bool passed;
+
+  /// ټولې نمرې ثبت شوې؟ زاړه کمپیوټر دا نه لېږي — هلته `true`.
+  final bool complete;
   final List<SubjectMark> subjects;
 
   const ExamResultInfo({
@@ -580,6 +583,7 @@ class ExamResultInfo {
     required this.rank,
     required this.outOf,
     required this.passed,
+    this.complete = true,
     required this.subjects,
   });
 
@@ -596,6 +600,7 @@ class ExamResultInfo {
     rank: (j['rank'] as num?)?.toInt() ?? 0,
     outOf: (j['outOf'] as num?)?.toInt() ?? 0,
     passed: j['passed'] == true,
+    complete: j['complete'] != false,
     subjects: [
       for (final s in (j['subjects'] as List? ?? const []))
         SubjectMark.fromJson(s as Map<String, dynamic>),
@@ -611,12 +616,16 @@ class SubjectMark {
   final bool absent;
   final bool passed;
 
+  /// نمره يې ثبت شوې که لا نه.
+  final bool entered;
+
   const SubjectMark({
     required this.name,
     required this.full,
     required this.pass,
     required this.absent,
     required this.passed,
+    this.entered = true,
     this.obtained,
   });
 
@@ -627,5 +636,6 @@ class SubjectMark {
     pass: (j['pass'] as num?)?.toInt() ?? 40,
     absent: j['absent'] == true,
     passed: j['passed'] == true,
+    entered: j['entered'] != false,
   );
 }

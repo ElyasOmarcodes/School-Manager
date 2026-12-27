@@ -25,6 +25,22 @@ Future<String?> pickStudentPhoto(
   required PhotoStore store,
   required String admissionNo,
 }) async {
+  final path = await _pick(context, store: store, admissionNo: admissionNo);
+  if (path != null) {
+    // د نوي عکس نوم هماغه زوړ نوم دی (د داخلې نمبر) — او Flutter عکس د
+    // پتې له مخې په حافظه کې ساتي. پرته له دې به زوړ مخ ښکارېده.
+    PaintingBinding.instance.imageCache
+      ..clear()
+      ..clearLiveImages();
+  }
+  return path;
+}
+
+Future<String?> _pick(
+  BuildContext context, {
+  required PhotoStore store,
+  required String admissionNo,
+}) async {
   final choice = await showDialog<String>(
     context: context,
     builder: (ctx) {

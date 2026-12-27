@@ -517,6 +517,7 @@ ORDER BY s.first_name
             'rank': e.result.rank,
             'outOf': e.result.outOf,
             'passed': e.result.passedAll,
+            'complete': e.result.isComplete,
             'subjects': [
               for (final s in e.result.subjects)
                 {
@@ -526,6 +527,7 @@ ORDER BY s.first_name
                   'pass': s.passMark,
                   'absent': s.isAbsent,
                   'passed': s.passed,
+                  'entered': s.isEntered,
                 },
             ],
           },

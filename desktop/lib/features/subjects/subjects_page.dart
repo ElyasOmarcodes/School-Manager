@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../core/widgets/live_reload.dart';
 import '../../core/l10n/strings.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_motion.dart';
@@ -54,7 +55,8 @@ class SubjectsPage extends StatefulWidget {
   State<SubjectsPage> createState() => _SubjectsPageState();
 }
 
-class _SubjectsPageState extends State<SubjectsPage> {
+class _SubjectsPageState extends State<SubjectsPage>
+    with LiveReload<SubjectsPage> {
   List<Grade> _grades = const [];
   List<Subject> _subjects = const [];
   bool _madrasa = false;
@@ -102,6 +104,8 @@ class _SubjectsPageState extends State<SubjectsPage> {
   @override
   void initState() {
     super.initState();
+    final db = widget.academic.db;
+    watchTables(db, [db.subjects, db.grades, db.teachers], _load);
     _load();
   }
 
@@ -109,7 +113,8 @@ class _SubjectsPageState extends State<SubjectsPage> {
     final grades = await widget.academic.grades();
     final subjects = await widget.academic.subjects();
     final madrasa = await widget.academic.isMadrasa();
-    final teachers = await widget.teachers?.activeTeachers() ?? const <Teacher>[];
+    final teachers =
+        await widget.teachers?.activeTeachers() ?? const <Teacher>[];
     if (!mounted) return;
     setState(() {
       _grades = grades;
@@ -850,10 +855,7 @@ class _SubjectDialogState extends State<_SubjectDialog> {
                 dense: true,
                 contentPadding: EdgeInsets.zero,
                 controlAffinity: ListTileControlAffinity.leading,
-                title: const Text(
-                  'دیني مضمون',
-                  style: TextStyle(fontSize: 13),
-                ),
+                title: const Text('دیني مضمون', style: TextStyle(fontSize: 13)),
                 subtitle: Text(
                   'د کارنامې پر مخ دیني او عصري اوسط جلا ښکاري.',
                   style: TextStyle(fontSize: 11, color: p.faint),
@@ -870,9 +872,7 @@ class _SubjectDialogState extends State<_SubjectDialog> {
         ),
         FilledButton(
           onPressed: _busy ? null : _save,
-          style: FilledButton.styleFrom(
-            backgroundColor: AppColors.modSubjects,
-          ),
+          style: FilledButton.styleFrom(backgroundColor: AppColors.modSubjects),
           child: Text(s.save),
         ),
       ],

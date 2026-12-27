@@ -104,7 +104,8 @@ class _AuditPageState extends State<AuditPage> with LiveReload<AuditPage> {
             searchController: _search,
             onSearchChanged: (_) => _load(),
             searchHint: 'د کس نوم…',
-            activeCount: [_entity, _action, _range].nonNulls.length +
+            activeCount:
+                [_entity, _action, _range].nonNulls.length +
                 (_sessions ? 1 : 0),
             open: _open,
             onToggle: () => setState(() => _open = !_open),
@@ -113,9 +114,7 @@ class _AuditPageState extends State<AuditPage> with LiveReload<AuditPage> {
                 label: 'ټول کارنان',
                 icon: Icons.person_rounded,
                 value: _user,
-                options: [
-                  for (final u in _users) (value: u.id, label: u.name),
-                ],
+                options: [for (final u in _users) (value: u.id, label: u.name)],
                 onChanged: (v) {
                   _user = v;
                   _load();
@@ -246,8 +245,7 @@ class _AuditPageState extends State<AuditPage> with LiveReload<AuditPage> {
                 TableColumn(
                   title: 'چا',
                   flex: 2,
-                  cell: (_, r) =>
-                      PersonCell(name: r.log.userName ?? 'سیسټم'),
+                  cell: (_, r) => PersonCell(name: r.log.userName ?? 'سیسټم'),
                 ),
                 TableColumn(
                   title: 'څه',

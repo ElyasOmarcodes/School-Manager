@@ -278,7 +278,9 @@ class _HifzPageState extends State<HifzPage> with LiveReload<HifzPage> {
               rows: shown,
               onRowTap: (r) => setState(() => _open = r.studentId),
               emptyIcon: Icons.task_alt_rounded,
-              emptyTitle: _onlyLeft ? 'د ټولو ثبت بشپړ دی' : 'هېڅوک ونه موندل شو',
+              emptyTitle: _onlyLeft
+                  ? 'د ټولو ثبت بشپړ دی'
+                  : 'هېڅوک ونه موندل شو',
               columns: [
                 TableColumn(
                   title: 'شاګرد',
@@ -335,11 +337,8 @@ class _HifzPageState extends State<HifzPage> with LiveReload<HifzPage> {
     );
   }
 
-  Widget _dayButton(IconData i, String tip, VoidCallback? onTap) => IconButton(
-    tooltip: tip,
-    onPressed: onTap,
-    icon: Icon(i, size: 20),
-  );
+  Widget _dayButton(IconData i, String tip, VoidCallback? onTap) =>
+      IconButton(tooltip: tip, onPressed: onTap, icon: Icon(i, size: 20));
 }
 
 /// یوه خانه: ثبت شوې (درجه + مخونه) یا تشه («+ ثبت»).
@@ -458,9 +457,7 @@ class _HifzRecordDialogState extends State<HifzRecordDialog> {
         case HifzKind.manzil:
           // بشپړه شوې پاره — یوه پاره د ورځې.
           final done = widget.row.doneParas.toList()..sort();
-          _para = done.isEmpty
-              ? next.para
-              : done[widget.day.day % done.length];
+          _para = done.isEmpty ? next.para : done[widget.day.day % done.length];
           from = 1;
           to = pagesPerPara + 0.0;
       }
@@ -1168,7 +1165,8 @@ class _ProfileDialog extends StatefulWidget {
 }
 
 class _ProfileDialogState extends State<_ProfileDialog> {
-  late int? _teacher = widget.teachers.any((t) => t.id == widget.profile.teacherId)
+  late int? _teacher =
+      widget.teachers.any((t) => t.id == widget.profile.teacherId)
       ? widget.profile.teacherId
       : null;
   late final _target = TextEditingController(

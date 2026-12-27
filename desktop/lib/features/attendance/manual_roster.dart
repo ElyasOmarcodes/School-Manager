@@ -175,9 +175,8 @@ class _ManualRosterState extends State<ManualRoster> {
                         ]) ...[
                           _MarkButton(
                             status: st,
-                            onTap: () => _mark({
-                              for (final id in _selected) id: st,
-                            }),
+                            onTap: () =>
+                                _mark({for (final id in _selected) id: st}),
                           ),
                           const SizedBox(width: 7),
                         ],
@@ -593,11 +592,7 @@ class _MarkButton extends StatelessWidget {
             borderRadius: BorderRadius.circular(7),
           ),
           child: compact
-              ? Icon(
-                  _icons[status],
-                  size: 15,
-                  color: active ? Colors.white : c,
-                )
+              ? Icon(_icons[status], size: 15, color: active ? Colors.white : c)
               : Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [

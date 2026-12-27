@@ -186,6 +186,28 @@ class StaffRepository {
     });
   }
 
+  Future<void> update({
+    required int id,
+    required StaffMembersCompanion patch,
+    required int byUserId,
+    required String byUserName,
+  }) => db.transaction(() async {
+    await (db.update(
+      db.staffMembers,
+    )..where((s) => s.id.equals(id))).write(patch);
+    await db
+        .into(db.auditLogs)
+        .insert(
+          AuditLogsCompanion.insert(
+            action: 'update',
+            entity: 'staff_members',
+            entityId: Value(id),
+            userId: Value(byUserId),
+            userName: Value(byUserName),
+          ),
+        );
+  });
+
   /// ړنګول = پټول. د معاشونو تاریخچه باید پاتې شي.
   Future<void> softDelete(
     int id, {

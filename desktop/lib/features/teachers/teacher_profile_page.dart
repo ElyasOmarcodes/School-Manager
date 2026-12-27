@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../core/utils/photo_store.dart';
+import '../../core/widgets/live_reload.dart';
 import '../../core/utils/clock.dart';
 import '../../core/l10n/strings.dart';
 import '../../core/theme/app_colors.dart';
@@ -11,7 +13,9 @@ import '../../core/widgets/panel.dart';
 import '../../data/repositories/staff_attendance_repository.dart';
 import '../../data/repositories/teacher_repository.dart';
 import '../../widgets/data_table_view.dart' show StatusChip;
+import '../../data/repositories/user_repository.dart' show Perm;
 import '../auth/auth_service.dart';
+import '../staff/employee_form.dart';
 import '../students/student_profile_page.dart' show statusColor, statusLabelOf;
 
 /// **د یوه استاد پروفایل.**
@@ -26,7 +30,7 @@ class TeacherProfilePage extends StatefulWidget {
   final StaffAttendanceRepository? staff;
   final Session session;
   final VoidCallback? onBack;
-  final VoidCallback? onEdit;
+  final PhotoStore? photos;
   final DateTime Function() clock;
 
   const TeacherProfilePage({
@@ -36,7 +40,7 @@ class TeacherProfilePage extends StatefulWidget {
     required this.session,
     this.staff,
     this.onBack,
-    this.onEdit,
+    this.photos,
     this.clock = appNow,
   });
 
@@ -44,7 +48,40 @@ class TeacherProfilePage extends StatefulWidget {
   State<TeacherProfilePage> createState() => _TeacherProfilePageState();
 }
 
-class _TeacherProfilePageState extends State<TeacherProfilePage> {
+class _TeacherProfilePageState extends State<TeacherProfilePage>
+    with LiveReload<TeacherProfilePage> {
+  @override
+  void initState() {
+    super.initState();
+    final db = widget.repo.db;
+    watchTables(db, [
+      db.teachers,
+      db.staffAttendances,
+      db.timetableEntries,
+      db.sections,
+    ], () => _load(live: true));
+  }
+
+  Future<void> _edit() async {
+    final t = _profile?.teacher;
+    if (t == null) return;
+    final saved = await showDialog<bool>(
+      context: context,
+      builder: (_) => EmployeeForm.teacher(
+        employeeNo: t.employeeNo,
+        existing: t,
+        photos: widget.photos,
+        onSave: (c) => widget.repo.update(
+          id: t.id,
+          patch: c,
+          byUserId: widget.session.userId,
+          byUserName: widget.session.username,
+        ),
+      ),
+    );
+    if (saved == true && mounted) await _load();
+  }
+
   TeacherProfile? _profile;
   bool _loading = true;
 
@@ -74,8 +111,8 @@ class _TeacherProfilePageState extends State<TeacherProfilePage> {
     if (old.teacherId != widget.teacherId) _load();
   }
 
-  Future<void> _load() async {
-    if (!_loading) setState(() => _loading = true);
+  Future<void> _load({bool live = false}) async {
+    if (!_loading && !live) setState(() => _loading = true);
     final cal = context.cal;
     final mp = cal.parts(_month);
     final p = await widget.repo.profile(
@@ -125,7 +162,9 @@ class _TeacherProfilePageState extends State<TeacherProfilePage> {
           child: _Header(
             profile: profile,
             onBack: widget.onBack,
-            onEdit: widget.onEdit,
+            onEdit: widget.session.permissions.can('teachers', Perm.edit)
+                ? _edit
+                : null,
           ),
         ),
         const SizedBox(height: 16),
@@ -557,11 +596,7 @@ class _InfoPanel extends StatelessWidget {
           _Row(label: s.address, value: t.address),
           _Row(
             label: 'د دندې پیل',
-            value: t.hiredOn == null
-                ? null
-                : '${locale.num(t.hiredOn!.year)}/'
-                      '${locale.num(t.hiredOn!.month)}/'
-                      '${locale.num(t.hiredOn!.day)}',
+            value: t.hiredOn == null ? null : context.cal.short(t.hiredOn!),
             numeric: true,
           ),
           _Row(

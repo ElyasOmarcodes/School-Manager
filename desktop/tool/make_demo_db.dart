@@ -294,7 +294,7 @@ Future<List<int>> _teachers(AppDatabase db) async {
 
   // یو استاد چې رخصت دی او یو چې ړنګ شوی — د حالت فلټر لپاره.
   await (db.update(db.teachers)..where((t) => t.id.equals(ids[10]))).write(
-    const TeachersCompanion(status: Value('leave')),
+    const TeachersCompanion(status: Value('on_leave')),
   );
   final gone = await db
       .into(db.teachers)
@@ -353,7 +353,7 @@ Future<List<int>> _staff(AppDatabase db) async {
             phone: Value('07${(80000000 + n * 217319)}'.substring(0, 10)),
             hiredOn: Value(DateTime(2020 + n % 5, 1 + n % 11, 2 + n % 26)),
             monthlySalary: Value(salary),
-            status: Value(n == 7 ? 'leave' : 'active'),
+            status: Value(n == 7 ? 'on_leave' : 'active'),
           ),
         );
     ids.add(id);
@@ -869,6 +869,14 @@ Future<void> _leaves(
 //  ۱۲ — ازموینې او نمرې
 // ═══════════════════════════════════════════════════════════
 
+/// [ago] ورځې مخکې — خو د روان درسي کال دننه (د کال له پیله لږ تر لږه
+/// [min] ورځې وروسته).
+DateTime _inYear(int ago, int min) {
+  final d = _daysAgo(ago);
+  final floor = _year.from.add(Duration(days: min));
+  return d.isBefore(floor) ? floor : d;
+}
+
 Future<void> _exams(
   AppDatabase db,
   int yearId,
@@ -878,20 +886,22 @@ Future<void> _exams(
   final academic = AcademicRepository(db);
   final grades = await academic.grades();
 
+  // وزنونه ټولټال ۱۰۰: لومړۍ ۲۵، دویمه ۲۵، کلنۍ ۴۰، میاشتنۍ ۱۰.
+  const weights = [25, 25, 40, 10];
   final defs = <(String, String, int, DateTime, DateTime)>[
     (
       'د لومړۍ ثلثې ازموینه',
       'midterm',
       1,
-      _daysAgo(80),
-      _daysAgo(73),
+      _inYear(80, 6),
+      _inYear(73, 12),
     ),
     (
       'د دویمې ثلثې ازموینه',
       'midterm',
       2,
-      _daysAgo(38),
-      _daysAgo(31),
+      _inYear(38, 24),
+      _inYear(31, 30),
     ),
     (
       'کلنۍ (سالانه) ازموینه',
@@ -916,6 +926,7 @@ Future<void> _exams(
       examType: kind,
       academicYearId: yearId,
       term: term,
+      weightPercent: weights[e],
       startsOn: from,
       endsOn: to,
     );

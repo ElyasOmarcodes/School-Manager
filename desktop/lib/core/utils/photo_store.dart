@@ -22,10 +22,13 @@ class PhotoStore {
   /// د ډیټابیس د فایل مسیر — پوښۍ ترې اخیستل کېږي.
   final String databasePath;
 
-  const PhotoStore(this.databasePath);
+  /// `students` | `teachers` | `staff` — هر یو خپله پوښۍ لري.
+  final String kind;
+
+  const PhotoStore(this.databasePath, {this.kind = 'students'});
 
   Directory get root =>
-      Directory(p.join(p.dirname(databasePath), 'photos', 'students'));
+      Directory(p.join(p.dirname(databasePath), 'photos', kind));
 
   /// د یوه شاګرد د انځور مسیر — که وي.
   File? find(String admissionNo) {
@@ -46,6 +49,22 @@ class PhotoStore {
     final ext = p.extension(source.path).toLowerCase().replaceFirst('.', '');
     final safe = const {'jpg', 'jpeg', 'png'}.contains(ext) ? ext : 'jpg';
     return _write(admissionNo, safe, await source.readAsBytes());
+  }
+
+  /// د ښوونځي لوګو — `photos/school/logo-<وخت>.png`.
+  ///
+  /// نوم هر ځل نوی دی: Flutter انځور د پتې له مخې په حافظه کې ساتي، نو
+  /// هماغه نوم به زوړ انځور ښوده.
+  Future<String> saveLogo(File source) async {
+    final dir = Directory(p.join(p.dirname(databasePath), 'photos', 'school'));
+    await dir.create(recursive: true);
+    final ext = p.extension(source.path).toLowerCase();
+    final target = p.join(
+      dir.path,
+      'logo-${DateTime.now().millisecondsSinceEpoch}$ext',
+    );
+    await source.copy(target);
+    return target;
   }
 
   /// د کیمرې څخه راغلي خام بایټونه ساتي.

@@ -4,6 +4,7 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:school_manager/core/widgets/form_kit.dart';
+import 'package:school_manager/core/widgets/panel.dart';
 
 import 'support/demo.dart';
 
@@ -81,6 +82,72 @@ void main() {
     await t.enterText(find.byType(TextField).last, 'فیس');
     await t.rest();
   });
-  act('p27-help', '/hifz', (t) => t.hit(find.byIcon(Icons.help_outline_rounded)));
+  act(
+    'p27-help',
+    '/hifz',
+    (t) => t.hit(find.byIcon(Icons.help_outline_rounded)),
+  );
+  act('p18-day-dialog', '/attendance/holidays', (t) => t.hit(find.text('۲۲')));
+  act('p19-event-dialog', '/attendance/holidays', (t) async {
+    await t.hit(find.text('د والدینو او استادانو غونډه').last);
+  });
+  act('p29-database-health', '/settings/database', (t) => t.rest(8));
+
+  // ── د شاګرد دوسیه: هر ټب ─────────────────────────────────
+  Future<void> openStudent(WidgetTester t) async {
+    await t.hit(find.text('بلال صافي'));
+    await t.rest(10);
+  }
+
+  act('p30-student', '/students', openStudent);
+  for (final (n, label) in const [
+    ('p31-student-exams', 'ازموینې'),
+    ('p32-student-fees', 'فیس'),
+    ('p33-student-hifz', 'حفظ'),
+    ('p34-student-logs', 'یادښتونه'),
+    ('p35-student-more', 'نور او تاریخچه'),
+  ]) {
+    act(n, '/students', (t) async {
+      await openStudent(t);
+      await t.hit(
+        find.descendant(
+          of: find.byType(SegmentedChoice<String>),
+          matching: find.text(label),
+        ),
+      );
+    });
+  }
+  // ── ازموینې ──────────────────────────────────────────────
+  Future<void> exam(WidgetTester t, String button) async {
+    await t.rest(4);
+    await t.hit(find.text(button));
+    await t.rest(6);
+  }
+
+  act('p36-exams', '/exams', (t) => t.rest());
+  act('p37-marks', '/exams', (t) => exam(t, 'د نمرو ثبت'));
+  act('p38-results', '/exams', (t) => exam(t, 'پایلې'));
+  act('p39-combined', '/exams', (t) => exam(t, 'راټولې پایلې'));
+  act('p40-top', '/exams', (t) async {
+    await t.rest(4);
+    await t.hit(find.byIcon(Icons.emoji_events_rounded));
+    await t.rest(4);
+  });
+  act('p41-students', '/students', (t) => t.rest());
+  act('p42-teachers', '/teachers', (t) => t.rest());
+  act('p43-staff', '/staff', (t) => t.rest());
+  act('p44-classes', '/classes', (t) => t.rest());
+  act('p45-subjects', '/subjects', (t) => t.rest());
+  act('p46-timetable', '/timetable', (t) => t.rest());
+  act('p47-leave', '/leave', (t) => t.rest());
+  act('p48-messages', '/messages', (t) => t.rest());
+  act('p49-users', '/users', (t) => t.rest());
+  act('p50-reports', '/reports', (t) => t.rest());
+  act('p51-id-cards', '/id-cards', (t) => t.rest());
+  act('p52-attendance', '/attendance', (t) => t.rest());
+  act('p53-exam-settings', '/exams/settings', (t) => t.rest());
+  act('p54-settings', '/settings', (t) => t.rest());
+  act('p55-school', '/settings/school', (t) => t.rest());
+  act('p56-debtors', '/fees/debtors', (t) => t.rest());
   act('p28-row-menu', '/fees', (t) => t.hit(find.byType(RowMenu)));
 }

@@ -60,7 +60,8 @@ colorModeOptions = [
   (
     value: CellColorMode.difficulty,
     label: 'سختوالی',
-    hint: 'سور = سخت، نارنجي = منځنی، شنه = اسان. '
+    hint:
+        'سور = سخت، نارنجي = منځنی، شنه = اسان. '
         'ښیي چې ځیرک ترتیب سم کار کړی که نه.',
   ),
   (
@@ -101,15 +102,15 @@ Color cellColor(TimetableCell c, CellColorMode mode) => switch (mode) {
   },
   CellColorMode.fan =>
     _fanPalette[c.subjectName.hashCode.abs() % _fanPalette.length],
-  CellColorMode.kind => c.isReligious
-      ? AppColors.modHifz
-      : AppColors.modTimetable,
+  CellColorMode.kind =>
+    c.isReligious ? AppColors.modHifz : AppColors.modTimetable,
   // **د استاد رنګ** — د هغه د id له مخې ثابت. یو استاد چې ډېر
   // ساعتونه لري، رنګ يې پر جدول ښکاره ډله جوړوي — دا هغه څه دي
   // چې «څوک ډېر بوخت دی؟» ژر ځوابوي.
-  CellColorMode.teacher => c.entry.teacherId == null
-      ? AppColors.warning
-      : _fanPalette[c.entry.teacherId!.abs() % _fanPalette.length],
+  CellColorMode.teacher =>
+    c.entry.teacherId == null
+        ? AppColors.warning
+        : _fanPalette[c.entry.teacherId!.abs() % _fanPalette.length],
 };
 
 class TimetablePage extends StatefulWidget {
@@ -264,10 +265,7 @@ class _TimetablePageState extends State<TimetablePage> {
                 Text(
                   'هر کرښه یو استاد دی چې په یوه وخت کې دوه ځایه '
                   'ټاکل شوی دی.',
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: ctx.palette.muted,
-                  ),
+                  style: TextStyle(fontSize: 12, color: ctx.palette.muted),
                 ),
                 const SizedBox(height: 12),
                 for (final c in _conflicts)
@@ -461,10 +459,7 @@ class _TimetablePageState extends State<TimetablePage> {
     switch (outcome) {
       case SetEntryOk():
         await _load();
-      case SetEntryTeacherBusy(
-        teacherName: final t,
-        otherSection: final other,
-      ):
+      case SetEntryTeacherBusy(teacherName: final t, otherSection: final other):
         _warn('$t پر همدې ساعت په «$other» کې بوخت دی.');
       case SetEntryRoomBusy(room: final r, otherSection: final other):
         _warn('خونه «$r» پر همدې ساعت «$other» نیولې ده.');
@@ -511,10 +506,7 @@ class _TimetablePageState extends State<TimetablePage> {
     switch (outcome) {
       case SetEntryOk():
         await _load();
-      case SetEntryTeacherBusy(
-        teacherName: final t,
-        otherSection: final other,
-      ):
+      case SetEntryTeacherBusy(teacherName: final t, otherSection: final other):
         _warn('$t پر همدې وخت په «$other» کې بوخت دی.');
       case SetEntryRoomBusy(room: final r, otherSection: final other):
         _warn('خونه «$r» پر همدې وخت «$other» نیولې ده.');
@@ -767,7 +759,6 @@ class _TimetablePageState extends State<TimetablePage> {
             ),
           ),
 
-
           const SizedBox(height: 18),
           Expanded(
             child: _loading
@@ -783,9 +774,7 @@ class _TimetablePageState extends State<TimetablePage> {
                 ? (_daily == null
                       ? const SizedBox.shrink()
                       : _buildDaily(_daily!))
-                : (grid == null
-                      ? const SizedBox.shrink()
-                      : _buildGrid(grid)),
+                : (grid == null ? const SizedBox.shrink() : _buildGrid(grid)),
           ),
         ],
       ),
@@ -817,9 +806,7 @@ class _TimetablePageState extends State<TimetablePage> {
                         height: 44,
                         alignment: Alignment.center,
                         decoration: BoxDecoration(
-                          border: Border(
-                            right: BorderSide(color: p.line),
-                          ),
+                          border: Border(right: BorderSide(color: p.line)),
                         ),
                         child: Text(
                           weekdayNamePs(day),
@@ -993,17 +980,15 @@ class _TimetablePageState extends State<TimetablePage> {
                                     conflict: _dailyClash(
                                       daily.at(row.sectionId, slot.id),
                                     ),
-                                    onTap: () => _editDailyCell(
-                                      row.sectionId,
-                                      slot,
-                                    ),
+                                    onTap: () =>
+                                        _editDailyCell(row.sectionId, slot),
                                     // **کش کول یوازې د یوه کتار
                                     // دننه.** د درجه ثانیه قدوري
                                     // په درجه رابعه کې معنا نه
                                     // لري — `sectionId` پخپله
                                     // دا رد پلې کوي.
-                                    drag: daily.at(row.sectionId, slot.id) ==
-                                            null
+                                    drag:
+                                        daily.at(row.sectionId, slot.id) == null
                                         ? null
                                         : CellDrag(
                                             sectionId: row.sectionId,
@@ -1192,8 +1177,7 @@ class _Cell extends StatefulWidget {
   State<_Cell> createState() => _CellState();
 }
 
-class _CellState extends State<_Cell>
-    with SingleTickerProviderStateMixin {
+class _CellState extends State<_Cell> with SingleTickerProviderStateMixin {
   bool _hover = false;
   bool _over = false;
 
@@ -1266,7 +1250,8 @@ class _CellState extends State<_Cell>
                     start: 3,
                     child: IgnorePointer(
                       child: Tooltip(
-                        message: 'ټکر — دا استاد په دې وخت کې بل '
+                        message:
+                            'ټکر — دا استاد په دې وخت کې بل '
                             'ځای هم ټاکل شوی دی.',
                         child: Icon(
                           Icons.warning_amber_rounded,
@@ -1341,9 +1326,7 @@ class _CellState extends State<_Cell>
                     cell,
                     widget.colorMode,
                   ).withValues(alpha: _hover ? 0.20 : 0.13),
-            border: Border(
-              right: BorderSide(color: p.line),
-            ),
+            border: Border(right: BorderSide(color: p.line)),
           ),
           foregroundDecoration: _over
               ? BoxDecoration(
@@ -1672,8 +1655,7 @@ class _CellEdit {
   final String? room;
   final bool clear;
 
-  const _CellEdit({this.subjectId, this.teacherId, this.room})
-    : clear = false;
+  const _CellEdit({this.subjectId, this.teacherId, this.room}) : clear = false;
   const _CellEdit.clear()
     : subjectId = null,
       teacherId = null,
@@ -1757,10 +1739,7 @@ class _CellDialogState extends State<_CellDialog> {
               items: [
                 const DropdownMenuItem(
                   value: null,
-                  child: Text(
-                    'نه دی ټاکل شوی',
-                    style: TextStyle(fontSize: 13),
-                  ),
+                  child: Text('نه دی ټاکل شوی', style: TextStyle(fontSize: 13)),
                 ),
                 for (final t in widget.teachers)
                   DropdownMenuItem(
@@ -1805,7 +1784,7 @@ class _CellDialogState extends State<_CellDialog> {
                     room: _room.text,
                   ),
                 ),
-          child: const Text('وساتـه'),
+          child: const Text('ثبت کړه'),
         ),
       ],
     );
@@ -1885,7 +1864,6 @@ class _SectionPicker extends StatelessWidget {
     );
   }
 }
-
 
 // ═══════════════════════════════════════════════════════════
 //  د ځیرک ترتیب وړاندیزونه
@@ -2065,13 +2043,15 @@ class _ProposalRow extends StatelessWidget {
                         color: plan.difficultyScore >= 75
                             ? AppColors.success
                             : AppColors.warning,
-                        text: 'سخت کتابونه سهار '
+                        text:
+                            'سخت کتابونه سهار '
                             '${locale.num(plan.difficultyScore.round())}٪',
                       ),
                       _Metric(
                         icon: Icons.grid_on_rounded,
                         color: p.muted,
-                        text: '${locale.num(plan.placed)} خانې '
+                        text:
+                            '${locale.num(plan.placed)} خانې '
                             '(${locale.num(plan.fillPercent.round())}٪)',
                       ),
                       if (plan.unstaffed > 0)
@@ -2096,11 +2076,7 @@ class _Metric extends StatelessWidget {
   final IconData icon;
   final Color color;
   final String text;
-  const _Metric({
-    required this.icon,
-    required this.color,
-    required this.text,
-  });
+  const _Metric({required this.icon, required this.color, required this.text});
 
   @override
   Widget build(BuildContext context) => Row(
@@ -2119,7 +2095,6 @@ class _Metric extends StatelessWidget {
     ],
   );
 }
-
 
 /// یوه وړه نښه چې تنظیماتو ته بیایي — هغه تنظیم چې دلته اغېز
 /// کوي، خو دلته نه ټاکل کېږي.

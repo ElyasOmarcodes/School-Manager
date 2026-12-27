@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:drift/drift.dart';
 
+import '../../core/utils/numerals.dart';
 import '../../core/utils/calendars.dart';
 import '../../core/utils/clock.dart';
 import 'attendance_repository.dart' show dateOnly;
@@ -127,7 +128,10 @@ class SmsGatewaySender implements MessageSender {
 String renderTemplate(String body, Map<String, String> vars) {
   return body.replaceAllMapped(RegExp(r'\{(\w+)\}'), (m) {
     final key = m.group(1)!;
-    return vars[key] ?? m.group(0)!;
+    final value = vars[key];
+    if (value == null) return m.group(0)!;
+    // پیغام پښتو متن دی — نېټه او شمېر يې هم په ختیځو شمېرو.
+    return key == 'date' || key == 'count' ? Numerals.toEastern(value) : value;
   });
 }
 

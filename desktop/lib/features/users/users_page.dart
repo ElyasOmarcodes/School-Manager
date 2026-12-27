@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../core/utils/calendars.dart';
+import '../../core/widgets/live_reload.dart';
 import '../../core/l10n/strings.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_motion.dart';
@@ -21,9 +23,7 @@ class UsersPage extends StatefulWidget {
   State<UsersPage> createState() => _UsersPageState();
 }
 
-class _UsersPageState extends State<UsersPage> {
-  int _tab = 0;
-
+class _UsersPageState extends State<UsersPage> with LiveReload<UsersPage> {
   /// **مدیر هر څه کولی شي؛ نور یوازې خپل ځان.**
   ///
   /// دا یوه کرښه د ټولې پاڼې قاعده ده. که هره تڼۍ يې پخپله
@@ -34,22 +34,21 @@ class _UsersPageState extends State<UsersPage> {
   bool _isSelf(UserRow r) => r.user.id == widget.session.userId;
   bool _loading = true;
   List<UserRow> _users = const [];
-  List<AuditLog> _activity = const [];
 
   @override
   void initState() {
     super.initState();
+    final db = widget.users.db;
+    watchTables(db, [db.appUsers], () => _load(live: true));
     _load();
   }
 
-  Future<void> _load() async {
-    setState(() => _loading = true);
+  Future<void> _load({bool live = false}) async {
+    if (!live) setState(() => _loading = true);
     final users = await widget.users.list();
-    final activity = await widget.users.recentActivity();
     if (!mounted) return;
     setState(() {
       _users = users;
-      _activity = activity;
       _loading = false;
     });
   }
@@ -116,7 +115,8 @@ class _UsersPageState extends State<UsersPage> {
   }
 
   Future<void> _toggleActive(UserRow row) async {
-    if (row.user.isActive && await widget.users.isLastActiveAdmin(row.user.id)) {
+    if (row.user.isActive &&
+        await widget.users.isLastActiveAdmin(row.user.id)) {
       if (mounted) {
         _toast(
           'دا وروستی فعال مدیر دی — که بند شي، هېڅوک به سیسټم ته '
@@ -156,9 +156,7 @@ class _UsersPageState extends State<UsersPage> {
     if (!mounted) return;
     _toast(
       result.message,
-      result == UpdateProfileResult.ok
-          ? AppColors.success
-          : AppColors.danger,
+      result == UpdateProfileResult.ok ? AppColors.success : AppColors.danger,
     );
   }
 
@@ -219,17 +217,10 @@ class _UsersPageState extends State<UsersPage> {
           FadeSlideIn(
             child: Row(
               children: [
-                for (final t in const [
-                  (0, 'کاروونکي'),
-                  (1, 'د تفتیش تاریخچه'),
-                ]) ...[
-                  _Tab(
-                    label: t.$2,
-                    selected: _tab == t.$1,
-                    onTap: () => setState(() => _tab = t.$1),
-                  ),
-                  const SizedBox(width: 8),
-                ],
+                Text(
+                  '${S.of(context).locale.num(_users.length)} کاروونکي',
+                  style: TextStyle(fontSize: 13, color: p.muted),
+                ),
                 const Spacer(),
                 OutlinedButton.icon(
                   onPressed: _changeOwnPassword,
@@ -261,20 +252,7 @@ class _UsersPageState extends State<UsersPage> {
             ),
           ),
           const SizedBox(height: 18),
-          Expanded(
-            child: AnimatedSwitcher(
-              duration: AppMotion.fast,
-              switchInCurve: AppMotion.standard,
-              layoutBuilder: (current, previous) => Stack(
-                fit: StackFit.expand,
-                children: [...previous, if (current != null) current],
-              ),
-              child: KeyedSubtree(
-                key: ValueKey(_tab),
-                child: _tab == 0 ? _buildUsers(p) : _buildActivity(p),
-              ),
-            ),
-          ),
+          Expanded(child: _buildUsers(p)),
         ],
       ),
     );
@@ -354,9 +332,7 @@ class _UsersPageState extends State<UsersPage> {
             r.user.lastLoginAt == null
                 ? 'هېڅکله'
                 : locale.num(_stamp(r.user.lastLoginAt!)),
-            style: AppTheme.tabular(
-              TextStyle(fontSize: 11.5, color: p.muted),
-            ),
+            style: AppTheme.tabular(TextStyle(fontSize: 11.5, color: p.muted)),
           ),
         ),
         TableColumn(
@@ -449,121 +425,8 @@ class _UsersPageState extends State<UsersPage> {
     );
   }
 
-  Widget _buildActivity(AppPalette p) {
-    final locale = S.of(context).locale;
-
-    return Container(
-      decoration: BoxDecoration(
-        color: p.surface,
-        borderRadius: BorderRadius.circular(AppTheme.radius),
-        border: Border.all(color: p.line),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: ListView.separated(
-        itemCount: _activity.length,
-        separatorBuilder: (_, _) => Divider(color: p.line, height: 1),
-        itemBuilder: (context, i) {
-          final a = _activity[i];
-          final color = switch (a.action) {
-            'create' => AppColors.success,
-            'delete' => AppColors.danger,
-            'login' => AppColors.modAttendance,
-            _ => AppColors.modUsers,
-          };
-
-          return Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 13),
-            child: Row(
-              children: [
-                Container(
-                  width: 30,
-                  height: 30,
-                  decoration: BoxDecoration(
-                    color: color.withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(9),
-                  ),
-                  child: Icon(
-                    switch (a.action) {
-                      'create' => Icons.add_rounded,
-                      'delete' => Icons.delete_outline_rounded,
-                      'login' => Icons.login_rounded,
-                      'logout' => Icons.logout_rounded,
-                      _ => Icons.edit_rounded,
-                    },
-                    size: 15,
-                    color: color,
-                  ),
-                ),
-                const SizedBox(width: 13),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        '${a.userName ?? 'سیسټم'} — '
-                        '${_actionLabel(a.action)} '
-                        '«${_entityLabel(a.entity)}»',
-                        style: TextStyle(
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w600,
-                          color: p.ink,
-                        ),
-                      ),
-                      if (a.changesJson != null)
-                        Text(
-                          a.changesJson!,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 11,
-                            color: p.faint,
-                            fontFamily: 'monospace',
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-                Text(
-                  locale.num(_stamp(a.at)),
-                  style: AppTheme.tabular(
-                    TextStyle(fontSize: 11.5, color: p.muted),
-                  ),
-                ),
-              ],
-            ),
-          );
-        },
-      ),
-    );
-  }
-
-  static String _actionLabel(String a) => switch (a) {
-    'create' => 'جوړ کړ',
-    'update' => 'بدل کړ',
-    'delete' => 'ړنګ کړ',
-    'login' => 'ننوت',
-    'logout' => 'ووت',
-    _ => a,
-  };
-
-  static String _entityLabel(String e) => switch (e) {
-    'students' => 'شاګردان',
-    'app_users' => 'کاروونکي',
-    'teachers' => 'استادان',
-    'staff_members' => 'کارمندان',
-    'attendance_lock' => 'د ورځې تړل',
-    'leave_requests' => 'اجازت‌نامې',
-    'messages' => 'پیغامونه',
-    'marks' => 'نمرې',
-    'devices' => 'وسایل',
-    'fee_invoices' => 'د فیس بلونه',
-    'payroll_runs' => 'معاشونه',
-    _ => e,
-  };
-
   static String _stamp(DateTime t) =>
-      '${t.month.toString().padLeft(2, '0')}/${t.day.toString().padLeft(2, '0')}'
+      '${calendarDate(t)}'
       ' ${t.hour.toString().padLeft(2, '0')}:'
       '${t.minute.toString().padLeft(2, '0')}';
 }
@@ -671,10 +534,7 @@ class _UserDialogState extends State<_UserDialog> {
                 for (final r in appRoles)
                   DropdownMenuItem(
                     value: r.key,
-                    child: Text(
-                      r.label,
-                      style: const TextStyle(fontSize: 13),
-                    ),
+                    child: Text(r.label, style: const TextStyle(fontSize: 13)),
                   ),
               ],
               onChanged: (v) => setState(() => _role = v ?? 'reception'),
@@ -1043,10 +903,7 @@ class _PermissionDialogState extends State<_PermissionDialog> {
           Expanded(
             child: Text(
               'د ${widget.row.user.fullName} اجازې',
-              style: const TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.w700,
-              ),
+              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
             ),
           ),
           TextButton(
@@ -1054,15 +911,10 @@ class _PermissionDialogState extends State<_PermissionDialog> {
               // بېرته د رول تلوالو ته.
               _perms = {
                 for (final m in permModules)
-                  m.key: {
-                    ...?roleDefaults[widget.row.user.role]?[m.key],
-                  },
+                  m.key: {...?roleDefaults[widget.row.user.role]?[m.key]},
               }..removeWhere((_, v) => v.isEmpty);
             }),
-            child: const Text(
-              'د رول تلوالې',
-              style: TextStyle(fontSize: 12.5),
-            ),
+            child: const Text('د رول تلوالې', style: TextStyle(fontSize: 12.5)),
           ),
         ],
       ),
@@ -1120,10 +972,7 @@ class _PermissionDialogState extends State<_PermissionDialog> {
                               child: Checkbox(
                                 value: set.contains(perm.key),
                                 onChanged: (v) => setState(() {
-                                  final s = _perms.putIfAbsent(
-                                    m.key,
-                                    () => {},
-                                  );
+                                  final s = _perms.putIfAbsent(m.key, () => {});
                                   if (v == true) {
                                     s.add(perm.key);
                                     // **زیاتول پرته له کتلو بې‌معنا ده.**
@@ -1157,49 +1006,9 @@ class _PermissionDialogState extends State<_PermissionDialog> {
         FilledButton(
           onPressed: () => Navigator.pop(context, _perms),
           style: FilledButton.styleFrom(backgroundColor: AppColors.modUsers),
-          child: const Text('وساتـه'),
+          child: const Text('ثبت کړه'),
         ),
       ],
-    );
-  }
-}
-
-class _Tab extends StatelessWidget {
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-
-  const _Tab({
-    required this.label,
-    required this.selected,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final p = context.palette;
-    return GestureDetector(
-      onTap: onTap,
-      child: AnimatedContainer(
-        duration: AppMotion.fast,
-        curve: AppMotion.standard,
-        padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 11),
-        decoration: BoxDecoration(
-          color: selected
-              ? AppColors.modUsers.withValues(alpha: 0.11)
-              : p.surface,
-          borderRadius: BorderRadius.circular(AppTheme.radiusSm),
-          border: Border.all(color: selected ? AppColors.modUsers : p.line),
-        ),
-        child: Text(
-          label,
-          style: TextStyle(
-            fontSize: 12.5,
-            fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-            color: selected ? AppColors.modUsers : p.inkSoft,
-          ),
-        ),
-      ),
     );
   }
 }

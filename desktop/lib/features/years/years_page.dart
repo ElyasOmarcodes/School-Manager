@@ -66,11 +66,8 @@ class _YearsPageState extends State<YearsPage> with LiveReload<YearsPage> {
   Future<void> _edit(YearRow row) async {
     await showDialog<void>(
       context: context,
-      builder: (_) => _YearDialog(
-        repo: _repo,
-        year: row.year,
-        session: widget.session,
-      ),
+      builder: (_) =>
+          _YearDialog(repo: _repo, year: row.year, session: widget.session),
     );
   }
 
@@ -139,10 +136,7 @@ class _YearsPageState extends State<YearsPage> with LiveReload<YearsPage> {
                         ),
                         const SizedBox(width: 16),
                         Text(
-                          cal.range(
-                            current.year.startsOn,
-                            current.year.endsOn,
-                          ),
+                          cal.range(current.year.startsOn, current.year.endsOn),
                           style: TextStyle(fontSize: 13.5, color: p.muted),
                         ),
                       ],
@@ -275,7 +269,9 @@ class _YearBar extends StatelessWidget {
         ),
         const SizedBox(width: 12),
         Text(
-          over ? 'کال پای ته رسېدلی — اوس يې تړلی شئ' : '${l.num(left)} ورځې پاتې',
+          over
+              ? 'کال پای ته رسېدلی — اوس يې تړلی شئ'
+              : '${l.num(left)} ورځې پاتې',
           style: TextStyle(
             fontSize: 12.5,
             fontWeight: FontWeight.w700,
@@ -709,8 +705,7 @@ class _RolloverViewState extends State<_RolloverView> {
                   cell: (_, r) => ChipChoice<YearOutcome>(
                     dense: true,
                     value: _of(r),
-                    onChanged: (o) =>
-                        setState(() => _manual[r.studentId] = o),
+                    onChanged: (o) => setState(() => _manual[r.studentId] = o),
                     options: [
                       for (final o in YearOutcome.values)
                         (

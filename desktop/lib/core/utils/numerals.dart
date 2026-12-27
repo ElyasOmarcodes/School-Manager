@@ -69,4 +69,10 @@ class Numerals {
 extension NumeralsX on AppLocale {
   String num(Object value) => Numerals.forLocale(value, this);
   String grouped(int value) => Numerals.grouped(value, this);
+
+  /// **د پښتو کرښې په منځ کې کوډ** (`1405-0012`، `C-1405-0004`).
+  ///
+  /// د پښتو توري وروسته یونیکوډ د شمېرو ډلې سرچپه کوي او «۱۴۰۵-۰۰۱۲»
+  /// د «۰۰۱۲-۱۴۰۵» په بڼه ښکاري. د لوري نښې يې سموي.
+  String serial(Object value) => '\u200E${num(value)}\u200E';
 }

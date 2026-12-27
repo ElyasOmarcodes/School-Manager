@@ -78,10 +78,7 @@ Future<Uint8List> buildPayrollSheet({
       pw.SizedBox(height: 34),
       pw.Row(
         mainAxisAlignment: pw.MainAxisAlignment.spaceAround,
-        children: [
-          pdfSign('د محاسب لاسلیک'),
-          pdfSign('د مدیر لاسلیک او مهر'),
-        ],
+        children: [pdfSign('د محاسب لاسلیک'), pdfSign('د مدیر لاسلیک او مهر')],
       ),
     ],
   );

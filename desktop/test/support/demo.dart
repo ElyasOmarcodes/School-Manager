@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:school_manager/core/config/app_config.dart';
 import 'package:school_manager/core/l10n/strings.dart';
 import 'package:school_manager/core/utils/calendars.dart';
 import 'package:school_manager/core/utils/clock.dart';
@@ -9,6 +10,7 @@ import 'package:school_manager/data/db/database.dart';
 import 'package:school_manager/data/repositories/academic_repository.dart';
 import 'package:school_manager/data/repositories/attendance_repository.dart';
 import 'package:school_manager/data/repositories/attendance_session_repository.dart';
+import 'package:school_manager/data/repositories/device_repository.dart';
 import 'package:school_manager/data/repositories/exam_repository.dart';
 import 'package:school_manager/data/repositories/fee_repository.dart';
 import 'package:school_manager/data/repositories/leave_repository.dart';
@@ -24,6 +26,8 @@ import 'package:school_manager/data/repositories/timetable_repository.dart';
 import 'package:school_manager/data/repositories/user_repository.dart';
 import 'package:school_manager/features/auth/auth_service.dart';
 import 'package:school_manager/features/shell/app_shell.dart';
+import 'package:school_manager/server/api_router.dart';
+import 'package:school_manager/server/local_server.dart';
 
 import '../../tool/make_demo_db.dart' show buildDemo;
 import 'shoot.dart';
@@ -107,6 +111,17 @@ Widget demoShell(
   reportRepo: ReportRepository(db),
   sessionRepo: AttendanceSessionRepository(db),
   staffAttendanceRepo: StaffAttendanceRepository(db),
+  deviceRepo: DeviceRepository(db),
+  server: LocalServer(
+    ApiDeps.of(db, schoolName: () => 'د دارالعلوم نور مدرسه'),
+  ),
+  config: const AppConfig(
+    databasePath: r'D:\Madrasa\school.db',
+    setupComplete: true,
+  ),
+  lanLookup: (port) async => [
+    LanEndpoint(interfaceName: 'Wi-Fi', address: '192.168.1.20', port: port),
+  ],
   themeMode: mode,
   onThemeChanged: (_) {},
   onSignOut: () {},

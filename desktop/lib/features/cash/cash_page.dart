@@ -151,10 +151,7 @@ class _CashPageState extends State<CashPage> with LiveReload<CashPage> {
     final fund = r.fund == null || r.fund == 'general'
         ? ''
         : fundLabels[r.fund] ?? '';
-    return [
-      if (fund.isNotEmpty) fund,
-      if (base.isNotEmpty) base,
-    ].join(' · ');
+    return [if (fund.isNotEmpty) fund, if (base.isNotEmpty) base].join(' · ');
   }
 
   @override
@@ -293,7 +290,8 @@ class _CashPageState extends State<CashPage> with LiveReload<CashPage> {
                     rows: rows,
                     emptyIcon: Icons.savings_rounded,
                     emptyTitle: 'په دې میاشت کې هېڅ پیسې نه دي ثبت شوې',
-                    emptyHint: 'فیس او معاش پخپله راځي؛ نور يې «عاید» یا «لګښت» کړئ.',
+                    emptyHint:
+                        'فیس او معاش پخپله راځي؛ نور يې «عاید» یا «لګښت» کړئ.',
                     columns: [
                       TableColumn(
                         title: 'نېټه',

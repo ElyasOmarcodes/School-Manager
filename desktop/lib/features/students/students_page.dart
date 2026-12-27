@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../../core/widgets/live_reload.dart';
 import '../../core/data/afghanistan.dart';
 import '../../core/l10n/strings.dart';
 import '../../core/theme/app_colors.dart';
@@ -32,7 +33,8 @@ class StudentsPage extends StatefulWidget {
   State<StudentsPage> createState() => _StudentsPageState();
 }
 
-class _StudentsPageState extends State<StudentsPage> {
+class _StudentsPageState extends State<StudentsPage>
+    with LiveReload<StudentsPage> {
   static const int _pageSize = 50;
 
   final _searchController = TextEditingController();
@@ -52,6 +54,15 @@ class _StudentsPageState extends State<StudentsPage> {
   @override
   void initState() {
     super.initState();
+    final db = widget.repo.db;
+    watchTables(db, [
+      db.students,
+      db.enrollments,
+      db.sections,
+      db.grades,
+      db.attendances,
+      db.guardians,
+    ], () => _load(live: true));
     _load();
     _loadGrades();
   }
@@ -75,8 +86,8 @@ class _StudentsPageState extends State<StudentsPage> {
     super.dispose();
   }
 
-  Future<void> _load() async {
-    setState(() => _loading = true);
+  Future<void> _load({bool live = false}) async {
+    if (!live) setState(() => _loading = true);
     final page = await widget.repo.list(
       filter: _filter,
       limit: _pageSize,
@@ -205,9 +216,7 @@ class _StudentsPageState extends State<StudentsPage> {
                 allLabel: 'ټول ولایتونه',
                 icon: Icons.map_rounded,
                 value: _filter.province,
-                options: [
-                  for (final x in provinceNames) (value: x, label: x),
-                ],
+                options: [for (final x in provinceNames) (value: x, label: x)],
                 onChanged: (v) => _setFilter(
                   v == null
                       ? _filter.copyWith(clearProvince: true)

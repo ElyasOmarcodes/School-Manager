@@ -2,6 +2,7 @@ import 'package:drift/drift.dart';
 
 import '../../core/utils/calendars.dart';
 import '../db/database.dart';
+import 'academic_repository.dart' show weekendSet;
 import 'actor.dart';
 import 'attendance_repository.dart';
 import 'cash_repository.dart';
@@ -166,11 +167,7 @@ class DashboardRepository {
   }) async {
     final today = dateOnly(now);
     final school = await db.select(db.schools).getSingleOrNull();
-    final weekend = (school?.weekendDays ?? '4,5')
-        .split(',')
-        .map((e) => int.tryParse(e.trim()))
-        .whereType<int>()
-        .toSet();
+    final weekend = weekendSet(school?.weekendDays);
     final holidays = HolidayRepository(db);
     final att = AttendanceRepository(db);
     bool on(String m) => !disabled.contains(m);

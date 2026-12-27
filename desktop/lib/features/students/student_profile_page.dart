@@ -12,14 +12,17 @@ import '../../core/theme/app_theme.dart';
 import '../../core/utils/numerals.dart';
 import '../../core/utils/calendars.dart';
 import '../../core/utils/photo_store.dart';
+import '../../core/widgets/date_field.dart';
 import '../../core/widgets/panel.dart';
 import '../../core/widgets/typeahead_field.dart';
 import '../../data/db/database.dart';
 import '../../data/repositories/academic_repository.dart';
 import '../../data/repositories/student_repository.dart';
 import '../../data/repositories/user_repository.dart';
+import '../../data/repositories/year_repository.dart';
 import '../auth/auth_service.dart';
 import 'photo_picker.dart';
+import 'student_story.dart';
 
 /// د یوه شاګرد بشپړه دوسیه.
 ///
@@ -35,6 +38,9 @@ class StudentProfilePage extends StatefulWidget {
   final String? databasePath;
   final VoidCallback onBack;
 
+  /// بندې برخې — ټبونه يې نه ښکاري.
+  final Set<String> disabledModules;
+
   /// د ازموینې لپاره — چې «نن» ثابته وي.
   final DateTime Function() clock;
 
@@ -46,6 +52,7 @@ class StudentProfilePage extends StatefulWidget {
     required this.session,
     required this.onBack,
     this.databasePath,
+    this.disabledModules = const {},
     this.clock = appNow,
   });
 
@@ -80,7 +87,7 @@ class _StudentProfilePageState extends State<StudentProfilePage> {
   final _guardianName = TextEditingController();
   final _guardianPhone = TextEditingController();
   final _fingerprint = TextEditingController();
-  final _birth = TextEditingController();
+  DateTime? _birth;
 
   String _gender = 'male';
   String _residency = 'day';
@@ -119,7 +126,6 @@ class _StudentProfilePageState extends State<StudentProfilePage> {
       _guardianName,
       _guardianPhone,
       _fingerprint,
-      _birth,
     ]) {
       c.dispose();
     }
@@ -151,10 +157,7 @@ class _StudentProfilePageState extends State<StudentProfilePage> {
     _nationalId.text = st.nationalId ?? '';
     _village.text = st.village ?? '';
     _fingerprint.text = st.fingerprintId ?? '';
-    _birth.text = st.birthDate == null
-        ? ''
-        : '${st.birthDate!.year}-${st.birthDate!.month.toString().padLeft(2, '0')}'
-              '-${st.birthDate!.day.toString().padLeft(2, '0')}';
+    _birth = st.birthDate;
     _guardianName.text = profile.primaryGuardian?.fullName ?? '';
     _guardianPhone.text = profile.primaryGuardian?.phone ?? '';
 
@@ -239,10 +242,6 @@ class _StudentProfilePageState extends State<StudentProfilePage> {
     final p = _profile;
     if (p == null) return;
 
-    DateTime? birth;
-    final raw = Numerals.toLatin(_birth.text.trim());
-    if (raw.isNotEmpty) birth = DateTime.tryParse(raw);
-
     await widget.students.updateProfile(
       id: p.student.id,
       byUserId: widget.session.userId,
@@ -257,8 +256,7 @@ class _StudentProfilePageState extends State<StudentProfilePage> {
         ),
         gender: Value(_gender),
         residency: Value(_residency),
-        status: Value(_status),
-        birthDate: Value(birth),
+        birthDate: Value(_birth),
         phone: Value(_phone.text.trim().isEmpty ? null : _phone.text.trim()),
         nationalId: Value(
           _nationalId.text.trim().isEmpty ? null : _nationalId.text.trim(),
@@ -297,6 +295,16 @@ class _StudentProfilePageState extends State<StudentProfilePage> {
           academicYearId: year.id,
         );
       }
+    }
+
+    // **حالت جلا ثبتېږي.** «فارغ» یوازې یوه کلمه نه ده: نوم‌لیکنه باید
+    // وتړل شي او د لیلیې بستر خالي شي — دا ټول یو ځای کېږي.
+    if (_status != p.student.status) {
+      await YearRepository(widget.students.db).changeStatus(
+        studentId: p.student.id,
+        status: _status,
+        by: widget.session.actor,
+      );
     }
 
     if (!mounted) return;
@@ -388,31 +396,45 @@ class _StudentProfilePageState extends State<StudentProfilePage> {
                 switchInCurve: AppMotion.standard,
                 child: _editing
                     ? _buildEditor(p)
-                    : KeyedSubtree(
+                    : StudentStory(
                         key: const ValueKey('view'),
-                        child: _buildOverview(p),
+                        db: widget.students.db,
+                        studentId: p.student.id,
+                        studentName: p.fullName,
+                        className: p.className,
+                        session: widget.session,
+                        disabled: widget.disabledModules,
+                        overview: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            _buildOverview(p),
+                            const SizedBox(height: 16),
+                            _attendanceCard(),
+                          ],
+                        ),
                       ),
               ),
-              const SizedBox(height: 16),
-              _AttendanceCard(
-                month: _month,
-                grid: _grid,
-                year: _year,
-                span: _span,
-                canEdit: _canEditAttendance,
-                onSpan: (v) => setState(() => _span = v),
-                onMonth: (m) {
-                  setState(() => _month = m);
-                  _loadGrid();
-                },
-                onDay: _editDay,
-              ),
+              if (_editing) ...[const SizedBox(height: 16), _attendanceCard()],
             ],
           ),
         ),
       ],
     );
   }
+
+  Widget _attendanceCard() => _AttendanceCard(
+    month: _month,
+    grid: _grid,
+    year: _year,
+    span: _span,
+    canEdit: _canEditAttendance,
+    onSpan: (v) => setState(() => _span = v),
+    onMonth: (m) {
+      setState(() => _month = m);
+      _loadGrid();
+    },
+    onDay: _editDay,
+  );
 
   // ── کتنه ────────────────────────────────────────────────
 
@@ -577,12 +599,30 @@ class _StudentProfilePageState extends State<StudentProfilePage> {
                   ),
                 ),
                 _box(
-                  TextField(
-                    controller: _birth,
-                    decoration: const InputDecoration(
-                      labelText: 'د زېږېدو نېټه',
-                      hintText: '2012-05-14',
-                      isDense: true,
+                  InkWell(
+                    onTap: () async {
+                      final now = widget.clock();
+                      final d = await pickDate(
+                        context,
+                        initial:
+                            _birth ??
+                            DateTime(now.year - 10, now.month, now.day),
+                        first: DateTime(now.year - 80),
+                        last: now,
+                        title: 'د زېږېدو نېټه',
+                      );
+                      if (d != null) setState(() => _birth = d);
+                    },
+                    child: InputDecorator(
+                      decoration: const InputDecoration(
+                        labelText: 'د زېږېدو نېټه',
+                        isDense: true,
+                        suffixIcon: Icon(Icons.event_rounded, size: 18),
+                      ),
+                      child: Text(
+                        _birth == null ? '—' : context.cal.short(_birth!),
+                        style: const TextStyle(fontSize: 14),
+                      ),
                     ),
                   ),
                 ),
@@ -903,8 +943,9 @@ class _Header extends StatelessWidget {
               ),
               const SizedBox(height: 3),
               Text(
+                // `serial`: پرته له دې «۱۴۰۵-۰۰۱۲» په کرښه کې سرچپه ښکاري.
                 'ولد ${st.fatherName}  ·  ${profile.className}  ·  '
-                '${s.locale.num(st.admissionNo)}',
+                '${s.locale.serial(st.admissionNo)}',
                 style: TextStyle(fontSize: 12.5, color: p.muted),
               ),
             ],
@@ -1202,7 +1243,6 @@ class _YearView extends StatelessWidget {
     required this.base,
     required this.onMonth,
   });
-
 
   @override
   Widget build(BuildContext context) {

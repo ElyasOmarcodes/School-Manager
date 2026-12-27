@@ -74,8 +74,10 @@ class _ReportsPageState extends State<ReportsPage> {
     // چې د میاشتې په لومړۍ ورځ تش نه وي.
     final latest = await widget.reports.latestAttendanceMonth();
     final periods = await widget.reports.db
-        .customSelect('SELECT DISTINCT period FROM fee_invoices '
-            'ORDER BY period DESC')
+        .customSelect(
+          'SELECT DISTINCT period FROM fee_invoices '
+          'ORDER BY period DESC',
+        )
         .get();
 
     if (!mounted) return;
@@ -116,14 +118,15 @@ class _ReportsPageState extends State<ReportsPage> {
         sectionLabel: _section?.label,
       ),
       ReportKind.fees => await widget.reports.fees(period: _period),
-      ReportKind.exam => _exam == null
-          ? const ReportTable(
-              title: 'د ازموینې پایلې',
-              subtitle: 'هېڅ ازموینه نشته',
-              columns: [],
-              rows: [],
-            )
-          : await widget.reports.exam(examId: _exam!.exam.id),
+      ReportKind.exam =>
+        _exam == null
+            ? const ReportTable(
+                title: 'د ازموینې پایلې',
+                subtitle: 'هېڅ ازموینه نشته',
+                columns: [],
+                rows: [],
+              )
+            : await widget.reports.exam(examId: _exam!.exam.id),
       ReportKind.enrollment => await widget.reports.enrollment(),
       ReportKind.staff => await widget.reports.staff(),
     };
@@ -149,11 +152,7 @@ class _ReportsPageState extends State<ReportsPage> {
     final t = _table;
     if (t == null) return;
 
-    final csv = Csv.build(
-      columns: t.columns,
-      rows: t.rows,
-      totals: t.totals,
-    );
+    final csv = Csv.build(columns: t.columns, rows: t.rows, totals: t.totals);
 
     if (widget.onExport != null) {
       await widget.onExport!(t, csv);
@@ -439,10 +438,7 @@ class _ReportsPageState extends State<ReportsPage> {
           if (t.totals.isNotEmpty)
             Container(
               color: p.surfaceAlt,
-              padding: const EdgeInsets.symmetric(
-                horizontal: 16,
-                vertical: 13,
-              ),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
               child: Row(
                 children: [
                   for (final (i, c) in t.totals.indexed)
@@ -501,9 +497,7 @@ class _Highlight extends StatelessWidget {
               borderRadius: BorderRadius.circular(11),
             ),
             child: Icon(
-              h.warn
-                  ? Icons.warning_amber_rounded
-                  : Icons.insights_rounded,
+              h.warn ? Icons.warning_amber_rounded : Icons.insights_rounded,
               size: 18,
               color: color,
             ),

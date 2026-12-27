@@ -64,10 +64,7 @@ class _LogsPageState extends State<LogsPage> with LiveReload<LogsPage> {
   void initState() {
     super.initState();
     _load();
-    watchTables(widget.db, [
-      widget.db.studentLogs,
-      widget.db.students,
-    ], _load);
+    watchTables(widget.db, [widget.db.studentLogs, widget.db.students], _load);
   }
 
   @override

@@ -31,6 +31,35 @@ Future<void> shoot(
     return tester.binding.setSurfaceSize(null);
   });
 
+  // پرته له دې هر سیوری یو تور چوکاټ ښکاري — عکس باید د اصلي پروګرام
+  // په شان وي.
+  debugDisableShadows = false;
+  try {
+    await _shoot(
+      tester,
+      name: name,
+      child: child,
+      brightness: brightness,
+      locale: locale,
+      settle: settle,
+      after: after,
+      infiniteAnimation: infiniteAnimation,
+    );
+  } finally {
+    debugDisableShadows = true;
+  }
+}
+
+Future<void> _shoot(
+  WidgetTester tester, {
+  required String name,
+  required Widget child,
+  required Brightness brightness,
+  required AppLocale locale,
+  required Duration settle,
+  required Future<void> Function(WidgetTester)? after,
+  required bool infiniteAnimation,
+}) async {
   await tester.pumpWidget(
     LocaleScope(
       locale: locale,

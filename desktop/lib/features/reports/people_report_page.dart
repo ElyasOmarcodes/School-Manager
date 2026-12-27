@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../core/widgets/live_reload.dart';
 import '../../core/widgets/date_field.dart';
 import '../../core/utils/clock.dart';
 import '../../core/l10n/strings.dart';
@@ -48,7 +49,8 @@ class PeopleReportPage extends StatefulWidget {
   State<PeopleReportPage> createState() => _PeopleReportPageState();
 }
 
-class _PeopleReportPageState extends State<PeopleReportPage> {
+class _PeopleReportPageState extends State<PeopleReportPage>
+    with LiveReload<PeopleReportPage> {
   late PeopleReportFilter _filter;
 
   /// د کچې لنګر — ‹ › يې خوځوي.
@@ -66,13 +68,17 @@ class _PeopleReportPageState extends State<PeopleReportPage> {
   @override
   void initState() {
     super.initState();
+    final db = widget.reports.db;
+    watchTables(db, [
+      db.students,
+      db.teachers,
+      db.staffMembers,
+      db.attendances,
+      db.enrollments,
+    ], () => _load(live: true));
     _anchor = widget.clock();
     final (from, to) = PeopleReportFilter.window(ReportRange.month, _anchor);
-    _filter = PeopleReportFilter(
-      audience: widget.audience,
-      from: from,
-      to: to,
-    );
+    _filter = PeopleReportFilter(audience: widget.audience, from: from, to: to);
     _boot();
   }
 
@@ -146,8 +152,8 @@ class _PeopleReportPageState extends State<PeopleReportPage> {
     await _load();
   }
 
-  Future<void> _load() async {
-    setState(() => _loading = true);
+  Future<void> _load({bool live = false}) async {
+    if (!live) setState(() => _loading = true);
     final people = await widget.reports.people(_filter);
     final table = await widget.reports.peopleReport(_filter);
     if (!mounted) return;
@@ -193,9 +199,10 @@ class _PeopleReportPageState extends State<PeopleReportPage> {
       ReportRange.day => _anchor.add(Duration(days: by)),
       ReportRange.week => _anchor.add(Duration(days: 7 * by)),
       // د کلیز یوه میاشت: د اوسنۍ کړکۍ له پای وروسته یا له پیل مخکې.
-      _ => by > 0
-          ? _filter.to.add(const Duration(days: 1))
-          : _filter.from.subtract(const Duration(days: 1)),
+      _ =>
+        by > 0
+            ? _filter.to.add(const Duration(days: 1))
+            : _filter.from.subtract(const Duration(days: 1)),
     };
     final (from, to) = _window(_filter.range, _anchor);
     _set(_filter.copyWith(from: from, to: to));
@@ -297,7 +304,8 @@ class _PeopleReportPageState extends State<PeopleReportPage> {
                     ),
                     const SizedBox(width: 9),
                     FilledButton.icon(
-                      onPressed: t == null || t.isEmpty || widget.onPrint == null
+                      onPressed:
+                          t == null || t.isEmpty || widget.onPrint == null
                           ? null
                           : () => widget.onPrint!(t),
                       icon: const Icon(Icons.print_rounded, size: 16),
@@ -310,10 +318,7 @@ class _PeopleReportPageState extends State<PeopleReportPage> {
                   ],
                 ),
                 const SizedBox(height: 5),
-                Text(
-                  _hint,
-                  style: TextStyle(fontSize: 12, color: p.muted),
-                ),
+                Text(_hint, style: TextStyle(fontSize: 12, color: p.muted)),
                 const SizedBox(height: 14),
 
                 Wrap(
@@ -351,11 +356,13 @@ class _PeopleReportPageState extends State<PeopleReportPage> {
                       width: 220,
                       child: TextField(
                         controller: _search,
-                        onSubmitted: (v) =>
-                            _set(_filter.copyWith(query: v)),
+                        onSubmitted: (v) => _set(_filter.copyWith(query: v)),
                         decoration: InputDecoration(
                           hintText: '${s.search} — نوم یا نمبر',
-                          prefixIcon: const Icon(Icons.search_rounded, size: 17),
+                          prefixIcon: const Icon(
+                            Icons.search_rounded,
+                            size: 17,
+                          ),
                           isDense: true,
                         ),
                       ),
@@ -364,8 +371,7 @@ class _PeopleReportPageState extends State<PeopleReportPage> {
                       open: _showFilters,
                       count: _filter.activeCount,
                       color: _accent,
-                      onTap: () =>
-                          setState(() => _showFilters = !_showFilters),
+                      onTap: () => setState(() => _showFilters = !_showFilters),
                     ),
                     // **د انفرادي حالت کې د کس ټاکنه پکار ده** — نو
                     // یوازې هلته ښکاري، چې ډله‌ییز حالت شلوغ نه شي.
@@ -391,8 +397,7 @@ class _PeopleReportPageState extends State<PeopleReportPage> {
                                 ),
                               ),
                           ],
-                          onChanged: (v) =>
-                              _set(_filter.copyWith(personId: v)),
+                          onChanged: (v) => _set(_filter.copyWith(personId: v)),
                         ),
                       ),
                   ],
@@ -437,8 +442,7 @@ class _PeopleReportPageState extends State<PeopleReportPage> {
   }
 
   String _spanLabel(AppLocale locale) {
-    String d(DateTime x) =>
-        context.cal.short(x);
+    String d(DateTime x) => context.cal.short(x);
     if (_filter.range == ReportRange.day) return d(_filter.from);
     if (_filter.range == ReportRange.month) {
       return context.cal.monthYear(_filter.from);
@@ -529,9 +533,7 @@ class _FilterToggle extends StatelessWidget {
         decoration: BoxDecoration(
           color: on ? color.withValues(alpha: 0.09) : p.surface,
           borderRadius: BorderRadius.circular(AppTheme.radiusSm),
-          border: Border.all(
-            color: on ? color.withValues(alpha: 0.4) : p.line,
-          ),
+          border: Border.all(color: on ? color.withValues(alpha: 0.4) : p.line),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
@@ -539,7 +541,7 @@ class _FilterToggle extends StatelessWidget {
             Icon(Icons.tune_rounded, size: 16, color: on ? color : p.muted),
             const SizedBox(width: 6),
             Text(
-              s.filters,
+              'پرمختللي فلټرونه',
               style: TextStyle(
                 fontSize: 12.5,
                 fontWeight: count > 0 ? FontWeight.w700 : FontWeight.w500,

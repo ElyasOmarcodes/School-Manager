@@ -230,6 +230,37 @@ class _NavBranchState extends State<_NavBranch> {
 
   bool get _ownsRoute => widget.item.owns(widget.currentRoute);
 
+  @override
+  void initState() {
+    super.initState();
+    if (_ownsRoute) _reveal();
+  }
+
+  /// **فعال توکی تل ښکاري.** کارن چې له ډاشبورډه یا د لټون له لارې یوې
+  /// پاڼې ته ځي، د منو توکی يې کېدای شي ښکته پټ وي — بیا نه پوهېږي
+  /// چې چېرته دی. دلته منو پخپله ور رسي؛ که لا ښکاري، هېڅ نه خوځي.
+  void _reveal() {
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      // د فرعي لیست د پرانیستلو انیمیشن ته تم شو — چې سم اوږدوالی ووینو.
+      await Future<void>.delayed(
+        AppMotion.normal + const Duration(milliseconds: 40),
+      );
+      if (!mounted || !_ownsRoute) return;
+      for (final policy in const [
+        ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+        ScrollPositionAlignmentPolicy.keepVisibleAtStart,
+      ]) {
+        if (!mounted) return;
+        await Scrollable.ensureVisible(
+          context,
+          duration: AppMotion.normal,
+          curve: AppMotion.standard,
+          alignmentPolicy: policy,
+        );
+      }
+    });
+  }
+
   /// فرعي لیست هغه وخت ښکاري چې یا کارن پرانیستی وي، یا اوسنۍ
   /// لار د همدې څانګې وي — نو د بلې پاڼې څخه راستنېدل يې نه بندوي.
   bool get _showChildren =>
@@ -248,6 +279,7 @@ class _NavBranchState extends State<_NavBranch> {
     super.didUpdateWidget(old);
     // بله څانګه چې فعاله شي، دا پخپله بندېږي — چې سایډبار اوږد نه شي.
     if (!_ownsRoute && _open) _open = false;
+    if (_ownsRoute && !widget.item.owns(old.currentRoute)) _reveal();
     // سایډبار چې پرانیستل/ټول شي، پخوانی حالت معنا نه لري.
     if (old.expanded != widget.expanded) _open = false;
   }

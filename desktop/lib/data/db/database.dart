@@ -22,6 +22,36 @@ const sectionLabelSql =
     "(g.name || CASE WHEN TRIM(sec.name) = '' THEN '' "
     "ELSE ' — ' || sec.name END)";
 
+/// **یوازې د روان کال بخشونه.**
+///
+/// هر درسي کال خپل بخشونه لري: د پروسږکال «درجه اولی» او د سږکال «درجه
+/// اولی» دوه بېلې کرښې دي. هره پوښتنه چې بخشونه لیکي او دا شرط هېر
+/// کړي، له ارتقا وروسته هره درجه دوه ځله ښیي.
+String currentYearSql(String sec) =>
+    '$sec.academic_year_id = COALESCE((SELECT id FROM academic_years '
+    'WHERE is_current = 1 ORDER BY id DESC LIMIT 1), $sec.academic_year_id)';
+
+/// **د یوه بخش شاګردان — روان کال که تېر.**
+///
+/// په روان کال کې «شاګرد» هغه دی چې نوم‌لیکنه يې فعاله ده. خو کله چې
+/// کال وتړل شي، ټولې نوم‌لیکنې تړل کېږي — او که یوازې `is_active`
+/// وګورو، د تېر کال هره کارنامه به تشه وي. نو په تړلي کال کې هغه
+/// کسان هم راځي چې کال يې **تر پایه** ویلی دی.
+String rosterSql(String e) =>
+    "($e.is_active = 1 OR ($e.outcome IN ('promoted','repeated','graduated') "
+    'AND EXISTS (SELECT 1 FROM academic_years ay '
+    'WHERE ay.id = $e.academic_year_id AND ay.is_current = 0 '
+    // د کال په منځ کې وتلی کس د کال د پای په لیست کې نه راځي.
+    'AND COALESCE($e.left_on, ay.ends_on) >= '
+    'MIN(COALESCE(ay.closed_at, ay.ends_on), ay.ends_on))))';
+
+/// د یوې ازموینې شاګردان — یوازې د **هماغه کال** بخشونه. ټولګي له کاله
+/// کال ته پاتې کېږي، نو پرته له دې به د تېر کال ازموینه د سږني ټولګي
+/// شاګردان ښودل.
+String examRosterSql(String e, String examId) =>
+    '${rosterSql(e)} AND $e.academic_year_id = '
+    '(SELECT academic_year_id FROM exams WHERE id = $examId)';
+
 @DriftDatabase(
   tables: [
     Schools,

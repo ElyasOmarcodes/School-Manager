@@ -65,11 +65,7 @@ class _EnrollPageState extends State<EnrollPage> {
                     label: s.individual,
                     icon: Icons.person_rounded,
                   ),
-                  (
-                    value: 'bulk',
-                    label: s.bulk,
-                    icon: Icons.groups_rounded,
-                  ),
+                  (value: 'bulk', label: s.bulk, icon: Icons.groups_rounded),
                 ],
                 onChanged: (v) => setState(() => _mode = v),
               ),

@@ -188,8 +188,7 @@ class _SubstitutesPageState extends State<SubstitutesPage>
               icon: Icons.person_off_rounded,
               color: AppColors.warning,
               title: 'کوم استاد نن نشته؟',
-              subtitle:
-                  'که د استادانو حاضري واخلئ، غیرحاضر پخپله دلته راځي',
+              subtitle: 'که د استادانو حاضري واخلئ، غیرحاضر پخپله دلته راځي',
               child: PersonPicker(
                 db: widget.db,
                 value: null,
@@ -219,7 +218,8 @@ class _SubstitutesPageState extends State<SubstitutesPage>
               child: EmptyState(
                 icon: Icons.task_alt_rounded,
                 text: 'ټول استادان حاضر دي',
-                hint: 'کله چې یو استاد غیرحاضر یا رخصت ثبت شي، درسونه يې دلته '
+                hint:
+                    'کله چې یو استاد غیرحاضر یا رخصت ثبت شي، درسونه يې دلته '
                     'راځي او وزګار استادان ورته وړاندیز کېږي.',
               ),
             )
@@ -277,9 +277,7 @@ class _SubstitutesPageState extends State<SubstitutesPage>
                         style: TextStyle(fontSize: 13, color: p.muted),
                       )
                     : Column(
-                        children: [
-                          for (final x in t.lessons) _lesson(t, x, l),
-                        ],
+                        children: [for (final x in t.lessons) _lesson(t, x, l)],
                       ),
               ),
             ],
@@ -312,9 +310,8 @@ class _SubstitutesPageState extends State<SubstitutesPage>
             flex: 4,
             child: DropdownButtonFormField<int>(
               key: ValueKey('${x.entryId}-${x.substituteId}'),
-              initialValue: x.candidates.any(
-                    (c) => c.teacherId == x.substituteId,
-                  )
+              initialValue:
+                  x.candidates.any((c) => c.teacherId == x.substituteId)
                   ? x.substituteId
                   : null,
               isExpanded: true,

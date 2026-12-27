@@ -248,9 +248,7 @@ class SessionFormDialog extends StatefulWidget {
 }
 
 class _SessionFormDialogState extends State<SessionFormDialog> {
-  late final _name = TextEditingController(
-    text: widget.existing?.name ?? '',
-  );
+  late final _name = TextEditingController(text: widget.existing?.name ?? '');
   late String _target = widget.existing?.target ?? 'all';
   late int? _sectionId = widget.existing?.sectionId;
   late int? _gradeId = widget.existing?.gradeId;

@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../core/utils/clock.dart';
+import '../../core/widgets/live_reload.dart';
 import '../../core/l10n/strings.dart';
 import '../../core/utils/calendars.dart';
 import '../../core/theme/app_colors.dart';
@@ -45,9 +47,10 @@ class MessagesPage extends StatefulWidget {
 
 typedef _Absentee = ({Student student, String? className, int monthlyAbsences});
 
-class _MessagesPageState extends State<MessagesPage> {
+class _MessagesPageState extends State<MessagesPage>
+    with LiveReload<MessagesPage> {
   int _tab = 0;
-  late DateTime _date = dateOnly((widget.clock ?? DateTime.now)());
+  late DateTime _date = dateOnly((widget.clock ?? appNow)());
 
   bool _loading = true;
   List<_Absentee> _absentees = const [];
@@ -64,11 +67,17 @@ class _MessagesPageState extends State<MessagesPage> {
   @override
   void initState() {
     super.initState();
+    final db = widget.messages.db;
+    watchTables(db, [
+      db.messages,
+      db.attendances,
+      db.guardians,
+    ], () => _load(live: true));
     _load();
   }
 
-  Future<void> _load() async {
-    setState(() => _loading = true);
+  Future<void> _load({bool live = false}) async {
+    if (!live) setState(() => _loading = true);
     await widget.messages.ensureDefaultTemplates();
 
     final absentees = await widget.attendance.absentees(
@@ -80,6 +89,7 @@ class _MessagesPageState extends State<MessagesPage> {
     final stats = await widget.messages.stats();
 
     if (!mounted) return;
+    final known = {for (final a in _absentees) a.student.id};
     setState(() {
       _absentees = absentees;
       _templates = templates;
@@ -88,9 +98,19 @@ class _MessagesPageState extends State<MessagesPage> {
       _loading = false;
       // د تلواله انتخاب: **ټول**. مدیر ډېر ځله ټولو ته لېږي، نو
       // هغه ته یو کلیک بس دی؛ که یو کس غواړي، نور له سره لرې کوي.
-      _selected
-        ..clear()
-        ..addAll(absentees.map((a) => a.student.id));
+      //
+      // په ژوندي تازه کېدو کې د کارن ټاکنه نه بدلېږي: یوازې نوي کسان
+      // ورزیاتېږي او هغه چې نور په لیست کې نه دي، لرې کېږي.
+      final now = {for (final a in absentees) a.student.id};
+      if (live) {
+        _selected
+          ..retainAll(now)
+          ..addAll(now.difference(known));
+      } else {
+        _selected
+          ..clear()
+          ..addAll(now);
+      }
     });
     await _refreshReach();
   }
@@ -272,7 +292,7 @@ class _MessagesPageState extends State<MessagesPage> {
               Row(
                 children: [
                   Text(
-                    'د ${context.cal.short(_date)} غیرحاضران',
+                    'د ${context.cal.dayMonth(_date)} غیرحاضران',
                     style: TextStyle(
                       fontSize: 14,
                       fontWeight: FontWeight.w700,
@@ -292,7 +312,7 @@ class _MessagesPageState extends State<MessagesPage> {
                   _DayNudge(
                     icon: Icons.chevron_right_rounded,
                     enabled: _date.isBefore(
-                      dateOnly((widget.clock ?? DateTime.now)()),
+                      dateOnly((widget.clock ?? appNow)()),
                     ),
                     onTap: () {
                       setState(
@@ -534,9 +554,7 @@ class _MessagesPageState extends State<MessagesPage> {
                           ),
                         )
                       : const Icon(Icons.send_rounded, size: 17),
-                  label: Text(
-                    _sending ? 'لېږل کېږي…' : 'والدینو ته ولېږه',
-                  ),
+                  label: Text(_sending ? 'لېږل کېږي…' : 'والدینو ته ولېږه'),
                   style: FilledButton.styleFrom(
                     backgroundColor: AppColors.modMessages,
                     minimumSize: const Size.fromHeight(46),
@@ -668,7 +686,10 @@ class _MessagesPageState extends State<MessagesPage> {
                     r.message.error!,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 11, color: AppColors.danger),
+                    style: const TextStyle(
+                      fontSize: 11,
+                      color: AppColors.danger,
+                    ),
                   ),
                 ),
               ],
@@ -833,7 +854,7 @@ class _TemplateEditorState extends State<_TemplateEditor> {
                     fontWeight: FontWeight.w700,
                   ),
                 ),
-                child: const Text('وساتـه'),
+                child: const Text('ثبت کړه'),
               ),
             ),
           ],
@@ -1032,11 +1053,7 @@ class _DayNudge extends StatelessWidget {
       onTap: enabled ? onTap : null,
       child: Padding(
         padding: const EdgeInsets.all(5),
-        child: Icon(
-          icon,
-          size: 18,
-          color: enabled ? p.muted : p.line,
-        ),
+        child: Icon(icon, size: 18, color: enabled ? p.muted : p.line),
       ),
     );
   }
@@ -1070,10 +1087,7 @@ class _ReachRow extends StatelessWidget {
           Expanded(
             child: Text(
               label,
-              style: TextStyle(
-                fontSize: 12,
-                color: off ? p.faint : p.inkSoft,
-              ),
+              style: TextStyle(fontSize: 12, color: off ? p.faint : p.inkSoft),
             ),
           ),
           Text(

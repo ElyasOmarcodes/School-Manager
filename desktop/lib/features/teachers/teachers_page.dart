@@ -1,14 +1,14 @@
 import 'dart:async';
 
-import 'package:drift/drift.dart' show Value;
 import 'package:flutter/material.dart';
 
-import '../../core/utils/clock.dart';
+import '../../core/widgets/live_reload.dart';
 import '../../core/l10n/strings.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_motion.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/numerals.dart';
+import '../../core/utils/photo_store.dart';
 import '../../data/db/database.dart';
 import '../../data/repositories/academic_repository.dart';
 import '../../data/repositories/student_repository.dart' show Paged;
@@ -17,6 +17,7 @@ import '../../data/repositories/user_repository.dart' show Perm;
 import '../../widgets/data_table_view.dart';
 import '../../widgets/filter_bar.dart';
 import '../auth/auth_service.dart';
+import '../staff/employee_form.dart';
 import 'teacher_profile_page.dart' show teacherStatusColor, teacherStatusLabel;
 
 /// د استادانو لیست — د شاګردانو له لیسته په جوړښت کې یو شان.
@@ -30,6 +31,9 @@ class TeachersPage extends StatefulWidget {
   final Session session;
   final AcademicRepository? academic;
 
+  /// د عکسونو پوښۍ — `null` = عکس نه شي اچول کېدی.
+  final PhotoStore? photos;
+
   /// د یوه استاد پروفایل پرانیستل — که `null` وي، کرښه نه پرانیستل کېږي.
   final ValueChanged<int>? onOpenTeacher;
 
@@ -38,6 +42,7 @@ class TeachersPage extends StatefulWidget {
     required this.repo,
     required this.session,
     this.academic,
+    this.photos,
     this.onOpenTeacher,
   });
 
@@ -45,7 +50,8 @@ class TeachersPage extends StatefulWidget {
   State<TeachersPage> createState() => _TeachersPageState();
 }
 
-class _TeachersPageState extends State<TeachersPage> {
+class _TeachersPageState extends State<TeachersPage>
+    with LiveReload<TeachersPage> {
   static const int _pageSize = 50;
 
   final _search = TextEditingController();
@@ -68,6 +74,14 @@ class _TeachersPageState extends State<TeachersPage> {
   @override
   void initState() {
     super.initState();
+    final db = widget.repo.db;
+    watchTables(db, [
+      db.teachers,
+      db.subjects,
+      db.sections,
+      db.timetableEntries,
+      db.staffAttendances,
+    ], () => _load(live: true));
     _boot();
   }
 
@@ -91,8 +105,8 @@ class _TeachersPageState extends State<TeachersPage> {
     await _load();
   }
 
-  Future<void> _load() async {
-    setState(() => _loading = true);
+  Future<void> _load({bool live = false}) async {
+    if (!live) setState(() => _loading = true);
     final page = await widget.repo.list(
       filter: _filter,
       limit: _pageSize,
@@ -127,8 +141,9 @@ class _TeachersPageState extends State<TeachersPage> {
 
     final created = await showDialog<bool>(
       context: context,
-      builder: (context) => TeacherFormDialog(
+      builder: (context) => EmployeeForm.teacher(
         employeeNo: employeeNo,
+        photos: widget.photos,
         onSave: (companion) async {
           await widget.repo.add(
             teacher: companion,
@@ -148,9 +163,10 @@ class _TeachersPageState extends State<TeachersPage> {
   Future<void> _editTeacher(Teacher t) async {
     final saved = await showDialog<bool>(
       context: context,
-      builder: (context) => TeacherFormDialog(
+      builder: (context) => EmployeeForm.teacher(
         employeeNo: t.employeeNo,
         existing: t,
+        photos: widget.photos,
         onSave: (companion) async {
           await widget.repo.update(
             id: t.id,
@@ -698,296 +714,6 @@ class FilterChipMenu extends StatelessWidget {
           ],
         ),
       ),
-    );
-  }
-}
-
-// ═══════════════════════════════════════════════════════════
-//  د استاد فورمه — نوی او سمون دواړه
-// ═══════════════════════════════════════════════════════════
-
-/// **یوه فورمه، دوه کارونه.**
-///
-/// د «نوي» او د «سمون» لپاره دوه جلا ډیالوګونه لیکل معنا دا ده چې
-/// هر نوی ساحه دوه ځایه اضافه شي — او یو ځای به تل هېر شو.
-class TeacherFormDialog extends StatefulWidget {
-  final String employeeNo;
-  final Teacher? existing;
-  final Future<void> Function(TeachersCompanion) onSave;
-
-  const TeacherFormDialog({
-    super.key,
-    required this.employeeNo,
-    required this.onSave,
-    this.existing,
-  });
-
-  @override
-  State<TeacherFormDialog> createState() => _TeacherFormDialogState();
-}
-
-class _TeacherFormDialogState extends State<TeacherFormDialog> {
-  late final _name = TextEditingController(text: widget.existing?.fullName);
-  late final _father = TextEditingController(text: widget.existing?.fatherName);
-  late final _phone = TextEditingController(text: widget.existing?.phone);
-  late final _email = TextEditingController(text: widget.existing?.email);
-  late final _address = TextEditingController(text: widget.existing?.address);
-  late final _spec = TextEditingController(
-    text: widget.existing?.specialization,
-  );
-  late final _qual = TextEditingController(
-    text: widget.existing?.qualification,
-  );
-  late final _salary = TextEditingController(
-    text: widget.existing?.monthlySalary?.toString(),
-  );
-  late String _gender = widget.existing?.gender ?? 'male';
-  late String _status = widget.existing?.status ?? 'active';
-  bool _saving = false;
-
-  bool get _editing => widget.existing != null;
-
-  @override
-  void dispose() {
-    for (final c in [
-      _name,
-      _father,
-      _phone,
-      _email,
-      _address,
-      _spec,
-      _qual,
-      _salary,
-    ]) {
-      c.dispose();
-    }
-    super.dispose();
-  }
-
-  String? _trim(TextEditingController c) {
-    final v = c.text.trim();
-    return v.isEmpty ? null : v;
-  }
-
-  Future<void> _save() async {
-    setState(() => _saving = true);
-    // شمېرې تل لاتیني ساتو — معاش او تلیفون دواړه.
-    final phone = Numerals.toLatin(_phone.text.trim());
-    final salary = int.tryParse(Numerals.toLatin(_salary.text.trim()));
-
-    if (_editing) {
-      // **سمون کې `TeachersCompanion` کارېږي، نه `.insert`.** د
-      // `insert` بڼه هره نه-ورکړل شوې ساحه اړینه ګڼي، نو د یوه
-      // ساحې سمون به يې نور ټول له سره غوښتي وو.
-      await widget.onSave(
-        TeachersCompanion(
-          fullName: Value(_name.text.trim()),
-          fatherName: Value(_trim(_father)),
-          gender: Value(_gender),
-          phone: Value(phone.isEmpty ? null : phone),
-          email: Value(_trim(_email)),
-          address: Value(_trim(_address)),
-          specialization: Value(_trim(_spec)),
-          qualification: Value(_trim(_qual)),
-          monthlySalary: Value(salary),
-          status: Value(_status),
-        ),
-      );
-    } else {
-      await widget.onSave(
-        TeachersCompanion.insert(
-          employeeNo: widget.employeeNo,
-          fullName: _name.text.trim(),
-          fatherName: Value(_trim(_father)),
-          gender: _gender,
-          phone: Value(phone.isEmpty ? null : phone),
-          email: Value(_trim(_email)),
-          address: Value(_trim(_address)),
-          specialization: Value(_trim(_spec)),
-          qualification: Value(_trim(_qual)),
-          monthlySalary: Value(salary),
-          status: Value(_status),
-          hiredOn: Value(appNow()),
-        ),
-      );
-    }
-    if (mounted) Navigator.pop(context, true);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final p = context.palette;
-    final locale = S.of(context).locale;
-    final valid = _name.text.trim().isNotEmpty;
-
-    return AlertDialog(
-      backgroundColor: p.surface,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(AppTheme.radiusLg),
-      ),
-      title: Row(
-        children: [
-          Text(_editing ? 'د استاد سمون' : 'نوی استاد'),
-          const Spacer(),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-            decoration: BoxDecoration(
-              color: AppColors.modTeachers.withValues(alpha: 0.11),
-              borderRadius: BorderRadius.circular(7),
-            ),
-            child: Text(
-              locale.num(widget.employeeNo),
-              style: AppTheme.tabular(
-                const TextStyle(
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.modTeachers,
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
-      content: SizedBox(
-        width: 480,
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextField(
-                controller: _name,
-                autofocus: true,
-                onChanged: (_) => setState(() {}),
-                decoration: const InputDecoration(labelText: 'بشپړ نوم *'),
-              ),
-              const SizedBox(height: 14),
-              Row(
-                children: [
-                  Expanded(
-                    child: TextField(
-                      controller: _father,
-                      decoration: const InputDecoration(
-                        labelText: 'د پلار نوم',
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: DropdownButtonFormField<String>(
-                      initialValue: _gender,
-                      decoration: const InputDecoration(labelText: 'جنس'),
-                      items: const [
-                        DropdownMenuItem(value: 'male', child: Text('نارینه')),
-                        DropdownMenuItem(value: 'female', child: Text('ښځینه')),
-                      ],
-                      onChanged: (v) => setState(() => _gender = v ?? 'male'),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 14),
-              Row(
-                children: [
-                  Expanded(
-                    child: TextField(
-                      controller: _phone,
-                      textDirection: TextDirection.ltr,
-                      decoration: const InputDecoration(labelText: 'تلیفون'),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: TextField(
-                      controller: _email,
-                      textDirection: TextDirection.ltr,
-                      decoration: const InputDecoration(labelText: 'برېښنالیک'),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 14),
-              TextField(
-                controller: _address,
-                decoration: const InputDecoration(labelText: 'پته'),
-              ),
-              const SizedBox(height: 14),
-              Row(
-                children: [
-                  Expanded(
-                    child: TextField(
-                      controller: _spec,
-                      decoration: const InputDecoration(labelText: 'تخصص'),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: TextField(
-                      controller: _qual,
-                      decoration: const InputDecoration(labelText: 'تحصیل'),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 14),
-              Row(
-                children: [
-                  Expanded(
-                    child: TextField(
-                      controller: _salary,
-                      textDirection: TextDirection.ltr,
-                      decoration: const InputDecoration(
-                        labelText: 'میاشتنی معاش',
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: DropdownButtonFormField<String>(
-                      initialValue: _status,
-                      decoration: const InputDecoration(labelText: 'حالت'),
-                      items: const [
-                        DropdownMenuItem(value: 'active', child: Text('فعال')),
-                        DropdownMenuItem(
-                          value: 'on_leave',
-                          child: Text('په رخصتۍ'),
-                        ),
-                        DropdownMenuItem(
-                          value: 'resigned',
-                          child: Text('استعفا'),
-                        ),
-                        DropdownMenuItem(
-                          value: 'terminated',
-                          child: Text('ګوښه شوی'),
-                        ),
-                      ],
-                      onChanged: (v) => setState(() => _status = v ?? 'active'),
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
-      ),
-      actions: [
-        OutlinedButton(
-          onPressed: _saving ? null : () => Navigator.pop(context, false),
-          child: Text(S.of(context).cancel),
-        ),
-        FilledButton(
-          onPressed: !valid || _saving ? null : _save,
-          child: _saving
-              ? const SizedBox(
-                  width: 16,
-                  height: 16,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2,
-                    color: Colors.white,
-                  ),
-                )
-              : Text(S.of(context).save),
-        ),
-      ],
     );
   }
 }

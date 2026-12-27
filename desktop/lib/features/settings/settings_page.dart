@@ -1,17 +1,22 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/services.dart';
 
+import '../../core/widgets/form_kit.dart';
+import '../../core/utils/calendars.dart';
 import '../../core/config/app_config.dart';
 import '../../core/l10n/strings.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_motion.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/numerals.dart';
+import '../../core/utils/photo_store.dart';
 import '../../data/db/backup.dart';
 import '../../data/db/database.dart';
+import 'health_card.dart';
 import '../../core/widgets/panel.dart';
 import '../../data/repositories/academic_repository.dart';
 import '../../data/repositories/device_repository.dart';
@@ -76,7 +81,6 @@ class SettingsPage extends StatefulWidget {
 }
 
 class _SettingsPageState extends State<SettingsPage> {
-
   List<Device> _devices = const [];
   List<PairingCode> _codes = const [];
   List<LanEndpoint> _endpoints = const [];
@@ -92,9 +96,15 @@ class _SettingsPageState extends State<SettingsPage> {
   final _schoolPhoneCtrl = TextEditingController();
   final _schoolEmailCtrl = TextEditingController();
   String? _logoPath;
+  Timer? _schoolTimer;
+
+  /// `true` = «وساتل شو» وښیه؛ `null` = هېڅ.
+  bool? _schoolSaved;
 
   @override
   void dispose() {
+    // که کارن د لیکلو پر مهال پاڼه پرېږدي، وروستي توري مه بایله.
+    if (_schoolTimer?.isActive ?? false) _saveSchool();
     for (final c in [
       _schoolNameCtrl,
       _schoolNameEnCtrl,
@@ -121,8 +131,9 @@ class _SettingsPageState extends State<SettingsPage> {
     final endpoints = await (widget.lanLookup == null
         ? LocalServer.lanEndpoints(port: port)
         : widget.lanLookup!(port));
-    final guardians =
-        await (widget.db.select(widget.db.guardians)..limit(500)).get();
+    final guardians = await (widget.db.select(
+      widget.db.guardians,
+    )..limit(500)).get();
     final backups = widget.config.backupPath == null
         ? const <BackupFile>[]
         : await DatabaseBackup.list(widget.config.backupPath!);
@@ -190,40 +201,63 @@ class _SettingsPageState extends State<SettingsPage> {
     );
     final file = await openFile(acceptedTypeGroups: const [group]);
     if (file == null || !mounted) return;
-    setState(() => _logoPath = file.path);
+    // **کاپي، نه تړاو.** که يې یوازې پته ساتلې وای، د USB له ایستلو
+    // وروسته به له هر رسید او کارت څخه لوګو ورکه وه.
+    final db = widget.config.databasePath;
+    final path = db == null
+        ? file.path
+        : await PhotoStore(db).saveLogo(File(file.path));
+    if (!mounted) return;
+    setState(() => _logoPath = path);
+    await _saveSchool();
+  }
+
+  /// **پخپله ساتل** — د لیکلو له درېدو نیمه ثانیه وروسته. تڼۍ نشته، نو
+  /// هېڅ بدلون د «ثبت» له هېرولو نه ورکېږي.
+  void _touchSchool() {
+    _schoolTimer?.cancel();
+    setState(() => _schoolSaved = null);
+    _schoolTimer = Timer(const Duration(milliseconds: 600), _saveSchool);
   }
 
   Future<void> _saveSchool() async {
+    _schoolTimer?.cancel();
+    _schoolTimer = null;
     final academic = widget.academic;
     final name = _schoolNameCtrl.text.trim();
-    if (academic == null || name.isEmpty) {
-      _say('نوم نه شي تش پاتې کېدی.', AppColors.warning);
-      return;
-    }
+    // تش نوم نه ساتل کېږي؛ د ډګر لاندې يې وایو.
+    if (academic == null || name.isEmpty) return;
 
-    setState(() => _busy = true);
     String? nn(TextEditingController c) {
       final v = c.text.trim();
       return v.isEmpty ? null : v;
     }
 
+    // تلیفون تل لاتیني — که ختیځې شمېرې ولیکل شي، د لټون او د SMS
+    // لپاره به بې‌ګټې و.
+    final phone = nn(_schoolPhoneCtrl);
     await academic.updateSchool(
       name: name,
       nameEn: nn(_schoolNameEnCtrl),
       address: nn(_schoolAddressCtrl),
-      // تلیفون تل لاتیني — که ختیځې شمېرې ولیکل شي، د لټون او
-      // د SMS لپاره به بې‌ګټې و.
-      phone: _schoolPhoneCtrl.text.trim().isEmpty
-          ? null
-          : Numerals.toLatin(_schoolPhoneCtrl.text.trim()),
+      phone: phone == null ? null : Numerals.toLatin(phone),
       email: nn(_schoolEmailCtrl),
       logoPath: _logoPath,
     );
-    if (!mounted) return;
-    setState(() => _busy = false);
-    await _load();
     widget.onSchoolChanged?.call();
-    if (mounted) _say('د ښوونځي معلومات وساتل شول.', AppColors.success);
+    if (mounted) setState(() => _schoolSaved = true);
+  }
+
+  Future<void> _setWeekend(int day, bool off) async {
+    final academic = widget.academic;
+    if (academic == null) return;
+    final days = weekendSet(_school?.weekendDays);
+    off ? days.add(day) : days.remove(day);
+    // اوه واړه ورځې رخصتي = هېڅ درس نشته؛ دا تل د غلطۍ کېکاږنه ده.
+    if (days.length == 7) return;
+    await academic.setWeekend(days);
+    final school = await academic.school();
+    if (mounted) setState(() => _school = school);
   }
 
   /// د بیک‌اپ پوښۍ ټاکل — USB، د شبکې ډرایو، یا هر ځای.
@@ -258,8 +292,10 @@ class _SettingsPageState extends State<SettingsPage> {
 
     switch (result) {
       case BackupOk(file: final f):
-        _say('بیک‌اپ واخیستل شو — ${f.name} (${f.sizeLabel})',
-            AppColors.success);
+        _say(
+          'بیک‌اپ واخیستل شو — ${f.name} (${f.sizeLabel})',
+          AppColors.success,
+        );
       case BackupFailed(reason: final r):
         _say('بیک‌اپ ونه شو: $r', AppColors.danger);
     }
@@ -379,9 +415,7 @@ class _SettingsPageState extends State<SettingsPage> {
         actions: [
           TextButton(
             onPressed: () {
-              Clipboard.setData(
-                ClipboardData(text: '$address\n${code.code}'),
-              );
+              Clipboard.setData(ClipboardData(text: '$address\n${code.code}'));
               Navigator.pop(context);
             },
             child: const Text('کاپي کړه'),
@@ -532,7 +566,9 @@ class _SettingsPageState extends State<SettingsPage> {
                   borderRadius: BorderRadius.circular(15),
                 ),
                 child: Icon(
-                  running ? Icons.wifi_tethering_rounded : Icons.wifi_off_rounded,
+                  running
+                      ? Icons.wifi_tethering_rounded
+                      : Icons.wifi_off_rounded,
                   size: 25,
                   color: running ? Colors.white : p.faint,
                 ),
@@ -558,7 +594,11 @@ class _SettingsPageState extends State<SettingsPage> {
                                 'کولی شي دې کمپیوټر ته وصل شي.'
                           : 'تر څو چې سرور ولاړ وي، موبایل اپ نه شي '
                                 'معلومات راښکلی.',
-                      style: TextStyle(fontSize: 12.5, height: 1.7, color: p.muted),
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        height: 1.7,
+                        color: p.muted,
+                      ),
                     ),
                   ],
                 ),
@@ -628,9 +668,8 @@ class _SettingsPageState extends State<SettingsPage> {
                                 size: 15,
                                 color: p.muted,
                               ),
-                              onPressed: () => Clipboard.setData(
-                                ClipboardData(text: e.url),
-                              ),
+                              onPressed: () =>
+                                  Clipboard.setData(ClipboardData(text: e.url)),
                             ),
                           ],
                         ),
@@ -657,7 +696,10 @@ class _SettingsPageState extends State<SettingsPage> {
                 children: [
                   FilledButton.icon(
                     onPressed: () => _newCode(role: 'manager'),
-                    icon: const Icon(Icons.admin_panel_settings_rounded, size: 17),
+                    icon: const Icon(
+                      Icons.admin_panel_settings_rounded,
+                      size: 17,
+                    ),
                     label: const Text('د مدیر کوډ'),
                     style: FilledButton.styleFrom(
                       minimumSize: const Size(0, 42),
@@ -721,10 +763,7 @@ class _SettingsPageState extends State<SettingsPage> {
                               const SizedBox(width: 8),
                               Text(
                                 c.role == 'manager' ? 'مدیر' : 'والدین',
-                                style: TextStyle(
-                                  fontSize: 11,
-                                  color: p.muted,
-                                ),
+                                style: TextStyle(fontSize: 11, color: p.muted),
                               ),
                             ],
                           ),
@@ -742,10 +781,12 @@ class _SettingsPageState extends State<SettingsPage> {
         _Card(
           title: 'تړل شوي وسایل (${locale.num(_devices.length)})',
           child: _loading
-              ? const Center(child: Padding(
-                  padding: EdgeInsets.all(20),
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                ))
+              ? const Center(
+                  child: Padding(
+                    padding: EdgeInsets.all(20),
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  ),
+                )
               : _devices.isEmpty
               ? Text(
                   'لا هېڅ تلیفون نه دی تړل شوی.',
@@ -990,11 +1031,7 @@ class _SettingsPageState extends State<SettingsPage> {
                   ),
                   IconButton(
                     tooltip: 'کاپي',
-                    icon: Icon(
-                      Icons.copy_rounded,
-                      size: 16,
-                      color: p.muted,
-                    ),
+                    icon: Icon(Icons.copy_rounded, size: 16, color: p.muted),
                     onPressed: () => Clipboard.setData(
                       ClipboardData(text: widget.server.firewallCommand()),
                     ),
@@ -1021,103 +1058,77 @@ class _SettingsPageState extends State<SettingsPage> {
         _Card(
           title: 'د ښوونځي پېژندنه',
           hint: canEdit
-              ? 'دا معلومات په رپوټونو، کارټونو او د تصدیق پاڼو کې ښکاري.'
+              ? 'په رپوټونو، کارتونو، رسیدونو او تصدیق پاڼو کې ښکاري. '
+                    'هر بدلون پخپله ساتل کېږي.'
               : 'د سمولو اجازه نه لرئ.',
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  _LogoBox(
-                    path: _logoPath,
-                    onPick: canEdit ? _pickLogo : null,
-                    onClear: canEdit && _logoPath != null
-                        ? () => setState(() => _logoPath = null)
-                        : null,
-                  ),
-                  const SizedBox(width: 16),
-                  Expanded(
-                    child: Column(
+              _LogoBox(
+                path: _logoPath,
+                onPick: canEdit ? _pickLogo : null,
+                onClear: canEdit && _logoPath != null
+                    ? () {
+                        setState(() => _logoPath = null);
+                        _saveSchool();
+                      }
+                    : null,
+              ),
+              const SizedBox(width: 18),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    FieldRow(
                       children: [
-                        Row(
-                          children: [
-                            Expanded(
-                              child: TextField(
-                                controller: _schoolNameCtrl,
-                                enabled: canEdit,
-                                decoration: const InputDecoration(
-                                  labelText: 'نوم *',
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: TextField(
-                                controller: _schoolNameEnCtrl,
-                                enabled: canEdit,
-                                textDirection: TextDirection.ltr,
-                                decoration: const InputDecoration(
-                                  labelText: 'انګلیسي نوم',
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 12),
-                        TextField(
-                          controller: _schoolAddressCtrl,
-                          enabled: canEdit,
-                          decoration: const InputDecoration(labelText: 'پته'),
-                        ),
-                        const SizedBox(height: 12),
-                        Row(
-                          children: [
-                            Expanded(
-                              child: TextField(
-                                controller: _schoolPhoneCtrl,
-                                enabled: canEdit,
-                                textDirection: TextDirection.ltr,
-                                decoration: const InputDecoration(
-                                  labelText: 'تلیفون',
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: TextField(
-                                controller: _schoolEmailCtrl,
-                                enabled: canEdit,
-                                textDirection: TextDirection.ltr,
-                                decoration: const InputDecoration(
-                                  labelText: 'برېښنالیک',
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
+                        _field('نوم', _schoolNameCtrl, canEdit, must: true),
+                        _field('انګلیسي نوم', _schoolNameEnCtrl, canEdit),
                       ],
                     ),
-                  ),
-                ],
-              ),
-              if (canEdit) ...[
-                const SizedBox(height: 16),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.end,
-                  children: [
-                    FilledButton.icon(
-                      onPressed: _busy ? null : _saveSchool,
-                      icon: const Icon(Icons.check_rounded, size: 17),
-                      label: Text(S.of(context).save),
-                      style: FilledButton.styleFrom(
-                        backgroundColor: AppColors.modSettings,
-                        minimumSize: const Size(0, 42),
-                      ),
+                    const SizedBox(height: 14),
+                    _field('پته', _schoolAddressCtrl, canEdit),
+                    const SizedBox(height: 14),
+                    FieldRow(
+                      children: [
+                        _field('تلیفون', _schoolPhoneCtrl, canEdit),
+                        _field('برېښنالیک', _schoolEmailCtrl, canEdit),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    SizedBox(
+                      height: 20,
+                      child: _schoolNameCtrl.text.trim().isEmpty
+                          ? const Text(
+                              'نوم نه شي تش پاتې کېدی — تر لیکلو پورې نه '
+                              'ساتل کېږي.',
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: AppColors.danger,
+                              ),
+                            )
+                          : _schoolSaved == true
+                          ? const Row(
+                              children: [
+                                Icon(
+                                  Icons.check_circle_rounded,
+                                  size: 15,
+                                  color: AppColors.success,
+                                ),
+                                SizedBox(width: 6),
+                                Text(
+                                  'وساتل شو',
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    color: AppColors.success,
+                                  ),
+                                ),
+                              ],
+                            )
+                          : null,
                     ),
                   ],
                 ),
-              ],
+              ),
             ],
           ),
         ),
@@ -1178,8 +1189,30 @@ class _SettingsPageState extends State<SettingsPage> {
         ),
         const SizedBox(height: 14),
         _Card(
+          title: 'د اونۍ رخصتي',
+          hint:
+              'په دې ورځو کې درس او حاضري نشته؛ کلیز او ډاشبورډ هم ترې خبر '
+              'دي. ټاکل شوې ورځ رخصتي ده.',
+          child: Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              // د افغانستان اونۍ له شنبې پیلېږي.
+              for (final d in const [6, 7, 1, 2, 3, 4, 5])
+                FilterChip(
+                  label: Text(weekdayNames[(d + 1) % 7]),
+                  selected: weekendSet(school?.weekendDays).contains(d),
+                  onSelected: canEdit ? (on) => _setWeekend(d, on) : null,
+                  selectedColor: AppColors.warning.withValues(alpha: 0.18),
+                  checkmarkColor: AppColors.warning,
+                ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 14),
+        _Card(
           title: 'د درس وخت',
-          hint: 'د حاضرۍ او مهالویش قواعد له دې څخه راځي.',
+          hint: 'دا وختونه د مهالویش له تنظیماتو راځي — هلته يې سمولی شئ.',
           child: Column(
             children: [
               _KeyValue(
@@ -1190,10 +1223,6 @@ class _SettingsPageState extends State<SettingsPage> {
                 label: 'پای',
                 value: S.of(context).locale.num(school?.dayEnd ?? '—'),
               ),
-              _KeyValue(
-                label: 'د اونۍ رخصتي',
-                value: _weekendLabel(school?.weekendDays),
-              ),
             ],
           ),
         ),
@@ -1201,30 +1230,33 @@ class _SettingsPageState extends State<SettingsPage> {
     );
   }
 
-  static String _weekendLabel(String? days) {
-    if (days == null || days.isEmpty) return '—';
-    const names = {
-      1: 'دوشنبه',
-      2: 'سه‌شنبه',
-      3: 'چهارشنبه',
-      4: 'پنجشنبه',
-      5: 'جمعه',
-      6: 'شنبه',
-      7: 'یکشنبه',
-    };
-    return days
-        .split(',')
-        .map((e) => int.tryParse(e.trim()))
-        .whereType<int>()
-        .map((d) => names[d] ?? '$d')
-        .join('، ');
-  }
+  Widget _field(
+    String label,
+    TextEditingController c,
+    bool enabled, {
+    bool must = false,
+  }) => LabeledField(
+    label: label,
+    required: must,
+    child: TextField(
+      controller: c,
+      enabled: enabled,
+      onChanged: (_) => _touchSchool(),
+      decoration: const InputDecoration(isDense: true),
+    ),
+  );
 
   // ── ۳: ډیټابیس ──────────────────────────────────────────
 
   Widget _buildDatabase(AppPalette p) {
     return ListView(
       children: [
+        HealthCard(
+          db: widget.db,
+          by: widget.session.actor,
+          canFix: widget.session.permissions.can('settings', Perm.edit),
+        ),
+        const SizedBox(height: 14),
         _Card(
           title: 'د ډیټابیس مسیر',
           hint:
@@ -1257,9 +1289,7 @@ class _SettingsPageState extends State<SettingsPage> {
                       alignment: AlignmentDirectional.centerStart,
                       decoration: BoxDecoration(
                         color: p.surfaceAlt,
-                        borderRadius: BorderRadius.circular(
-                          AppTheme.radiusSm,
-                        ),
+                        borderRadius: BorderRadius.circular(AppTheme.radiusSm),
                         border: Border.all(color: p.line),
                       ),
                       child: Text(
@@ -1388,7 +1418,7 @@ class _SettingsPageState extends State<SettingsPage> {
   String _keepLabel() => S.of(context).locale.num(30);
 
   static String _stamp(DateTime t) =>
-      '${t.month.toString().padLeft(2, '0')}/${t.day.toString().padLeft(2, '0')}'
+      '${calendarDate(t)}'
       ' ${t.hour.toString().padLeft(2, '0')}:'
       '${t.minute.toString().padLeft(2, '0')}';
 }
@@ -1657,11 +1687,7 @@ class _Step extends StatelessWidget {
                 const SizedBox(height: 3),
                 Text(
                   body,
-                  style: TextStyle(
-                    fontSize: 12,
-                    height: 1.75,
-                    color: p.muted,
-                  ),
+                  style: TextStyle(fontSize: 12, height: 1.75, color: p.muted),
                 ),
               ],
             ),

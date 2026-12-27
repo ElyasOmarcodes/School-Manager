@@ -126,10 +126,7 @@ class _TimetableSettingsPageState extends State<TimetableSettingsPage> {
         final csv = school.periodMinutesCsv;
         final parsed = csv == null || csv.trim().isEmpty
             ? const <int>[]
-            : csv
-                  .split(',')
-                  .map((e) => int.tryParse(e.trim()) ?? 0)
-                  .toList();
+            : csv.split(',').map((e) => int.tryParse(e.trim()) ?? 0).toList();
         _uniform = parsed.isEmpty;
         _perPeriod = parsed;
       }
@@ -389,9 +386,9 @@ class _TimetableSettingsPageState extends State<TimetableSettingsPage> {
                           step: 5,
                           enabled: widget.canEdit,
                           onChanged: (v) {
-                          setState(() => _minutes = v);
-                          _touch();
-                        },
+                            setState(() => _minutes = v);
+                            _touch();
+                          },
                         ),
                       )
                     else
@@ -672,10 +669,7 @@ class _Field extends StatelessWidget {
                 ),
                 if (hint != null) ...[
                   const SizedBox(height: 2),
-                  Text(
-                    hint!,
-                    style: TextStyle(fontSize: 11.5, color: p.muted),
-                  ),
+                  Text(hint!, style: TextStyle(fontSize: 11.5, color: p.muted)),
                 ],
               ],
             ),
@@ -824,10 +818,7 @@ class _PerPeriodEditor extends StatelessWidget {
                     ),
                   ),
                 ),
-                Text(
-                  'دقیقې',
-                  style: TextStyle(fontSize: 11.5, color: p.muted),
-                ),
+                Text('دقیقې', style: TextStyle(fontSize: 11.5, color: p.muted)),
                 const SizedBox(width: 8),
                 _Stepper(
                   value: lengths[i],
@@ -962,7 +953,6 @@ class _Preview extends StatelessWidget {
     );
   }
 }
-
 
 /// د رنګ‌بڼې یوه ټاکنه — نوم، تشریح او (که وي) کیلي.
 class _ColorModeRow extends StatefulWidget {

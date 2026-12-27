@@ -1,18 +1,22 @@
-import 'package:drift/drift.dart' show Value;
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
+import '../../core/widgets/live_reload.dart';
 import '../../core/l10n/strings.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_motion.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/numerals.dart';
+import '../../core/utils/photo_store.dart';
+import '../../core/widgets/form_kit.dart';
 import '../../data/db/database.dart';
 import '../../data/repositories/staff_repository.dart';
 import '../../data/repositories/student_repository.dart' show Paged;
 import '../../widgets/data_table_view.dart';
 import '../../widgets/filter_bar.dart';
 import '../auth/auth_service.dart';
+import '../teachers/teacher_profile_page.dart'
+    show teacherStatusColor, teacherStatusLabel;
+import 'employee_form.dart';
 
 /// د کارمندانو پاڼه — هغه چې استادان نه دي.
 ///
@@ -24,13 +28,21 @@ class StaffPage extends StatefulWidget {
   final StaffRepository repo;
   final Session session;
 
-  const StaffPage({super.key, required this.repo, required this.session});
+  /// د عکسونو پوښۍ — `null` = عکس نه شي اچول کېدی.
+  final PhotoStore? photos;
+
+  const StaffPage({
+    super.key,
+    required this.repo,
+    required this.session,
+    this.photos,
+  });
 
   @override
   State<StaffPage> createState() => _StaffPageState();
 }
 
-class _StaffPageState extends State<StaffPage> {
+class _StaffPageState extends State<StaffPage> with LiveReload<StaffPage> {
   static const int _pageSize = 50;
 
   StaffFilter _filter = const StaffFilter();
@@ -46,6 +58,11 @@ class _StaffPageState extends State<StaffPage> {
   @override
   void initState() {
     super.initState();
+    final db = widget.repo.db;
+    watchTables(db, [
+      db.staffMembers,
+      db.payrollItems,
+    ], () => _load(live: true));
     _load();
   }
 
@@ -55,8 +72,8 @@ class _StaffPageState extends State<StaffPage> {
     super.dispose();
   }
 
-  Future<void> _load() async {
-    setState(() => _loading = true);
+  Future<void> _load({bool live = false}) async {
+    if (!live) setState(() => _loading = true);
     final page = await widget.repo.list(
       filter: _filter,
       limit: _pageSize,
@@ -74,32 +91,51 @@ class _StaffPageState extends State<StaffPage> {
     });
   }
 
-  Future<void> _add() async {
-    final nextNo = await widget.repo.nextEmployeeNo();
+  Future<void> _edit([StaffMember? old]) async {
+    final no = old?.employeeNo ?? await widget.repo.nextEmployeeNo();
     if (!mounted) return;
-
-    final draft = await showDialog<StaffMembersCompanion>(
+    final saved = await showDialog<bool>(
       context: context,
-      builder: (_) => _AddStaffDialog(employeeNo: nextNo),
+      builder: (_) => EmployeeForm.staff(
+        employeeNo: no,
+        existing: old,
+        photos: widget.photos,
+        onSave: (c) => old == null
+            ? widget.repo.add(
+                staff: c,
+                byUserId: widget.session.userId,
+                byUserName: widget.session.username,
+              )
+            : widget.repo.update(
+                id: old.id,
+                patch: c,
+                byUserId: widget.session.userId,
+                byUserName: widget.session.username,
+              ),
+      ),
     );
-    if (draft == null) return;
+    if (saved != true || !mounted) return;
+    await _load();
+    if (!mounted) return;
+    showToast(context, old == null ? 'کارمند ثبت شو.' : 'بدلونونه ثبت شول.');
+  }
 
-    await widget.repo.add(
-      staff: draft,
+  Future<void> _remove(StaffMember m) async {
+    final yes = await confirmDialog(
+      context,
+      title: '«${m.fullName}» ړنګ شي؟',
+      detail: 'له لیسته لرې کېږي. د معاش او حاضرۍ پخوانی تاریخچه يې پاتې کېږي.',
+      yes: 'ړنګ کړه',
+      icon: Icons.delete_outline_rounded,
+    );
+    if (!yes) return;
+    await widget.repo.softDelete(
+      m.id,
       byUserId: widget.session.userId,
       byUserName: widget.session.username,
     );
     if (!mounted) return;
     await _load();
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        behavior: SnackBarBehavior.floating,
-        width: 420,
-        backgroundColor: AppColors.success,
-        content: Text('کارمند ثبت شو.'),
-      ),
-    );
   }
 
   @override
@@ -152,7 +188,7 @@ class _StaffPageState extends State<StaffPage> {
                         ' افغانۍ',
               actions: [
                 FilledButton.icon(
-                  onPressed: _add,
+                  onPressed: _edit,
                   icon: const Icon(Icons.person_add_rounded, size: 18),
                   label: const Text('نوی کارمند'),
                   style: FilledButton.styleFrom(
@@ -189,7 +225,7 @@ class _StaffPageState extends State<StaffPage> {
                 value: _filter.status,
                 options: const [
                   (value: 'active', label: 'فعال'),
-                  (value: 'leave', label: 'په رخصتۍ'),
+                  (value: 'on_leave', label: 'په رخصتۍ'),
                   (value: 'resigned', label: 'استعفا'),
                   (value: 'terminated', label: 'ګوښه شوی'),
                 ],
@@ -228,9 +264,9 @@ class _StaffPageState extends State<StaffPage> {
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Expanded(flex: 5, child: _buildTable(p, locale)),
+                Expanded(child: _buildTable(p, locale)),
                 const SizedBox(width: 18),
-                SizedBox(width: 290, child: _buildPayroll(p, locale)),
+                SizedBox(width: 250, child: _buildPayroll(p, locale)),
               ],
             ),
           ),
@@ -259,7 +295,7 @@ class _StaffPageState extends State<StaffPage> {
       columns: [
         TableColumn(
           title: 'کارمند',
-          flex: 3,
+          flex: 5,
           cell: (context, r) => Row(
             children: [
               AvatarCell(
@@ -318,9 +354,7 @@ class _StaffPageState extends State<StaffPage> {
           width: 130,
           cell: (context, r) => Text(
             r.staff.phone == null ? '—' : locale.num(r.staff.phone!),
-            style: AppTheme.tabular(
-              TextStyle(fontSize: 12, color: p.inkSoft),
-            ),
+            style: AppTheme.tabular(TextStyle(fontSize: 12, color: p.inkSoft)),
           ),
         ),
         TableColumn(
@@ -340,23 +374,34 @@ class _StaffPageState extends State<StaffPage> {
           ),
         ),
         TableColumn(
+          title: 'حالت',
+          width: 104,
+          cell: (context, r) => StatusChip(
+            label: teacherStatusLabel(r.staff.status),
+            color: teacherStatusColor(r.staff.status),
+          ),
+        ),
+        TableColumn(
           title: '',
-          width: 56,
-          cell: (context, r) => IconButton(
-            tooltip: 'ړنګول',
-            onPressed: () async {
-              await widget.repo.softDelete(
-                r.staff.id,
-                byUserId: widget.session.userId,
-                byUserName: widget.session.username,
-              );
-              await _load();
-            },
-            icon: Icon(
-              Icons.delete_outline_rounded,
-              size: 17,
-              color: p.muted,
-            ),
+          width: 104,
+          cell: (context, r) => Row(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [
+              IconButton(
+                tooltip: 'سمول',
+                onPressed: () => _edit(r.staff),
+                icon: Icon(Icons.edit_rounded, size: 16, color: p.muted),
+              ),
+              IconButton(
+                tooltip: 'ړنګول',
+                onPressed: () => _remove(r.staff),
+                icon: Icon(
+                  Icons.delete_outline_rounded,
+                  size: 17,
+                  color: p.muted,
+                ),
+              ),
+            ],
           ),
         ),
       ],
@@ -475,9 +520,7 @@ class _StaffPageState extends State<StaffPage> {
             const SizedBox(height: 7),
             _WageRow(
               label: 'ټول',
-              value: locale.grouped(
-                _wages!.teacherTotal + _wages!.staffTotal,
-              ),
+              value: locale.grouped(_wages!.teacherTotal + _wages!.staffTotal),
               bold: true,
             ),
           ],
@@ -492,11 +535,7 @@ class _WageRow extends StatelessWidget {
   final String value;
   final bool bold;
 
-  const _WageRow({
-    required this.label,
-    required this.value,
-    this.bold = false,
-  });
+  const _WageRow({required this.label, required this.value, this.bold = false});
 
   @override
   Widget build(BuildContext context) {
@@ -522,191 +561,6 @@ class _WageRow extends StatelessWidget {
               color: bold ? AppColors.modPayroll : p.inkSoft,
             ),
           ),
-        ),
-      ],
-    );
-  }
-}
-
-class _AddStaffDialog extends StatefulWidget {
-  final String employeeNo;
-  const _AddStaffDialog({required this.employeeNo});
-
-  @override
-  State<_AddStaffDialog> createState() => _AddStaffDialogState();
-}
-
-class _AddStaffDialogState extends State<_AddStaffDialog> {
-  final _name = TextEditingController();
-  final _job = TextEditingController();
-  final _phone = TextEditingController();
-  final _salary = TextEditingController();
-
-  String _department = staffDepartments.first;
-  String _gender = 'male';
-
-  @override
-  void dispose() {
-    _name.dispose();
-    _job.dispose();
-    _phone.dispose();
-    _salary.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final p = context.palette;
-    final locale = S.of(context).locale;
-    final ready = _name.text.trim().isNotEmpty && _job.text.trim().isNotEmpty;
-
-    return AlertDialog(
-      backgroundColor: p.surface,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(AppTheme.radiusLg),
-      ),
-      title: Row(
-        children: [
-          const Text(
-            'نوی کارمند',
-            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
-          ),
-          const SizedBox(width: 12),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-            decoration: BoxDecoration(
-              color: AppColors.modStaff.withValues(alpha: 0.12),
-              borderRadius: BorderRadius.circular(7),
-            ),
-            child: Text(
-              locale.num(widget.employeeNo),
-              style: const TextStyle(
-                fontSize: 11.5,
-                fontWeight: FontWeight.w700,
-                color: AppColors.modStaff,
-              ),
-            ),
-          ),
-        ],
-      ),
-      content: SizedBox(
-        width: 460,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            TextField(
-              controller: _name,
-              autofocus: true,
-              onChanged: (_) => setState(() {}),
-              decoration: const InputDecoration(labelText: 'بشپړ نوم *'),
-            ),
-            const SizedBox(height: 14),
-            TextField(
-              controller: _job,
-              onChanged: (_) => setState(() {}),
-              decoration: const InputDecoration(
-                labelText: 'دنده *',
-                hintText: 'لکه محاسب، سرایدار، ساتونکی',
-              ),
-            ),
-            const SizedBox(height: 14),
-            Row(
-              children: [
-                Expanded(
-                  child: DropdownButtonFormField<String>(
-                    initialValue: _department,
-                    decoration: const InputDecoration(labelText: 'څانګه'),
-                    items: [
-                      for (final d in staffDepartments)
-                        DropdownMenuItem(
-                          value: d,
-                          child: Text(
-                            d,
-                            style: const TextStyle(fontSize: 13),
-                          ),
-                        ),
-                    ],
-                    onChanged: (v) =>
-                        setState(() => _department = v ?? staffDepartments.first),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: DropdownButtonFormField<String>(
-                    initialValue: _gender,
-                    decoration: const InputDecoration(labelText: 'جنس'),
-                    items: const [
-                      DropdownMenuItem(
-                        value: 'male',
-                        child: Text('نارینه', style: TextStyle(fontSize: 13)),
-                      ),
-                      DropdownMenuItem(
-                        value: 'female',
-                        child: Text('ښځینه', style: TextStyle(fontSize: 13)),
-                      ),
-                    ],
-                    onChanged: (v) => setState(() => _gender = v ?? 'male'),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 14),
-            Row(
-              children: [
-                Expanded(
-                  child: TextField(
-                    controller: _phone,
-                    keyboardType: TextInputType.phone,
-                    decoration: const InputDecoration(labelText: 'تلیفون'),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: TextField(
-                    controller: _salary,
-                    keyboardType: TextInputType.number,
-                    inputFormatters: [
-                      FilteringTextInputFormatter.allow(RegExp(r'[0-9۰-۹]')),
-                    ],
-                    decoration: const InputDecoration(
-                      labelText: 'میاشتنی معاش',
-                      suffixText: 'افغانۍ',
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ],
-        ),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('بندول'),
-        ),
-        FilledButton(
-          onPressed: !ready
-              ? null
-              : () => Navigator.pop(
-                  context,
-                  StaffMembersCompanion.insert(
-                    employeeNo: widget.employeeNo,
-                    fullName: _name.text.trim(),
-                    jobTitle: _job.text.trim(),
-                    gender: _gender,
-                    department: Value(_department),
-                    phone: Value(
-                      _phone.text.trim().isEmpty
-                          ? null
-                          : Numerals.toLatin(_phone.text.trim()),
-                    ),
-                    monthlySalary: Value(
-                      int.tryParse(Numerals.toLatin(_salary.text.trim())),
-                    ),
-                  ),
-                ),
-          child: const Text('ثبت کړه'),
         ),
       ],
     );

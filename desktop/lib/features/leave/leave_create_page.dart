@@ -66,8 +66,7 @@ class _LeaveCreatePageState extends State<LeaveCreatePage> {
   /// هغه به يې په بله پاڼه کې بیا منلو ته اړ و — یو بې‌ګټې دوهم ګام.
   bool _autoApprove = true;
 
-  bool get _canApprove =>
-      widget.session.permissions.can('leave', Perm.edit);
+  bool get _canApprove => widget.session.permissions.can('leave', Perm.edit);
 
   @override
   void initState() {
@@ -176,8 +175,8 @@ class _LeaveCreatePageState extends State<LeaveCreatePage> {
                 child: Row(
                   children: [
                     Checkbox(
-                      value: _rows.isNotEmpty &&
-                          _selected.length == _rows.length,
+                      value:
+                          _rows.isNotEmpty && _selected.length == _rows.length,
                       tristate: true,
                       onChanged: (v) => setState(() {
                         if (_selected.length == _rows.length) {
@@ -359,10 +358,7 @@ class _LeaveCreatePageState extends State<LeaveCreatePage> {
                 ),
               ),
               const SizedBox(height: 8),
-              TextButton(
-                onPressed: widget.onDone,
-                child: Text(s.cancel),
-              ),
+              TextButton(onPressed: widget.onDone, child: Text(s.cancel)),
             ],
           ),
         ),
@@ -469,11 +465,7 @@ class _FilterBar extends StatelessWidget {
             value: filter.residency,
             options: [
               (value: null, label: s.all, icon: null),
-              (
-                value: 'day',
-                label: s.dayScholar,
-                icon: Icons.wb_sunny_rounded,
-              ),
+              (value: 'day', label: s.dayScholar, icon: Icons.wb_sunny_rounded),
               (
                 value: 'boarding',
                 label: s.boarder,

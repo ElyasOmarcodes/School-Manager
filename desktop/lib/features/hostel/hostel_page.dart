@@ -309,9 +309,7 @@ class _HostelPageState extends State<HostelPage> with LiveReload<HostelPage> {
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
       actions: [
         StatusChip(
-          label: r.isFull
-              ? 'ډکه'
-              : '${l.num(r.free)} خالي',
+          label: r.isFull ? 'ډکه' : '${l.num(r.free)} خالي',
           color: r.isFull ? AppColors.warning : AppColors.success,
         ),
         if (_canEdit)
@@ -472,8 +470,7 @@ class _RoomDialogState extends State<_RoomDialog> {
   late final _cap = TextEditingController(
     text: Numerals.toEastern('${r?.capacity ?? 8}'),
   );
-  late int? _sup =
-      widget.teachers.any((t) => t.id == r?.supervisorTeacherId)
+  late int? _sup = widget.teachers.any((t) => t.id == r?.supervisorTeacherId)
       ? r?.supervisorTeacherId
       : null;
   String? _error;
@@ -623,7 +620,9 @@ class _AssignDialogState extends State<_AssignDialog> {
     final l = S.of(context).locale;
     final p = context.palette;
     final room = _room;
-    final taken = {for (final o in room?.occupants ?? const <Occupant>[]) o.bedNo};
+    final taken = {
+      for (final o in room?.occupants ?? const <Occupant>[]) o.bedNo,
+    };
     return AppDialog(
       icon: Icons.person_add_rounded,
       color: AppColors.modHostel,

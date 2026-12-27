@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../core/widgets/live_reload.dart';
 import '../../core/l10n/strings.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_motion.dart';
@@ -44,7 +45,8 @@ class TopStudentsPage extends StatefulWidget {
   State<TopStudentsPage> createState() => _TopStudentsPageState();
 }
 
-class _TopStudentsPageState extends State<TopStudentsPage> {
+class _TopStudentsPageState extends State<TopStudentsPage>
+    with LiveReload<TopStudentsPage> {
   List<TopStudent> _overall = const [];
   Map<int, List<TopStudent>> _perGrade = const {};
   List<Grade> _grades = const [];
@@ -54,6 +56,8 @@ class _TopStudentsPageState extends State<TopStudentsPage> {
   @override
   void initState() {
     super.initState();
+    final db = widget.exams.db;
+    watchTables(db, [db.marks, db.examSubjects, db.enrollments], _load);
     _load();
   }
 
@@ -232,7 +236,9 @@ class _TopStudentsPageState extends State<TopStudentsPage> {
                         const gap = 14.0;
                         final w = (c.maxWidth - gap * (perRow - 1)) / perRow;
                         final entries = _perGrade.entries.toList()
-                          ..sort((a, b) => _order(a.key).compareTo(_order(b.key)));
+                          ..sort(
+                            (a, b) => _order(a.key).compareTo(_order(b.key)),
+                          );
 
                         return Wrap(
                           spacing: gap,

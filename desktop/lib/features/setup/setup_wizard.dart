@@ -472,9 +472,10 @@ class _SetupWizardState extends State<SetupWizard> {
                 // ښايي غلط وي.
                 if (_openExisting && _peek != null) ...[
                   const SizedBox(height: 9),
-                  Container(height: 1, color: AppColors.success.withValues(
-                    alpha: 0.22,
-                  )),
+                  Container(
+                    height: 1,
+                    color: AppColors.success.withValues(alpha: 0.22),
+                  ),
                   const SizedBox(height: 9),
                   Text(
                     'له ډیټابیسه ولوستل شول:',
@@ -508,8 +509,7 @@ class _SetupWizardState extends State<SetupWizard> {
                       if (_peek!.hasUsers)
                         _PeekChip(
                           icon: Icons.people_alt_rounded,
-                          text:
-                              '${s.locale.num(_peek!.userCount)} کاروونکي',
+                          text: '${s.locale.num(_peek!.userCount)} کاروونکي',
                         ),
                     ],
                   ),
@@ -519,7 +519,7 @@ class _SetupWizardState extends State<SetupWizard> {
                       'د مدیر ګام پرېښودل کېږي — له خپل پخواني نوم '
                       'او پټ‌نوم سره ننوځئ'
                       '${_peek!.adminUsername == null ? '' : ' '
-                          '(«${_peek!.adminUsername}»)'}.',
+                                '(«${_peek!.adminUsername}»)'}.',
                       style: TextStyle(fontSize: 11.5, color: pal.inkSoft),
                     ),
                   ],
@@ -970,7 +970,6 @@ Future<String> copyDatabase({
   }
   return target;
 }
-
 
 /// یوه وړه نښه — هغه څه چې له موجود ډیټابیسه ولوستل شول.
 class _PeekChip extends StatelessWidget {

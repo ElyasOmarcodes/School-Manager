@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../core/widgets/live_reload.dart';
 import '../../core/l10n/strings.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_motion.dart';
@@ -10,6 +11,7 @@ import '../../core/widgets/panel.dart';
 import '../../data/db/database.dart';
 import '../../data/repositories/academic_repository.dart';
 import '../../data/repositories/exam_repository.dart';
+import '../../widgets/filter_bar.dart';
 import 'exam_filters.dart';
 
 /// **راټولې پایلې — «۴۰ + ۶۰ = ۱۰۰».**
@@ -39,7 +41,8 @@ class CombinedResultsPage extends StatefulWidget {
   State<CombinedResultsPage> createState() => _CombinedResultsPageState();
 }
 
-class _CombinedResultsPageState extends State<CombinedResultsPage> {
+class _CombinedResultsPageState extends State<CombinedResultsPage>
+    with LiveReload<CombinedResultsPage> {
   List<ExamRow> _exams = const [];
   List<Grade> _grades = const [];
   List<CombinedResult> _rows = const [];
@@ -50,10 +53,24 @@ class _CombinedResultsPageState extends State<CombinedResultsPage> {
   int? _gradeId;
   String _query = '';
   String _sort = 'rank';
+  final _search = TextEditingController();
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
 
   @override
   void initState() {
     super.initState();
+    final db = widget.exams.db;
+    watchTables(db, [
+      db.marks,
+      db.exams,
+      db.examSubjects,
+      db.enrollments,
+    ], () => _load(live: true));
     _boot();
   }
 
@@ -67,9 +84,7 @@ class _CombinedResultsPageState extends State<CombinedResultsPage> {
     // دا هغه دي چې د کال د راټولې نمرې برخې دي — یوه ۴۰، بله ۶۰.
     // که هېڅ داسې نه وي، ټولې غوره کوو.
     final weighted = exams.where((e) => e.exam.weightPercent < 100).toList();
-    _chosen.addAll(
-      (weighted.isEmpty ? exams : weighted).map((e) => e.exam.id),
-    );
+    _chosen.addAll((weighted.isEmpty ? exams : weighted).map((e) => e.exam.id));
 
     setState(() {
       _exams = exams;
@@ -80,8 +95,8 @@ class _CombinedResultsPageState extends State<CombinedResultsPage> {
     await _load();
   }
 
-  Future<void> _load() async {
-    setState(() => _loading = true);
+  Future<void> _load({bool live = false}) async {
+    if (!live) setState(() => _loading = true);
     final rows = await widget.exams.combined(
       examIds: _chosen.toList(),
       gradeId: _gradeId,
@@ -100,8 +115,7 @@ class _CombinedResultsPageState extends State<CombinedResultsPage> {
       if (_chosen.contains(e.exam.id)) e.exam,
   ];
 
-  int get _weightSum =>
-      _chosenExams.fold(0, (a, e) => a + e.weightPercent);
+  int get _weightSum => _chosenExams.fold(0, (a, e) => a + e.weightPercent);
 
   void _exportCsv() {
     final exams = _chosenExams;
@@ -178,7 +192,9 @@ class _CombinedResultsPageState extends State<CombinedResultsPage> {
               ),
               const Spacer(),
               Pill(
-                color: _weightSum == 100 ? AppColors.success : AppColors.warning,
+                color: _weightSum == 100
+                    ? AppColors.success
+                    : AppColors.warning,
                 icon: Icons.percent_rounded,
                 text: 'د وزنونو مجموعه ${locale.num(_weightSum)}',
               ),
@@ -190,6 +206,7 @@ class _CombinedResultsPageState extends State<CombinedResultsPage> {
 
         // ── کومې ازموینې راټولېږي ─────────────────────────
         Container(
+          width: double.infinity,
           padding: const EdgeInsets.fromLTRB(24, 12, 24, 12),
           decoration: BoxDecoration(
             color: p.surface,
@@ -200,10 +217,7 @@ class _CombinedResultsPageState extends State<CombinedResultsPage> {
             runSpacing: 8,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              Text(
-                'ازموینې:',
-                style: TextStyle(fontSize: 12, color: p.faint),
-              ),
+              Text('ازموینې:', style: TextStyle(fontSize: 12, color: p.faint)),
               for (final e in _exams)
                 FilterChip(
                   label: Text(
@@ -234,45 +248,26 @@ class _CombinedResultsPageState extends State<CombinedResultsPage> {
             color: p.surface,
             border: Border(bottom: BorderSide(color: p.line)),
           ),
-          child: Wrap(
-            spacing: 10,
-            runSpacing: 10,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              SizedBox(
-                width: 200,
-                child: DropdownButtonFormField<int?>(
-                  initialValue: _gradeId,
-                  isDense: true,
-                  isExpanded: true,
-                  decoration: InputDecoration(
-                    labelText: _madrasa ? 'درجه' : s.grade,
-                    isDense: true,
-                  ),
-                  items: [
-                    DropdownMenuItem(value: null, child: Text(s.all)),
-                    for (final g in _grades)
-                      DropdownMenuItem(value: g.id, child: Text(g.name)),
-                  ],
-                  onChanged: (v) {
-                    setState(() => _gradeId = v);
-                    _load();
-                  },
-                ),
-              ),
-              SizedBox(
-                width: 200,
-                child: TextField(
-                  onChanged: (v) {
-                    setState(() => _query = v);
-                    _load();
-                  },
-                  decoration: InputDecoration(
-                    hintText: '${s.search}…',
-                    isDense: true,
-                    prefixIcon: const Icon(Icons.search_rounded, size: 18),
-                  ),
-                ),
+          child: FilterBar(
+            searchController: _search,
+            searchHint: 'د شاګرد نوم یا نمبر…',
+            searchWidth: 260,
+            onSearchChanged: (v) {
+              setState(() => _query = v);
+              _load();
+            },
+            primary: [
+              QuickFilter<int>(
+                label: _madrasa ? 'ټولې درجې' : 'ټول ټولګي',
+                icon: Icons.school_rounded,
+                value: _gradeId,
+                options: [
+                  for (final g in _grades) (value: g.id, label: g.name),
+                ],
+                onChanged: (v) {
+                  setState(() => _gradeId = v);
+                  _load();
+                },
               ),
               SegmentedChoice<String>(
                 value: _sort,
@@ -287,6 +282,7 @@ class _CombinedResultsPageState extends State<CombinedResultsPage> {
                 },
               ),
             ],
+            countLabel: '${locale.num(_rows.length)} شاګردان',
           ),
         ),
 
@@ -504,7 +500,9 @@ class _RowState extends State<_Row> {
                   Pill(
                     color: r.isPartial
                         ? p.faint
-                        : (r.total >= 40 ? AppColors.success : AppColors.danger),
+                        : (r.total >= 40
+                              ? AppColors.success
+                              : AppColors.danger),
                     text: r.isPartial ? 'نیمګړې' : r.band.label,
                   ),
                 ],

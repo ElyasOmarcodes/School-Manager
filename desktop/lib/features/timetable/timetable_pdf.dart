@@ -38,10 +38,7 @@ Future<Uint8List> buildWeeklyTimetablePdf({
   required String Function(int day) dayName,
 }) async {
   final teaching = grid.slots.toList();
-  final columns = <String>[
-    'ساعت',
-    for (final d in grid.days) dayName(d),
-  ];
+  final columns = <String>['ساعت', for (final d in grid.days) dayName(d)];
 
   final rows = <List<String>>[];
   for (final slot in teaching) {
@@ -134,9 +131,7 @@ Future<Uint8List> _document({
       firstColumnWeight / (firstColumnWeight + columns.length - 1),
     ),
     for (var i = 1; i < columns.length; i++)
-      i: pw.FractionColumnWidth(
-        1 / (firstColumnWeight + columns.length - 1),
-      ),
+      i: pw.FractionColumnWidth(1 / (firstColumnWeight + columns.length - 1)),
   };
 
   final doc = pw.Document(theme: await pdfTheme());

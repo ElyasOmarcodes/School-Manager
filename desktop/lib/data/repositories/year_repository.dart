@@ -148,12 +148,7 @@ SELECT y.*,
 FROM academic_years y
 ORDER BY y.starts_on DESC
 ''',
-          readsFrom: {
-            db.academicYears,
-            db.sections,
-            db.enrollments,
-            db.exams,
-          },
+          readsFrom: {db.academicYears, db.sections, db.enrollments, db.exams},
         )
         .get();
     return [
@@ -416,13 +411,14 @@ WHERE x.academic_year_id = ? AND x.deleted_at IS NULL
     final plan = await promotionPlan();
 
     return db.transaction(() async {
-      await (db.update(db.academicYears)..where((y) => y.id.equals(old.id)))
-          .write(
-            AcademicYearsCompanion(
-              isCurrent: const Value(false),
-              closedAt: Value(now),
-            ),
-          );
+      await (db.update(
+        db.academicYears,
+      )..where((y) => y.id.equals(old.id))).write(
+        AcademicYearsCompanion(
+          isCurrent: const Value(false),
+          closedAt: Value(now),
+        ),
+      );
       final newYearId = await db
           .into(db.academicYears)
           .insert(
@@ -482,15 +478,15 @@ WHERE x.academic_year_id = ? AND x.deleted_at IS NULL
         final outcome = decisions[row.studentId] ?? row.suggested;
         counts[outcome] = counts[outcome]! + 1;
 
-        await (db.update(db.enrollments)
-              ..where((e) => e.id.equals(row.enrollmentId)))
-            .write(
-              EnrollmentsCompanion(
-                isActive: const Value(false),
-                leftOn: Value(now),
-                outcome: Value(outcome.key),
-              ),
-            );
+        await (db.update(
+          db.enrollments,
+        )..where((e) => e.id.equals(row.enrollmentId))).write(
+          EnrollmentsCompanion(
+            isActive: const Value(false),
+            leftOn: Value(now),
+            outcome: Value(outcome.key),
+          ),
+        );
 
         if (outcome == YearOutcome.graduated || outcome == YearOutcome.left) {
           await _exit(
@@ -583,6 +579,27 @@ WHERE x.academic_year_id = ? AND x.deleted_at IS NULL
         .write(HostelStaysCompanion(toDate: Value(dateOnly(at))));
   }
 
+  /// **بېرته راغی.** که د روان کال نوم‌لیکنه يې د وتلو پر مهال تړل شوې
+  /// وي، هماغه بېرته پرانیستل کېږي — نو سمدستي په خپل ټولګي کې دی.
+  Future<void> _reopen(int studentId) async {
+    final mine = db.select(db.enrollments)
+      ..where((e) => e.studentId.equals(studentId));
+    final all = await mine.get();
+    if (all.any((e) => e.isActive)) return;
+    final year = await current();
+    final last = all
+        .where((e) => e.academicYearId == year?.id && e.outcome != null)
+        .lastOrNull;
+    if (last == null) return;
+    await (db.update(db.enrollments)..where((e) => e.id.equals(last.id))).write(
+      const EnrollmentsCompanion(
+        isActive: Value(true),
+        leftOn: Value(null),
+        outcome: Value(null),
+      ),
+    );
+  }
+
   /// د یوه شاګرد وتل د کال په منځ کې — فارغ، لېږدېدلی، پرېښی.
   ///
   /// دا د پروفایل د «حالت» بدلول هم کاروي، نو هرڅه همغږي پاتې کېږي.
@@ -595,10 +612,12 @@ WHERE x.academic_year_id = ? AND x.deleted_at IS NULL
     final now = at ?? appNow();
     await db.transaction(() async {
       if (status == 'active' || status == 'suspended') {
-        await (db.update(db.students)..where((s) => s.id.equals(studentId)))
-            .write(
-              StudentsCompanion(status: Value(status), updatedAt: Value(now)),
-            );
+        await (db.update(
+          db.students,
+        )..where((s) => s.id.equals(studentId))).write(
+          StudentsCompanion(status: Value(status), updatedAt: Value(now)),
+        );
+        await _reopen(studentId);
       } else {
         await _exit(studentId, status: status, at: now);
         await (db.update(db.enrollments)
@@ -608,9 +627,7 @@ WHERE x.academic_year_id = ? AND x.deleted_at IS NULL
               EnrollmentsCompanion(
                 isActive: const Value(false),
                 leftOn: Value(now),
-                outcome: Value(
-                  status == 'graduated' ? 'graduated' : 'left',
-                ),
+                outcome: Value(status == 'graduated' ? 'graduated' : 'left'),
               ),
             );
       }
@@ -641,12 +658,7 @@ WHERE e.student_id = ?
 ORDER BY y.starts_on DESC, e.enrolled_on DESC
 ''',
           variables: [Variable<int>(studentId)],
-          readsFrom: {
-            db.enrollments,
-            db.academicYears,
-            db.sections,
-            db.grades,
-          },
+          readsFrom: {db.enrollments, db.academicYears, db.sections, db.grades},
         )
         .get();
     return [

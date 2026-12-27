@@ -7,6 +7,7 @@ import '../../core/theme/app_motion.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/csv.dart';
 import '../../core/utils/numerals.dart';
+import '../../core/widgets/form_kit.dart';
 import '../../core/widgets/panel.dart';
 import '../../data/db/database.dart';
 import '../../data/repositories/academic_repository.dart';
@@ -59,7 +60,57 @@ class _MarkEntryPageState extends State<MarkEntryPage> {
   final Map<int, bool> _absent = {};
   final Map<int, FocusNode> _focus = {};
 
-  bool get _dirty => _controllers.isNotEmpty;
+  /// هغه حالت چې په ډیټابیس کې دی — چې پوه شو څه بدل شوي دي.
+  final Map<int, (String, bool)> _stored = {};
+
+  (String, bool) _typed(int id) =>
+      (Numerals.toLatin(_controllers[id]!.text.trim()), _absent[id] ?? false);
+
+  List<int> get _changed => [
+    for (final r in _rows)
+      if (_typed(r.student.id) != _stored[r.student.id]) r.student.id,
+  ];
+
+  bool get _dirty => _changed.isNotEmpty;
+
+  /// **لټون یوازې ښودل راټولوي.** پخوا يې لیست له سره راوړ — او هغه
+  /// نمرې چې استاد لیکلې وې خو لا يې نه وې ثبت کړې، ورکې شوې.
+  List<MarkEntry> get _visible {
+    final q = Numerals.toLatin(_filter.query.trim()).toLowerCase();
+    if (q.isEmpty) return _rows;
+    return [
+      for (final r in _rows)
+        if ('${r.student.firstName} ${r.student.lastName ?? ''} '
+                '${r.student.fatherName} ${r.student.admissionNo}'
+            .toLowerCase()
+            .contains(q))
+          r,
+    ];
+  }
+
+  /// د نمرې ناسم متن — تر بشپړې نمرې پورته، منفي، یا نه‌شمېره.
+  int? _firstBad() {
+    final full = _current?.fullMark ?? 100;
+    for (final r in _rows) {
+      final (text, absent) = _typed(r.student.id);
+      if (absent || text.isEmpty) continue;
+      final v = double.tryParse(text);
+      if (v == null || v < 0 || v > full) return r.student.id;
+    }
+    return null;
+  }
+
+  /// **له پاڼې یا مضمونه مخکې له وتلو پخپله ثبتېږي.** استاد به دېرش
+  /// نمرې ولیکلې، بل مضمون به يې وټاکه — او ټولې به ورکې وې.
+  /// `false` = یوه نمره ناسمه ده؛ مه ځه.
+  Future<bool> _flush() async {
+    if (!_dirty) return true;
+    return _save();
+  }
+
+  Future<void> _leave() async {
+    if (await _flush() && mounted) widget.onBack();
+  }
 
   @override
   void initState() {
@@ -149,7 +200,6 @@ class _MarkEntryPageState extends State<MarkEntryPage> {
       examId: widget.exam.id,
       gradeId: gradeId,
       subjectId: subjectId,
-      query: _filter.query,
     );
 
     if (!mounted) return;
@@ -162,6 +212,7 @@ class _MarkEntryPageState extends State<MarkEntryPage> {
     _controllers.clear();
     _focus.clear();
     _absent.clear();
+    _stored.clear();
 
     for (final r in rows) {
       _controllers[r.student.id] = TextEditingController(
@@ -173,6 +224,7 @@ class _MarkEntryPageState extends State<MarkEntryPage> {
       );
       _focus[r.student.id] = FocusNode();
       _absent[r.student.id] = r.isAbsent;
+      _stored[r.student.id] = _typed(r.student.id);
     }
 
     setState(() {
@@ -182,19 +234,31 @@ class _MarkEntryPageState extends State<MarkEntryPage> {
     });
   }
 
-  Future<void> _save() async {
+  Future<bool> _save() async {
     final es = _current;
-    if (es == null) return;
+    if (es == null) return true;
+    final locale = S.of(context).locale;
+
+    final bad = _firstBad();
+    if (bad != null) {
+      showToast(
+        context,
+        'یوه نمره سمه نه ده — باید له ۰ تر ${locale.num(es.fullMark)} وي.',
+        color: AppColors.danger,
+      );
+      // که د لټون له امله پټه وي، لومړی يې ښکاره کړه.
+      setState(() => _filter = _filter.copyWith(query: ''));
+      _focus[bad]?.requestFocus();
+      return false;
+    }
     setState(() => _saving = true);
 
+    // یوازې بدل شوې کرښې ثبتېږي — تشه خانه نمره پاکوي.
     final payload = <int, ({double? obtained, bool isAbsent})>{};
-    for (final r in _rows) {
-      final text = Numerals.toLatin(_controllers[r.student.id]!.text.trim());
-      final absent = _absent[r.student.id] ?? false;
-      // تشې خانې نه ثبتېږي — «لا نه ده لیکل شوې» له «صفر» بېله ده.
-      if (text.isEmpty && !absent) continue;
-      payload[r.student.id] = (
-        obtained: absent ? null : double.tryParse(text),
+    for (final id in _changed) {
+      final (text, absent) = _typed(id);
+      payload[id] = (
+        obtained: absent || text.isEmpty ? null : double.tryParse(text),
         isAbsent: absent,
       );
     }
@@ -205,17 +269,11 @@ class _MarkEntryPageState extends State<MarkEntryPage> {
       byUserId: widget.session.userId,
     );
 
-    if (!mounted) return;
+    if (!mounted) return false;
     setState(() => _saving = false);
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        behavior: SnackBarBehavior.floating,
-        width: 420,
-        backgroundColor: AppColors.success,
-        content: Text('${S.of(context).locale.num(n)} نمرې ثبت شوې.'),
-      ),
-    );
+    showToast(context, '${locale.num(n)} نمرې ثبت شوې.');
     await _load();
+    return true;
   }
 
   void _exportCsv() {
@@ -263,8 +321,9 @@ class _MarkEntryPageState extends State<MarkEntryPage> {
 
   /// Enter → راتلونکې خانه. استاد لاس له کیبورډه نه اخلي.
   void _nextField(int index) {
-    if (index + 1 >= _rows.length) return;
-    _focus[_rows[index + 1].student.id]?.requestFocus();
+    final rows = _visible;
+    if (index + 1 >= rows.length) return;
+    _focus[rows[index + 1].student.id]?.requestFocus();
   }
 
   @override
@@ -295,7 +354,7 @@ class _MarkEntryPageState extends State<MarkEntryPage> {
             children: [
               IconButton(
                 tooltip: 'بېرته',
-                onPressed: widget.onBack,
+                onPressed: _leave,
                 icon: const Icon(Icons.arrow_back_rounded, size: 19),
               ),
               const SizedBox(width: 4),
@@ -354,14 +413,18 @@ class _MarkEntryPageState extends State<MarkEntryPage> {
           subjects: _subjects,
           filter: _filter,
           madrasa: _madrasa,
+          countLabel: '${locale.num(_rows.length)} شاګردان',
           trailing: [ExportButton(onCsv: _exportCsv)],
-          onChanged: (f) {
+          onChanged: (f) async {
             final gradeChanged = f.gradeId != _filter.gradeId;
+            final subjectChanged = f.subjectId != _filter.subjectId;
+            if ((gradeChanged || subjectChanged) && !await _flush()) return;
+            if (!mounted) return;
             setState(() => _filter = f);
             if (gradeChanged) {
-              _loadSubjects();
-            } else {
-              _load();
+              await _loadSubjects();
+            } else if (subjectChanged) {
+              await _load();
             }
           },
         ),
@@ -375,7 +438,7 @@ class _MarkEntryPageState extends State<MarkEntryPage> {
                   text: 'دې ټولګي ته په دې ازموینه کې مضمون نه دی ټاکل شوی.',
                   hint: 'له «${s.examSettings}» څخه يې زیات کړئ.',
                 )
-              : _rows.isEmpty
+              : _visible.isEmpty
               ? const EmptyState(
                   icon: Icons.groups_rounded,
                   text: 'هېڅ شاګرد ونه موندل شو.',
@@ -387,16 +450,16 @@ class _MarkEntryPageState extends State<MarkEntryPage> {
                     Expanded(
                       child: ListView.builder(
                         padding: const EdgeInsets.fromLTRB(24, 4, 24, 24),
-                        itemCount: _rows.length,
+                        itemCount: _visible.length,
                         itemBuilder: (context, i) => _MarkRow(
                           index: i,
-                          entry: _rows[i],
+                          entry: _visible[i],
                           fullMark: full,
-                          controller: _controllers[_rows[i].student.id]!,
-                          focus: _focus[_rows[i].student.id]!,
-                          absent: _absent[_rows[i].student.id] ?? false,
+                          controller: _controllers[_visible[i].student.id]!,
+                          focus: _focus[_visible[i].student.id]!,
+                          absent: _absent[_visible[i].student.id] ?? false,
                           onAbsent: (v) => setState(
-                            () => _absent[_rows[i].student.id] = v,
+                            () => _absent[_visible[i].student.id] = v,
                           ),
                           onSubmit: () => _nextField(i),
                           onChanged: () => setState(() {}),

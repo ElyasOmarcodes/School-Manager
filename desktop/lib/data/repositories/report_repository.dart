@@ -46,7 +46,6 @@ enum ReportKind {
   const ReportKind(this.label);
 }
 
-
 // ═══════════════════════════════════════════════════════════
 //  د کسانو راپورونه — شاګردان، استادان، کارمندان
 // ═══════════════════════════════════════════════════════════
@@ -233,6 +232,7 @@ class ReportRepository {
 
   static String _n(num v) => v.toStringAsFixed(0);
   static String _pct(num v) => '${v.toStringAsFixed(0)}٪';
+
   /// د رپوټ نېټه — د پروګرام په کلیز (شمسي/قمري/میلادي).
   static String _iso(DateTime t) => calendarDate(t);
 
@@ -523,7 +523,7 @@ JOIN grades g ON g.id = sec.grade_id
 JOIN exam_subjects es ON es.exam_id = ? AND es.grade_id = sec.grade_id
 LEFT JOIN marks m ON m.exam_subject_id = es.id
      AND m.student_id = en.student_id
-WHERE en.is_active = 1
+WHERE ${examRosterSql('en', '$examId')}
 GROUP BY en.student_id
 ''',
           variables: [Variable<int>(examId)],
@@ -828,8 +828,10 @@ GROUP BY department
         args.add(Variable<int>(f.sectionId!));
       }
       if (q.isNotEmpty) {
-        where.add('(s.first_name LIKE ? OR s.last_name LIKE ? '
-            'OR s.admission_no LIKE ?)');
+        where.add(
+          '(s.first_name LIKE ? OR s.last_name LIKE ? '
+          'OR s.admission_no LIKE ?)',
+        );
         args
           ..add(Variable<String>(like))
           ..add(Variable<String>(like))
@@ -1021,9 +1023,7 @@ ORDER BY full_name
         _n(tLate),
         _n(tAbsent),
         _n(tLeave),
-        totalMarked == 0
-            ? '—'
-            : _pct((tPresent + tLate) / totalMarked * 100),
+        totalMarked == 0 ? '—' : _pct((tPresent + tLate) / totalMarked * 100),
       ],
       highlights: [
         (label: 'کسان', value: _n(rows.length), warn: false),
@@ -1113,7 +1113,8 @@ ORDER BY full_name
 
     return ReportTable(
       title: '$title — ${person.name}',
-      subtitle: '$span  ·  ${person.idNo}'
+      subtitle:
+          '$span  ·  ${person.idNo}'
           '${person.group.isEmpty ? '' : '  ·  ${person.group}'}',
       columns: const ['نېټه', 'ورځ', 'حالت', 'د راتګ وخت'],
       rows: out,
@@ -1135,10 +1136,7 @@ ORDER BY full_name
   }
 
   /// د ټولو کسانو د دورې شمېرې — یوه پوښتنه، نه پر هر کس یوه.
-  Future<Map<int, _Tally>> _marks(
-    PeopleReportFilter f,
-    List<int> ids,
-  ) async {
+  Future<Map<int, _Tally>> _marks(PeopleReportFilter f, List<int> ids) async {
     if (ids.isEmpty) return const {};
     final student = f.audience == 'student';
     final holes = ids.map((_) => '?').join(',');
@@ -1191,7 +1189,6 @@ GROUP BY person_id, status
     6: 'شنبه',
     7: 'یکشنبه',
   }[d.weekday]!;
-
 }
 
 /// د یوه کس د حالتونو شمېرې — یوه ساده جمع کوونکې.
@@ -1210,11 +1207,10 @@ class _Tally {
 
   int get marked => present + late + absent + leave;
 
-  _Tally copyWith({int? present, int? late, int? absent, int? leave}) =>
-      _Tally(
-        present: present ?? this.present,
-        late: late ?? this.late,
-        absent: absent ?? this.absent,
-        leave: leave ?? this.leave,
-      );
+  _Tally copyWith({int? present, int? late, int? absent, int? leave}) => _Tally(
+    present: present ?? this.present,
+    late: late ?? this.late,
+    absent: absent ?? this.absent,
+    leave: leave ?? this.leave,
+  );
 }

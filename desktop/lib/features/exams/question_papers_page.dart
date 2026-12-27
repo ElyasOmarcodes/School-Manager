@@ -121,7 +121,9 @@ class _QuestionPapersPageState extends State<QuestionPapersPage>
                 label: 'ټول ټولګي',
                 icon: Icons.meeting_room_rounded,
                 value: _grade,
-                options: [for (final g in _grades) (value: g.id, label: g.name)],
+                options: [
+                  for (final g in _grades) (value: g.id, label: g.name),
+                ],
                 onChanged: (v) {
                   _grade = v;
                   _load();
@@ -156,9 +158,7 @@ class _QuestionPapersPageState extends State<QuestionPapersPage>
               emptyTitle: 'لا هېڅ سوالیه پاڼه نشته',
               emptyHint:
                   'یوه پاڼه جوړه کړئ — راتلونکی کال يې په یوه کېکاږلو بیا کاروئ.',
-              onRowTap: canEdit
-                  ? (r) => setState(() => _editing = r)
-                  : null,
+              onRowTap: canEdit ? (r) => setState(() => _editing = r) : null,
               columns: [
                 TableColumn(
                   title: 'پاڼه',
@@ -191,7 +191,8 @@ class _QuestionPapersPageState extends State<QuestionPapersPage>
                       if (!r.balanced) ...[
                         const SizedBox(width: 6),
                         const Tooltip(
-                          message: 'د پوښتنو نمرې له بشپړې نمرې سره نه برابرېږي',
+                          message:
+                              'د پوښتنو نمرې له بشپړې نمرې سره نه برابرېږي',
                           child: Icon(
                             Icons.warning_amber_rounded,
                             size: 16,
@@ -308,9 +309,7 @@ class _Q {
       marks = TextEditingController(text: Numerals.toEastern('${q.marks}')),
       options = [
         for (var i = 0; i < 4; i++)
-          TextEditingController(
-            text: i < q.options.length ? q.options[i] : '',
-          ),
+          TextEditingController(text: i < q.options.length ? q.options[i] : ''),
       ],
       lines = q.lines;
 
@@ -402,8 +401,7 @@ class _PaperEditorState extends State<PaperEditor> {
     });
   }
 
-  int get _total =>
-      _qs.fold(0, (a, q) => a + (parseInt(q.marks.text) ?? 0));
+  int get _total => _qs.fold(0, (a, q) => a + (parseInt(q.marks.text) ?? 0));
 
   void _touch() => setState(() => _dirty = true);
 
@@ -429,9 +427,11 @@ class _PaperEditorState extends State<PaperEditor> {
       fullMark: parseInt(_full.text) ?? 100,
       instructions: _hint.text,
       questions: [for (final q in _qs) q.value()],
-      status: status ?? (_total == (parseInt(_full.text) ?? 100) && _qs.isNotEmpty
-          ? 'ready'
-          : 'draft'),
+      status:
+          status ??
+          (_total == (parseInt(_full.text) ?? 100) && _qs.isNotEmpty
+              ? 'ready'
+              : 'draft'),
       by: widget.session.actor,
     );
     _id = id;
@@ -458,7 +458,9 @@ class _PaperEditorState extends State<PaperEditor> {
     final n = _qs.length;
     if (n == 0) return;
     for (final (i, q) in _qs.indexed) {
-      q.marks.text = Numerals.toEastern('${full ~/ n + (i < full % n ? 1 : 0)}');
+      q.marks.text = Numerals.toEastern(
+        '${full ~/ n + (i < full % n ? 1 : 0)}',
+      );
     }
     _touch();
   }

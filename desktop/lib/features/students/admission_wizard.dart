@@ -372,10 +372,7 @@ class _AdmissionWizardState extends State<AdmissionWizard> {
           ),
         ),
         const SizedBox(height: 4),
-        Text(
-          s.residency,
-          style: TextStyle(fontSize: 12, color: p.faint),
-        ),
+        Text(s.residency, style: TextStyle(fontSize: 12, color: p.faint)),
         const SizedBox(height: 7),
         Align(
           alignment: AlignmentDirectional.centerStart,
@@ -383,11 +380,7 @@ class _AdmissionWizardState extends State<AdmissionWizard> {
             value: _residency,
             color: AppColors.modHostel,
             options: [
-              (
-                value: 'day',
-                label: s.dayScholar,
-                icon: Icons.wb_sunny_rounded,
-              ),
+              (value: 'day', label: s.dayScholar, icon: Icons.wb_sunny_rounded),
               (
                 value: 'boarding',
                 label: s.boarder,
@@ -424,16 +417,12 @@ class _AdmissionWizardState extends State<AdmissionWizard> {
                   Row(
                     children: [
                       OutlinedButton.icon(
-                        onPressed: widget.databasePath == null || _admissionNo == null
+                        onPressed:
+                            widget.databasePath == null || _admissionNo == null
                             ? null
                             : _pickPhoto,
-                        icon: const Icon(
-                          Icons.add_a_photo_rounded,
-                          size: 16,
-                        ),
-                        label: Text(
-                          _photoPath == null ? s.photo : 'بدل کړه',
-                        ),
+                        icon: const Icon(Icons.add_a_photo_rounded, size: 16),
+                        label: Text(_photoPath == null ? s.photo : 'بدل کړه'),
                       ),
                       if (_photoPath != null) ...[
                         const SizedBox(width: 8),
@@ -736,9 +725,7 @@ class _PhotoBox extends StatelessWidget {
             ? DecorationImage(image: FileImage(file), fit: BoxFit.cover)
             : null,
       ),
-      child: ok
-          ? null
-          : Icon(Icons.person_rounded, size: 34, color: p.faint),
+      child: ok ? null : Icon(Icons.person_rounded, size: 34, color: p.faint),
     );
   }
 }
@@ -1061,9 +1048,7 @@ class _DateField extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    final text = value == null
-        ? ''
-        : context.cal.short(value!);
+    final text = value == null ? '' : context.cal.short(value!);
 
     return InkWell(
       onTap: () async {

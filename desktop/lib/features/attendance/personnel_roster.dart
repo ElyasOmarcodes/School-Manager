@@ -236,8 +236,7 @@ class _PersonnelRosterState extends State<PersonnelRoster> {
                   padding: const EdgeInsets.only(bottom: 12),
                   itemCount: _rows.length,
                   itemBuilder: (context, i) {
-                    final key =
-                        '${_rows[i].person.kind}:${_rows[i].person.id}';
+                    final key = '${_rows[i].person.kind}:${_rows[i].person.id}';
                     return _PersonRow(
                       entry: _rows[i],
                       locale: locale,
@@ -389,9 +388,7 @@ class _PersonRowState extends State<_PersonRow> {
               ),
             ),
             Icon(
-              e.person.isTeacher
-                  ? Icons.person_rounded
-                  : Icons.badge_rounded,
+              e.person.isTeacher ? Icons.person_rounded : Icons.badge_rounded,
               size: 15,
               color: e.person.isTeacher
                   ? AppColors.modTeachers

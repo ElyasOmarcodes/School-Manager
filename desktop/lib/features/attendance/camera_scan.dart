@@ -190,10 +190,7 @@ class _CameraScanPanelState extends State<CameraScanPanel> {
             start: 10,
             child: AnimatedContainer(
               duration: AppMotion.fast,
-              padding: const EdgeInsets.symmetric(
-                horizontal: 11,
-                vertical: 6,
-              ),
+              padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
               decoration: BoxDecoration(
                 color: Colors.black.withValues(alpha: 0.55),
                 borderRadius: BorderRadius.circular(20),
@@ -250,10 +247,7 @@ String? decodeQrSync(Uint8List bytes) {
     for (var x = 0; x < decoded.width; x++) {
       final p = decoded.getPixel(x, y);
       pixels[i++] =
-          (0xFF << 24) |
-          (p.r.toInt() << 16) |
-          (p.g.toInt() << 8) |
-          p.b.toInt();
+          (0xFF << 24) | (p.r.toInt() << 16) | (p.g.toInt() << 8) | p.b.toInt();
     }
   }
 

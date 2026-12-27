@@ -2,11 +2,11 @@ import 'package:flutter/material.dart';
 
 import '../../core/l10n/strings.dart';
 import '../../core/theme/app_colors.dart';
-import '../../core/theme/app_motion.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/numerals.dart';
 import '../../data/db/database.dart';
 import '../../data/repositories/exam_repository.dart';
+import '../../widgets/filter_bar.dart';
 
 /// **د ازموینو د پاڼو ګډه فلټر کرښه.**
 ///
@@ -15,7 +15,7 @@ import '../../data/repositories/exam_repository.dart';
 /// به ژر له بلې سره توپیر پیدا کړ او کارن به ګیج شو.
 ///
 /// توپیر يې یوازې دا دی چې د پایلو په حالت کې «ټول» هم شته.
-class ExamFilterBar extends StatelessWidget {
+class ExamFilterBar extends StatefulWidget {
   final List<Grade> grades;
   final List<Subject> subjects;
   final ResultFilter filter;
@@ -29,6 +29,7 @@ class ExamFilterBar extends StatelessWidget {
   final bool showSortAndOutcome;
 
   final bool madrasa;
+  final String? countLabel;
   final List<Widget> trailing;
 
   const ExamFilterBar({
@@ -40,214 +41,142 @@ class ExamFilterBar extends StatelessWidget {
     this.allowAll = false,
     this.showSortAndOutcome = false,
     this.madrasa = false,
+    this.countLabel,
     this.trailing = const [],
   });
+
+  @override
+  State<ExamFilterBar> createState() => _ExamFilterBarState();
+}
+
+class _ExamFilterBarState extends State<ExamFilterBar> {
+  late final _search = TextEditingController(text: widget.filter.query);
+  bool _open = false;
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
+  void _grade(int? v) {
+    if (v == null && !widget.allowAll) return;
+    widget.onChanged(
+      v == null
+          ? widget.filter.copyWith(
+              allGrades: true,
+              fallbackSubjectId: widget.subjects.firstOrNull?.id,
+            )
+          : widget.filter.copyWith(gradeId: v),
+    );
+  }
+
+  void _subject(int? v) {
+    if (v == null && !widget.allowAll) return;
+    widget.onChanged(
+      v == null
+          ? widget.filter.copyWith(
+              allSubjects: true,
+              fallbackGradeId: widget.grades.firstOrNull?.id,
+            )
+          : widget.filter.copyWith(subjectId: v),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
     final s = S.of(context);
     final p = context.palette;
-
-    // **دا هغه ټکی دی چې د دواړو «ټول» مخه نیسي.**
-    // که ټولګی «ټول» وي، د مضمون «ټول» بند دی — او برعکس.
-    final gradeAllBlocked = allowAll && filter.subjectId == null;
-    final subjectAllBlocked = allowAll && filter.gradeId == null;
+    final f = widget.filter;
+    final grade = widget.madrasa ? 'درجه' : s.grade;
+    final active = (f.sort == 'rank' ? 0 : 1) + (f.outcome == 'all' ? 0 : 1);
 
     return Container(
-      padding: const EdgeInsets.fromLTRB(24, 14, 24, 12),
+      padding: const EdgeInsets.fromLTRB(24, 12, 24, 12),
       decoration: BoxDecoration(
         color: p.surface,
         border: Border(bottom: BorderSide(color: p.line)),
       ),
-      child: Wrap(
-        spacing: 10,
-        runSpacing: 10,
-        crossAxisAlignment: WrapCrossAlignment.center,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          SizedBox(
-            width: 200,
-            child: DropdownButtonFormField<int?>(
-              initialValue: filter.gradeId,
-              isDense: true,
-              isExpanded: true,
-              decoration: InputDecoration(
-                labelText: madrasa ? 'درجه' : s.grade,
-                isDense: true,
+          FilterBar(
+            searchController: _search,
+            searchHint: 'د شاګرد نوم یا نمبر…',
+            searchWidth: 260,
+            onSearchChanged: (v) => widget.onChanged(f.copyWith(query: v)),
+            primary: [
+              QuickFilter<int>(
+                label: widget.allowAll
+                    ? 'ټولې ${widget.madrasa ? 'درجې' : 'ټولګي'}'
+                    : grade,
+                icon: Icons.school_rounded,
+                value: f.gradeId,
+                clearable: widget.allowAll,
+                options: [
+                  for (final g in widget.grades) (value: g.id, label: g.name),
+                ],
+                onChanged: _grade,
               ),
-              items: [
-                if (allowAll)
-                  DropdownMenuItem(
-                    value: null,
-                    enabled: !gradeAllBlocked,
-                    child: Text(
-                      s.all,
-                      style: TextStyle(
-                        color: gradeAllBlocked ? p.faint : null,
-                      ),
-                    ),
+              QuickFilter<int>(
+                label: widget.allowAll ? 'ټول مضامین' : 'مضمون',
+                icon: Icons.menu_book_rounded,
+                value: f.subjectId,
+                clearable: widget.allowAll,
+                options: [
+                  for (final x in widget.subjects) (value: x.id, label: x.name),
+                ],
+                onChanged: _subject,
+              ),
+            ],
+            activeCount: active,
+            open: _open,
+            onToggle: widget.showSortAndOutcome
+                ? () => setState(() => _open = !_open)
+                : null,
+            countLabel: widget.countLabel,
+            actions: widget.trailing,
+          ),
+          if (widget.showSortAndOutcome)
+            FilterSheet(
+              open: _open,
+              activeCount: active,
+              onClear: () =>
+                  widget.onChanged(f.copyWith(sort: 'rank', outcome: 'all')),
+              children: [
+                FilterField(
+                  label: 'پایله',
+                  child: QuickFilter<String>(
+                    label: s.all,
+                    expand: true,
+                    value: f.outcome == 'all' ? null : f.outcome,
+                    options: [
+                      (value: 'passed', label: s.passed),
+                      (value: 'failed', label: s.failed),
+                      (value: 'absent', label: s.absent),
+                      (value: 'pending', label: 'نیمګړې نمرې'),
+                    ],
+                    onChanged: (v) =>
+                        widget.onChanged(f.copyWith(outcome: v ?? 'all')),
                   ),
-                for (final g in grades)
-                  DropdownMenuItem(value: g.id, child: Text(g.name)),
+                ),
+                FilterField(
+                  label: 'ترتیب',
+                  child: QuickFilter<String>(
+                    label: s.sortByMarks,
+                    expand: true,
+                    value: f.sort == 'rank' ? null : f.sort,
+                    options: [
+                      (value: 'name', label: s.sortByName),
+                      (value: 'roll', label: 'د حاضرۍ نمبر'),
+                    ],
+                    onChanged: (v) =>
+                        widget.onChanged(f.copyWith(sort: v ?? 'rank')),
+                  ),
+                ),
               ],
-              onChanged: (v) => onChanged(
-                v == null
-                    ? filter.copyWith(
-                        allGrades: true,
-                        fallbackSubjectId: subjects.firstOrNull?.id,
-                      )
-                    : filter.copyWith(gradeId: v),
-              ),
             ),
-          ),
-          SizedBox(
-            width: 220,
-            child: DropdownButtonFormField<int?>(
-              initialValue: filter.subjectId,
-              isDense: true,
-              isExpanded: true,
-              decoration: InputDecoration(
-                labelText: s.subjects,
-                isDense: true,
-              ),
-              items: [
-                if (allowAll)
-                  DropdownMenuItem(
-                    value: null,
-                    enabled: !subjectAllBlocked,
-                    child: Text(
-                      s.all,
-                      style: TextStyle(
-                        color: subjectAllBlocked ? p.faint : null,
-                      ),
-                    ),
-                  ),
-                for (final sub in subjects)
-                  DropdownMenuItem(
-                    value: sub.id,
-                    child: Text(sub.name, overflow: TextOverflow.ellipsis),
-                  ),
-              ],
-              onChanged: (v) => onChanged(
-                v == null
-                    ? filter.copyWith(
-                        allSubjects: true,
-                        fallbackGradeId: grades.firstOrNull?.id,
-                      )
-                    : filter.copyWith(subjectId: v),
-              ),
-            ),
-          ),
-          SizedBox(
-            width: 200,
-            child: TextField(
-              onChanged: (v) => onChanged(filter.copyWith(query: v)),
-              decoration: InputDecoration(
-                hintText: '${s.search}…',
-                isDense: true,
-                prefixIcon: const Icon(Icons.search_rounded, size: 18),
-              ),
-            ),
-          ),
-          if (showSortAndOutcome) ...[
-            _Choice(
-              label: s.sortByMarks,
-              value: filter.sort,
-              options: {
-                'rank': s.sortByMarks,
-                'name': s.sortByName,
-                'roll': 'د حاضرۍ نمبر',
-              },
-              onChanged: (v) => onChanged(filter.copyWith(sort: v)),
-              icon: Icons.sort_rounded,
-            ),
-            _Choice(
-              label: s.all,
-              value: filter.outcome,
-              options: {
-                'all': s.all,
-                'passed': s.passed,
-                'failed': s.failed,
-                'absent': s.absent,
-              },
-              onChanged: (v) => onChanged(filter.copyWith(outcome: v)),
-              icon: Icons.filter_alt_rounded,
-              colorFor: (v) => switch (v) {
-                'passed' => AppColors.success,
-                'failed' => AppColors.danger,
-                'absent' => AppColors.warning,
-                _ => AppColors.primary,
-              },
-            ),
-          ],
-          ...trailing,
         ],
-      ),
-    );
-  }
-}
-
-/// یوه وړه ټاکنه — د پاپ‌اپ په بڼه، چې د کرښې ځای ونه نیسي.
-class _Choice extends StatelessWidget {
-  final String label;
-  final String value;
-  final Map<String, String> options;
-  final ValueChanged<String> onChanged;
-  final IconData icon;
-  final Color Function(String)? colorFor;
-
-  const _Choice({
-    required this.label,
-    required this.value,
-    required this.options,
-    required this.onChanged,
-    required this.icon,
-    this.colorFor,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final p = context.palette;
-    final c = colorFor?.call(value) ?? AppColors.primary;
-    final isDefault = value == options.keys.first;
-
-    return PopupMenuButton<String>(
-      tooltip: '',
-      onSelected: onChanged,
-      itemBuilder: (_) => [
-        for (final e in options.entries)
-          PopupMenuItem(value: e.key, child: Text(e.value)),
-      ],
-      child: AnimatedContainer(
-        duration: AppMotion.fast,
-        padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 12),
-        decoration: BoxDecoration(
-          color: isDefault ? p.surface : c.withValues(alpha: 0.09),
-          borderRadius: BorderRadius.circular(AppTheme.radiusSm),
-          border: Border.all(
-            color: isDefault ? p.line : c.withValues(alpha: 0.4),
-          ),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, size: 15, color: isDefault ? p.muted : c),
-            const SizedBox(width: 7),
-            Text(
-              options[value] ?? label,
-              style: TextStyle(
-                fontSize: 12.5,
-                fontWeight: isDefault ? FontWeight.w500 : FontWeight.w700,
-                color: isDefault ? p.inkSoft : c,
-              ),
-            ),
-            const SizedBox(width: 4),
-            Icon(
-              Icons.expand_more_rounded,
-              size: 15,
-              color: isDefault ? p.muted : c,
-            ),
-          ],
-        ),
       ),
     );
   }
@@ -322,10 +251,7 @@ class ExportButton extends StatelessWidget {
           children: [
             Icon(Icons.ios_share_rounded, size: 15, color: p.muted),
             const SizedBox(width: 7),
-            Text(
-              s.export,
-              style: TextStyle(fontSize: 12.5, color: p.inkSoft),
-            ),
+            Text(s.export, style: TextStyle(fontSize: 12.5, color: p.inkSoft)),
           ],
         ),
       ),
@@ -349,3 +275,18 @@ String markText(double? obtained, int full, AppLocale locale) {
       : obtained.toStringAsFixed(1);
   return '${locale.num(v)} / ${locale.num(full)}';
 }
+
+/// د پایلې نوم — په لیست، پروفایل، CSV او کارنامه کې یو شان.
+String outcomeLabel(ExamOutcome o) => switch (o) {
+  ExamOutcome.none => 'نمرې نشته',
+  ExamOutcome.partial => 'نیمګړې',
+  ExamOutcome.passed => 'کامیاب',
+  ExamOutcome.failed => 'ناکام',
+};
+
+Color outcomeColor(ExamOutcome o) => switch (o) {
+  ExamOutcome.none => AppColors.modSettings,
+  ExamOutcome.partial => AppColors.warning,
+  ExamOutcome.passed => AppColors.success,
+  ExamOutcome.failed => AppColors.danger,
+};

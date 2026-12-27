@@ -23,12 +23,16 @@ class PaletteRoute extends PaletteHit {
   final Color color;
   final String title;
   final String hint;
+
+  /// یو کار (لکه «فیس اخیستل») — نه یوه پاڼه.
+  final bool isAction;
   const PaletteRoute({
     required this.route,
     required this.icon,
     required this.color,
     required this.title,
     required this.hint,
+    this.isAction = false,
   });
 }
 
@@ -64,6 +68,105 @@ const Map<String, String> _synonyms = {
   '/settings/modules': 'پټول برخې',
   '/id-cards': 'کارت چاپ qr',
 };
+
+/// **کارونه، نه پاڼې.** کارن په «فیس اخیستل» فکر کوي، نه په «د فیس
+/// ماډل». (لار، نښه، نوم، تفصیل، نور نومونه)
+const List<(String, IconData, String, String, String)> _actions = [
+  (
+    '/attendance',
+    Icons.how_to_reg_rounded,
+    'د نن حاضري اخیستل',
+    'ناسته پرانیزئ او شاګردان نښه کړئ',
+    'حاضر غیرحاضر سکین',
+  ),
+  (
+    '/students/enroll',
+    Icons.person_add_alt_1_rounded,
+    'نوی شاګرد داخلول',
+    'د داخلې فورمه',
+    'نوم لیکنه راجستر ثبت',
+  ),
+  (
+    '/fees',
+    Icons.payments_rounded,
+    'فیس اخیستل',
+    'د شاګرد نوم ومومئ او «ورکړه» کېکاږئ',
+    'پیسې بل رسید تادیه',
+  ),
+  (
+    '/fees/debtors',
+    Icons.money_off_rounded,
+    'د فیس پوروړي',
+    'چا فیس نه دی ورکړی',
+    'پور پاتې باقي',
+  ),
+  (
+    '/cash',
+    Icons.receipt_long_rounded,
+    'لګښت یا عاید ثبتول',
+    'د صندوق نوی ثبت',
+    'مصرف مرسته زکات خرڅ',
+  ),
+  (
+    '/payroll',
+    Icons.account_balance_wallet_rounded,
+    'معاش ورکول',
+    'د میاشتې د معاشاتو لیست',
+    'تنخوا',
+  ),
+  (
+    '/exams',
+    Icons.edit_note_rounded,
+    'نمرې لیکل',
+    'ازموینه پرانیزئ او نمرې ولیکئ',
+    'پایلې کارنامه',
+  ),
+  (
+    '/students/certificates',
+    Icons.workspace_premium_rounded,
+    'سند یا تصدیق ورکول',
+    'تصدیق‌پاڼه، سه‌پارچه، د فراغت سند',
+    'شهادتنامه تبدیلي',
+  ),
+  (
+    '/library/loans',
+    Icons.menu_book_rounded,
+    'کتاب په امانت ورکول',
+    'یا امانت بېرته اخیستل',
+    'کتابتون',
+  ),
+  (
+    '/settings/database',
+    Icons.backup_rounded,
+    'بیک‌اپ اخیستل',
+    'د ټولې ډیټا خوندي کاپي',
+    'backup ساتل خوندي',
+  ),
+];
+
+/// هغه کارونه چې دا کارن يې کولی شي — یعنې پاڼه يې په خپل منو کې لري.
+List<PaletteRoute> paletteActions(List<NavGroup> nav) {
+  final color = <String, Color>{
+    for (final g in nav)
+      for (final i in g.items) ...{
+        i.route: i.color,
+        for (final c in i.children) c.route: i.color,
+      },
+  };
+  String page(String r) => r == '/fees/debtors' ? '/fees' : r;
+  return [
+    for (final (route, icon, title, hint, _) in _actions)
+      if (color.containsKey(page(route)))
+        PaletteRoute(
+          route: route,
+          icon: icon,
+          color: color[page(route)]!,
+          title: title,
+          hint: hint,
+          isAction: true,
+        ),
+  ];
+}
 
 List<PaletteRoute> paletteRoutes(List<NavGroup> nav, S s) => [
   for (final g in nav)
@@ -105,14 +208,24 @@ List<PaletteRoute> matchRoutes(List<PaletteRoute> all, String query) {
     final t = _norm(r.title);
     if (t.startsWith(q) || t.contains('› $q')) return 0;
     if (t.contains(q)) return 1;
-    if (_norm(_synonyms[r.route] ?? '').contains(q)) return 2;
+    final other = r.isAction
+        ? _actions.firstWhere((a) => a.$3 == r.title).$5
+        : _synonyms[r.route] ?? '';
+    if (_norm(other).contains(q)) return 2;
     if (_norm(r.hint).contains(q)) return 3;
     return 9;
   }
 
   final scored = [
     for (final r in all) (r, rank(r)),
-  ].where((x) => x.$2 < 9).toList()..sort((a, b) => a.$2.compareTo(b.$2));
+  ].where((x) => x.$2 < 9).toList();
+  // د Dart ترتیب «ثابت» نه دی — نو په برابرو کې اصلي ځای پرېکړه کوي،
+  // که نه، هر ځل به لیست بل ډول و.
+  final at = {for (final (i, x) in scored.indexed) x.$1: i};
+  scored.sort((a, b) {
+    final c = a.$2.compareTo(b.$2);
+    return c != 0 ? c : at[a.$1]!.compareTo(at[b.$1]!);
+  });
   return [for (final x in scored) x.$1];
 }
 
@@ -166,7 +279,10 @@ class _PaletteState extends State<_Palette> {
   }
 
   List<PaletteHit> _hits(S s) {
-    final routes = matchRoutes(paletteRoutes(widget.nav, s), _c.text);
+    final routes = matchRoutes([
+      ...paletteActions(widget.nav),
+      ...paletteRoutes(widget.nav, s),
+    ], _c.text);
     final empty = _c.text.trim().isEmpty;
     return [
       for (final p in _people) PalettePerson(p),
@@ -288,7 +404,8 @@ class _PaletteState extends State<_Palette> {
                 ),
                 child: Row(
                   children: [
-                    _k('↑↓', p),
+                    // نښې، نه توري — Vazirmatn د غشو توري نه لري.
+                    _key2(p),
                     Text(
                       '  ټاکل',
                       style: TextStyle(fontSize: 11.5, color: p.muted),
@@ -315,6 +432,22 @@ class _PaletteState extends State<_Palette> {
     );
   }
 
+  Widget _key2(AppPalette p) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 3),
+    decoration: BoxDecoration(
+      color: p.surfaceAlt,
+      borderRadius: BorderRadius.circular(5),
+      border: Border.all(color: p.line),
+    ),
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(Icons.arrow_upward_rounded, size: 11, color: p.inkSoft),
+        Icon(Icons.arrow_downward_rounded, size: 11, color: p.inkSoft),
+      ],
+    ),
+  );
+
   Widget _k(String t, AppPalette p) => Container(
     padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
     decoration: BoxDecoration(
@@ -340,12 +473,12 @@ class _PaletteState extends State<_Palette> {
         ),
         h.title,
         h.hint,
-        'پاڼه',
+        h.isAction ? 'کار' : 'پاڼه',
       ),
       PalettePerson(person: final x) => (
         AvatarCell(name: x.name, photoPath: x.photoPath),
         x.name,
-        '${x.detail} · ${l.num(x.code)}',
+        '${x.detail} · ${l.serial(x.code)}',
         switch (x.kind) {
           'student' => 'شاګرد',
           'teacher' => 'استاد',

@@ -392,7 +392,7 @@ void main() {
 
       final msg = await db.select(db.messages).getSingle();
       expect(msg.body, contains('احمد'));
-      expect(msg.body, contains('2026-05-12'));
+      expect(msg.body, contains('۲۰۲۶-۰۵-۱۲'));
       expect(msg.body, contains('د نور لیسه'));
       // هېڅ نه‌ډک شوی ځای‌نیوونکی پاتې نه شي.
       expect(msg.body, isNot(contains('{student}')));

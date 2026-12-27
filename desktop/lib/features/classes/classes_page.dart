@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../core/widgets/live_reload.dart';
 import '../../core/l10n/strings.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_motion.dart';
@@ -33,7 +34,8 @@ class ClassesPage extends StatefulWidget {
   State<ClassesPage> createState() => _ClassesPageState();
 }
 
-class _ClassesPageState extends State<ClassesPage> {
+class _ClassesPageState extends State<ClassesPage>
+    with LiveReload<ClassesPage> {
   List<GradeWithSections> _grades = const [];
   List<Teacher> _teacherList = const [];
   Map<int, int?> _homeroom = {};
@@ -46,6 +48,15 @@ class _ClassesPageState extends State<ClassesPage> {
   @override
   void initState() {
     super.initState();
+    final db = widget.academic.db;
+    watchTables(db, [
+      db.grades,
+      db.sections,
+      db.enrollments,
+      db.teachers,
+      db.academicYears,
+      db.schools,
+    ], _load);
     _load();
   }
 
@@ -190,7 +201,8 @@ class _ClassesPageState extends State<ClassesPage> {
     final ok = await _confirm(
       context,
       title: '«${g.grade.name}» ړنګ شي؟',
-      body: 'د دې ټولګي ټول بخشونه هم ړنګېږي. که پکې شاګردان وي، '
+      body:
+          'د دې ټولګي ټول بخشونه هم ړنګېږي. که پکې شاګردان وي، '
           'ړنګېدی نه شي.',
     );
     if (ok != true) return;
@@ -678,37 +690,37 @@ class _GradeTileState extends State<_GradeTile> {
                 // نه وي وېشل شوې، یوازې د «+» تڼۍ پاتې کېږي.
                 for (final sec in d.sections)
                   if (!(d.sections.length == 1 && sec.isWhole))
-                  Tooltip(
-                    message:
-                        '${sec.partLabel} — '
-                        '${widget.locale.num(sec.enrolledCount)}/'
-                        '${widget.locale.num(sec.capacity)}',
-                    child: GestureDetector(
-                      onTap: widget.canEdit
-                          ? () => widget.onEditSection(sec)
-                          : null,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 3,
-                        ),
-                        decoration: BoxDecoration(
-                          color: sec.isFull
-                              ? AppColors.danger.withValues(alpha: 0.12)
-                              : p.surfaceAlt,
-                          borderRadius: BorderRadius.circular(6),
-                        ),
-                        child: Text(
-                          sec.partLabel,
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w600,
-                            color: sec.isFull ? AppColors.danger : p.muted,
+                    Tooltip(
+                      message:
+                          '${sec.partLabel} — '
+                          '${widget.locale.num(sec.enrolledCount)}/'
+                          '${widget.locale.num(sec.capacity)}',
+                      child: GestureDetector(
+                        onTap: widget.canEdit
+                            ? () => widget.onEditSection(sec)
+                            : null,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 3,
+                          ),
+                          decoration: BoxDecoration(
+                            color: sec.isFull
+                                ? AppColors.danger.withValues(alpha: 0.12)
+                                : p.surfaceAlt,
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: Text(
+                            sec.partLabel,
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                              color: sec.isFull ? AppColors.danger : p.muted,
+                            ),
                           ),
                         ),
                       ),
                     ),
-                  ),
                 if (widget.canEdit)
                   GestureDetector(
                     onTap: widget.onAddSection,
@@ -721,11 +733,7 @@ class _GradeTileState extends State<_GradeTile> {
                         borderRadius: BorderRadius.circular(6),
                         border: Border.all(color: p.line),
                       ),
-                      child: Icon(
-                        Icons.add_rounded,
-                        size: 13,
-                        color: p.faint,
-                      ),
+                      child: Icon(Icons.add_rounded, size: 13, color: p.faint),
                     ),
                   ),
               ],
@@ -1275,9 +1283,7 @@ class _PartChip extends StatelessWidget {
         height: 32,
         alignment: Alignment.center,
         decoration: BoxDecoration(
-          color: selected
-              ? AppColors.modClasses
-              : p.surfaceAlt,
+          color: selected ? AppColors.modClasses : p.surfaceAlt,
           borderRadius: BorderRadius.circular(9),
           border: Border.all(color: selected ? AppColors.modClasses : p.line),
         ),
@@ -1336,8 +1342,8 @@ class _SectionDialogState extends State<_SectionDialog> {
     // سمدستي «ډک څخه ډېر» شوی و او د داخلې ویزارډ به يې پټ کړ.
     if (cap < widget.minCapacity) {
       setState(
-        () => _error =
-            'ظرفیت له اوسنیو ${widget.minCapacity} شاګردانو کم نه شي.',
+        () =>
+            _error = 'ظرفیت له اوسنیو ${widget.minCapacity} شاګردانو کم نه شي.',
       );
       return;
     }

@@ -396,6 +396,7 @@ JOIN students s ON s.id = e.student_id AND s.deleted_at IS NULL
 LEFT JOIN attendances a ON a.student_id = s.id AND a.date = ?
                        AND a.session_id = ?
 WHERE e.section_id = ? AND e.is_active = 1
+  AND (s.status = 'active' OR a.id IS NOT NULL)
 ORDER BY e.roll_no, s.first_name
 ''',
           variables: [

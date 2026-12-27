@@ -40,15 +40,14 @@ const Map<String, String> feeFrequencies = {
       'paid' => ('ورکړل شوی', AppColors.success),
       'partial' => ('نیمګړی', AppColors.warning),
       'waived' => ('بښل شوی', AppColors.modLeave),
-      _ => overdue
-          ? ('وخت يې تېر', AppColors.danger)
-          : ('نه دی ورکړل', AppColors.modUsers),
+      _ =>
+        overdue
+            ? ('وخت يې تېر', AppColors.danger)
+            : ('نه دی ورکړل', AppColors.modUsers),
     };
 
-String _full(Student s) => [
-  s.firstName,
-  if ((s.lastName ?? '').isNotEmpty) s.lastName!,
-].join(' ');
+String _full(Student s) =>
+    [s.firstName, if ((s.lastName ?? '').isNotEmpty) s.lastName!].join(' ');
 
 /// د فیس پاڼه — بلونه، تادیې، پوروړي.
 class FeesPage extends StatefulWidget {
@@ -258,7 +257,8 @@ class _FeesPageState extends State<FeesPage> with LiveReload<FeesPage> {
           ' (${r.className ?? '—'})',
       note: [
         ?pay.note,
-        if (r.balance > 0) 'پاتې پور: ${AppLocale.ps.grouped(r.balance)} افغانۍ',
+        if (r.balance > 0)
+          'پاتې پور: ${AppLocale.ps.grouped(r.balance)} افغانۍ',
       ].join(' · '),
       voucherNo: pay.receiptNo,
     ),
@@ -329,8 +329,7 @@ class _FeesPageState extends State<FeesPage> with LiveReload<FeesPage> {
 
   void _typeDialog([FeeType? t]) => showDialog<void>(
     context: context,
-    builder: (_) =>
-        _TypeDialog(fees: widget.fees, type: t, grades: _grades),
+    builder: (_) => _TypeDialog(fees: widget.fees, type: t, grades: _grades),
   );
 
   @override
@@ -521,8 +520,7 @@ class _FeesPageState extends State<FeesPage> with LiveReload<FeesPage> {
         TableColumn(
           title: 'فیس',
           flex: 2,
-          cell: (_, r) =>
-              TwoLine(r.feeName, periodLabel(r.invoice.period, l)),
+          cell: (_, r) => TwoLine(r.feeName, periodLabel(r.invoice.period, l)),
         ),
         TableColumn(
           title: 'اندازه',
@@ -562,10 +560,7 @@ class _FeesPageState extends State<FeesPage> with LiveReload<FeesPage> {
           title: 'حالت',
           width: 116,
           cell: (_, r) {
-            final (label, color) = invoiceLook(
-              r.invoice,
-              overdue: r.isOverdue,
-            );
+            final (label, color) = invoiceLook(r.invoice, overdue: r.isOverdue);
             return StatusChip(label: label, color: color);
           },
         ),

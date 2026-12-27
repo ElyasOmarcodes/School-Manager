@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../core/widgets/live_reload.dart';
 import '../../core/l10n/strings.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_motion.dart';
@@ -41,7 +42,8 @@ class ExamListPage extends StatefulWidget {
   State<ExamListPage> createState() => _ExamListPageState();
 }
 
-class _ExamListPageState extends State<ExamListPage> {
+class _ExamListPageState extends State<ExamListPage>
+    with LiveReload<ExamListPage> {
   List<ExamRow> _rows = const [];
   bool _madrasa = false;
   bool _loading = true;
@@ -49,6 +51,13 @@ class _ExamListPageState extends State<ExamListPage> {
   @override
   void initState() {
     super.initState();
+    final db = widget.exams.db;
+    watchTables(db, [
+      db.exams,
+      db.examSubjects,
+      db.marks,
+      db.enrollments,
+    ], _load);
     _load();
   }
 
@@ -273,10 +282,7 @@ class _ExamCardState extends State<_ExamCard> {
                           [
                             '${locale.num(r.subjectCount)} مضامین',
                             if (!widget.madrasa) 'ربع ${locale.num(e.term)}',
-                            '${locale.num(e.startsOn.year)}/'
-                                '${context.cal.dayMonth(e.startsOn)}'
-                                ' — '
-                                '${locale.num(e.startsOn.day)}',
+                            context.cal.range(e.startsOn, e.endsOn),
                           ].join('  ·  '),
                           style: TextStyle(fontSize: 12, color: p.muted),
                         ),
@@ -361,7 +367,7 @@ class _ExamCardState extends State<_ExamCard> {
                     minHeight: 5,
                     backgroundColor: p.surfaceAlt,
                     valueColor: AlwaysStoppedAnimation(
-                      r.isComplete ? AppColors.success : AppColors.modExams,
+                      r.isComplete ? AppColors.success : AppColors.warning,
                     ),
                   ),
                 ),

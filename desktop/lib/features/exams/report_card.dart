@@ -51,12 +51,8 @@ Future<Uint8List> buildReportCards({
         pageFormat: PdfPageFormat.a4,
         margin: const pw.EdgeInsets.all(16 * PdfPageFormat.mm),
         textDirection: pw.TextDirection.rtl,
-        build: (context) => _card(
-          r,
-          exam: exam,
-          schoolName: schoolName,
-          className: className,
-        ),
+        build: (context) =>
+            _card(r, exam: exam, schoolName: schoolName, className: className),
       ),
     );
   }
@@ -77,6 +73,13 @@ pw.Widget _card(
   required String schoolName,
   required String className,
 }) {
+  // نیمګړې پایله نه شنه ده او نه سره — د مور/پلار لاس ته یوه پاڼه چې
+  // «ناکام» پرې لیکلي وي، پداسې حال کې چې نمرې لا نه دي ثبت، ظلم دی.
+  final tone = !r.isComplete
+      ? _muted
+      : r.passedAll
+      ? _ok
+      : _bad;
   return pw.Column(
     crossAxisAlignment: pw.CrossAxisAlignment.stretch,
     children: [
@@ -119,10 +122,13 @@ pw.Widget _card(
       // ── د شاګرد پېژندنه ────────────────────────────────
       pw.Row(
         children: [
-          _field('نوم', [
-            r.student.firstName,
-            if (r.student.lastName?.isNotEmpty ?? false) r.student.lastName!,
-          ].join(' ')),
+          _field(
+            'نوم',
+            [
+              r.student.firstName,
+              if (r.student.lastName?.isNotEmpty ?? false) r.student.lastName!,
+            ].join(' '),
+          ),
           _field('د پلار نوم', r.student.fatherName),
           _field('ټولګی', className),
           _field('د داخلې نمبر', r.student.admissionNo),
@@ -159,13 +165,29 @@ pw.Widget _card(
                 _td(s.subjectName, align: pw.TextAlign.right),
                 _td('${s.fullMark}'),
                 _td(
-                  s.isAbsent ? 'غیرحاضر' : _fmt(s.obtained ?? 0),
+                  s.isAbsent
+                      ? 'غیرحاضر'
+                      : s.obtained == null
+                      ? '—'
+                      : _fmt(s.obtained!),
                   color: s.isAbsent ? _bad : _ink,
                 ),
-                _td(s.isAbsent ? '—' : '${s.percent.round()}٪'),
                 _td(
-                  s.passed ? 'کامیاب' : 'ناکام',
-                  color: s.passed ? _ok : _bad,
+                  s.isAbsent || s.obtained == null
+                      ? '—'
+                      : '${s.percent.round()}٪',
+                ),
+                _td(
+                  !s.isEntered
+                      ? 'لا نشته'
+                      : s.passed
+                      ? 'کامیاب'
+                      : 'ناکام',
+                  color: !s.isEntered
+                      ? _ink
+                      : s.passed
+                      ? _ok
+                      : _bad,
                   bold: true,
                 ),
               ],
@@ -177,7 +199,7 @@ pw.Widget _card(
       // ── لنډیز ──────────────────────────────────────────
       pw.Row(
         children: [
-          _summary('مجموعه', '${_fmt(r.obtainedTotal)} / ${r.fullTotal}'),
+          _summary('مجموعه', '${_fmt(r.obtainedTotal)} / ${r.enteredFull}'),
           _summary('سلنه', '${r.percent.round()}٪'),
           _summary('درجه', '${r.band.letter} — ${r.band.label}'),
           _summary('مقام', '${r.rank} له ${r.outOf} څخه'),
@@ -189,11 +211,13 @@ pw.Widget _card(
         width: double.infinity,
         padding: const pw.EdgeInsets.symmetric(vertical: 11, horizontal: 16),
         decoration: pw.BoxDecoration(
-          color: (r.passedAll ? _ok : _bad).shade(0.9),
+          color: tone.shade(0.9),
           borderRadius: pw.BorderRadius.circular(8),
         ),
         child: pw.Text(
-          r.passedAll
+          !r.isComplete
+              ? 'پایله: لا نیمګړې ده — ټولې نمرې نه دي ثبت شوې'
+              : r.passedAll
               ? 'پایله: کامیاب'
               : 'پایله: په ${r.failed.length} مضمون کې ناکام — '
                     '${r.failed.map((f) => f.subjectName).join('، ')}',
@@ -201,7 +225,7 @@ pw.Widget _card(
           style: pw.TextStyle(
             fontSize: 12,
             fontWeight: pw.FontWeight.bold,
-            color: r.passedAll ? _ok : _bad,
+            color: tone,
           ),
         ),
       ),

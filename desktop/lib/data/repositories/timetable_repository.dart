@@ -438,7 +438,7 @@ SELECT sec.id AS section_id, sec.name AS section_name,
        g.name AS grade_name, g.sort_order AS sort_order, g.level AS level
 FROM sections sec
 JOIN grades g ON g.id = sec.grade_id
-${academicYearId == null ? '' : 'WHERE sec.academic_year_id = ?'}
+WHERE ${academicYearId == null ? currentYearSql('sec') : 'sec.academic_year_id = ?'}
 ORDER BY g.sort_order, g.level, sec.name
 ''',
           variables: [
@@ -622,8 +622,8 @@ WHERE t.day_of_week = ?
     final targets = <({int sectionId, int gradeId})>[];
     final sectionRows = await db
         .customSelect(
-          'SELECT id, grade_id FROM sections'
-          '${sectionId == null ? '' : ' WHERE id = ?'}'
+          'SELECT sec.id, sec.grade_id FROM sections sec WHERE '
+          '${sectionId == null ? currentYearSql('sec') : 'sec.id = ?'}'
           ' ORDER BY grade_id, name',
           variables: [if (sectionId != null) Variable<int>(sectionId)],
           readsFrom: {db.sections},

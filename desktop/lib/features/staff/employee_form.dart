@@ -1,0 +1,383 @@
+import 'package:drift/drift.dart' show Value;
+import 'package:flutter/material.dart';
+
+import '../../core/l10n/strings.dart';
+import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_theme.dart';
+import '../../core/utils/clock.dart';
+import '../../core/utils/numerals.dart';
+import '../../core/utils/photo_store.dart';
+import '../../core/widgets/date_field.dart';
+import '../../core/widgets/form_kit.dart';
+import '../../data/db/database.dart';
+import '../../data/repositories/staff_repository.dart' show staffDepartments;
+import '../../widgets/data_table_view.dart' show AvatarCell;
+import '../students/photo_picker.dart';
+
+/// د استاد/کارمند حالت — **یو لیست، د ټول پروګرام لپاره**. (پخوا د
+/// کارمندانو فلټر `leave` لټاوه او د استاد فورمې `on_leave` ساته.)
+const List<({String value, String label, Color? color, IconData? icon})>
+employeeStatuses = [
+  (value: 'active', label: 'فعال', color: AppColors.success, icon: null),
+  (value: 'on_leave', label: 'په رخصتۍ', color: AppColors.warning, icon: null),
+  (
+    value: 'resigned',
+    label: 'استعفا',
+    color: AppColors.modSettings,
+    icon: null,
+  ),
+  (value: 'terminated', label: 'ګوښه شوی', color: AppColors.danger, icon: null),
+];
+
+/// **د استاد یا کارمند فورمه — یوه فورمه، نوی او سمون دواړه.**
+///
+/// استاد او کارمند ډېرې ګډې خانې لري (نوم، عکس، تلیفون، معاش، حالت).
+/// دوه جلا فورمې معنا دا وه چې یوې کې عکس وي او بلې کې هېر شي — او
+/// همداسې شوې هم وه: کارتونو عکس غوښت، خو د اچولو ځای يې نه و.
+class EmployeeForm extends StatefulWidget {
+  final String employeeNo;
+  final PhotoStore? photos;
+
+  final Teacher? teacher;
+  final StaffMember? staff;
+
+  /// یو يې ډکېږي: د استاد لپاره [onTeacher]، د کارمند لپاره [onStaff].
+  final Future<void> Function(TeachersCompanion)? onTeacher;
+  final Future<void> Function(StaffMembersCompanion)? onStaff;
+
+  const EmployeeForm.teacher({
+    super.key,
+    required this.employeeNo,
+    required Future<void> Function(TeachersCompanion) onSave,
+    Teacher? existing,
+    this.photos,
+  }) : teacher = existing,
+       onTeacher = onSave,
+       staff = null,
+       onStaff = null;
+
+  const EmployeeForm.staff({
+    super.key,
+    required this.employeeNo,
+    required Future<void> Function(StaffMembersCompanion) onSave,
+    StaffMember? existing,
+    this.photos,
+  }) : staff = existing,
+       onStaff = onSave,
+       teacher = null,
+       onTeacher = null;
+
+  @override
+  State<EmployeeForm> createState() => _EmployeeFormState();
+}
+
+class _EmployeeFormState extends State<EmployeeForm> {
+  bool get _isTeacher => widget.onTeacher != null;
+  bool get _editing => widget.teacher != null || widget.staff != null;
+
+  Teacher? get _t => widget.teacher;
+  StaffMember? get _s => widget.staff;
+
+  late final _name = TextEditingController(text: _t?.fullName ?? _s?.fullName);
+  late final _father = TextEditingController(text: _t?.fatherName);
+  late final _phone = TextEditingController(text: _t?.phone ?? _s?.phone);
+  late final _email = TextEditingController(text: _t?.email);
+  late final _address = TextEditingController(text: _t?.address);
+  late final _spec = TextEditingController(
+    text: _t?.specialization ?? _s?.jobTitle,
+  );
+  late final _qual = TextEditingController(text: _t?.qualification);
+  late final _salary = TextEditingController(
+    text: (_t?.monthlySalary ?? _s?.monthlySalary)?.toString(),
+  );
+  late String _gender = _t?.gender ?? _s?.gender ?? 'male';
+  late String _status = _t?.status ?? _s?.status ?? 'active';
+  late String _department = _s?.department ?? staffDepartments.first;
+  late DateTime? _hired =
+      _t?.hiredOn ?? _s?.hiredOn ?? (_editing ? null : appNow());
+  late String? _photo = _t?.photoPath ?? _s?.photoPath;
+  bool _busy = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    for (final c in [
+      _name,
+      _father,
+      _phone,
+      _email,
+      _address,
+      _spec,
+      _qual,
+      _salary,
+    ]) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  static String? _v(TextEditingController c) {
+    final t = c.text.trim();
+    return t.isEmpty ? null : t;
+  }
+
+  Future<void> _pickPhoto() async {
+    final store = widget.photos;
+    if (store == null) return;
+    final path = await pickStudentPhoto(
+      context,
+      store: store,
+      admissionNo: widget.employeeNo,
+    );
+    if (path != null && mounted) setState(() => _photo = path);
+  }
+
+  Future<void> _save() async {
+    final name = _name.text.trim();
+    final job = _spec.text.trim();
+    if (name.isEmpty) return setState(() => _error = 'نوم ولیکئ.');
+    if (!_isTeacher && job.isEmpty) {
+      return setState(() => _error = 'دنده ولیکئ — لکه محاسب یا ساتونکی.');
+    }
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    // شمېرې تل لاتیني ساتل کېږي.
+    final phone = _phone.text.trim().isEmpty
+        ? null
+        : Numerals.toLatin(_phone.text.trim());
+    final salary = parseInt(_salary.text);
+
+    if (_isTeacher) {
+      await widget.onTeacher!(
+        TeachersCompanion(
+          employeeNo: _editing
+              ? const Value.absent()
+              : Value(widget.employeeNo),
+          fullName: Value(name),
+          fatherName: Value(_v(_father)),
+          gender: Value(_gender),
+          phone: Value(phone),
+          email: Value(_v(_email)),
+          address: Value(_v(_address)),
+          specialization: Value(_v(_spec)),
+          qualification: Value(_v(_qual)),
+          monthlySalary: Value(salary),
+          status: Value(_status),
+          hiredOn: Value(_hired),
+          photoPath: Value(_photo),
+        ),
+      );
+    } else {
+      await widget.onStaff!(
+        StaffMembersCompanion(
+          employeeNo: _editing
+              ? const Value.absent()
+              : Value(widget.employeeNo),
+          fullName: Value(name),
+          jobTitle: Value(job),
+          department: Value(_department),
+          gender: Value(_gender),
+          phone: Value(phone),
+          monthlySalary: Value(salary),
+          status: Value(_status),
+          hiredOn: Value(_hired),
+          photoPath: Value(_photo),
+        ),
+      );
+    }
+    if (mounted) Navigator.of(context).pop(true);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = S.of(context).locale;
+    final color = _isTeacher ? AppColors.modTeachers : AppColors.modStaff;
+    final what = _isTeacher ? 'استاد' : 'کارمند';
+
+    final job = LabeledField(
+      label: _isTeacher ? 'تخصص' : 'دنده',
+      required: !_isTeacher,
+      child: TextBox(
+        controller: _spec,
+        hint: _isTeacher ? 'لکه فقه، نحو، حفظ' : 'لکه محاسب، ساتونکی',
+      ),
+    );
+    final phone = LabeledField(
+      label: 'تلیفون',
+      child: TextBox(controller: _phone, number: true, hint: '07…'),
+    );
+    final hired = LabeledField(
+      label: 'د دندې پیل',
+      child: DateField(
+        value: _hired,
+        last: appNow().add(const Duration(days: 365)),
+        onChanged: (d) => setState(() => _hired = d),
+      ),
+    );
+    final salary = LabeledField(
+      label: 'میاشتنی معاش',
+      child: TextBox(controller: _salary, number: true, suffix: 'افغانۍ'),
+    );
+
+    return AppDialog(
+      icon: _isTeacher ? Icons.person_rounded : Icons.badge_rounded,
+      color: color,
+      title: _editing ? 'د $what سمون' : 'نوی $what',
+      hint: 'نمبر: ${l.serial(widget.employeeNo)}',
+      width: 620,
+      busy: _busy,
+      error: _error,
+      onSave: _save,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _photoBox(color),
+              const SizedBox(width: 18),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    LabeledField(
+                      label: 'بشپړ نوم',
+                      required: true,
+                      child: TextBox(controller: _name, autofocus: !_editing),
+                    ),
+                    const SizedBox(height: 14),
+                    if (_isTeacher)
+                      LabeledField(
+                        label: 'د پلار نوم',
+                        child: TextBox(controller: _father),
+                      )
+                    else
+                      job,
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          LabeledField(
+            label: 'جنس',
+            child: ChipChoice<String>(
+              value: _gender,
+              onChanged: (v) => setState(() => _gender = v),
+              options: const [
+                (value: 'male', label: 'نارینه', color: null, icon: null),
+                (value: 'female', label: 'ښځینه', color: null, icon: null),
+              ],
+            ),
+          ),
+          const SizedBox(height: 14),
+          if (_isTeacher) ...[
+            FieldRow(
+              children: [
+                job,
+                LabeledField(
+                  label: 'تحصیل',
+                  child: TextBox(controller: _qual, hint: 'لکه دورة الحدیث'),
+                ),
+              ],
+            ),
+            const SizedBox(height: 14),
+            FieldRow(
+              children: [
+                phone,
+                LabeledField(
+                  label: 'برېښنالیک',
+                  child: TextBox(controller: _email),
+                ),
+              ],
+            ),
+            const SizedBox(height: 14),
+            LabeledField(
+              label: 'پته',
+              child: TextBox(controller: _address),
+            ),
+            const SizedBox(height: 14),
+            FieldRow(children: [hired, salary]),
+          ] else ...[
+            LabeledField(
+              label: 'څانګه',
+              child: ChipChoice<String>(
+                value: _department,
+                onChanged: (v) => setState(() => _department = v),
+                options: [
+                  for (final d in staffDepartments)
+                    (value: d, label: d, color: AppColors.modStaff, icon: null),
+                ],
+              ),
+            ),
+            const SizedBox(height: 14),
+            FieldRow(children: [phone, salary]),
+            const SizedBox(height: 14),
+            hired,
+          ],
+          if (_editing) ...[
+            const SizedBox(height: 14),
+            LabeledField(
+              label: 'حالت',
+              help: 'یوازې «فعال» کسان په حاضري، معاش او مهالویش کې راځي.',
+              child: ChipChoice<String>(
+                value: _status,
+                onChanged: (v) => setState(() => _status = v),
+                options: employeeStatuses,
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _photoBox(Color color) {
+    final p = context.palette;
+    final has = AvatarCell.showsPhoto(_photo);
+    return Column(
+      children: [
+        InkWell(
+          onTap: widget.photos == null ? null : _pickPhoto,
+          borderRadius: BorderRadius.circular(AppTheme.radius),
+          child: Container(
+            width: 108,
+            height: 124,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: p.surfaceAlt,
+              borderRadius: BorderRadius.circular(AppTheme.radius),
+              border: Border.all(color: p.line),
+            ),
+            child: has
+                ? AvatarCell(
+                    name: _name.text,
+                    photoPath: _photo,
+                    color: color,
+                    size: 100,
+                  )
+                : Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.add_a_photo_rounded, size: 24, color: p.muted),
+                      const SizedBox(height: 7),
+                      Text(
+                        'عکس',
+                        style: TextStyle(fontSize: 12, color: p.muted),
+                      ),
+                    ],
+                  ),
+          ),
+        ),
+        if (_photo != null)
+          TextButton(
+            onPressed: () => setState(() => _photo = null),
+            child: const Text('لرې کول', style: TextStyle(fontSize: 11.5)),
+          ),
+      ],
+    );
+  }
+}

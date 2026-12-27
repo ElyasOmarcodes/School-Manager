@@ -46,9 +46,7 @@ Future<Uint8List> buildReportPdf({
             : [for (final v in table.totals) e(v)],
         // لومړۍ ستنه معمولاً نوم دی — ورته لږ ډېر ځای.
         weights: const {0: 1.6},
-        numericColumns: [
-          for (var i = 1; i < table.columns.length; i++) i,
-        ],
+        numericColumns: [for (var i = 1; i < table.columns.length; i++) i],
       ),
     ],
   );

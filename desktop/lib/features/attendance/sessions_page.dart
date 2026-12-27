@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../core/widgets/live_reload.dart';
 import '../../core/utils/clock.dart';
 import '../../core/l10n/strings.dart';
 import '../../core/theme/app_colors.dart';
@@ -43,7 +44,8 @@ class SessionsPage extends StatefulWidget {
   State<SessionsPage> createState() => _SessionsPageState();
 }
 
-class _SessionsPageState extends State<SessionsPage> {
+class _SessionsPageState extends State<SessionsPage>
+    with LiveReload<SessionsPage> {
   List<({AttendanceSession session, SessionStatus status})> _items = const [];
   Holiday? _holiday;
   bool _loading = true;
@@ -51,6 +53,13 @@ class _SessionsPageState extends State<SessionsPage> {
   @override
   void initState() {
     super.initState();
+    final db = widget.sessions.db;
+    watchTables(db, [
+      db.attendanceSessions,
+      db.attendances,
+      db.holidays,
+      db.staffAttendances,
+    ], _load);
     _load();
   }
 

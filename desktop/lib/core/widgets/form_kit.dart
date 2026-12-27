@@ -772,7 +772,7 @@ class _PersonPickerState extends State<PersonPicker> {
         ),
       ),
       Text(
-        '${h.detail} · ${S.of(context).locale.num(h.code)}',
+        '${h.detail} · ${S.of(context).locale.serial(h.code)}',
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
         style: TextStyle(fontSize: 11.5, color: p.muted),

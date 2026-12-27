@@ -39,7 +39,8 @@ class PayrollPage extends StatefulWidget {
   State<PayrollPage> createState() => _PayrollPageState();
 }
 
-class _PayrollPageState extends State<PayrollPage> with LiveReload<PayrollPage> {
+class _PayrollPageState extends State<PayrollPage>
+    with LiveReload<PayrollPage> {
   bool _loading = true;
   List<PayrollRunRow> _runs = const [];
   int? _openId;
@@ -404,10 +405,8 @@ class _PayrollPageState extends State<PayrollPage> with LiveReload<PayrollPage> 
             onRowTap: draft && _canEdit
                 ? (i) => showDialog<void>(
                     context: context,
-                    builder: (_) => _ItemDialog(
-                      payroll: widget.payroll,
-                      item: i,
-                    ),
+                    builder: (_) =>
+                        _ItemDialog(payroll: widget.payroll, item: i),
                   )
                 : null,
             columns: [
@@ -561,8 +560,7 @@ class _ItemDialogState extends State<_ItemDialog> {
   late final _note = TextEditingController(text: _i.note);
 
   int _n(TextEditingController c) => parseInt(c.text) ?? 0;
-  int get _net =>
-      _i.baseSalary + _n(_allow) - _n(_deduct) - _n(_absence);
+  int get _net => _i.baseSalary + _n(_allow) - _n(_deduct) - _n(_absence);
 
   @override
   void dispose() {

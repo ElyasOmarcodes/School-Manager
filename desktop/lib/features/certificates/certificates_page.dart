@@ -55,10 +55,7 @@ class _CertificatesPageState extends State<CertificatesPage>
   void initState() {
     super.initState();
     _load();
-    watchTables(widget.db, [
-      widget.db.certificates,
-      widget.db.students,
-    ], _load);
+    watchTables(widget.db, [widget.db.certificates, widget.db.students], _load);
   }
 
   @override
@@ -209,10 +206,7 @@ class _CertificatesPageState extends State<CertificatesPage>
                     mainAxisAlignment: MainAxisAlignment.end,
                     children: [
                       if (r.isVoid)
-                        const StatusChip(
-                          label: 'باطل',
-                          color: AppColors.danger,
-                        )
+                        const StatusChip(label: 'باطل', color: AppColors.danger)
                       else
                         TextButton.icon(
                           onPressed: () =>
@@ -355,7 +349,8 @@ class _CertificateDialogState extends State<CertificateDialog> {
   Widget build(BuildContext context) {
     final p = context.palette;
     final l = S.of(context).locale;
-    final warn = _facts != null &&
+    final warn =
+        _facts != null &&
             _kind == CertificateKind.hifz &&
             _facts!.hifzParas == 0
         ? 'د دې شاګرد په حفظ کې لا هېڅ پاره نه ده بشپړه شوې.'

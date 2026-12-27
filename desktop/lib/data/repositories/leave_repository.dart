@@ -1,6 +1,7 @@
 import 'package:drift/drift.dart';
 
 import '../../core/utils/clock.dart';
+import '../../core/utils/numerals.dart';
 import '../db/database.dart';
 import 'attendance_repository.dart' show dateOnly;
 import 'student_repository.dart' show Paged;
@@ -23,8 +24,17 @@ class LeaveRepository {
   final AppDatabase db;
   LeaveRepository(this.db);
 
+  static const _from =
+      'JOIN students s ON s.id = l.student_id '
+      'LEFT JOIN enrollments e ON e.student_id = s.id AND e.is_active = 1 '
+      'LEFT JOIN sections sec ON sec.id = e.section_id '
+      'LEFT JOIN grades g ON g.id = sec.grade_id';
+
   Future<Paged<LeaveRow>> list({
     String? status = 'pending',
+    String query = '',
+    int? gradeId,
+    String? reason,
     int limit = 50,
     int offset = 0,
   }) async {
@@ -34,11 +44,27 @@ class LeaveRepository {
       where.add('l.status = ?');
       args.add(Variable<String>(status));
     }
+    if (reason != null) {
+      where.add('l.reason_type = ?');
+      args.add(Variable<String>(reason));
+    }
+    if (gradeId != null) {
+      where.add('sec.grade_id = ?');
+      args.add(Variable<int>(gradeId));
+    }
+    final q = Numerals.toLatin(query.trim());
+    if (q.isNotEmpty) {
+      where.add(
+        "(s.first_name || ' ' || COALESCE(s.last_name, '') LIKE ? "
+        'OR s.father_name LIKE ? OR s.admission_no LIKE ?)',
+      );
+      args.addAll(List.filled(3, Variable<String>('%$q%')));
+    }
     final whereSql = where.isEmpty ? '' : 'WHERE ${where.join(' AND ')}';
 
     final countRow = await db
         .customSelect(
-          'SELECT COUNT(*) AS c FROM leave_requests l $whereSql',
+          'SELECT COUNT(*) AS c FROM leave_requests l $_from $whereSql',
           variables: args,
           readsFrom: {db.leaveRequests},
         )
@@ -51,11 +77,7 @@ SELECT l.*, s.id AS s_id, s.admission_no, s.first_name, s.last_name,
        s.father_name, s.gender, s.status AS s_status, s.card_version,
        s.admitted_on, s.created_at, s.updated_at,
        $sectionLabelSql AS class_name
-FROM leave_requests l
-JOIN students s ON s.id = l.student_id
-LEFT JOIN enrollments e ON e.student_id = s.id AND e.is_active = 1
-LEFT JOIN sections sec ON sec.id = e.section_id
-LEFT JOIN grades g ON g.id = sec.grade_id
+FROM leave_requests l $_from
 $whereSql
 ORDER BY l.status = 'pending' DESC, l.from_date DESC
 LIMIT ? OFFSET ?

@@ -1,5 +1,6 @@
 import 'package:drift/drift.dart';
 
+import '../../core/utils/numerals.dart';
 import '../../core/utils/clock.dart';
 import '../db/database.dart';
 import 'actor.dart';
@@ -142,7 +143,7 @@ ORDER BY i.category, i.name
     } else {
       if (quantity <= 0) return 'شمېر باید تر صفر زیات وي.';
       final out = reason == 'use' || reason == 'damage';
-      if (out && quantity > now) return 'په ګدام کې یوازې $now شته.';
+      if (out && quantity > now) return 'په ګدام کې یوازې ${Numerals.toEastern('$now')} شته.';
       delta = out ? -quantity : quantity;
     }
     await db

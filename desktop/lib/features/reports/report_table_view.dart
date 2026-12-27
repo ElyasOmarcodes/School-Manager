@@ -39,7 +39,9 @@ class ReportTableView extends StatelessWidget {
                 children: [
                   for (final (i, h) in table.highlights.indexed) ...[
                     if (i > 0) const SizedBox(width: 12),
-                    Expanded(child: _Highlight(h: h, accent: accent)),
+                    Expanded(
+                      child: _Highlight(h: h, accent: accent),
+                    ),
                   ],
                 ],
               ),
@@ -181,9 +183,7 @@ class _Highlight extends StatelessWidget {
       decoration: BoxDecoration(
         color: p.surface,
         borderRadius: BorderRadius.circular(AppTheme.radius),
-        border: Border.all(
-          color: h.warn ? c.withValues(alpha: 0.35) : p.line,
-        ),
+        border: Border.all(color: h.warn ? c.withValues(alpha: 0.35) : p.line),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

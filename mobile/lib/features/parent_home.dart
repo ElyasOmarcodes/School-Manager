@@ -948,7 +948,11 @@ class _ResultCardState extends State<_ResultCard> {
     final p = context.pal;
     final t = T.of(context);
     final r = widget.result;
-    final color = r.passed ? M.success : M.danger;
+    final color = !r.complete
+        ? M.warning
+        : r.passed
+        ? M.success
+        : M.danger;
 
     return Container(
       margin: const EdgeInsets.only(bottom: 14),
@@ -1021,7 +1025,7 @@ class _ResultCardState extends State<_ResultCard> {
                         ),
                       ),
                       Text(
-                        r.gradeLabel,
+                        r.complete ? r.gradeLabel : 'نیمګړې',
                         style: TextStyle(fontSize: 11, color: p.muted),
                       ),
                     ],
@@ -1057,11 +1061,17 @@ class _ResultCardState extends State<_ResultCard> {
                             child: Row(
                               children: [
                                 Icon(
-                                  s.passed
+                                  !s.entered
+                                      ? Icons.schedule_rounded
+                                      : s.passed
                                       ? Icons.check_circle_rounded
                                       : Icons.cancel_rounded,
                                   size: 15,
-                                  color: s.passed ? M.success : M.danger,
+                                  color: !s.entered
+                                      ? p.faint
+                                      : s.passed
+                                      ? M.success
+                                      : M.danger,
                                 ),
                                 const SizedBox(width: 9),
                                 Expanded(
@@ -1074,7 +1084,9 @@ class _ResultCardState extends State<_ResultCard> {
                                   ),
                                 ),
                                 Text(
-                                  s.absent
+                                  !s.entered
+                                      ? 'لا نشته'
+                                      : s.absent
                                       ? 'غیرحاضر'
                                       : '${num_(_n(s.obtained ?? 0), t.locale)}'
                                             ' / ${num_(s.full, t.locale)}',
@@ -1083,6 +1095,8 @@ class _ResultCardState extends State<_ResultCard> {
                                     fontWeight: FontWeight.w700,
                                     color: s.absent
                                         ? M.danger
+                                        : !s.entered
+                                        ? p.faint
                                         : (s.passed ? p.ink : M.danger),
                                   ),
                                 ),

@@ -304,10 +304,7 @@ class _LibraryPageState extends State<LibraryPage>
                 TextButton.icon(
                   onPressed: () => _lend(r),
                   icon: const Icon(Icons.outbound_rounded, size: 16),
-                  label: const Text(
-                    'امانت',
-                    style: TextStyle(fontSize: 12.5),
-                  ),
+                  label: const Text('امانت', style: TextStyle(fontSize: 12.5)),
                 ),
               if (_canEdit)
                 RowMenu(
@@ -339,11 +336,7 @@ class _LibraryPageState extends State<LibraryPage>
                       by: widget.session.actor,
                     );
                     if (err != null && mounted) {
-                      showToast(
-                        context,
-                        l.num(err),
-                        color: AppColors.danger,
-                      );
+                      showToast(context, l.num(err), color: AppColors.danger);
                     }
                   },
                 ),
@@ -416,10 +409,8 @@ class _LibraryPageState extends State<LibraryPage>
                   mainAxisAlignment: MainAxisAlignment.end,
                   children: [
                     FilledButton.tonalIcon(
-                      onPressed: () => _repo.giveBack(
-                        r.loan.id,
-                        by: widget.session.actor,
-                      ),
+                      onPressed: () =>
+                          _repo.giveBack(r.loan.id, by: widget.session.actor),
                       icon: const Icon(Icons.check_rounded, size: 16),
                       label: const Text(
                         'بېرته راغی',
@@ -664,7 +655,10 @@ class _LendDialogState extends State<_LendDialog> {
     if (!mounted) return;
     if (err != null) return setState(() => _error = l.num(err));
     Navigator.of(context).pop();
-    showToast(context, 'امانت ثبت شو — ${context.cal.long(_due)} يې بېرته راوړي.');
+    showToast(
+      context,
+      'امانت ثبت شو — ${context.cal.long(_due)} يې بېرته راوړي.',
+    );
   }
 
   @override

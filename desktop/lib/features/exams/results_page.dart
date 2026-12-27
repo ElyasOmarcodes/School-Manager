@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../core/widgets/live_reload.dart';
 import '../../core/l10n/strings.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_motion.dart';
@@ -42,7 +43,8 @@ class ResultsPage extends StatefulWidget {
   State<ResultsPage> createState() => _ResultsPageState();
 }
 
-class _ResultsPageState extends State<ResultsPage> {
+class _ResultsPageState extends State<ResultsPage>
+    with LiveReload<ResultsPage> {
   List<Grade> _grades = const [];
   List<Subject> _subjects = const [];
   List<ResultRow> _rows = const [];
@@ -54,6 +56,12 @@ class _ResultsPageState extends State<ResultsPage> {
   @override
   void initState() {
     super.initState();
+    final db = widget.exams.db;
+    watchTables(db, [
+      db.marks,
+      db.examSubjects,
+      db.enrollments,
+    ], () => _load(live: true));
     _filter = const ResultFilter();
     _boot();
   }
@@ -79,8 +87,8 @@ class _ResultsPageState extends State<ResultsPage> {
     await _load();
   }
 
-  Future<void> _load() async {
-    setState(() => _loading = true);
+  Future<void> _load({bool live = false}) async {
+    if (!live) setState(() => _loading = true);
     final rows = await widget.exams.results(
       examId: widget.exam.id,
       filter: _filter,
@@ -95,7 +103,9 @@ class _ResultsPageState extends State<ResultsPage> {
   /// د جدول ستنې — د فلټر له مخې.
   List<String> get _subjectColumns {
     if (_filter.subjectId != null) {
-      return _rows.isEmpty ? const [] : [_rows.first.subjects.first.subjectName];
+      return _rows.isEmpty
+          ? const []
+          : [_rows.first.subjects.first.subjectName];
     }
     // ټول مضامین: د لومړي شاګرد ترتیب کافي دی، ځکه چې د یوه ټولګي
     // ټول شاګردان هماغه مضامین لري.
@@ -121,7 +131,7 @@ class _ResultsPageState extends State<ResultsPage> {
       rows: [
         for (final r in _rows)
           [
-            r.rank.toString(),
+            r.rank == 0 ? '' : r.rank.toString(),
             r.student.admissionNo,
             r.fullName,
             r.student.fatherName,
@@ -132,13 +142,11 @@ class _ResultsPageState extends State<ResultsPage> {
                     .where((s) => s.subjectName == name)
                     .firstOrNull;
                 if (sub == null) return '';
-                return sub.isAbsent
-                    ? 'غ'
-                    : (sub.obtained?.toString() ?? '');
+                return sub.isAbsent ? 'غ' : (sub.obtained?.toString() ?? '');
               }(),
             r.obtained.toString(),
             '${r.percent.toStringAsFixed(1)}%',
-            r.passedAll ? 'کامیاب' : 'ناکام',
+            outcomeLabel(r.outcome),
           ],
       ],
     );
@@ -162,7 +170,10 @@ class _ResultsPageState extends State<ResultsPage> {
     final p = context.palette;
     final cols = _subjectColumns;
 
-    final passed = _rows.where((r) => r.passedAll).length;
+    int count(ExamOutcome o) => _rows.where((r) => r.outcome == o).length;
+    final passed = count(ExamOutcome.passed);
+    final failed = count(ExamOutcome.failed);
+    final pending = _rows.length - passed - failed;
 
     return Column(
       children: [
@@ -207,8 +218,15 @@ class _ResultsPageState extends State<ResultsPage> {
                 const SizedBox(width: 6),
                 Pill(
                   color: AppColors.danger,
-                  text: '${s.failed}: ${locale.num(_rows.length - passed)}',
+                  text: '${s.failed}: ${locale.num(failed)}',
                 ),
+                if (pending > 0) ...[
+                  const SizedBox(width: 6),
+                  Pill(
+                    color: AppColors.modSettings,
+                    text: 'نیمګړې نمرې: ${locale.num(pending)}',
+                  ),
+                ],
                 const SizedBox(width: 12),
               ],
               if (widget.onTopStudents != null)
@@ -228,6 +246,7 @@ class _ResultsPageState extends State<ResultsPage> {
           madrasa: _madrasa,
           allowAll: true,
           showSortAndOutcome: true,
+          countLabel: '${locale.num(_rows.length)} شاګردان',
           trailing: [ExportButton(onCsv: _exportCsv)],
           onChanged: (f) {
             final gradeChanged = f.gradeId != _filter.gradeId;
@@ -345,14 +364,23 @@ class _Head extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(24, 10, 24, 10),
       child: Row(
         children: [
-          SizedBox(width: _kRank, child: Text('#', style: style)),
-          SizedBox(width: _kName, child: Text('نوم', style: style)),
+          SizedBox(
+            width: _kRank,
+            child: Text('#', style: style),
+          ),
+          SizedBox(
+            width: _kName,
+            child: Text('نوم', style: style),
+          ),
           SizedBox(
             width: _kAdmission,
             child: Text('د داخلې نمبر', style: style),
           ),
           if (showClass)
-            SizedBox(width: _kClass, child: Text('ټولګی', style: style)),
+            SizedBox(
+              width: _kClass,
+              child: Text('ټولګی', style: style),
+            ),
           for (final c in columns)
             SizedBox(
               width: _kSubject,
@@ -459,7 +487,9 @@ class _RowState extends State<_Row> {
               SizedBox(
                 width: _kSubject,
                 child: _MarkCell(
-                  sub: r.subjects.where((s) => s.subjectName == name).firstOrNull,
+                  sub: r.subjects
+                      .where((s) => s.subjectName == name)
+                      .firstOrNull,
                   locale: locale,
                 ),
               ),
@@ -468,7 +498,10 @@ class _RowState extends State<_Row> {
               child: Row(
                 children: [
                   Text(
-                    '${locale.num(r.obtained.round())}/${locale.num(r.full)}',
+                    r.hasMarks
+                        ? '${locale.num(r.obtained.round())}'
+                              '/${locale.num(r.enteredFull)}'
+                        : '—',
                     style: AppTheme.tabular(
                       TextStyle(
                         fontSize: 12,
@@ -479,7 +512,7 @@ class _RowState extends State<_Row> {
                   ),
                   const SizedBox(width: 8),
                   Text(
-                    '${locale.num(r.percent.round())}٪',
+                    r.hasMarks ? '${locale.num(r.percent.round())}٪' : '',
                     style: AppTheme.tabular(
                       TextStyle(
                         fontSize: 12,
@@ -490,8 +523,8 @@ class _RowState extends State<_Row> {
                   ),
                   const Spacer(),
                   Pill(
-                    color: r.passedAll ? AppColors.success : AppColors.danger,
-                    text: r.passedAll ? r.band.label : 'ناکام',
+                    color: outcomeColor(r.outcome),
+                    text: r.passedAll ? r.band.label : outcomeLabel(r.outcome),
                   ),
                 ],
               ),
@@ -570,6 +603,10 @@ class _RankChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
+    // بې نمرو شاګرد درجه نه لري.
+    if (rank == 0) {
+      return Text('—', style: TextStyle(fontSize: 12, color: p.faint));
+    }
     final color = switch (rank) {
       1 => const Color(0xFFD4A017),
       2 => const Color(0xFF9AA0B4),

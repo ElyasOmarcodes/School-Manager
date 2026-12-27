@@ -1,5 +1,6 @@
 import 'package:drift/drift.dart';
 
+import '../../core/utils/numerals.dart';
 import '../../core/utils/clock.dart';
 import '../db/database.dart';
 import 'actor.dart';
@@ -152,7 +153,7 @@ WHERE h.to_date IS NULL ORDER BY h.bed_no
         )
         .getSingle();
     final c = n.read<int>('c');
-    if (c > 0) return 'په دې خونه کې $c شاګردان دي — لومړی يې بلې ته ولېږدوئ.';
+    if (c > 0) return 'په دې خونه کې ${Numerals.toEastern('$c')} شاګردان دي — لومړی يې بلې ته ولېږدوئ.';
     await (db.update(db.hostelRooms)..where((r) => r.id.equals(id))).write(
       HostelRoomsCompanion(deletedAt: Value(appNow())),
     );

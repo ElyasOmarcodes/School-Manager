@@ -8,10 +8,14 @@ import '../../core/theme/app_motion.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/numerals.dart';
 import '../../core/utils/calendars.dart';
+import '../../core/widgets/live_reload.dart';
 import '../../core/widgets/panel.dart';
 import '../../data/db/database.dart';
 import '../../data/repositories/academic_repository.dart';
+import '../../data/repositories/actor.dart';
+import '../../data/repositories/event_repository.dart';
 import '../../data/repositories/holiday_repository.dart';
+import 'event_dialog.dart';
 
 /// ═══════════════════════════════════════════════════════════
 ///  **د رخصتیو کلیز.**
@@ -37,6 +41,9 @@ class HolidaysPage extends StatefulWidget {
   final bool canEdit;
   final int byUserId;
 
+  /// د تفتیش تاریخچې لپاره — چا پېښه ثبته کړه.
+  final Actor actor;
+
   /// د ازموینو لپاره — چې «نن» ثابته وي.
   final DateTime Function() clock;
 
@@ -46,6 +53,7 @@ class HolidaysPage extends StatefulWidget {
     required this.academic,
     this.canEdit = true,
     this.byUserId = 1,
+    this.actor = Actor.system,
     this.clock = appNow,
   });
 
@@ -53,7 +61,10 @@ class HolidaysPage extends StatefulWidget {
   State<HolidaysPage> createState() => _HolidaysPageState();
 }
 
-class _HolidaysPageState extends State<HolidaysPage> {
+class _HolidaysPageState extends State<HolidaysPage>
+    with LiveReload<HolidaysPage> {
+  late final _eventRepo = EventRepository(widget.holidays.db);
+
   /// **د ټاکل شوي کلیز میاشت** — د هغې لومړۍ ورځ، د میلادي نېټې په
   /// بڼه. پخوا دا میلادي میاشت وه، خو سرلیک يې «عقرب» لیکه — یعنې
   /// جدول د نومبر ورځې ښودلې (نن «۳» و، نه «۱۲ عقرب»). اوس جدول،
@@ -79,29 +90,32 @@ class _HolidaysPageState extends State<HolidaysPage> {
     if (_system != system) {
       _anchor = _firstOfMonthContaining(_anchor ?? widget.clock());
       _system = system;
+      _load();
     }
   }
+
   List<Holiday> _all = const [];
+  List<CalendarEvent> _events = const [];
   Set<int> _weekend = const {4, 5};
   bool _loading = true;
 
   @override
   void initState() {
     super.initState();
-    _load();
+    final db = widget.holidays.db;
+    watchTables(db, [db.holidays, db.calendarEvents, db.schools], _load);
   }
 
   Future<void> _load() async {
+    final (from, to) = (_dayOf(1), _dayOf(_length));
     final all = await widget.holidays.all();
+    final events = await _eventRepo.between(from, to);
     final school = await widget.academic.school();
-    final weekend = (school?.weekendDays ?? '4,5')
-        .split(',')
-        .map((e) => int.tryParse(e.trim()))
-        .whereType<int>()
-        .toSet();
+    final weekend = weekendSet(school?.weekendDays);
     if (!mounted) return;
     setState(() {
       _all = all;
+      _events = events;
       _weekend = weekend;
       _loading = false;
     });
@@ -133,16 +147,68 @@ class _HolidaysPageState extends State<HolidaysPage> {
       m = 1;
       y++;
     }
-    setState(() => _anchor = _cal.toGregorian(y, m, 1));
+    _goTo(_cal.toGregorian(y, m, 1));
+  }
+
+  void _goTo(DateTime first) {
+    setState(() => _anchor = first);
+    _load();
+  }
+
+  /// د دې میاشتې پېښې، د ورځې له مخې.
+  Map<int, List<CalendarEvent>> get _eventsOfMonth {
+    final out = <int, List<CalendarEvent>>{};
+    for (final e in _events) {
+      (out[_cal.parts(e.date).day] ??= []).add(e);
+    }
+    return out;
+  }
+
+  Future<void> _editEvent({CalendarEvent? existing, DateTime? date}) =>
+      showDialog<bool>(
+        context: context,
+        builder: (_) => EventDialog(
+          events: _eventRepo,
+          by: widget.actor,
+          existing: existing,
+          date: date ?? _defaultDay,
+        ),
+      );
+
+  /// نوې پېښه: نن — یا که بله میاشت پرانیستې وي، د هغې لومړۍ ورځ.
+  DateTime get _defaultDay {
+    final now = widget.clock();
+    return _firstOfMonthContaining(now) == _anchor ? now : _anchor!;
+  }
+
+  /// پر یوه ورځ کلیک: دلته څه دي، او څه ورزیاتولی شم؟
+  Future<void> _openDay(int d, Holiday? holiday) async {
+    final day = _dayOf(d);
+    final choice = await showDialog<Object>(
+      context: context,
+      builder: (_) => _DayDialog(
+        day: day,
+        holiday: holiday,
+        events: _eventsOfMonth[d] ?? const [],
+      ),
+    );
+    if (!mounted) return;
+    switch (choice) {
+      case final Holiday h:
+        await _edit(existing: h);
+      case final CalendarEvent e:
+        await _editEvent(existing: e);
+      case 'holiday':
+        await _edit(preset: day);
+      case 'event':
+        await _editEvent(date: day);
+    }
   }
 
   Future<void> _edit({Holiday? existing, DateTime? preset}) async {
     final r = await showDialog<_HolidayDraft>(
       context: context,
-      builder: (_) => _HolidayDialog(
-        existing: existing,
-        preset: preset,
-      ),
+      builder: (_) => _HolidayDialog(existing: existing, preset: preset),
     );
     if (r == null) return;
 
@@ -196,7 +262,7 @@ class _HolidaysPageState extends State<HolidaysPage> {
             child: Row(
               children: [
                 Text(
-                  'د رخصتیو کلیز',
+                  'د ښوونځي کلیز',
                   style: TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.w800,
@@ -208,19 +274,25 @@ class _HolidaysPageState extends State<HolidaysPage> {
                   label: _cal.monthYear(_anchor!),
                   onPrev: () => _shift(-1),
                   onNext: () => _shift(1),
-                  onToday: () => setState(() {
-                    _anchor = _firstOfMonthContaining(widget.clock());
-                  }),
+                  onToday: () => _goTo(_firstOfMonthContaining(widget.clock())),
                 ),
                 const Spacer(),
                 Text(
-                  marked.isEmpty
-                      ? 'دې میاشت کې رخصتي نشته'
-                      : '${locale.num(marked.length)} ورځې رخصتي',
+                  '${locale.num(marked.length)} ورځې رخصتي · '
+                  '${locale.num(_events.length)} پېښې',
                   style: TextStyle(fontSize: 12.5, color: p.muted),
                 ),
                 const SizedBox(width: 14),
-                if (widget.canEdit)
+                if (widget.canEdit) ...[
+                  OutlinedButton.icon(
+                    onPressed: _editEvent,
+                    icon: const Icon(Icons.event_available_rounded, size: 17),
+                    label: const Text('نوې پېښه'),
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size(0, 44),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
                   FilledButton.icon(
                     onPressed: () => _edit(),
                     icon: const Icon(Icons.event_busy_rounded, size: 17),
@@ -230,6 +302,7 @@ class _HolidaysPageState extends State<HolidaysPage> {
                       minimumSize: const Size(0, 44),
                     ),
                   ),
+                ],
               ],
             ),
           ),
@@ -244,29 +317,41 @@ class _HolidaysPageState extends State<HolidaysPage> {
                     title: 'میاشت',
                     icon: Icons.calendar_month_rounded,
                     color: AppColors.modLeave,
-                    subtitle: 'پر یوه ورځ کلیک — رخصتي جوړېږي یا سمېږي.',
+                    subtitle:
+                        'پر یوه ورځ کېکاږئ — رخصتي یا پېښه ورزیاتېږي او سمېږي.',
                     child: _MonthGrid(
                       length: _length,
                       dayOf: _dayOf,
                       marked: marked,
+                      events: _eventsOfMonth,
                       weekend: _weekend,
                       today: widget.clock(),
                       onTapDay: !widget.canEdit
                           ? null
-                          : (d) {
-                              _edit(existing: marked[d], preset: _dayOf(d));
-                            },
+                          : (d) => _openDay(d, marked[d]),
                     ),
                   ),
                 );
 
                 final list = FadeSlideIn.staggered(
                   index: 1,
-                  child: _HolidayList(
-                    holidays: ofMonth,
-                    all: _all,
-                    canEdit: widget.canEdit,
-                    onEdit: (h) => _edit(existing: h),
+                  child: Column(
+                    children: [
+                      _EventList(
+                        events: _events,
+                        today: widget.clock(),
+                        onTap: !widget.canEdit
+                            ? null
+                            : (e) => _editEvent(existing: e),
+                      ),
+                      const SizedBox(height: 16),
+                      _HolidayList(
+                        holidays: ofMonth,
+                        all: _all,
+                        canEdit: widget.canEdit,
+                        onEdit: (h) => _edit(existing: h),
+                      ),
+                    ],
                   ),
                 );
 
@@ -301,7 +386,15 @@ class _HolidaysPageState extends State<HolidaysPage> {
 // ═══════════════════════════════════════════════════════════
 
 /// د اونۍ سرلیکونه — **له شنبې پیل**، لکه افغانستان کې.
-const _weekLabels = ['شنبه', 'یکشنبه', 'دوشنبه', 'سه‌شنبه', 'چهارشنبه', 'پنجشنبه', 'جمعه'];
+const _weekLabels = [
+  'شنبه',
+  'یکشنبه',
+  'دوشنبه',
+  'سه‌شنبه',
+  'چهارشنبه',
+  'پنجشنبه',
+  'جمعه',
+];
 
 /// `DateTime.weekday` (دوشنبه=۱ … یکشنبه=۷) → زموږ ستنه (شنبه=۰).
 int _column(DateTime d) => (d.weekday + 1) % 7;
@@ -313,6 +406,7 @@ class _MonthGrid extends StatelessWidget {
   /// د میاشتې n-مه ورځ → میلادي نېټه.
   final DateTime Function(int n) dayOf;
   final Map<int, Holiday> marked;
+  final Map<int, List<CalendarEvent>> events;
   final Set<int> weekend;
   final DateTime today;
   final ValueChanged<int>? onTapDay;
@@ -321,6 +415,7 @@ class _MonthGrid extends StatelessWidget {
     required this.length,
     required this.dayOf,
     required this.marked,
+    required this.events,
     required this.weekend,
     required this.today,
     this.onTapDay,
@@ -367,15 +462,17 @@ class _MonthGrid extends StatelessWidget {
                     builder: (context) {
                       final n = r * 7 + c - lead + 1;
                       if (n < 1 || n > lastDay) {
-                        return const SizedBox(height: 62);
+                        return const SizedBox(height: _DayCell.height);
                       }
                       final day = dayOf(n);
                       return _DayCell(
                         day: n,
                         label: locale.num(n),
                         holiday: marked[n],
+                        events: events[n] ?? const [],
                         isWeekend: weekend.contains(day.weekday),
-                        isToday: day.year == today.year &&
+                        isToday:
+                            day.year == today.year &&
                             day.month == today.month &&
                             day.day == today.day,
                         onTap: onTapDay == null ? null : () => onTapDay!(n),
@@ -394,14 +491,18 @@ class _DayCell extends StatefulWidget {
   final int day;
   final String label;
   final Holiday? holiday;
+  final List<CalendarEvent> events;
   final bool isWeekend;
   final bool isToday;
   final VoidCallback? onTap;
+
+  static const double height = 76;
 
   const _DayCell({
     required this.day,
     required this.label,
     required this.holiday,
+    required this.events,
     required this.isWeekend,
     required this.isToday,
     this.onTap,
@@ -431,7 +532,7 @@ class _DayCellState extends State<_DayCell> {
         behavior: HitTestBehavior.opaque,
         child: AnimatedContainer(
           duration: AppMotion.fast,
-          height: 62,
+          height: _DayCell.height,
           margin: const EdgeInsets.all(2),
           padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 5),
           decoration: BoxDecoration(
@@ -467,10 +568,10 @@ class _DayCellState extends State<_DayCell> {
               ),
               if (h != null) ...[
                 const SizedBox(height: 2),
-                Expanded(
+                Flexible(
                   child: Text(
                     h.name,
-                    maxLines: 2,
+                    maxLines: widget.events.isEmpty ? 2 : 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       fontSize: 9.5,
@@ -480,15 +581,52 @@ class _DayCellState extends State<_DayCell> {
                     ),
                   ),
                 ),
-              ] else if (widget.isWeekend) ...[
+              ] else if (widget.isWeekend && widget.events.isEmpty) ...[
                 const SizedBox(height: 2),
                 Text(
                   'اونیز رخصت',
                   style: TextStyle(fontSize: 9, color: p.faint),
                 ),
               ],
+              for (final e in widget.events.take(h == null ? 2 : 1))
+                _EventChip(event: e),
+              if (widget.events.length > (h == null ? 2 : 1))
+                Text(
+                  '+ نور',
+                  style: TextStyle(fontSize: 8.5, height: 1.1, color: p.muted),
+                ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// په ورځ کې د پېښې کوچنۍ نښه.
+class _EventChip extends StatelessWidget {
+  final CalendarEvent event;
+  const _EventChip({required this.event});
+
+  @override
+  Widget build(BuildContext context) {
+    final c = eventColor(event.kind);
+    return Container(
+      margin: const EdgeInsets.only(top: 2),
+      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+      decoration: BoxDecoration(
+        color: c.withValues(alpha: 0.13),
+        borderRadius: BorderRadius.circular(4),
+      ),
+      child: Text(
+        event.title,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: TextStyle(
+          fontSize: 9,
+          height: 1.35,
+          fontWeight: FontWeight.w700,
+          color: c,
         ),
       ),
     );
@@ -506,6 +644,243 @@ Color holidayColor(String kind) => switch (kind) {
 // ═══════════════════════════════════════════════════════════
 //  د څنګ لیست
 // ═══════════════════════════════════════════════════════════
+
+class _EventList extends StatelessWidget {
+  final List<CalendarEvent> events;
+  final DateTime today;
+  final ValueChanged<CalendarEvent>? onTap;
+
+  const _EventList({
+    required this.events,
+    required this.today,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) => Panel(
+    title: 'د دې میاشتې پېښې',
+    icon: Icons.event_available_rounded,
+    color: AppColors.modCalendar,
+    subtitle: 'غونډې، مراسم او سیالۍ — حاضري نه بندوي',
+    child: events.isEmpty
+        ? const EmptyState(
+            icon: Icons.event_note_rounded,
+            text: 'دې میاشت کې پېښه نشته',
+            hint: '«نوې پېښه» کېکاږئ، یا پر یوه ورځ.',
+          )
+        : Column(
+            children: [
+              for (final e in events)
+                _EventRow(
+                  event: e,
+                  past: e.date.isBefore(
+                    DateTime(today.year, today.month, today.day),
+                  ),
+                  onTap: onTap == null ? null : () => onTap!(e),
+                ),
+            ],
+          ),
+  );
+}
+
+class _EventRow extends StatelessWidget {
+  final CalendarEvent event;
+  final bool past;
+  final VoidCallback? onTap;
+  const _EventRow({required this.event, this.past = false, this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    final l = S.of(context).locale;
+    final c = past ? p.faint : eventColor(event.kind);
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(9),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 9),
+        child: Row(
+          children: [
+            Container(
+              width: 34,
+              height: 34,
+              decoration: BoxDecoration(
+                color: c.withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Icon(eventIcon(event.kind), size: 17, color: c),
+            ),
+            const SizedBox(width: 11),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    event.title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      color: past ? p.muted : p.ink,
+                    ),
+                  ),
+                  Text(
+                    [
+                      context.cal.dayMonth(event.date),
+                      if (event.time != null) l.num(event.time!),
+                      if (event.place != null) event.place!,
+                    ].join(' · '),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 11.5, color: p.muted),
+                  ),
+                ],
+              ),
+            ),
+            Pill(color: c, text: past ? 'تېره' : eventKindLabel(event.kind)),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// **د یوې ورځې کړکۍ** — هغه څه چې پکې دي، او دوه روښانه ټاکنې.
+class _DayDialog extends StatelessWidget {
+  final DateTime day;
+  final Holiday? holiday;
+  final List<CalendarEvent> events;
+
+  const _DayDialog({
+    required this.day,
+    required this.holiday,
+    required this.events,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    final h = holiday;
+
+    Widget choice(
+      IconData icon,
+      Color c,
+      String title,
+      String hint,
+      Object v,
+    ) => Expanded(
+      child: Material(
+        color: c.withValues(alpha: 0.07),
+        borderRadius: BorderRadius.circular(AppTheme.radius),
+        child: InkWell(
+          onTap: () => Navigator.pop(context, v),
+          borderRadius: BorderRadius.circular(AppTheme.radius),
+          child: Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(AppTheme.radius),
+              border: Border.all(color: c.withValues(alpha: 0.3)),
+            ),
+            child: Column(
+              children: [
+                Icon(icon, color: c, size: 24),
+                const SizedBox(height: 7),
+                Text(
+                  title,
+                  style: TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w800,
+                    color: p.ink,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  hint,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontSize: 11.5, color: p.muted),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+
+    return Dialog(
+      backgroundColor: p.surface,
+      surfaceTintColor: Colors.transparent,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppTheme.radiusLg),
+      ),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 460),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(20, 14, 20, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      context.cal.full(day),
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w800,
+                        color: p.ink,
+                      ),
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'بندول',
+                    onPressed: () => Navigator.pop(context),
+                    icon: Icon(Icons.close_rounded, size: 18, color: p.muted),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              if (h != null)
+                _HolidayRow(
+                  holiday: h,
+                  canEdit: true,
+                  onTap: () => Navigator.pop(context, h),
+                ),
+              for (final e in events)
+                _EventRow(event: e, onTap: () => Navigator.pop(context, e)),
+              if (h != null || events.isNotEmpty) const SizedBox(height: 12),
+              IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (h == null) ...[
+                      choice(
+                        Icons.event_busy_rounded,
+                        AppColors.modLeave,
+                        'دا ورځ رخصتي ده',
+                        'حاضري پکې بندېږي',
+                        'holiday',
+                      ),
+                      const SizedBox(width: 12),
+                    ],
+                    choice(
+                      Icons.event_available_rounded,
+                      AppColors.modCalendar,
+                      'پېښه لرو',
+                      'غونډه، مراسم، سیالي…',
+                      'event',
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
 
 class _HolidayList extends StatelessWidget {
   final List<Holiday> holidays;
@@ -638,11 +1013,7 @@ class _HolidayRowState extends State<_HolidayRow> {
                   padding: const EdgeInsetsDirectional.only(end: 6),
                   child: Tooltip(
                     message: 'هر کال تکرارېږي',
-                    child: Icon(
-                      Icons.repeat_rounded,
-                      size: 15,
-                      color: p.faint,
-                    ),
+                    child: Icon(Icons.repeat_rounded, size: 15, color: p.faint),
                   ),
                 ),
               Pill(color: c, text: holidayKindLabel(h.kind)),
@@ -749,10 +1120,8 @@ class _HolidayDialogState extends State<_HolidayDialog> {
   late final _name = TextEditingController(text: widget.existing?.name ?? '');
   late final _note = TextEditingController(text: widget.existing?.note ?? '');
 
-  late DateTime _from =
-      widget.existing?.fromDate ?? widget.preset ?? appNow();
-  late DateTime _to =
-      widget.existing?.toDate ?? widget.preset ?? appNow();
+  late DateTime _from = widget.existing?.fromDate ?? widget.preset ?? appNow();
+  late DateTime _to = widget.existing?.toDate ?? widget.preset ?? appNow();
   late String _kind = widget.existing?.kind ?? 'official';
   late bool _annual = widget.existing?.isAnnual ?? false;
   String? _error;

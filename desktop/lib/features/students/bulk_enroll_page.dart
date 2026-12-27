@@ -20,8 +20,7 @@ class _Draft {
     : first = TextEditingController(text: firstName),
       father = TextEditingController(text: fatherName);
 
-  bool get isEmpty =>
-      first.text.trim().isEmpty && father.text.trim().isEmpty;
+  bool get isEmpty => first.text.trim().isEmpty && father.text.trim().isEmpty;
   bool get isReady =>
       first.text.trim().isNotEmpty && father.text.trim().isNotEmpty;
 
@@ -222,10 +221,7 @@ class _BulkEnrollPageState extends State<BulkEnrollPage> {
                     for (final sec in _sections)
                       DropdownMenuItem(
                         value: sec.sectionId,
-                        child: Text(
-                          sec.label,
-                          overflow: TextOverflow.ellipsis,
-                        ),
+                        child: Text(sec.label, overflow: TextOverflow.ellipsis),
                       ),
                   ],
                   onChanged: _setDefaultSection,
@@ -303,10 +299,7 @@ class _BulkEnrollPageState extends State<BulkEnrollPage> {
           padding: const EdgeInsets.fromLTRB(24, 12, 24, 8),
           child: Row(
             children: [
-              SizedBox(
-                width: 42,
-                child: Text('#', style: _headStyle(p)),
-              ),
+              SizedBox(width: 42, child: Text('#', style: _headStyle(p))),
               Expanded(flex: 3, child: Text('نوم', style: _headStyle(p))),
               const SizedBox(width: 12),
               Expanded(

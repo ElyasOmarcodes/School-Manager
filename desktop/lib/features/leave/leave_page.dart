@@ -1,14 +1,18 @@
 import 'package:flutter/material.dart';
 
+import '../../core/widgets/live_reload.dart';
 import '../../core/l10n/strings.dart';
 import '../../core/utils/calendars.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_motion.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/numerals.dart';
+import '../../data/db/database.dart';
+import '../../data/repositories/academic_repository.dart';
 import '../../data/repositories/leave_repository.dart';
 import '../../data/repositories/student_repository.dart' show Paged;
 import '../../widgets/data_table_view.dart';
+import '../../widgets/filter_bar.dart';
 import '../auth/auth_service.dart';
 
 /// د اجازت‌نامو پاڼه — تصویب او ردول.
@@ -26,7 +30,7 @@ class LeavePage extends StatefulWidget {
   State<LeavePage> createState() => _LeavePageState();
 }
 
-class _LeavePageState extends State<LeavePage> {
+class _LeavePageState extends State<LeavePage> with LiveReload<LeavePage> {
   static const int _pageSize = 50;
 
   String? _status = 'pending';
@@ -34,16 +38,70 @@ class _LeavePageState extends State<LeavePage> {
   bool _loading = true;
   Paged<LeaveRow> _page = const Paged([], 0);
 
+  final _search = TextEditingController();
+  String _query = '';
+  int? _gradeId;
+  String? _reason;
+  bool _open = false;
+  List<Grade> _grades = const [];
+  bool _madrasa = false;
+
+  static const _reasons = {
+    'sick': 'ناروغي',
+    'family': 'کورنۍ چاره',
+    'travel': 'سفر',
+    'official': 'رسمي',
+    'other': 'بل',
+  };
+
+  int get _advanced => (_gradeId == null ? 0 : 1) + (_reason == null ? 0 : 1);
+
+  void _set(VoidCallback change) {
+    setState(() {
+      change();
+      _offset = 0;
+    });
+    _load(live: true);
+  }
+
+  Future<void> _boot() async {
+    final academic = AcademicRepository(widget.repo.db);
+    final grades = await academic.grades();
+    final madrasa = await academic.isMadrasa();
+    if (!mounted) return;
+    setState(() {
+      _grades = grades;
+      _madrasa = madrasa;
+    });
+  }
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
   @override
   void initState() {
     super.initState();
+    final db = widget.repo.db;
+    watchTables(db, [
+      db.leaveRequests,
+      db.students,
+      db.teachers,
+      db.staffMembers,
+    ], () => _load(live: true));
+    _boot();
     _load();
   }
 
-  Future<void> _load() async {
-    setState(() => _loading = true);
+  Future<void> _load({bool live = false}) async {
+    if (!live) setState(() => _loading = true);
     final page = await widget.repo.list(
       status: _status,
+      query: _query,
+      gradeId: _gradeId,
+      reason: _reason,
       limit: _pageSize,
       offset: _offset,
     );
@@ -90,34 +148,63 @@ class _LeavePageState extends State<LeavePage> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           FadeSlideIn(
-            child: Row(
-              children: [
-                for (final tab in const [
-                  (null, 'ټولې'),
-                  ('pending', 'د تمې په حال'),
-                  ('approved', 'منل شوې'),
-                  ('rejected', 'رد شوې'),
-                ]) ...[
-                  _Tab(
-                    label: tab.$2,
-                    selected: _status == tab.$1,
-                    onTap: () {
-                      setState(() {
-                        _status = tab.$1;
-                        _offset = 0;
-                      });
-                      _load();
-                    },
-                  ),
-                  const SizedBox(width: 8),
-                ],
-                const Spacer(),
-                Text(
-                  '${locale.grouped(_page.total)} غوښتنې',
-                  style: TextStyle(fontSize: 12.5, color: p.muted),
+            child: FilterBar(
+              searchController: _search,
+              searchHint: 'د شاګرد نوم یا نمبر…',
+              onSearchChanged: (v) => _set(() => _query = v),
+              primary: [
+                QuickFilter<String>(
+                  label: 'ټول حالتونه',
+                  icon: Icons.flag_rounded,
+                  value: _status,
+                  options: const [
+                    (value: 'pending', label: 'د تمې په حال'),
+                    (value: 'approved', label: 'منل شوې'),
+                    (value: 'rejected', label: 'رد شوې'),
+                  ],
+                  onChanged: (v) => _set(() => _status = v),
                 ),
               ],
+              activeCount: _advanced,
+              open: _open,
+              onToggle: () => setState(() => _open = !_open),
+              countLabel: '${locale.grouped(_page.total)} غوښتنې',
             ),
+          ),
+          FilterSheet(
+            open: _open,
+            activeCount: _advanced,
+            onClear: () => _set(() {
+              _gradeId = null;
+              _reason = null;
+            }),
+            children: [
+              FilterField(
+                label: _madrasa ? 'درجه' : 'ټولګی',
+                child: QuickFilter<int>(
+                  label: _madrasa ? 'ټولې درجې' : 'ټول ټولګي',
+                  expand: true,
+                  value: _gradeId,
+                  options: [
+                    for (final g in _grades) (value: g.id, label: g.name),
+                  ],
+                  onChanged: (v) => _set(() => _gradeId = v),
+                ),
+              ),
+              FilterField(
+                label: 'لامل',
+                child: QuickFilter<String>(
+                  label: 'ټول لاملونه',
+                  expand: true,
+                  value: _reason,
+                  options: [
+                    for (final e in _reasons.entries)
+                      (value: e.key, label: e.value),
+                  ],
+                  onChanged: (v) => _set(() => _reason = v),
+                ),
+              ),
+            ],
           ),
           const SizedBox(height: 16),
           Expanded(
@@ -172,13 +259,10 @@ class _LeavePageState extends State<LeavePage> {
                 TableColumn(
                   title: 'لامل',
                   flex: 2,
-                  cell: (context, r) => Text(switch (r.request.reasonType) {
-                    'sick' => 'ناروغي',
-                    'family' => 'کورنۍ چاره',
-                    'travel' => 'سفر',
-                    'official' => 'رسمي',
-                    _ => 'بل',
-                  }, style: TextStyle(fontSize: 12.5, color: p.inkSoft)),
+                  cell: (context, r) => Text(
+                    _reasons[r.request.reasonType] ?? 'بل',
+                    style: TextStyle(fontSize: 12.5, color: p.inkSoft),
+                  ),
                 ),
                 TableColumn(
                   title: 'موده',
@@ -261,47 +345,6 @@ class _LeavePageState extends State<LeavePage> {
             },
           ),
         ],
-      ),
-    );
-  }
-
-}
-
-class _Tab extends StatelessWidget {
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-
-  const _Tab({
-    required this.label,
-    required this.selected,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final p = context.palette;
-    return GestureDetector(
-      onTap: onTap,
-      child: AnimatedContainer(
-        duration: AppMotion.fast,
-        curve: AppMotion.standard,
-        padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 11),
-        decoration: BoxDecoration(
-          color: selected
-              ? AppColors.modLeave.withValues(alpha: 0.11)
-              : p.surface,
-          borderRadius: BorderRadius.circular(AppTheme.radiusSm),
-          border: Border.all(color: selected ? AppColors.modLeave : p.line),
-        ),
-        child: Text(
-          label,
-          style: TextStyle(
-            fontSize: 12.5,
-            fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-            color: selected ? AppColors.modLeave : p.inkSoft,
-          ),
-        ),
       ),
     );
   }

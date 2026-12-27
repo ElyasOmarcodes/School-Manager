@@ -3,6 +3,12 @@ import 'package:drift/drift.dart';
 import '../../core/data/madrasa_curriculum.dart';
 import '../db/database.dart';
 
+/// `'4,5'` → `{4, 5}` — د ډارټ د `weekday` شمېرې (۱ = دوشنبه … ۷ = یکشنبه).
+Set<int> weekendSet(String? days) => {
+  for (final e in (days ?? '4,5').split(',')) ?int.tryParse(e.trim()),
+};
+
+
 /// یو بخش له خپل ټولګي سره — د غوره کولو لیستونو لپاره.
 class SectionOption {
   final int sectionId;
@@ -273,6 +279,7 @@ ORDER BY g.level, sec.name
         final hasSection =
             await (db.select(db.sections)
                   ..where((s) => s.gradeId.equals(gradeId!))
+                  ..where((s) => s.academicYearId.equals(yearId!))
                   ..limit(1))
                 .getSingleOrNull() !=
             null;
@@ -445,15 +452,66 @@ ORDER BY g.level, sec.name
     for (final s in secs) {
       final n = await _enrolledCount(s.id);
       if (n > 0) return 'دې ټولګي کې لا شاګردان شته — لومړی يې بل ځای ته واړوه.';
+      final why = await _sectionHistory(s.id);
+      if (why != null) return why;
+    }
+    if (await _count('exam_subjects', 'grade_id', id) > 0) {
+      return 'دا ټولګی په ازموینو کې راغلی — نمرې يې باید پاتې شي، نو نه ړنګېږي.';
+    }
+    if (await _count('fee_types', 'grade_id', id) > 0) {
+      return 'د دې ټولګي لپاره د فیس ډول ټاکل شوی — لومړی هغه لرې کړئ.';
+    }
+    if (await _count('attendance_sessions', 'grade_id', id) > 0) {
+      return 'د حاضرۍ یوه ناسته په دې ټولګي پورې تړلې ده — لومړی هغه لرې کړئ.';
     }
 
     await db.transaction(() async {
       for (final s in secs) {
-        await (db.delete(db.sections)..where((t) => t.id.equals(s.id))).go();
+        await _dropSection(s.id);
       }
+      // کتابونه د ټولګي برخه دي — پرته له ټولګي بې‌ځایه پاتې کېږي.
+      await db.customUpdate(
+        'DELETE FROM timetable_entries WHERE subject_id IN '
+        '(SELECT id FROM subjects WHERE grade_id = ?)',
+        variables: [Variable<int>(id)],
+        updates: {db.timetableEntries},
+      );
+      await (db.delete(db.subjects)..where((s) => s.gradeId.equals(id))).go();
       await (db.delete(db.grades)..where((g) => g.id.equals(id))).go();
     });
     return null;
+  }
+
+  /// ولې دا جز نه شي ړنګېدی — `null` = هېڅ تاریخچه نه لري.
+  ///
+  /// تش جز هم ښايي د تېر کال شاګردان ولري. پخوا يې ړنګول د ډیټابیس
+  /// یوه خامه تېروتنه وه؛ اوس دلیل په ساده ژبه وايي.
+  Future<String?> _sectionHistory(int id) async {
+    if (await _count('enrollments', 'section_id', id) > 0 ||
+        await _count('attendances', 'section_id', id) > 0) {
+      return 'دلته پخواني شاګردان ثبت دي — تاریخچه يې باید پاتې شي، نو نه ړنګېږي.';
+    }
+    if (await _count('attendance_sessions', 'section_id', id) > 0) {
+      return 'د حاضرۍ یوه ناسته ورپورې تړلې ده — لومړی هغه لرې کړئ.';
+    }
+    return null;
+  }
+
+  Future<int> _count(String table, String column, int id) async {
+    final row = await db
+        .customSelect(
+          'SELECT COUNT(*) AS c FROM $table WHERE $column = ?',
+          variables: [Variable<int>(id)],
+        )
+        .getSingle();
+    return row.read<int>('c');
+  }
+
+  Future<void> _dropSection(int id) async {
+    await (db.delete(
+      db.timetableEntries,
+    )..where((t) => t.sectionId.equals(id))).go();
+    await (db.delete(db.sections)..where((s) => s.id.equals(id))).go();
   }
 
   Future<int> _enrolledCount(int sectionId) async {
@@ -492,6 +550,7 @@ ORDER BY g.level, sec.name
       final whole =
           await (db.select(db.sections)
                 ..where((x) => x.gradeId.equals(gradeId))
+                ..where((x) => x.academicYearId.equals(year.id))
                 ..where((x) => x.name.equals(''))
                 ..limit(1))
               .getSingleOrNull();
@@ -541,7 +600,9 @@ ORDER BY g.level, sec.name
     if (await _enrolledCount(id) > 0) {
       return 'دې بخش کې لا شاګردان شته — لومړی يې بل بخش ته واړوه.';
     }
-    await (db.delete(db.sections)..where((s) => s.id.equals(id))).go();
+    final why = await _sectionHistory(id);
+    if (why != null) return why;
+    await db.transaction(() => _dropSection(id));
     return null;
   }
 
@@ -571,6 +632,30 @@ ORDER BY g.level, sec.name
           logoPath: Value(logoPath),
         ),
       );
+
+  /// د اونۍ رخصتي. **د حاضرۍ هغه ناستې چې د زړې رخصتۍ له مخې جوړې وې،
+  /// ورسره بدلېږي** — که نه، کلیز به وایي «درس شته» او ناسته به ولاړه وي.
+  Future<void> setWeekend(Set<int> days) async {
+    final old = weekendSet((await school())?.weekendDays);
+    String teaching(Set<int> off) => [
+      for (var d = 1; d <= 7; d++)
+        if (!off.contains(d)) d,
+    ].join(',');
+    await db.transaction(() async {
+      await db
+          .update(db.schools)
+          .write(
+            SchoolsCompanion(
+              weekendDays: Value((days.toList()..sort()).join(',')),
+            ),
+          );
+      await (db.update(
+        db.attendanceSessions,
+      )..where((s) => s.days.equals(teaching(old)))).write(
+        AttendanceSessionsCompanion(days: Value(teaching(days))),
+      );
+    });
+  }
 
   /// د ټولګیو د پاڼې بڼه — `rows` یا `grid`. په ښوونځي کې ساتل کېږي
   /// چې د پروګرام په بیا-پرانیستو کې هماغه پاتې شي.

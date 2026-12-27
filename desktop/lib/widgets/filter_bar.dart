@@ -419,6 +419,10 @@ class QuickFilter<T> extends StatelessWidget {
   /// بند دی — لکه ولسوالۍ مخکې له دې چې ولایت وټاکل شي.
   final bool dimmed;
 
+  /// ایا «ټول» شته؟ د نمرو د ثبت پر مهال نه — یوه نمره یوې ټاکلې
+  /// خانې ته ځي، نو تش انتخاب معنا نه لري.
+  final bool clearable;
+
   const QuickFilter({
     super.key,
     required this.label,
@@ -429,6 +433,7 @@ class QuickFilter<T> extends StatelessWidget {
     this.maxWidth = 190,
     this.expand = false,
     this.dimmed = false,
+    this.clearable = true,
   });
 
   @override
@@ -466,7 +471,7 @@ class QuickFilter<T> extends StatelessWidget {
       onSelected: (picked) =>
           onChanged(picked == _clearAll ? null : picked as T),
       itemBuilder: (_) => [
-        PopupMenuItem<Object>(
+        if (clearable) PopupMenuItem<Object>(
           value: _clearAll,
           height: 38,
           child: Row(
@@ -489,7 +494,7 @@ class QuickFilter<T> extends StatelessWidget {
             ],
           ),
         ),
-        const PopupMenuDivider(),
+        if (clearable) const PopupMenuDivider(),
         for (final o in options)
           PopupMenuItem<Object>(
             value: o.value as Object,

@@ -4,6 +4,7 @@ import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../core/utils/photo_store.dart';
 import '../../core/utils/clock.dart';
 import '../../core/config/app_config.dart';
 import '../../core/l10n/strings.dart';
@@ -111,6 +112,9 @@ class AppShell extends StatefulWidget {
   final AppConfig? config;
   final ValueChanged<AppConfig>? onConfigChanged;
 
+  /// د ازموینې لپاره — ریښتینې شبکه نه لټوي.
+  final Future<List<LanEndpoint>> Function(int port)? lanLookup;
+
   /// کله چې د ښوونځي نوم په تنظیماتو کې بدل شي.
   final VoidCallback? onSchoolChanged;
 
@@ -156,6 +160,7 @@ class AppShell extends StatefulWidget {
     this.db,
     this.config,
     this.onConfigChanged,
+    this.lanLookup,
     this.onSchoolChanged,
     this.timetableRepo,
     this.examRepo,
@@ -255,16 +260,17 @@ class _AppShellState extends State<AppShell> with LiveReload<AppShell> {
     final sessions = widget.sessionRepo;
     final attendance = widget.attendanceRepo;
     if (sessions != null && attendance != null) {
-      _live = LiveAttendance(
-        sessions: sessions,
-        attendance: attendance,
-        staff: widget.staffAttendanceRepo,
-      )
-        // **چوکاټ پخپله هم اورېدونکی دی**، نه یوازې د `Scope` ماشومان.
-        // `GlobalScanListener.enabled` د همدې حال پورې تړلی دی، نو که
-        // چوکاټ نه رسمېده، د ناستې پیل به يې سکینر نه و ژوندی کړی.
-        ..addListener(_onLiveChanged)
-        ..start();
+      _live =
+          LiveAttendance(
+              sessions: sessions,
+              attendance: attendance,
+              staff: widget.staffAttendanceRepo,
+            )
+            // **چوکاټ پخپله هم اورېدونکی دی**، نه یوازې د `Scope` ماشومان.
+            // `GlobalScanListener.enabled` د همدې حال پورې تړلی دی، نو که
+            // چوکاټ نه رسمېده، د ناستې پیل به يې سکینر نه و ژوندی کړی.
+            ..addListener(_onLiveChanged)
+            ..start();
     }
   }
 
@@ -324,6 +330,12 @@ class _AppShellState extends State<AppShell> with LiveReload<AppShell> {
     );
   }
 
+  /// د عکسونو پوښۍ — د ډیټابیس تر څنګ.
+  PhotoStore? _photos(String kind) {
+    final path = widget.config?.databasePath;
+    return path == null ? null : PhotoStore(path, kind: kind);
+  }
+
   Future<void> _print(ReportTable t) =>
       printReport(table: t, schoolName: widget.schoolName);
 
@@ -335,7 +347,9 @@ class _AppShellState extends State<AppShell> with LiveReload<AppShell> {
   @override
   void dispose() {
     HardwareKeyboard.instance.removeHandler(_onKey);
-    _live?..removeListener(_onLiveChanged)..dispose();
+    _live
+      ?..removeListener(_onLiveChanged)
+      ..dispose();
     super.dispose();
   }
 
@@ -525,9 +539,7 @@ class _AppShellState extends State<AppShell> with LiveReload<AppShell> {
         await Tone.play(Tone.error);
         if (!mounted) return;
         _toast(
-          n == null
-              ? 'ونه پېژندل شو.'
-              : '$n — د روانې حاضرۍ هدف نه دی.',
+          n == null ? 'ونه پېژندل شو.' : '$n — د روانې حاضرۍ هدف نه دی.',
           AppColors.warning,
         );
 
@@ -549,22 +561,25 @@ class _AppShellState extends State<AppShell> with LiveReload<AppShell> {
           _ => Tone.error,
         });
         if (!mounted) return;
-        _toast(switch (result) {
-          CheckInOk(student: final s, status: final st) =>
-            '${s.firstName} — ${_statusWord(st)}',
-          CheckInAlreadyDone(student: final s) =>
-            '${s.firstName} — مخکې ثبت شوی',
-          CheckInOnLeave(student: final s) => '${s.firstName} — رخصت دی',
-          CheckInCheckedOut(student: final s) => '${s.firstName} — وتلی',
-          CheckInRevokedCard(student: final s) =>
-            '${s.firstName} — کارت باطل دی',
-          CheckInInvalidCard() => 'ناسم کارت',
-          CheckInUnknown(input: final i) => 'ونه پېژندل شو: $i',
-        }, switch (result) {
-          CheckInOk() || CheckInCheckedOut() => AppColors.success,
-          CheckInOnLeave() || CheckInAlreadyDone() => AppColors.info,
-          _ => AppColors.danger,
-        });
+        _toast(
+          switch (result) {
+            CheckInOk(student: final s, status: final st) =>
+              '${s.firstName} — ${_statusWord(st)}',
+            CheckInAlreadyDone(student: final s) =>
+              '${s.firstName} — مخکې ثبت شوی',
+            CheckInOnLeave(student: final s) => '${s.firstName} — رخصت دی',
+            CheckInCheckedOut(student: final s) => '${s.firstName} — وتلی',
+            CheckInRevokedCard(student: final s) =>
+              '${s.firstName} — کارت باطل دی',
+            CheckInInvalidCard() => 'ناسم کارت',
+            CheckInUnknown(input: final i) => 'ونه پېژندل شو: $i',
+          },
+          switch (result) {
+            CheckInOk() || CheckInCheckedOut() => AppColors.success,
+            CheckInOnLeave() || CheckInAlreadyDone() => AppColors.info,
+            _ => AppColors.danger,
+          },
+        );
     }
   }
 
@@ -617,11 +632,7 @@ class _AppShellState extends State<AppShell> with LiveReload<AppShell> {
         onSwitch: (loans) => _go(loans ? '/library/loans' : '/library'),
       ),
       '/hostel' => HostelPage(db: db, session: session, onPrint: _print),
-      '/inventory' => InventoryPage(
-        db: db,
-        session: session,
-        onPrint: _print,
-      ),
+      '/inventory' => InventoryPage(db: db, session: session, onPrint: _print),
       '/users/audit' => AuditPage(db: db, onExport: _export),
       '/settings/modules' => ModulesPage(db: db, session: session),
       _ => null,
@@ -667,6 +678,7 @@ class _AppShellState extends State<AppShell> with LiveReload<AppShell> {
           academic: academic,
           session: widget.session,
           databasePath: dbPath,
+          disabledModules: _disabled,
           onBack: () => setState(() {
             _openStudentId = null;
             _studentsRevision++;
@@ -680,15 +692,11 @@ class _AppShellState extends State<AppShell> with LiveReload<AppShell> {
         onOpenStudent: academic == null
             ? null
             : (id) => setState(() => _openStudentId = id),
-        onAddStudent: academic == null
-            ? null
-            : () => _go('/students/enroll'),
+        onAddStudent: academic == null ? null : () => _go('/students/enroll'),
       );
     }
 
-    if (_route == '/students/enroll' &&
-        students != null &&
-        academic != null) {
+    if (_route == '/students/enroll' && students != null && academic != null) {
       return EnrollPage(
         students: students,
         academic: academic,
@@ -818,6 +826,7 @@ class _AppShellState extends State<AppShell> with LiveReload<AppShell> {
         holidays: HolidayRepository(widget.db!),
         academic: academic,
         byUserId: widget.session.userId,
+        actor: widget.session.actor,
         canEdit: widget.session.permissions.can('attendance', Perm.edit),
       );
     }
@@ -857,6 +866,7 @@ class _AppShellState extends State<AppShell> with LiveReload<AppShell> {
           repo: teachers,
           staff: widget.staffAttendanceRepo,
           session: widget.session,
+          photos: _photos('teachers'),
           onBack: () => setState(() => _openTeacherId = null),
         );
       }
@@ -864,6 +874,7 @@ class _AppShellState extends State<AppShell> with LiveReload<AppShell> {
         repo: teachers,
         session: widget.session,
         academic: academic,
+        photos: _photos('teachers'),
         onOpenTeacher: (id) => setState(() => _openTeacherId = id),
       );
     }
@@ -978,7 +989,11 @@ class _AppShellState extends State<AppShell> with LiveReload<AppShell> {
       );
     }
     if (_route == '/staff' && widget.staffRepo != null) {
-      return StaffPage(repo: widget.staffRepo!, session: widget.session);
+      return StaffPage(
+        repo: widget.staffRepo!,
+        session: widget.session,
+        photos: _photos('staff'),
+      );
     }
     if (_route == '/fees' && widget.feeRepo != null && academic != null) {
       return FeesPage(
@@ -1027,10 +1042,8 @@ class _AppShellState extends State<AppShell> with LiveReload<AppShell> {
           _ => 'student',
         },
         onPrint: _print,
-        onExport: (t, csv) => _saveCsv(
-          csv,
-          '${t.title.replaceAll(' ', '-')}.csv',
-        ),
+        onExport: (t, csv) =>
+            _saveCsv(csv, '${t.title.replaceAll(' ', '-')}.csv'),
       );
     }
     if (_route.startsWith('/settings') &&
@@ -1043,6 +1056,7 @@ class _AppShellState extends State<AppShell> with LiveReload<AppShell> {
         db: widget.db!,
         devices: widget.deviceRepo!,
         server: widget.server!,
+        lanLookup: widget.lanLookup,
         session: widget.session,
         config: widget.config!,
         onConfigChanged: widget.onConfigChanged ?? (_) {},

@@ -99,7 +99,9 @@ class _ModulesPageState extends State<ModulesPage>
                       final on = !off.contains(m.key);
                       final (icon, color) = _look(m.key);
                       return Material(
-                        color: on ? color.withValues(alpha: 0.06) : p.surfaceAlt,
+                        color: on
+                            ? color.withValues(alpha: 0.06)
+                            : p.surfaceAlt,
                         borderRadius: BorderRadius.circular(13),
                         child: SwitchListTile(
                           value: on,

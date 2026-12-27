@@ -205,7 +205,7 @@ class TeacherRepository {
       final not = filter.homeroom! ? '' : 'NOT ';
       where.add(
         '${not}EXISTS (SELECT 1 FROM sections sec '
-        'WHERE sec.head_teacher_id = t.id)',
+        'WHERE sec.head_teacher_id = t.id AND ${currentYearSql('sec')})',
       );
     }
     if (filter.subjectId != null) {
@@ -259,7 +259,7 @@ SELECT t.*,
     SELECT GROUP_CONCAT($sectionLabelSql, '، ')
     FROM sections sec
     JOIN grades g ON g.id = sec.grade_id
-    WHERE sec.head_teacher_id = t.id
+    WHERE sec.head_teacher_id = t.id AND ${currentYearSql('sec')}
   ), '') AS homeroom_of
 FROM teachers t
 $whereSql
@@ -361,7 +361,7 @@ SELECT g.name AS grade_name, sec.name AS section_name, sec.id AS section_id,
    WHERE e.section_id = sec.id AND e.is_active = 1) AS students
 FROM sections sec
 JOIN grades g ON g.id = sec.grade_id
-WHERE sec.head_teacher_id = ?
+WHERE sec.head_teacher_id = ? AND ${currentYearSql('sec')}
 ORDER BY g.level, sec.name
 ''',
           variables: [Variable<int>(id)],
