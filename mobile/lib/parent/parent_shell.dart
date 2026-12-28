@@ -619,20 +619,23 @@ class _Doors extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text(
-                  d.$3,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 13.5,
-                    height: 1.5,
-                    fontWeight: FontWeight.w600,
-                    color: p.ink,
+                // اوږد نوم کوچنی کېږي، نه پرې کېږي.
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    d.$3,
+                    maxLines: 1,
+                    style: TextStyle(
+                      fontSize: 13.5,
+                      height: 1.5,
+                      fontWeight: FontWeight.w600,
+                      color: p.ink,
+                    ),
                   ),
                 ),
                 Text(
                   d.$4,
-                  maxLines: 1,
+                  maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(fontSize: 11.5, height: 1.5, color: p.muted),
                 ),
@@ -647,16 +650,19 @@ class _Doors extends StatelessWidget {
         for (var i = 0; i < doors.length; i += 2)
           Padding(
             padding: EdgeInsets.only(top: i == 0 ? 0 : 8),
-            child: Row(
-              children: [
-                Expanded(child: door(doors[i])),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: i + 1 < doors.length
-                      ? door(doors[i + 1])
-                      : const SizedBox(),
-                ),
-              ],
+            child: IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Expanded(child: door(doors[i])),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: i + 1 < doors.length
+                        ? door(doors[i + 1])
+                        : const SizedBox(),
+                  ),
+                ],
+              ),
             ),
           ),
       ],

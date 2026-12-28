@@ -131,7 +131,7 @@ Future<void> _firstRun(Walker w) async {
     w.expect(r, w.has('حاضري په یوه سکین'), 'لومړۍ صحنه');
     await w.waitFor(find.text('کور هر چېرته وي، خبر ورته رسېږي'), ms: 9000);
     await w.settle(4600);
-    w.expect(r, w.has('هېڅ ټکر نشته'), 'دویمه صحنه روانه ده');
+    w.expect(r, w.has('د رخصتۍ غوښتنه'), 'دویمه صحنه روانه ده');
   });
 
   await w.step('پیل', 'ژبه سمدلاسه بدلېږي — پیل په انګلیسي', (r) async {
@@ -149,6 +149,7 @@ Future<void> _firstRun(Walker w) async {
       !w.has('کور هر چېرته وي، خبر ورته رسېږي'),
       'د صحنې سرلیک په پخوانۍ ژبه نه دی پاتې',
     );
+    await w.settle(1200); // د پردې عکس له پروګرامه یو څه وروسته وي.
     await w.shot('intro-en');
     await w.tapText('پښتو', wait: 900);
     w.expect(r, w.has('راځئ پیل يې کړو'), 'بېرته پښتو');
@@ -1438,6 +1439,12 @@ Future<void> _backup(Walker w) async {
       if (f.path.split('/').last.startsWith(prefix) && f.path.endsWith('.db'))
         f.path,
   ];
+
+  await w.step('بیک‌اپ', 'مخکې: د کورونو اړیکه چالانه', (r) async {
+    await w.nav('پیغامونه', 'والدین او موبایل');
+    await w.tapText('چالان يې کړه', wait: 2500);
+    w.expect(r, (await w.store.load()).serverOn, 'سرور چالان');
+  });
 
   await w.step('بیک‌اپ', 'ځای ټاکل او اخیستل — له انځورونو سره', (r) async {
     await w.nav('تنظیمات', 'ډیټابیس');

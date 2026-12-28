@@ -627,8 +627,6 @@ class _SchoolManagerAppState extends State<SchoolManagerApp> {
   /// يې نېغ له ډیټابیسه لولي.
   Future<void> _setLocale(AppLocale l) async {
     if (l == _locale) return;
-    final cfg = _config.copyWith(locale: l.code);
-    await widget.store.save(cfg);
     appLocale = l;
     if (_db case final db?) {
       await SeedNames.sync(db, l);
@@ -637,8 +635,10 @@ class _SchoolManagerAppState extends State<SchoolManagerApp> {
     if (!mounted) return;
     setState(() {
       _locale = l;
-      _config = cfg;
+      _config = _config.copyWith(locale: l.code);
     });
+    // ساتل وروسته: پر ورو ډیسک دې کلیک سمدلاسه ځواب ورکړي.
+    await widget.store.save(_config);
     await _background?.refresh();
   }
 
@@ -650,9 +650,8 @@ class _SchoolManagerAppState extends State<SchoolManagerApp> {
         ThemeMode.system => 'system',
       },
     );
-    await widget.store.save(cfg);
-    if (!mounted) return;
     setState(() => _config = cfg);
+    await widget.store.save(cfg);
   }
 
   void _onSignedIn(Session s) {

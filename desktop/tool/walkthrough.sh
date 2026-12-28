@@ -12,14 +12,17 @@ if [ -z "${NO_BUILD:-}" ]; then
   flutter build linux --debug -t integration_test/walkthrough_test.dart || exit 1
 fi
 BIN=$(find build/linux/*/debug/bundle -maxdepth 1 -type f -executable | head -1)
-for p in "${PARTS[@]}"; do
-  d=$OUT/$p; rm -rf "$d"; mkdir -p "$d/home"
+run() {
+  local p=$1 d=$OUT/$1; rm -rf "$d"; mkdir -p "$d/home"
   HOME=$d/home XDG_DATA_HOME=$d/home/data XDG_CONFIG_HOME=$d/home/config \
     XDG_CACHE_HOME=$d/home/cache E2E_DB=$DB E2E_OUT=$d E2E_PART=$p E2E_EXIT=1 \
     timeout "${LIMIT:-900}" xvfb-run -a -s "-screen 0 1440x900x24" "$BIN" \
-    > "$d/log.txt" 2>&1 &
-done
+    > "$d/log.txt" 2>&1
+}
+for p in "${PARTS[@]}"; do [ "$p" = f ] || run "$p" & done
 wait
+# f وروسته، یوازې: هغه هم د ښوونځي سرور چالانوي، او دروازه (8787) یوه ده.
+for p in "${PARTS[@]}"; do [ "$p" != f ] || run f; done
 python3 - "$OUT" "${PARTS[@]}" <<'PY'
 import json, os, sys
 out, parts = sys.argv[1], sys.argv[2:]
