@@ -1,0 +1,59 @@
+name: school_manager_mobile
+description: د ښوونځي اپ — د والدینو او مدیر لپاره.
+publish_to: "none"
+version: 1.0.0+10
+
+environment:
+  sdk: ">=3.9.0 <4.0.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_localizations:
+    sdk: flutter
+
+  # ── له ښوونځي سره اړیکه — هماغه کوډ چې د ښوونځي کمپیوټر يې کاروي ──
+  school_link:
+    path: ../packages/school_link
+  http: ^1.2.2
+  path_provider: ^2.1.7
+
+  # ── نښلول: QR سکین، او هغه لینک چې له واټساپه پرانیستل کېږي ──
+  mobile_scanner: ^7.5.1
+  app_links: ^7.2.2
+
+  # ── خبرتیاوې: په تلیفون کې ښودل، په شا کې کتل، او (که ښوونځي
+  #    فعاله کړې وي) د Google چټکه خبرتیا ──
+  flutter_local_notifications: ^23.2.0
+  workmanager: ^0.10.11
+  permission_handler: ^13.1.1
+  firebase_core: ^5.3.0
+  firebase_messaging: ^17.2.0
+
+  # ── زنګ وهل ──
+  url_launcher: ^6.3.3
+
+  # ── د ښوونځي کلیز (شمسي، قمري) ──
+  shamsi_date: ^1.0.4
+  hijri: ^3.0.1
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^4.0.0
+
+flutter:
+  uses-material-design: true
+
+  # د ټولې پښتو او دري لپاره. لاتیني توري هم لري، نو یوازې یو فونټ بس دی.
+  fonts:
+    - family: Vazirmatn
+      fonts:
+        - asset: assets/fonts/Vazirmatn-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/Vazirmatn-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/Vazirmatn-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/Vazirmatn-Bold.ttf
+          weight: 700

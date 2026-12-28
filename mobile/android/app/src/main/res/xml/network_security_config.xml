@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  د ښوونځي په Wi‑Fi کې کمپیوټر ساده HTTP وايي (یوه محلي پته لکه
+  192.168.1.14 د TLS سند نه شي لرلی). منځپانګه دمخه تړل شوې ده
+  (AES‑256‑GCM)، نو په شبکه کې نوم یا نمره نه لوستل کېږي. په انټرنټ کې
+  پوست‌بکس تل HTTPS دی — پروګرام بله پته نه مني.
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true" />
+</network-security-config>

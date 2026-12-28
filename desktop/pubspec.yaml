@@ -1,0 +1,116 @@
+name: school_manager
+description: د ښوونځي او مدرسې د کنټرول بشپړ سیسټم — ډیسکټاپ.
+publish_to: "none"
+version: 0.1.0
+
+environment:
+  sdk: ">=3.9.0 <4.0.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+  # د تلیفونونو سره ګډه ژبه — کوډ، قفل، پیغامونه (د موبایل اپ هم همدا کاروي).
+  school_link:
+    path: ../packages/school_link
+
+  # ── ډیټابیس ─────────────────────────────────────────────
+  drift: ^2.20.0
+  sqlite3_flutter_libs: ^0.5.24
+  sqlite3: ^2.4.6
+
+  # ── حالت او مسیریابي ────────────────────────────────────
+  flutter_riverpod: ^2.5.1
+  go_router: ^14.2.7
+
+  # ── فایل سیسټم ──────────────────────────────────────────
+  path_provider: ^2.1.4
+  path: ^1.9.0
+  file_selector: ^1.0.3
+
+  # ── ډیسکټاپ وینډو ───────────────────────────────────────
+  window_manager: ^0.4.2
+
+  # ── محلي سرور (څلورم پړاو) ──────────────────────────────
+  # د موبایل اپ د ښوونځي Wi-Fi له لارې دې سرور ته وصل کېږي —
+  # نه انټرنټ ته پکار دی، نه کلاوډ. دواړه پیکجونه سوچه Dart دي،
+  # نو د ویندوز build ته هېڅ native اضافه نه راوړي.
+  shelf: ^1.4.1
+  shelf_router: ^1.1.4
+  http: ^1.2.2
+
+  # ── UI ──────────────────────────────────────────────────
+  fl_chart: ^0.69.0
+
+  # ── نور ─────────────────────────────────────────────────
+  intl: ^0.19.0
+  shamsi_date: ^1.0.4
+  crypto: ^3.0.5
+  collection: ^1.18.0
+  qr_flutter: ^4.1.0
+  pdf: ^3.13.0
+  printing: ^5.15.0
+
+  # ── کیمره (وینډوز) ──────────────────────────────────────
+  # **ولې `camera_windows` او نه `camera`؟** ځکه چې د `camera`
+  # کڅوړه وینډوز نه پېژني — یوازې اندرویډ، iOS او ویب. که هغه
+  # مو کارولې وای، پر وینډوز به تل «ناڅرګند پلټفارم» تېروتنه راغله.
+  # دلته مستقیم د پلټفارم پلي‌کول کاروو، او UI يې په `try` کې
+  # نغښتی دی — که کیمره نه وي، یوازې د فایل غوره کول پاتې کېږي.
+  camera_windows: ^0.2.6+4
+  camera_platform_interface: ^2.13.1
+  zxing2: ^0.2.4
+  image: ^4.9.1
+  path_parsing: ^1.1.0
+  hijri: ^3.0.1
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  # د اصلي اپ پر سر د پای‌تر‌پایه ازموینو لپاره — یوه ریښتینې کړکۍ،
+  # ریښتینی ډیټابیس فایل، ریښتیني کلیکونه.
+  integration_test:
+    sdk: flutter
+  # د PDF د پښتو شکل‌ورکولو ازموینه (test/pdf_pashto_test.dart) يې مستقیم کاروي.
+  flutter_lints: ^4.0.0
+  # د ژباړو ازموینه (test/l10n_test.dart) د کوډ هر `tr(…)` پرې مومي.
+  analyzer: any
+  drift_dev: ^2.20.0
+  build_runner: ^2.4.12
+
+flutter:
+  uses-material-design: true
+
+  # د بلنې پاڼه چې په Wi‑Fi کې يې همدا کمپیوټر ورکوي (relay/export-pages.mjs).
+  assets:
+    - assets/link/
+
+  # فونټ له پروګرام سره یو ځای بسته کېږي — نه له انټرنټه راښکل کېږي.
+  # دا د بې‌انټرنټه ښوونځي لپاره شرط دی.
+  fonts:
+    - family: Vazirmatn
+      fonts:
+        - asset: assets/fonts/Vazirmatn-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/Vazirmatn-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/Vazirmatn-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/Vazirmatn-Bold.ttf
+          weight: 700
+    # نسخ — د عربي متن، د سوالیه پاڼو او د «ﷺ» په شان نښو لپاره (OFL).
+    - family: NotoNaskhArabic
+      fonts:
+        - asset: assets/fonts/NotoNaskhArabic-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/NotoNaskhArabic-Bold.ttf
+          weight: 700
+
+# **د pdf یوه وصله شوې نسخه** — پښتو په ریښتیني OpenType شکل‌ورکولو (GSUB/GPOS،
+# د payv کتابتون) لیکي، نه په زړو «presentation forms». وګورئ:
+# third_party/pdf/README.md
+dependency_overrides:
+  pdf:
+    path: third_party/pdf
+  payv:
+    path: third_party/payv

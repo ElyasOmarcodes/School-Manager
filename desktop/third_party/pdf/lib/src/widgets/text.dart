@@ -1,0 +1,1499 @@
+/*
+ * Copyright (C) 2017, David PHAM-VAN <dev.nfet.net@gmail.com>
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+import 'dart:math' as math;
+
+import 'package:meta/meta.dart';
+
+import '../../pdf.dart';
+import '../pdf/font/shaping.dart';
+import 'annotations.dart';
+import 'basic.dart';
+import 'document.dart';
+import 'geometry.dart';
+import 'image.dart';
+import 'image_provider.dart';
+import 'multi_page.dart';
+import 'placeholders.dart';
+import 'text_style.dart';
+import 'theme.dart';
+import 'widget.dart';
+
+enum TextAlign { left, right, start, end, center, justify }
+
+enum TextDirection { ltr, rtl }
+
+/// How overflowing text should be handled.
+enum TextOverflow {
+  /// Clip the overflowing text to fix its container.
+  clip,
+
+  /// Render overflowing text outside of its container.
+  visible,
+
+  /// Span to the next page when possible.
+  span,
+}
+
+abstract class _Span {
+  _Span(this.style);
+
+  final TextStyle style;
+
+  var offset = PdfPoint.zero;
+
+  /// Bidi level of the span, and of the space that follows it (null: the next
+  /// span touches this one and no line may be stretched there).
+  int level = 0;
+  int? gapLevel;
+
+  /// How far the span moves the pen
+  double get advance => left + width;
+
+  double get left;
+
+  double get top;
+
+  double get width;
+
+  double get height;
+
+  @override
+  String toString() {
+    return 'Span "offset:$offset';
+  }
+
+  void debugPaint(
+    Context context,
+    double textScaleFactor,
+    PdfRect? globalBox,
+  ) {}
+
+  void paint(
+    Context context,
+    TextStyle style,
+    double textScaleFactor,
+    PdfPoint point,
+  );
+}
+
+class _TextDecoration {
+  _TextDecoration(this.style, this.annotation, this.startSpan, this.endSpan)
+    : assert(startSpan <= endSpan);
+
+  static const double _space = -0.15;
+
+  final TextStyle style;
+
+  final AnnotationBuilder? annotation;
+
+  final int startSpan;
+
+  final int endSpan;
+
+  PdfRect? _box;
+
+  PdfRect? _getBox(List<_Span> spans) {
+    if (_box != null) {
+      return _box;
+    }
+
+    var x1 = spans[startSpan].offset.x + spans[startSpan].left;
+    var x2 = x1 + spans[startSpan].width;
+    var y1 = spans[startSpan].offset.y + spans[startSpan].top;
+    var y2 = y1 + spans[startSpan].height;
+
+    for (var n = startSpan + 1; n <= endSpan; n++) {
+      final ny1 = spans[n].offset.y + spans[n].top;
+      final ny2 = ny1 + spans[n].height;
+      final nx1 = spans[n].offset.x + spans[n].left;
+      x1 = math.min(x1, nx1);
+      x2 = math.max(x2, nx1 + spans[n].width);
+      y1 = math.min(y1, ny1);
+      y2 = math.max(y2, ny2);
+    }
+
+    _box = PdfRect.fromLBRT(x1, y1, x2, y2);
+    return _box;
+  }
+
+  _TextDecoration copyWith({int? endSpan}) =>
+      _TextDecoration(style, annotation, startSpan, endSpan ?? this.endSpan);
+
+  void backgroundPaint(
+    Context context,
+    double textScaleFactor,
+    PdfRect? globalBox,
+    List<_Span> spans,
+  ) {
+    final box = _getBox(spans);
+
+    if (annotation != null) {
+      final spanBox = PdfRect(
+        globalBox!.left + box!.left,
+        globalBox.top + box.bottom,
+        box.width,
+        box.height,
+      );
+      annotation!.build(context, spanBox);
+    }
+
+    if (style.background != null) {
+      final boundingBox = PdfRect(
+        globalBox!.left + box!.left,
+        globalBox.top + box.bottom,
+        box.width,
+        box.height,
+      );
+      style.background!.paint(context, boundingBox);
+      context.canvas.setFillColor(style.color);
+    }
+  }
+
+  void foregroundPaint(
+    Context context,
+    double textScaleFactor,
+    PdfRect? globalBox,
+    List<_Span> spans,
+  ) {
+    if (style.decoration == null) {
+      return;
+    }
+
+    final box = _getBox(spans);
+
+    final font = style.font!.getFont(context);
+    final space =
+        _space * style.fontSize! * textScaleFactor * style.decorationThickness!;
+
+    context.canvas
+      ..setStrokeColor(style.decorationColor ?? style.color)
+      ..setLineWidth(
+        style.decorationThickness! * style.fontSize! * textScaleFactor * 0.05,
+      );
+
+    if (style.decoration!.contains(TextDecoration.underline)) {
+      final base = -font.descent * style.fontSize! * textScaleFactor / 2;
+      final l = box!.left;
+      final r = box.right;
+      final x = globalBox!.left;
+      context.canvas.drawLine(
+        x + l,
+        globalBox.top + box.bottom + base,
+        x + r,
+        globalBox.top + box.bottom + base,
+      );
+      if (style.decorationStyle == TextDecorationStyle.double) {
+        context.canvas.drawLine(
+          globalBox.left + box.left,
+          globalBox.top + box.bottom + base + space,
+          globalBox.left + box.right,
+          globalBox.top + box.bottom + base + space,
+        );
+      }
+      context.canvas.strokePath();
+    }
+
+    if (style.decoration!.contains(TextDecoration.overline)) {
+      final base = style.fontSize! * textScaleFactor;
+      context.canvas.drawLine(
+        globalBox!.left + box!.left,
+        globalBox.top + box.bottom + base,
+        globalBox.left + box.right,
+        globalBox.top + box.bottom + base,
+      );
+      if (style.decorationStyle == TextDecorationStyle.double) {
+        context.canvas.drawLine(
+          globalBox.left + box.left,
+          globalBox.top + box.bottom + base - space,
+          globalBox.left + box.right,
+          globalBox.top + box.bottom + base - space,
+        );
+      }
+      context.canvas.strokePath();
+    }
+
+    if (style.decoration!.contains(TextDecoration.lineThrough)) {
+      final base = (1 - font.descent) * style.fontSize! * textScaleFactor / 2;
+      context.canvas.drawLine(
+        globalBox!.left + box!.left,
+        globalBox.top + box.bottom + base,
+        globalBox.left + box.right,
+        globalBox.top + box.bottom + base,
+      );
+      if (style.decorationStyle == TextDecorationStyle.double) {
+        context.canvas.drawLine(
+          globalBox.left + box.left,
+          globalBox.top + box.bottom + base + space,
+          globalBox.left + box.right,
+          globalBox.top + box.bottom + base + space,
+        );
+      }
+      context.canvas.strokePath();
+    }
+  }
+
+  void debugPaint(
+    Context context,
+    double textScaleFactor,
+    PdfRect globalBox,
+    List<_Span> spans,
+  ) {
+    final box = _getBox(spans)!;
+
+    context.canvas
+      ..setLineWidth(.5)
+      ..drawRect(
+        globalBox.left + box.left,
+        globalBox.top + box.bottom,
+        box.width,
+        box.height,
+      )
+      ..setStrokeColor(PdfColors.yellow)
+      ..strokePath();
+  }
+}
+
+/// Space between letters tears joined scripts apart, so it is dropped there.
+double _letterSpacing(String text, TextStyle style) =>
+    isCursiveText(text) ? 0 : style.letterSpacing ?? 0;
+
+class _Word extends _Span {
+  _Word(this.text, TextStyle style, this.metrics, this.shaped) : super(style);
+
+  final String text;
+
+  /// The glyphs, when the font has layout tables
+  final PdfShapedText? shaped;
+
+  final PdfFontMetrics metrics;
+
+  @override
+  double get left => 0;
+
+  @override
+  double get top => metrics.descent;
+
+  @override
+  double get width => metrics.advanceWidth;
+
+  @override
+  double get height => metrics.maxHeight;
+
+  @override
+  String toString() {
+    return 'Word "$text" offset:$offset metrics:$metrics style:$style';
+  }
+
+  @override
+  void paint(
+    Context context,
+    TextStyle style,
+    double textScaleFactor,
+    PdfPoint point,
+  ) {
+    context.canvas.drawString(
+      style.font!.getFont(context),
+      style.fontSize! * textScaleFactor,
+      text,
+      point.x + offset.x,
+      point.y + offset.y,
+      mode: style.renderingMode ?? PdfTextRenderingMode.fill,
+      charSpace: _letterSpacing(text, style),
+      shaped: shaped,
+    );
+  }
+
+  @override
+  void debugPaint(Context context, double textScaleFactor, PdfRect? globalBox) {
+    const deb = 5;
+
+    context.canvas
+      ..setLineWidth(.5)
+      ..drawRect(
+        globalBox!.left + offset.x + metrics.left,
+        globalBox.top + offset.y + metrics.top,
+        metrics.width,
+        metrics.height,
+      )
+      ..setStrokeColor(PdfColors.orange)
+      ..strokePath()
+      ..drawLine(
+        globalBox.left + offset.x - deb,
+        globalBox.top + offset.y,
+        globalBox.left + offset.x + metrics.right + deb,
+        globalBox.top + offset.y,
+      )
+      ..setStrokeColor(PdfColors.deepPurple)
+      ..strokePath();
+  }
+}
+
+class _WidgetSpan extends _Span {
+  _WidgetSpan(this.widget, TextStyle style, this.baseline) : super(style);
+
+  final Widget widget;
+
+  final double baseline;
+
+  @override
+  double get left => 0;
+
+  @override
+  double get top => 0;
+
+  @override
+  double get width => widget.box!.width;
+
+  @override
+  double get height => widget.box!.height;
+
+  @override
+  PdfPoint get offset => widget.box!.offset;
+
+  @override
+  set offset(PdfPoint value) {
+    widget.box = PdfRect.fromPoints(value, widget.box!.size);
+  }
+
+  @override
+  String toString() {
+    return 'Widget "$widget" offset:$offset';
+  }
+
+  @override
+  void paint(
+    Context context,
+    TextStyle? style,
+    double textScaleFactor,
+    PdfPoint point,
+  ) {
+    widget.box = PdfRect.fromPoints(
+      PdfPoint(point.x + widget.box!.offset.x, point.y + widget.box!.offset.y),
+      widget.box!.size,
+    );
+    widget.paint(context);
+  }
+
+  @override
+  void debugPaint(Context context, double textScaleFactor, PdfRect? globalBox) {
+    const deb = 5;
+
+    context.canvas
+      ..setLineWidth(.5)
+      ..drawRect(
+        globalBox!.left + offset.x,
+        globalBox.top + offset.y,
+        width,
+        height,
+      )
+      ..setStrokeColor(PdfColors.orange)
+      ..strokePath()
+      ..drawLine(
+        globalBox.left + offset.x - deb,
+        globalBox.top + offset.y - baseline,
+        globalBox.left + offset.x + width + deb,
+        globalBox.top + offset.y - baseline,
+      )
+      ..setStrokeColor(PdfColors.deepPurple)
+      ..strokePath();
+  }
+}
+
+typedef VisitorCallback =
+    bool Function(
+      InlineSpan span,
+      TextStyle? parentStyle,
+      AnnotationBuilder? annotation,
+    );
+
+@immutable
+abstract class InlineSpan {
+  const InlineSpan({this.style, required this.baseline, this.annotation});
+
+  final TextStyle? style;
+
+  final double baseline;
+
+  final AnnotationBuilder? annotation;
+
+  InlineSpan copyWith({
+    TextStyle? style,
+    double? baseline,
+    AnnotationBuilder? annotation,
+  });
+
+  String toPlainText() {
+    final buffer = StringBuffer();
+    visitChildren(
+      (InlineSpan span, TextStyle? style, AnnotationBuilder? annotation) {
+        if (span is TextSpan) {
+          buffer.write(span.text);
+        }
+        return true;
+      },
+      null,
+      null,
+    );
+    return buffer.toString();
+  }
+
+  bool visitChildren(
+    VisitorCallback visitor,
+    TextStyle? parentStyle,
+    AnnotationBuilder? annotation,
+  );
+}
+
+class WidgetSpan extends InlineSpan {
+  /// Creates a [WidgetSpan] with the given values.
+  const WidgetSpan({
+    required this.child,
+    double baseline = 0,
+    TextStyle? style,
+    AnnotationBuilder? annotation,
+  }) : super(style: style, baseline: baseline, annotation: annotation);
+
+  /// The widget to embed inline within text.
+  final Widget child;
+
+  @override
+  InlineSpan copyWith({
+    TextStyle? style,
+    double? baseline,
+    AnnotationBuilder? annotation,
+  }) => WidgetSpan(
+    child: child,
+    style: style ?? this.style,
+    baseline: baseline ?? this.baseline,
+    annotation: annotation ?? this.annotation,
+  );
+
+  /// Calls `visitor` on this [WidgetSpan]. There are no children spans to walk.
+  @override
+  bool visitChildren(
+    VisitorCallback visitor,
+    TextStyle? parentStyle,
+    AnnotationBuilder? annotation,
+  ) {
+    final _style = parentStyle?.merge(style);
+    final _a = this.annotation ?? annotation;
+
+    return visitor(this, _style, _a);
+  }
+}
+
+class TextSpan extends InlineSpan {
+  const TextSpan({
+    TextStyle? style,
+    this.text,
+    double baseline = 0,
+    this.children,
+    AnnotationBuilder? annotation,
+  }) : super(style: style, baseline: baseline, annotation: annotation);
+
+  final String? text;
+
+  final List<InlineSpan>? children;
+
+  @override
+  InlineSpan copyWith({
+    TextStyle? style,
+    double? baseline,
+    AnnotationBuilder? annotation,
+  }) => TextSpan(
+    style: style ?? this.style,
+    text: text,
+    baseline: baseline ?? this.baseline,
+    children: children,
+    annotation: annotation ?? this.annotation,
+  );
+
+  @override
+  bool visitChildren(
+    VisitorCallback visitor,
+    TextStyle? parentStyle,
+    AnnotationBuilder? annotation,
+  ) {
+    final _style = parentStyle?.merge(style);
+    final _annotation = this.annotation ?? annotation;
+
+    if (text != null) {
+      if (!visitor(this, _style, _annotation)) {
+        return false;
+      }
+    }
+    if (children != null) {
+      for (final child in children!) {
+        if (!child.visitChildren(visitor, _style, _annotation)) {
+          return false;
+        }
+      }
+    }
+    return true;
+  }
+}
+
+class _Line {
+  const _Line(
+    this.parent,
+    this.firstSpan,
+    this.countSpan,
+    this.baseline,
+    this.wordsWidth,
+    this.textDirection,
+    this.justify,
+  );
+
+  final RichText parent;
+
+  final int firstSpan;
+  final int countSpan;
+
+  int get lastSpan => firstSpan + countSpan;
+
+  TextAlign get textAlign => parent._textAlign;
+
+  final double baseline;
+
+  final double wordsWidth;
+
+  final TextDirection textDirection;
+
+  final bool justify;
+
+  double get height {
+    final list = parent._spans.sublist(firstSpan, lastSpan);
+    return list.isEmpty
+        ? 0
+        : list.reduce((a, b) => a.height > b.height ? a : b).height;
+  }
+
+  @override
+  String toString() =>
+      '$runtimeType $firstSpan-$lastSpan baseline: $baseline width:$wordsWidth';
+
+  /// Puts the spans where the reader sees them: from the logical order they
+  /// were measured in to the visual order of UAX #9, rule L2. The spaces take
+  /// part too, so «‎(Ahmad Khan)» inside Pashto text stays in one piece.
+  void realign(double totalWidth) {
+    final spans = parent._spans.sublist(firstSpan, lastSpan);
+    if (spans.isEmpty) {
+      return;
+    }
+    final isRTL = textDirection == TextDirection.rtl;
+
+    var delta = 0.0;
+    var stretch = 0.0;
+    switch (textAlign) {
+      case TextAlign.left:
+        delta = 0;
+        break;
+      case TextAlign.right:
+        delta = totalWidth - wordsWidth;
+        break;
+      case TextAlign.start:
+        delta = isRTL ? totalWidth - wordsWidth : 0;
+        break;
+      case TextAlign.end:
+        delta = isRTL ? 0 : totalWidth - wordsWidth;
+        break;
+      case TextAlign.center:
+        delta = (totalWidth - wordsWidth) / 2.0;
+        break;
+      case TextAlign.justify:
+        final gaps = spans
+            .take(spans.length - 1)
+            .where((s) => s.gapLevel != null)
+            .length;
+        if (justify && gaps > 0) {
+          stretch = (totalWidth - wordsWidth) / gaps;
+        } else if (isRTL) {
+          delta = totalWidth - wordsWidth;
+        }
+        break;
+    }
+
+    // Spans and the gaps between them, in logical order.
+    final items = <(_Span?, double, int)>[];
+    for (var i = 0; i < spans.length; i++) {
+      final span = spans[i];
+      items.add((span, span.advance, span.level));
+      if (i < spans.length - 1) {
+        final gap = spans[i + 1].offset.x - span.offset.x - span.advance;
+        items.add((
+          null,
+          span.gapLevel == null ? gap : gap + stretch,
+          span.gapLevel ?? span.level,
+        ));
+      }
+    }
+
+    var x = delta;
+    if (isRTL) {
+      // Whatever precedes the first word stays at the right.
+      final content = items.fold<double>(0, (sum, i) => sum + i.$2);
+      final whole = textAlign == TextAlign.justify && stretch > 0
+          ? totalWidth
+          : wordsWidth;
+      x += whole - spans.first.offset.x - content;
+    } else {
+      x += spans.first.offset.x;
+    }
+    for (final i in visualOrder([for (final item in items) item.$3])) {
+      final (span, width, _) = items[i];
+      if (span != null) {
+        span.offset = PdfPoint(x, span.offset.y - baseline);
+      }
+      x += width;
+    }
+  }
+}
+
+class RichTextContext extends WidgetContext {
+  var startOffset = 0.0;
+  var endOffset = 0.0;
+  var spanStart = 0;
+  var spanEnd = 0;
+
+  @override
+  void apply(RichTextContext other) {
+    startOffset = other.startOffset;
+    endOffset = other.endOffset;
+    spanStart = other.spanStart;
+    spanEnd = other.spanEnd;
+  }
+
+  @override
+  WidgetContext clone() {
+    return RichTextContext()..apply(this);
+  }
+
+  @override
+  String toString() =>
+      '$runtimeType Offset: $startOffset -> $endOffset  Span: $spanStart -> $spanEnd';
+}
+
+typedef Hyphenation = List<String> Function(String word);
+
+class RichText extends Widget with SpanningWidget {
+  RichText({
+    required this.text,
+    this.textAlign,
+    this.textDirection,
+    this.softWrap,
+    this.tightBounds = false,
+    this.textScaleFactor = 1.0,
+    this.maxLines,
+    this.overflow = TextOverflow.visible,
+    this.hyphenation,
+  });
+
+  static bool debug = false;
+
+  final InlineSpan text;
+
+  final TextAlign? textAlign;
+
+  late TextAlign _textAlign;
+
+  final TextDirection? textDirection;
+
+  final double textScaleFactor;
+
+  final bool? softWrap;
+
+  final bool tightBounds;
+
+  final int? maxLines;
+
+  final List<_Span> _spans = <_Span>[];
+
+  final List<_TextDecoration> _decorations = <_TextDecoration>[];
+
+  final _context = RichTextContext();
+
+  final TextOverflow? overflow;
+
+  var _mustClip = false;
+
+  List<InlineSpan>? _preprocessed;
+
+  final Hyphenation? hyphenation;
+
+  void _appendDecoration(bool append, _TextDecoration td) {
+    if (append && _decorations.isNotEmpty) {
+      final last = _decorations.last;
+      if (last.style == td.style && last.annotation == td.annotation) {
+        _decorations[_decorations.length - 1] = last.copyWith(
+          endSpan: td.endSpan,
+        );
+        return;
+      }
+    }
+    _decorations.add(td);
+  }
+
+  InlineSpan _addEmoji({
+    required TtfBitmapInfo bitmap,
+    double baseline = 0,
+    required TextStyle style,
+    AnnotationBuilder? annotation,
+  }) {
+    final metrics = bitmap.metrics * style.fontSize!;
+
+    return WidgetSpan(
+      child: SizedBox(
+        height: style.fontSize,
+        child: Image(MemoryImage(bitmap.data)),
+      ),
+      style: style,
+      baseline: baseline + metrics.ascent + metrics.descent - metrics.height,
+      annotation: annotation,
+    );
+  }
+
+  InlineSpan _addText({
+    required List<int> text,
+    int start = 0,
+    int? end,
+    double baseline = 0,
+    required TextStyle style,
+    AnnotationBuilder? annotation,
+  }) {
+    return TextSpan(
+      text: String.fromCharCodes(text, start, end),
+      style: style,
+      baseline: baseline,
+      annotation: annotation,
+    );
+  }
+
+  InlineSpan _addPlaceholder({
+    double baseline = 0,
+    required TextStyle style,
+    AnnotationBuilder? annotation,
+  }) {
+    return WidgetSpan(
+      child: SizedBox(
+        height: style.fontSize,
+        width: style.fontSize! / 2,
+        child: Placeholder(color: style.color!, strokeWidth: 1),
+      ),
+      style: style,
+      baseline: baseline,
+      annotation: annotation,
+    );
+  }
+
+  /// Check available characters in the fonts
+  /// use fallback if needed and replace emojis
+  List<InlineSpan> _preProcessSpans(Context context) {
+    final theme = Theme.of(context);
+    final defaultStyle = theme.defaultTextStyle;
+    final spans = <InlineSpan>[];
+
+    text.visitChildren(
+      (InlineSpan span, TextStyle? style, AnnotationBuilder? annotation) {
+        if (span is! TextSpan) {
+          spans.add(span.copyWith(style: style, annotation: annotation));
+          return true;
+        }
+        if (span.text == null) {
+          return true;
+        }
+
+        final font = style!.font!.getFont(context);
+
+        var text = span.text!.runes.toList();
+
+        for (var index = 0; index < text.length; index++) {
+          final rune = text[index];
+          const spaces = {
+            0x0a,
+            0x09,
+            0x00A0,
+            0x1680,
+            0x2000,
+            0x2001,
+            0x2002,
+            0x2003,
+            0x2004, //
+            0x2005,
+            0x2006,
+            0x2007,
+            0x2008,
+            0x2009,
+            0x200A,
+            0x202F,
+            0x205F,
+            0x3000,
+          };
+          if (spaces.contains(rune) || isInvisibleRune(rune)) {
+            continue;
+          }
+
+          if (!font.isRuneSupported(rune)) {
+            if (index > 0) {
+              spans.add(
+                _addText(
+                  text: text,
+                  end: index,
+                  style: style,
+                  baseline: span.baseline,
+                  annotation: annotation,
+                ),
+              );
+            }
+            var found = false;
+            for (final fb in style.fontFallback) {
+              final font = fb.getFont(context);
+              if (font.isRuneSupported(rune)) {
+                if (font is PdfTtfFont) {
+                  final bitmap = font.font.getBitmap(rune);
+                  if (bitmap != null) {
+                    spans.add(
+                      _addEmoji(
+                        bitmap: bitmap,
+                        style: style,
+                        baseline: span.baseline,
+                        annotation: annotation,
+                      ),
+                    );
+                    found = true;
+                    break;
+                  }
+                }
+                spans.add(
+                  _addText(
+                    text: [rune],
+                    style: style.copyWith(
+                      font: fb,
+                      fontNormal: fb,
+                      fontBold: fb,
+                      fontBoldItalic: fb,
+                      fontItalic: fb,
+                    ),
+                    baseline: span.baseline,
+                    annotation: annotation,
+                  ),
+                );
+                found = true;
+                break;
+              }
+            }
+            if (!found) {
+              spans.add(
+                _addPlaceholder(
+                  style: style,
+                  baseline: span.baseline,
+                  annotation: annotation,
+                ),
+              );
+              assert(() {
+                print(
+                  'Unable to find a font to draw "${String.fromCharCode(rune)}" (U+${rune.toRadixString(16)}) try to provide a TextStyle.fontFallback',
+                );
+                return true;
+              }());
+            }
+            text = text.sublist(index + 1);
+            index = -1;
+          }
+        }
+
+        spans.add(
+          _addText(
+            text: text,
+            style: style,
+            baseline: span.baseline,
+            annotation: annotation,
+          ),
+        );
+
+        return true;
+      },
+      defaultStyle,
+      null,
+    );
+
+    return spans;
+  }
+
+  @override
+  void layout(
+    Context context,
+    BoxConstraints constraints, {
+    bool parentUsesSize = false,
+  }) {
+    _spans.clear();
+    _decorations.clear();
+
+    final theme = Theme.of(context);
+    final _softWrap = softWrap ?? theme.softWrap;
+    final _maxLines = maxLines ?? theme.maxLines;
+    final _textDirection = textDirection ?? Directionality.of(context);
+    _textAlign = textAlign ?? theme.textAlign ?? TextAlign.start;
+
+    final _overflow = this.overflow ?? theme.overflow;
+
+    final constraintWidth = constraints.hasBoundedWidth
+        ? constraints.maxWidth
+        : constraints.constrainWidth();
+    final constraintHeight = constraints.hasBoundedHeight
+        ? constraints.maxHeight
+        : constraints.constrainHeight();
+
+    var offsetX = 0.0;
+    var offsetY = _context.startOffset;
+
+    var top = 0.0;
+    var bottom = 0.0;
+
+    final lines = <_Line>[];
+    var spanCount = 0;
+    var spanStart = 0;
+    var overflow = false;
+
+    _preprocessed ??= _preProcessSpans(context);
+
+    // One bidi pass over the whole text: the direction of a bracket or a
+    // number depends on what stands in the span before it.
+    final plain = StringBuffer();
+    for (final span in _preprocessed!) {
+      if (span is TextSpan) {
+        plain.write(span.text ?? '');
+      } else {
+        plain.write('\uFFFC');
+      }
+    }
+    final levels = bidiLevels(
+      plain.toString(),
+      rtl: _textDirection == TextDirection.rtl,
+    );
+    var position = 0;
+
+    void _buildLines() {
+      for (final span in _preprocessed!) {
+        final style = span.style;
+        final annotation = span.annotation;
+
+        if (span is TextSpan) {
+          if (span.text == null) {
+            continue;
+          }
+
+          final font = style!.font!.getFont(context);
+
+          final space =
+              font.stringMetrics(' ') * (style.fontSize! * textScaleFactor);
+
+          final spanLines = span.text!.split('\n');
+          var lineStart = position;
+          position += span.text!.length;
+
+          PdfFontMetrics measure(String text, List<int> levels) {
+            final spacing =
+                _letterSpacing(text, style) /
+                (style.fontSize! * textScaleFactor);
+            final m = font is PdfTtfFont && font.font.unicode
+                ? font.spaced(font.shaper.shape(text, levels: levels), spacing)
+                : font.stringMetrics(text, letterSpacing: spacing);
+            return m * (style.fontSize! * textScaleFactor);
+          }
+
+          for (var line = 0; line < spanLines.length; line++) {
+            final words = spanLines[line].split(RegExp(r'\s'));
+            // Levels of each word, and of the space after it.
+            final wordLevels = <List<int>>[];
+            final gapLevels = <int?>[];
+            var at = lineStart;
+            for (final word in words) {
+              wordLevels.add(levels.sublist(at, at + word.length));
+              at += word.length;
+              final last = at >= lineStart + spanLines[line].length;
+              gapLevels.add(last ? null : levels[at]);
+              at++;
+            }
+            lineStart += spanLines[line].length + 1;
+
+            for (var index = 0; index < words.length; index++) {
+              final word = words[index];
+
+              if (word.isEmpty) {
+                if (gapLevels[index] != null && spanCount > 0) {
+                  _spans.last.gapLevel ??= gapLevels[index];
+                }
+                offsetX +=
+                    space.advanceWidth * style.wordSpacing! +
+                    style.letterSpacing!;
+                continue;
+              }
+              final level = wordLevels[index];
+
+              final metrics = measure(word, level);
+
+              if (_softWrap &&
+                  offsetX + metrics.advanceWidth > constraintWidth + 0.00001) {
+                if (hyphenation != null) {
+                  final syllables = hyphenation!(word);
+                  if (syllables.length > 1) {
+                    var fits = '';
+                    for (var syllable in syllables) {
+                      final part = '$fits$syllable-';
+                      if (offsetX +
+                              measure(
+                                part,
+                                _fitLevels(level, part.length),
+                              ).advanceWidth >
+                          constraintWidth + 0.00001) {
+                        break;
+                      }
+                      fits += syllable;
+                    }
+                    if (fits.isNotEmpty) {
+                      words[index] = '$fits-';
+                      words.insert(index + 1, word.substring(fits.length));
+                      wordLevels[index] = _fitLevels(level, fits.length + 1);
+                      wordLevels.insert(index + 1, level.sublist(fits.length));
+                      gapLevels.insert(index, null);
+                      index--;
+                      continue;
+                    }
+                  }
+                }
+
+                if (spanCount > 0 && metrics.advanceWidth <= constraintWidth) {
+                  overflow = true;
+                  lines.add(
+                    _Line(
+                      this,
+                      spanStart,
+                      spanCount,
+                      bottom,
+                      offsetX -
+                          space.advanceWidth * style.wordSpacing! -
+                          style.letterSpacing!,
+                      _textDirection,
+                      true,
+                    ),
+                  );
+
+                  spanStart += spanCount;
+                  spanCount = 0;
+
+                  offsetX = 0.0;
+                  offsetY += bottom - top;
+                  top = 0;
+                  bottom = 0;
+
+                  if (_maxLines != null && lines.length >= _maxLines) {
+                    return;
+                  }
+
+                  if (offsetY > constraintHeight) {
+                    return;
+                  }
+
+                  offsetY += style.lineSpacing! * textScaleFactor;
+                } else {
+                  // One word Overflow, try to split it.
+                  final pos = _splitWord(word, level, measure, constraintWidth);
+
+                  if (pos < word.length) {
+                    words[index] = word.substring(0, pos);
+                    words.insert(index + 1, word.substring(pos));
+                    wordLevels[index] = level.sublist(0, pos);
+                    wordLevels.insert(index + 1, level.sublist(pos));
+                    gapLevels.insert(index, null);
+
+                    // Try again
+                    index--;
+                    continue;
+                  }
+                }
+              }
+
+              final baseline = span.baseline * textScaleFactor;
+              final mt = tightBounds ? metrics.top : metrics.descent;
+              final mb = tightBounds ? metrics.bottom : metrics.ascent;
+              top = math.min(top, mt + baseline);
+              bottom = math.max(bottom, mb + baseline);
+
+              // A word of two directions, like «PDF/عکس», is laid out as one
+              // piece for each direction.
+              var from = 0;
+              var x = offsetX;
+              for (var to = 1; to <= word.length; to++) {
+                if (to < word.length && level[to] == level[from]) {
+                  continue;
+                }
+                final piece = word.substring(from, to);
+                final pieceLevels = level.sublist(from, to);
+                final whole = piece.length == word.length;
+                final m = whole ? metrics : measure(piece, pieceLevels);
+                final wd =
+                    _Word(
+                        piece,
+                        style,
+                        m,
+                        font is PdfTtfFont && font.font.unicode
+                            ? font.shaper.shape(piece, levels: pieceLevels)
+                            : null,
+                      )
+                      ..offset = PdfPoint(x, -offsetY + baseline)
+                      ..level = pieceLevels.first
+                      ..gapLevel = to == word.length ? gapLevels[index] : null;
+                _spans.add(wd);
+                spanCount++;
+                x += m.advanceWidth;
+                from = to;
+
+                _appendDecoration(
+                  spanCount > 1,
+                  _TextDecoration(
+                    style,
+                    annotation,
+                    _spans.length - 1,
+                    _spans.length - 1,
+                  ),
+                );
+              }
+
+              offsetX +=
+                  metrics.advanceWidth +
+                  space.advanceWidth * style.wordSpacing! +
+                  style.letterSpacing!;
+            }
+
+            if (line < spanLines.length - 1) {
+              lines.add(
+                _Line(
+                  this,
+                  spanStart,
+                  spanCount,
+                  bottom,
+                  offsetX -
+                      space.advanceWidth * style.wordSpacing! -
+                      style.letterSpacing!,
+                  _textDirection,
+                  false,
+                ),
+              );
+
+              spanStart += spanCount;
+
+              offsetX = 0.0;
+              if (spanCount > 0) {
+                offsetY += bottom - top;
+              } else {
+                offsetY +=
+                    font.emptyLineHeight * style.fontSize! * textScaleFactor;
+              }
+              top = 0;
+              bottom = 0;
+              spanCount = 0;
+
+              if (_maxLines != null && lines.length >= _maxLines) {
+                return;
+              }
+
+              if (offsetY > constraintHeight) {
+                return;
+              }
+
+              offsetY += style.lineSpacing! * textScaleFactor;
+            }
+          }
+
+          offsetX -=
+              space.advanceWidth * style.wordSpacing! + style.letterSpacing!;
+        } else if (span is WidgetSpan) {
+          span.child.layout(
+            context,
+            BoxConstraints(
+              maxWidth: constraintWidth,
+              maxHeight: constraintHeight,
+            ),
+          );
+          final ws = _WidgetSpan(span.child, style!, span.baseline)
+            ..level = levels[position];
+          position++;
+
+          if (offsetX + ws.width > constraintWidth && spanCount > 0) {
+            overflow = true;
+            lines.add(
+              _Line(
+                this,
+                spanStart,
+                spanCount,
+                bottom,
+                offsetX,
+                _textDirection,
+                true,
+              ),
+            );
+
+            spanStart += spanCount;
+            spanCount = 0;
+
+            if (_maxLines != null && lines.length > _maxLines) {
+              return;
+            }
+
+            offsetX = 0.0;
+            offsetY += bottom - top;
+            top = 0;
+            bottom = 0;
+
+            if (offsetY > constraintHeight) {
+              return;
+            }
+
+            offsetY += style.lineSpacing! * textScaleFactor;
+          }
+
+          final baseline = span.baseline * textScaleFactor;
+          top = math.min(top, baseline);
+          bottom = math.max(bottom, ws.height + baseline);
+
+          ws.offset = PdfPoint(offsetX, -offsetY + baseline);
+          _spans.add(ws);
+          spanCount++;
+
+          _appendDecoration(
+            spanCount > 1,
+            _TextDecoration(
+              style,
+              annotation,
+              _spans.length - 1,
+              _spans.length - 1,
+            ),
+          );
+
+          offsetX += ws.left + ws.width;
+        }
+      }
+    }
+
+    _buildLines();
+
+    if (spanCount > 0) {
+      lines.add(
+        _Line(
+          this,
+          spanStart,
+          spanCount,
+          bottom,
+          offsetX,
+          _textDirection,
+          false,
+        ),
+      );
+      offsetY += bottom - top;
+    }
+
+    assert(!overflow || constraintWidth.isFinite);
+    var width = overflow ? constraintWidth : constraints.minWidth;
+
+    if (lines.isNotEmpty) {
+      if (!overflow) {
+        // Calculate the final width
+        for (final line in lines) {
+          width = math.max(width, line.wordsWidth);
+        }
+      }
+
+      // Realign all the lines
+      for (final line in lines) {
+        line.realign(width);
+      }
+    }
+
+    box = PdfRect(
+      0,
+      0,
+      constraints.constrainWidth(width),
+      constraints.constrainHeight(offsetY),
+    );
+
+    _context
+      ..endOffset = offsetY - _context.startOffset
+      ..spanEnd = _spans.length;
+
+    if (_overflow != TextOverflow.span) {
+      if (_overflow != TextOverflow.visible) {
+        _mustClip = true;
+      }
+      return;
+    }
+
+    if (offsetY > constraintHeight + 0.0001) {
+      _context.spanEnd -= lines.last.countSpan;
+      _context.endOffset -= lines.last.height;
+    }
+
+    for (var index = 0; index < _decorations.length; index++) {
+      final decoration = _decorations[index];
+      if (decoration.startSpan >= _context.spanEnd ||
+          decoration.endSpan < _context.spanStart) {
+        _decorations.removeAt(index);
+        index--;
+      }
+    }
+  }
+
+  @override
+  void debugPaint(Context context) {
+    context.canvas
+      ..setStrokeColor(PdfColors.blue)
+      ..setLineWidth(1)
+      ..drawRect(
+        box!.left,
+        box!.bottom,
+        box!.width == double.infinity ? 1000 : box!.width,
+        box!.height == double.infinity ? 1000 : box!.height,
+      )
+      ..strokePath();
+  }
+
+  @override
+  void paint(Context context) {
+    super.paint(context);
+    TextStyle? currentStyle;
+    PdfColor? currentColor;
+
+    if (_mustClip) {
+      context.canvas
+        ..saveContext()
+        ..drawBox(box!)
+        ..clipPath();
+    }
+
+    for (final decoration in _decorations) {
+      assert(() {
+        if (Document.debug && RichText.debug) {
+          decoration.debugPaint(context, textScaleFactor, box!, _spans);
+        }
+        return true;
+      }());
+
+      decoration.backgroundPaint(context, textScaleFactor, box, _spans);
+    }
+
+    for (final span in _spans.sublist(_context.spanStart, _context.spanEnd)) {
+      assert(() {
+        if (Document.debug && RichText.debug) {
+          span.debugPaint(context, textScaleFactor, box);
+        }
+        return true;
+      }());
+
+      if (span.style != currentStyle) {
+        currentStyle = span.style;
+        if (currentStyle.color != currentColor) {
+          currentColor = currentStyle.color;
+          context.canvas.setFillColor(currentColor);
+        }
+      }
+
+      span.paint(
+        context,
+        currentStyle!,
+        textScaleFactor,
+        PdfPoint(box!.left, box!.top),
+      );
+    }
+
+    for (final decoration in _decorations) {
+      decoration.foregroundPaint(context, textScaleFactor, box, _spans);
+    }
+
+    if (_mustClip) {
+      context.canvas.restoreContext();
+    }
+  }
+
+  /// [levels] cut or stretched to [length] (a hyphen has no level of its own)
+  static List<int> _fitLevels(List<int> levels, int length) => [
+    for (var i = 0; i < length; i++) levels[math.min(i, levels.length - 1)],
+  ];
+
+  int _splitWord(
+    String word,
+    List<int> levels,
+    PdfFontMetrics Function(String, List<int>) measure,
+    double maxWidth,
+  ) {
+    var low = 0;
+    var high = word.length;
+    var pos = (low + high) ~/ 2;
+
+    while (low + 1 < high) {
+      final metrics = measure(word.substring(0, pos), levels.sublist(0, pos));
+
+      if (metrics.advanceWidth > maxWidth) {
+        high = pos;
+      } else {
+        low = pos;
+      }
+
+      pos = (low + high) ~/ 2;
+    }
+
+    return math.max(1, pos);
+  }
+
+  @override
+  bool get canSpan => overflow == TextOverflow.span;
+
+  @override
+  bool get hasMoreWidgets => canSpan;
+
+  @override
+  void restoreContext(RichTextContext context) {
+    _context.spanStart = context.spanEnd;
+    _context.startOffset = -context.endOffset;
+  }
+
+  @override
+  WidgetContext saveContext() {
+    return _context;
+  }
+}
+
+class Text extends RichText {
+  Text(
+    String text, {
+    TextStyle? style,
+    TextAlign? textAlign,
+    TextDirection? textDirection,
+    bool? softWrap,
+    bool tightBounds = false,
+    double textScaleFactor = 1.0,
+    int? maxLines,
+    TextOverflow? overflow,
+  }) : super(
+         text: TextSpan(text: text, style: style),
+         textAlign: textAlign,
+         softWrap: softWrap,
+         tightBounds: tightBounds,
+         textDirection: textDirection,
+         textScaleFactor: textScaleFactor,
+         maxLines: maxLines,
+         overflow: overflow,
+       );
+}

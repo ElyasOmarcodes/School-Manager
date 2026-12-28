@@ -1,0 +1,9 @@
+{
+  "name": "school-post-box",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "د ښوونځي پوست‌بکس — د کمپیوټر او د والدینو د تلیفونونو ترمنځ",
+  "engines": { "node": ">=22.5" },
+  "scripts": { "start": "node server.mjs", "test": "node --test" }
+}
