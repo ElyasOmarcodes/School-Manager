@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:school_manager/link/link_hub.dart';
 import 'package:school_manager/core/config/app_config.dart';
 import 'package:school_manager/core/l10n/strings.dart';
 import 'package:school_manager/core/platform/system_bridge.dart';
@@ -16,7 +17,6 @@ import 'package:school_manager/data/repositories/card_repository.dart';
 import 'package:school_manager/data/repositories/academic_repository.dart';
 import 'package:school_manager/data/repositories/attendance_repository.dart';
 import 'package:school_manager/data/repositories/attendance_session_repository.dart';
-import 'package:school_manager/data/repositories/device_repository.dart';
 import 'package:school_manager/data/repositories/exam_repository.dart';
 import 'package:school_manager/data/repositories/fee_repository.dart';
 import 'package:school_manager/data/repositories/leave_repository.dart';
@@ -32,11 +32,10 @@ import 'package:school_manager/data/repositories/timetable_repository.dart';
 import 'package:school_manager/data/repositories/user_repository.dart';
 import 'package:school_manager/features/auth/auth_service.dart';
 import 'package:school_manager/features/shell/app_shell.dart';
-import 'package:school_manager/server/api_router.dart';
-import 'package:school_manager/server/local_server.dart';
 
 import '../../tool/make_demo_db.dart' show buildDemo;
 import 'shoot.dart';
+import 'demo_hub.dart';
 
 /// د عکسونو «نن» — یکشنبه، ۲۰ ثور ۱۴۰۵، د سهار ۹:۳۰.
 final demoToday = DateTime(2026, 5, 10, 9, 30);
@@ -142,6 +141,7 @@ Widget demoShell(
   String route, {
   Session? session,
   ThemeMode mode = ThemeMode.light,
+  LinkHub? hub,
 }) => AppShell(
   session: session ?? demoAdmin,
   schoolName: 'د دارالعلوم نور مدرسه',
@@ -163,19 +163,13 @@ Widget demoShell(
   reportRepo: ReportRepository(db),
   sessionRepo: AttendanceSessionRepository(db),
   staffAttendanceRepo: StaffAttendanceRepository(db),
-  deviceRepo: DeviceRepository(db),
-  server: LocalServer(
-    ApiDeps.of(db, schoolName: () => 'د دارالعلوم نور مدرسه'),
-  ),
+  hub: hub ?? DemoHub(db),
   system: fakeWindows(),
   config: const AppConfig(
     databasePath: r'D:\Madrasa\school.db',
     setupComplete: true,
     onClose: CloseAction.background,
   ),
-  lanLookup: (port) async => [
-    LanEndpoint(interfaceName: 'Wi-Fi', address: '192.168.1.20', port: port),
-  ],
   themeMode: mode,
   onThemeChanged: (_) {},
   onSignOut: () {},
@@ -217,6 +211,17 @@ extension DemoTester on WidgetTester {
     for (var i = 0; i < n; i++) {
       await pump(const Duration(milliseconds: 200));
     }
+  }
+
+  /// ریښتینی کار (ډیټابیس، د کوډ کلي) د [f] تر ښکارېدو پورې.
+  Future<void> wait(Finder f) async {
+    for (var i = 0; i < 300 && f.evaluate().isEmpty; i++) {
+      await runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 20)),
+      );
+      await pump(const Duration(milliseconds: 20));
+    }
+    await rest(2);
   }
 
   Future<void> hit(Finder f) async {

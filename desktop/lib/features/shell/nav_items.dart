@@ -158,7 +158,8 @@ String _lblSettingsGeneral(S s) => s.settingsGeneral;
 String _lblSettingsSchool(S s) => s.settingsSchool;
 String _lblSettingsModules(S s) => tr('د پروګرام برخې');
 String _lblSettingsDatabase(S s) => s.settingsDatabase;
-String _lblSettingsNetwork(S s) => s.settingsNetwork;
+String _lblMessages(S s) => s.messages;
+String _lblPhones(S s) => tr('والدین او موبایل');
 
 /// د سایډبار بشپړ جوړښت.
 ///
@@ -230,6 +231,20 @@ List<NavGroup> buildNav() => [
       color: AppColors.modMessages,
       label: (s) => s.messages,
       hint: tr('د غیرحاضرانو کورنیو ته خبر او نور پیغامونه'),
+      children: [
+        NavSubItem(
+          route: '/messages',
+          icon: Icons.forum_rounded,
+          label: _lblMessages,
+          hint: tr('د غیرحاضرۍ خبر، اعلانونه، تاریخچه او کینډۍ'),
+        ),
+        NavSubItem(
+          route: '/messages/phones',
+          icon: Icons.phonelink_ring_rounded,
+          label: _lblPhones,
+          hint: tr('د کورونو تلیفونونه ونښلوئ — QR، کوډ یا چاپ شوې پاڼه'),
+        ),
+      ],
     ),
   ]),
   NavGroup((s) => tr('شاګردان او زده‌کړه'), [
@@ -535,7 +550,7 @@ List<NavGroup> buildNav() => [
       icon: Icons.settings_rounded,
       color: AppColors.modSettings,
       label: (s) => s.settings,
-      hint: tr('ژبه، کلیز، د ادارې پته، بیک‌اپ او شبکه'),
+      hint: tr('ژبه، کلیز، د ادارې پته او بیک‌اپ'),
       children: [
         NavSubItem(
           route: '/settings',
@@ -560,12 +575,6 @@ List<NavGroup> buildNav() => [
           icon: Icons.storage_rounded,
           label: _lblSettingsDatabase,
           hint: tr('بیک‌اپ، بېرته راوستل او د ډیټابیس روغتیا'),
-        ),
-        NavSubItem(
-          route: '/settings/network',
-          icon: Icons.wifi_tethering_rounded,
-          label: _lblSettingsNetwork,
-          hint: tr('د مبایل اپ نښلول'),
         ),
       ],
     ),

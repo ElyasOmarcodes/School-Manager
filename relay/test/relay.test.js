@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
 import { createHash, generateKeyPairSync, randomBytes } from 'node:crypto';
 import { createServer } from 'node:http';
-import { after, before, beforeEach, describe, test } from 'node:test';
+import { after, afterEach, before, beforeEach, describe, test } from 'node:test';
 
 import { createFcm, pushConfig } from '../fcm.js';
+import { readFileSync } from 'node:fs';
+import { landingHtml } from '../pages.js';
 import { serve, sqlite } from '../server.mjs';
 
 const id = () => randomBytes(16).toString('hex');
@@ -78,7 +80,7 @@ class Phone {
   }
 }
 
-const invite = (box, more) => ({ id: id(), b: box, d: 'sealed-invite', exp: clock + 86_400_000, max: 2, ...more });
+const invite = (box, more) => ({ id: id(), b: box, d: 'sealed-invite', ttl: 86_400_000, max: 2, ...more });
 
 describe('پوست‌بکس', () => {
   let s, box;
@@ -143,7 +145,7 @@ describe('پوست‌بکس', () => {
 
   it('بلنه: ناپېژانده، تر حده، زړه، او هماغه تلیفون بیا', async () => {
     const i = invite(box);
-    const old = invite(box, { exp: clock - 1 });
+    const old = invite(box, { ttl: -1 });
     await s.sync({ invites: [i, old] });
     assert.equal((await new Phone().claim(id())).status, 404);
     assert.equal((await new Phone().claim(old.id)).status, 410);
@@ -382,4 +384,57 @@ test('FCM: رښتیا لاسلیک، یو ځل توکن، تش پیغام، ور
   assert.equal(m.notification, undefined, 'ګوګل ته هېڅ متن نه ځي');
   fake.close();
   assert.throws(() => pushConfig('{"apiKey":"x"}'), /appId/);
+});
+
+describe('زوړ بیک‌اپ، او د Wi‑Fi تلیفونونه', () => {
+  beforeEach(() => start());
+  afterEach(stop);
+  const link = async (max = 3) => {
+    const s = new School();
+    await s.register();
+    const box = id(), invite = id();
+    await s.sync({ top: 1, puts: [{ b: box, p: 'head', v: 1, d: 'x' }], invites: [{ id: invite, b: box, d: 'i', ttl: 3_600_000, max }] });
+    return { s, box, invite };
+  };
+
+  test('له بیک‌اپ وروسته ښوونځی ټول تلیفونونه بیا پېژني', async () => {
+    const { s, invite } = await link();
+    const [a, b] = [new Phone(), new Phone()];
+    await a.claim(invite);
+    await b.claim(invite);
+    let r = await s.sync();
+    assert.equal(r.claims.length, 2);
+    await s.sync({ told: [sha(a.token), sha(b.token)] });
+    assert.equal((await s.sync()).claims.length, 0);
+    r = await s.sync({ resync: true });
+    assert.equal(r.claims.length, 2, 'دواړه بیا راغلل');
+  });
+
+  test('لرې شوی تلیفون له بیا ښودلو سره نه راژوندی کېږي', async () => {
+    const { s, box, invite } = await link();
+    const p = new Phone();
+    await p.claim(invite);
+    await s.sync({ phones: [{ t: sha(p.token), b: box, os: 'android', off: 1 }] });
+    assert.equal((await p.box()).status, 410);
+    // زوړ بیک‌اپ لا هغه «ژوندی» ګڼي.
+    await s.sync({ resync: true, phones: [{ t: sha(p.token), b: box, os: 'android', off: 0 }] });
+    assert.equal((await p.box()).status, 410);
+    assert.equal((await s.sync()).claims.length, 0);
+  });
+
+  test('په Wi‑Fi کې نښتی تلیفون له کوره هم کار کوي', async () => {
+    const { s, box } = await link();
+    const p = new Phone();
+    assert.equal((await p.box()).status, 401, 'لا نه پېژني — خو «لرې شوی» نه دی');
+    await s.sync({ phones: [{ t: sha(p.token), b: box, os: 'android', off: 0 }] });
+    assert.equal((await p.box()).items.length, 1);
+    assert.equal((await s.sync()).claims.length, 0, 'ښوونځی يې لا دمخه پېژني');
+  });
+});
+
+test('د ډیسکټاپ د بلنې پاڼې له pages.js سره یو شان دي (node export-pages.mjs)', () => {
+  const at = (n) => readFileSync(new URL(`../../desktop/assets/link/${n}`, import.meta.url), 'utf8');
+  assert.equal(at('join.html'), landingHtml({ apkUrl: '/app' }, 'join'));
+  assert.equal(at('join-noapp.html'), landingHtml({}, 'join'));
+  assert.equal(at('home.html'), landingHtml({}, 'home'));
 });

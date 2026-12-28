@@ -10,6 +10,10 @@ dependencies:
   flutter:
     sdk: flutter
 
+  # د تلیفونونو سره ګډه ژبه — کوډ، قفل، پیغامونه (د موبایل اپ هم همدا کاروي).
+  school_link:
+    path: ../packages/school_link
+
   # ── ډیټابیس ─────────────────────────────────────────────
   drift: ^2.20.0
   sqlite3_flutter_libs: ^0.5.24
@@ -76,6 +80,10 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+
+  # د بلنې پاڼه چې په Wi‑Fi کې يې همدا کمپیوټر ورکوي (relay/export-pages.mjs).
+  assets:
+    - assets/link/
 
   # فونټ له پروګرام سره یو ځای بسته کېږي — نه له انټرنټه راښکل کېږي.
   # دا د بې‌انټرنټه ښوونځي لپاره شرط دی.

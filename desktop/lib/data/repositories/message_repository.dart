@@ -485,6 +485,61 @@ class MessageRepository {
     );
   }
 
+  /// **اعلان** — ټولو کورونو، یوه ټولګي، یا ټاکل شویو شاګردانو ته. هر کور
+  /// يې یو ځل اخلي، که څه هم درې ماشومان ولري.
+  Future<DispatchResult> announce({
+    required String body,
+    int? sectionId,
+    List<int>? studentIds,
+    required int byUserId,
+    DateTime? now,
+  }) async {
+    final ids =
+        studentIds ??
+        [
+          for (final r
+              in await db
+                  .customSelect(
+                    'SELECT DISTINCT s.id FROM students s LEFT JOIN enrollments e '
+                    'ON e.student_id = s.id AND e.is_active = 1 '
+                    "WHERE s.deleted_at IS NULL AND s.status = 'active' "
+                    "${sectionId == null ? '' : 'AND e.section_id = ?'}",
+                    variables: [if (sectionId != null) Variable<int>(sectionId)],
+                    readsFrom: {db.students, db.enrollments},
+                  )
+                  .get())
+            r.read<int>('id'),
+        ];
+    if (ids.isEmpty) {
+      return const DispatchResult(batchId: '', queued: 0, sent: 0, failed: 0);
+    }
+    final homes = <Object, _Recipient>{};
+    final children = <Object, int>{};
+    for (final r in await _recipientsFor(ids, dateOnly(now ?? appNow()))) {
+      final home = r.guardianId ?? 'student:${r.studentId}';
+      homes.putIfAbsent(home, () => r);
+      children[home] = (children[home] ?? 0) + 1;
+    }
+    return db.transaction(
+      () => sendCustom(
+        kind: 'announcement',
+        body: body,
+        byUserId: byUserId,
+        now: now,
+        to: [
+          for (final e in homes.entries)
+            (
+              studentId: children[e.key] == 1 ? e.value.studentId : null,
+              guardianId: e.value.guardianId,
+              phone: e.value.phone,
+              channel: e.value.channel,
+              name: e.value.guardianName ?? e.value.studentName,
+            ),
+        ],
+      ),
+    );
+  }
+
   /// یو پیغام لېږي او حالت يې تازه کوي. `true` = بریالی.
   Future<bool> _deliver(int messageId, {DateTime? at}) async {
     final now = at ?? appNow();
@@ -714,6 +769,8 @@ SELECT s.id AS student_id,
   gu.full_name    AS guardian_name,
   gu.phone        AS guardian_phone,
   gu.preferred_channel AS channel,
+  EXISTS (SELECT 1 FROM devices d WHERE d.guardian_id = gu.id
+     AND d.revoked_at IS NULL) AS linked,
   (SELECT COUNT(*) FROM attendances m
      WHERE m.student_id = s.id AND m.$officialDay AND m.status = 'absent'
        AND m.date >= ? AND m.date <= ?) AS monthly_absences
@@ -724,7 +781,7 @@ LEFT JOIN grades g ON g.id = sec.grade_id
 LEFT JOIN student_guardians sg ON sg.student_id = s.id
 LEFT JOIN guardians gu ON gu.id = sg.guardian_id
 WHERE s.id IN ($ph) AND s.deleted_at IS NULL
-ORDER BY s.id, sg.is_primary DESC, gu.id
+ORDER BY s.id, linked DESC, sg.is_primary DESC, gu.id
 ''',
           variables: [
             Variable<DateTime>(monthStart),
@@ -739,12 +796,12 @@ ORDER BY s.id, sg.is_primary DESC, gu.id
             db.studentGuardians,
             db.guardians,
             db.attendances,
+            db.devices,
           },
         )
         .get();
 
-    // د `ORDER BY … is_primary DESC` له امله، د هر شاګرد لومړۍ
-    // کرښه يې اصلي سرپرست دی.
+    // لومړۍ کرښه: هغه سرپرست چې اپ يې نښتی، که نه وي — اصلي سرپرست.
     final seen = <int>{};
     final out = <_Recipient>[];
     for (final r in rows) {
@@ -754,9 +811,9 @@ ORDER BY s.id, sg.is_primary DESC, gu.id
       final gid = r.data['guardian_id'] as int?;
       final phone = r.data['guardian_phone'] as String?;
       var channel = (r.data['channel'] as String?) ?? 'sms';
-      // که کانال SMS وي خو شمېره نشته، اپ ته اوړو — که هغه هم نه
-      // وي، `_deliver` يې د روښانه لامل سره ناکام ثبتوي.
-      if (channel == 'sms' && (phone == null || phone.trim().isEmpty)) {
+      // اپ وړیا او یقیني دی، نو که د کور تلیفون نښتی وي تل همدا. که SMS
+      // وي خو شمېره نشته، هم اپ — `_deliver` يې د لامل سره ناکام ثبتوي.
+      if (r.data['linked'] == 1 || (phone ?? '').trim().isEmpty) {
         channel = 'app';
       }
 

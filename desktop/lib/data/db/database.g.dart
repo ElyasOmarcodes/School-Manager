@@ -13888,6 +13888,36 @@ class $DevicesTable extends Devices with TableInfo<$DevicesTable, Device> {
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _boxIdMeta = const VerificationMeta('boxId');
+  @override
+  late final GeneratedColumn<String> boxId = GeneratedColumn<String>(
+    'box_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _inviteIdMeta = const VerificationMeta(
+    'inviteId',
+  );
+  @override
+  late final GeneratedColumn<String> inviteId = GeneratedColumn<String>(
+    'invite_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _linkVMeta = const VerificationMeta('linkV');
+  @override
+  late final GeneratedColumn<int> linkV = GeneratedColumn<int>(
+    'link_v',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
   static const VerificationMeta _pairedAtMeta = const VerificationMeta(
     'pairedAt',
   );
@@ -13941,6 +13971,9 @@ class $DevicesTable extends Devices with TableInfo<$DevicesTable, Device> {
     guardianId,
     tokenHash,
     pushToken,
+    boxId,
+    inviteId,
+    linkV,
     pairedAt,
     lastSeenAt,
     lastIp,
@@ -14007,6 +14040,24 @@ class $DevicesTable extends Devices with TableInfo<$DevicesTable, Device> {
       context.handle(
         _pushTokenMeta,
         pushToken.isAcceptableOrUnknown(data['push_token']!, _pushTokenMeta),
+      );
+    }
+    if (data.containsKey('box_id')) {
+      context.handle(
+        _boxIdMeta,
+        boxId.isAcceptableOrUnknown(data['box_id']!, _boxIdMeta),
+      );
+    }
+    if (data.containsKey('invite_id')) {
+      context.handle(
+        _inviteIdMeta,
+        inviteId.isAcceptableOrUnknown(data['invite_id']!, _inviteIdMeta),
+      );
+    }
+    if (data.containsKey('link_v')) {
+      context.handle(
+        _linkVMeta,
+        linkV.isAcceptableOrUnknown(data['link_v']!, _linkVMeta),
       );
     }
     if (data.containsKey('paired_at')) {
@@ -14081,6 +14132,18 @@ class $DevicesTable extends Devices with TableInfo<$DevicesTable, Device> {
         DriftSqlType.string,
         data['${effectivePrefix}push_token'],
       ),
+      boxId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}box_id'],
+      ),
+      inviteId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}invite_id'],
+      ),
+      linkV: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}link_v'],
+      )!,
       pairedAt: attachedDatabase.typeMapping.read(
         DriftSqlType.dateTime,
         data['${effectivePrefix}paired_at'],
@@ -14125,8 +14188,15 @@ class Device extends DataClass implements Insertable<Device> {
   /// د bearer توکن SHA-256.
   final String tokenHash;
 
-  /// د FCM/پش لپاره — اوس یوازې ساتل کېږي، په اوږد مهال کې کارېږي.
+  /// زوړ ستنه — د چټکې خبرتیا توکن اوس یوازې په پوست‌بکس کې دی.
   final String? pushToken;
+
+  /// د چا بکس اخلي (`link_boxes`).
+  final String? boxId;
+  final String? inviteId;
+
+  /// وروستی بدلون (تړل، لرې کول) — چې پوست‌بکس ته ورسېږي.
+  final int linkV;
   final DateTime pairedAt;
   final DateTime? lastSeenAt;
   final String? lastIp;
@@ -14140,6 +14210,9 @@ class Device extends DataClass implements Insertable<Device> {
     this.guardianId,
     required this.tokenHash,
     this.pushToken,
+    this.boxId,
+    this.inviteId,
+    required this.linkV,
     required this.pairedAt,
     this.lastSeenAt,
     this.lastIp,
@@ -14162,6 +14235,13 @@ class Device extends DataClass implements Insertable<Device> {
     if (!nullToAbsent || pushToken != null) {
       map['push_token'] = Variable<String>(pushToken);
     }
+    if (!nullToAbsent || boxId != null) {
+      map['box_id'] = Variable<String>(boxId);
+    }
+    if (!nullToAbsent || inviteId != null) {
+      map['invite_id'] = Variable<String>(inviteId);
+    }
+    map['link_v'] = Variable<int>(linkV);
     map['paired_at'] = Variable<DateTime>(pairedAt);
     if (!nullToAbsent || lastSeenAt != null) {
       map['last_seen_at'] = Variable<DateTime>(lastSeenAt);
@@ -14191,6 +14271,13 @@ class Device extends DataClass implements Insertable<Device> {
       pushToken: pushToken == null && nullToAbsent
           ? const Value.absent()
           : Value(pushToken),
+      boxId: boxId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(boxId),
+      inviteId: inviteId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(inviteId),
+      linkV: Value(linkV),
       pairedAt: Value(pairedAt),
       lastSeenAt: lastSeenAt == null && nullToAbsent
           ? const Value.absent()
@@ -14218,6 +14305,9 @@ class Device extends DataClass implements Insertable<Device> {
       guardianId: serializer.fromJson<int?>(json['guardianId']),
       tokenHash: serializer.fromJson<String>(json['tokenHash']),
       pushToken: serializer.fromJson<String?>(json['pushToken']),
+      boxId: serializer.fromJson<String?>(json['boxId']),
+      inviteId: serializer.fromJson<String?>(json['inviteId']),
+      linkV: serializer.fromJson<int>(json['linkV']),
       pairedAt: serializer.fromJson<DateTime>(json['pairedAt']),
       lastSeenAt: serializer.fromJson<DateTime?>(json['lastSeenAt']),
       lastIp: serializer.fromJson<String?>(json['lastIp']),
@@ -14236,6 +14326,9 @@ class Device extends DataClass implements Insertable<Device> {
       'guardianId': serializer.toJson<int?>(guardianId),
       'tokenHash': serializer.toJson<String>(tokenHash),
       'pushToken': serializer.toJson<String?>(pushToken),
+      'boxId': serializer.toJson<String?>(boxId),
+      'inviteId': serializer.toJson<String?>(inviteId),
+      'linkV': serializer.toJson<int>(linkV),
       'pairedAt': serializer.toJson<DateTime>(pairedAt),
       'lastSeenAt': serializer.toJson<DateTime?>(lastSeenAt),
       'lastIp': serializer.toJson<String?>(lastIp),
@@ -14252,6 +14345,9 @@ class Device extends DataClass implements Insertable<Device> {
     Value<int?> guardianId = const Value.absent(),
     String? tokenHash,
     Value<String?> pushToken = const Value.absent(),
+    Value<String?> boxId = const Value.absent(),
+    Value<String?> inviteId = const Value.absent(),
+    int? linkV,
     DateTime? pairedAt,
     Value<DateTime?> lastSeenAt = const Value.absent(),
     Value<String?> lastIp = const Value.absent(),
@@ -14265,6 +14361,9 @@ class Device extends DataClass implements Insertable<Device> {
     guardianId: guardianId.present ? guardianId.value : this.guardianId,
     tokenHash: tokenHash ?? this.tokenHash,
     pushToken: pushToken.present ? pushToken.value : this.pushToken,
+    boxId: boxId.present ? boxId.value : this.boxId,
+    inviteId: inviteId.present ? inviteId.value : this.inviteId,
+    linkV: linkV ?? this.linkV,
     pairedAt: pairedAt ?? this.pairedAt,
     lastSeenAt: lastSeenAt.present ? lastSeenAt.value : this.lastSeenAt,
     lastIp: lastIp.present ? lastIp.value : this.lastIp,
@@ -14282,6 +14381,9 @@ class Device extends DataClass implements Insertable<Device> {
           : this.guardianId,
       tokenHash: data.tokenHash.present ? data.tokenHash.value : this.tokenHash,
       pushToken: data.pushToken.present ? data.pushToken.value : this.pushToken,
+      boxId: data.boxId.present ? data.boxId.value : this.boxId,
+      inviteId: data.inviteId.present ? data.inviteId.value : this.inviteId,
+      linkV: data.linkV.present ? data.linkV.value : this.linkV,
       pairedAt: data.pairedAt.present ? data.pairedAt.value : this.pairedAt,
       lastSeenAt: data.lastSeenAt.present
           ? data.lastSeenAt.value
@@ -14302,6 +14404,9 @@ class Device extends DataClass implements Insertable<Device> {
           ..write('guardianId: $guardianId, ')
           ..write('tokenHash: $tokenHash, ')
           ..write('pushToken: $pushToken, ')
+          ..write('boxId: $boxId, ')
+          ..write('inviteId: $inviteId, ')
+          ..write('linkV: $linkV, ')
           ..write('pairedAt: $pairedAt, ')
           ..write('lastSeenAt: $lastSeenAt, ')
           ..write('lastIp: $lastIp, ')
@@ -14320,6 +14425,9 @@ class Device extends DataClass implements Insertable<Device> {
     guardianId,
     tokenHash,
     pushToken,
+    boxId,
+    inviteId,
+    linkV,
     pairedAt,
     lastSeenAt,
     lastIp,
@@ -14337,6 +14445,9 @@ class Device extends DataClass implements Insertable<Device> {
           other.guardianId == this.guardianId &&
           other.tokenHash == this.tokenHash &&
           other.pushToken == this.pushToken &&
+          other.boxId == this.boxId &&
+          other.inviteId == this.inviteId &&
+          other.linkV == this.linkV &&
           other.pairedAt == this.pairedAt &&
           other.lastSeenAt == this.lastSeenAt &&
           other.lastIp == this.lastIp &&
@@ -14352,6 +14463,9 @@ class DevicesCompanion extends UpdateCompanion<Device> {
   final Value<int?> guardianId;
   final Value<String> tokenHash;
   final Value<String?> pushToken;
+  final Value<String?> boxId;
+  final Value<String?> inviteId;
+  final Value<int> linkV;
   final Value<DateTime> pairedAt;
   final Value<DateTime?> lastSeenAt;
   final Value<String?> lastIp;
@@ -14365,6 +14479,9 @@ class DevicesCompanion extends UpdateCompanion<Device> {
     this.guardianId = const Value.absent(),
     this.tokenHash = const Value.absent(),
     this.pushToken = const Value.absent(),
+    this.boxId = const Value.absent(),
+    this.inviteId = const Value.absent(),
+    this.linkV = const Value.absent(),
     this.pairedAt = const Value.absent(),
     this.lastSeenAt = const Value.absent(),
     this.lastIp = const Value.absent(),
@@ -14379,6 +14496,9 @@ class DevicesCompanion extends UpdateCompanion<Device> {
     this.guardianId = const Value.absent(),
     required String tokenHash,
     this.pushToken = const Value.absent(),
+    this.boxId = const Value.absent(),
+    this.inviteId = const Value.absent(),
+    this.linkV = const Value.absent(),
     this.pairedAt = const Value.absent(),
     this.lastSeenAt = const Value.absent(),
     this.lastIp = const Value.absent(),
@@ -14395,6 +14515,9 @@ class DevicesCompanion extends UpdateCompanion<Device> {
     Expression<int>? guardianId,
     Expression<String>? tokenHash,
     Expression<String>? pushToken,
+    Expression<String>? boxId,
+    Expression<String>? inviteId,
+    Expression<int>? linkV,
     Expression<DateTime>? pairedAt,
     Expression<DateTime>? lastSeenAt,
     Expression<String>? lastIp,
@@ -14409,6 +14532,9 @@ class DevicesCompanion extends UpdateCompanion<Device> {
       if (guardianId != null) 'guardian_id': guardianId,
       if (tokenHash != null) 'token_hash': tokenHash,
       if (pushToken != null) 'push_token': pushToken,
+      if (boxId != null) 'box_id': boxId,
+      if (inviteId != null) 'invite_id': inviteId,
+      if (linkV != null) 'link_v': linkV,
       if (pairedAt != null) 'paired_at': pairedAt,
       if (lastSeenAt != null) 'last_seen_at': lastSeenAt,
       if (lastIp != null) 'last_ip': lastIp,
@@ -14425,6 +14551,9 @@ class DevicesCompanion extends UpdateCompanion<Device> {
     Value<int?>? guardianId,
     Value<String>? tokenHash,
     Value<String?>? pushToken,
+    Value<String?>? boxId,
+    Value<String?>? inviteId,
+    Value<int>? linkV,
     Value<DateTime>? pairedAt,
     Value<DateTime?>? lastSeenAt,
     Value<String?>? lastIp,
@@ -14439,6 +14568,9 @@ class DevicesCompanion extends UpdateCompanion<Device> {
       guardianId: guardianId ?? this.guardianId,
       tokenHash: tokenHash ?? this.tokenHash,
       pushToken: pushToken ?? this.pushToken,
+      boxId: boxId ?? this.boxId,
+      inviteId: inviteId ?? this.inviteId,
+      linkV: linkV ?? this.linkV,
       pairedAt: pairedAt ?? this.pairedAt,
       lastSeenAt: lastSeenAt ?? this.lastSeenAt,
       lastIp: lastIp ?? this.lastIp,
@@ -14473,6 +14605,15 @@ class DevicesCompanion extends UpdateCompanion<Device> {
     if (pushToken.present) {
       map['push_token'] = Variable<String>(pushToken.value);
     }
+    if (boxId.present) {
+      map['box_id'] = Variable<String>(boxId.value);
+    }
+    if (inviteId.present) {
+      map['invite_id'] = Variable<String>(inviteId.value);
+    }
+    if (linkV.present) {
+      map['link_v'] = Variable<int>(linkV.value);
+    }
     if (pairedAt.present) {
       map['paired_at'] = Variable<DateTime>(pairedAt.value);
     }
@@ -14499,628 +14640,13 @@ class DevicesCompanion extends UpdateCompanion<Device> {
           ..write('guardianId: $guardianId, ')
           ..write('tokenHash: $tokenHash, ')
           ..write('pushToken: $pushToken, ')
+          ..write('boxId: $boxId, ')
+          ..write('inviteId: $inviteId, ')
+          ..write('linkV: $linkV, ')
           ..write('pairedAt: $pairedAt, ')
           ..write('lastSeenAt: $lastSeenAt, ')
           ..write('lastIp: $lastIp, ')
           ..write('revokedAt: $revokedAt')
-          ..write(')'))
-        .toString();
-  }
-}
-
-class $PairingCodesTable extends PairingCodes
-    with TableInfo<$PairingCodesTable, PairingCode> {
-  @override
-  final GeneratedDatabase attachedDatabase;
-  final String? _alias;
-  $PairingCodesTable(this.attachedDatabase, [this._alias]);
-  static const VerificationMeta _idMeta = const VerificationMeta('id');
-  @override
-  late final GeneratedColumn<int> id = GeneratedColumn<int>(
-    'id',
-    aliasedName,
-    false,
-    hasAutoIncrement: true,
-    type: DriftSqlType.int,
-    requiredDuringInsert: false,
-    defaultConstraints: GeneratedColumn.constraintIsAlways(
-      'PRIMARY KEY AUTOINCREMENT',
-    ),
-  );
-  static const VerificationMeta _codeMeta = const VerificationMeta('code');
-  @override
-  late final GeneratedColumn<String> code = GeneratedColumn<String>(
-    'code',
-    aliasedName,
-    false,
-    type: DriftSqlType.string,
-    requiredDuringInsert: true,
-  );
-  static const VerificationMeta _roleMeta = const VerificationMeta('role');
-  @override
-  late final GeneratedColumn<String> role = GeneratedColumn<String>(
-    'role',
-    aliasedName,
-    false,
-    type: DriftSqlType.string,
-    requiredDuringInsert: true,
-  );
-  static const VerificationMeta _userIdMeta = const VerificationMeta('userId');
-  @override
-  late final GeneratedColumn<int> userId = GeneratedColumn<int>(
-    'user_id',
-    aliasedName,
-    true,
-    type: DriftSqlType.int,
-    requiredDuringInsert: false,
-  );
-  static const VerificationMeta _guardianIdMeta = const VerificationMeta(
-    'guardianId',
-  );
-  @override
-  late final GeneratedColumn<int> guardianId = GeneratedColumn<int>(
-    'guardian_id',
-    aliasedName,
-    true,
-    type: DriftSqlType.int,
-    requiredDuringInsert: false,
-    defaultConstraints: GeneratedColumn.constraintIsAlways(
-      'REFERENCES guardians (id)',
-    ),
-  );
-  static const VerificationMeta _expiresAtMeta = const VerificationMeta(
-    'expiresAt',
-  );
-  @override
-  late final GeneratedColumn<DateTime> expiresAt = GeneratedColumn<DateTime>(
-    'expires_at',
-    aliasedName,
-    false,
-    type: DriftSqlType.dateTime,
-    requiredDuringInsert: true,
-  );
-  static const VerificationMeta _usedAtMeta = const VerificationMeta('usedAt');
-  @override
-  late final GeneratedColumn<DateTime> usedAt = GeneratedColumn<DateTime>(
-    'used_at',
-    aliasedName,
-    true,
-    type: DriftSqlType.dateTime,
-    requiredDuringInsert: false,
-  );
-  static const VerificationMeta _usedByDeviceIdMeta = const VerificationMeta(
-    'usedByDeviceId',
-  );
-  @override
-  late final GeneratedColumn<int> usedByDeviceId = GeneratedColumn<int>(
-    'used_by_device_id',
-    aliasedName,
-    true,
-    type: DriftSqlType.int,
-    requiredDuringInsert: false,
-  );
-  static const VerificationMeta _createdByUserIdMeta = const VerificationMeta(
-    'createdByUserId',
-  );
-  @override
-  late final GeneratedColumn<int> createdByUserId = GeneratedColumn<int>(
-    'created_by_user_id',
-    aliasedName,
-    true,
-    type: DriftSqlType.int,
-    requiredDuringInsert: false,
-  );
-  static const VerificationMeta _createdAtMeta = const VerificationMeta(
-    'createdAt',
-  );
-  @override
-  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
-    'created_at',
-    aliasedName,
-    false,
-    type: DriftSqlType.dateTime,
-    requiredDuringInsert: false,
-    defaultValue: currentDateAndTime,
-  );
-  @override
-  List<GeneratedColumn> get $columns => [
-    id,
-    code,
-    role,
-    userId,
-    guardianId,
-    expiresAt,
-    usedAt,
-    usedByDeviceId,
-    createdByUserId,
-    createdAt,
-  ];
-  @override
-  String get aliasedName => _alias ?? actualTableName;
-  @override
-  String get actualTableName => $name;
-  static const String $name = 'pairing_codes';
-  @override
-  VerificationContext validateIntegrity(
-    Insertable<PairingCode> instance, {
-    bool isInserting = false,
-  }) {
-    final context = VerificationContext();
-    final data = instance.toColumns(true);
-    if (data.containsKey('id')) {
-      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
-    }
-    if (data.containsKey('code')) {
-      context.handle(
-        _codeMeta,
-        code.isAcceptableOrUnknown(data['code']!, _codeMeta),
-      );
-    } else if (isInserting) {
-      context.missing(_codeMeta);
-    }
-    if (data.containsKey('role')) {
-      context.handle(
-        _roleMeta,
-        role.isAcceptableOrUnknown(data['role']!, _roleMeta),
-      );
-    } else if (isInserting) {
-      context.missing(_roleMeta);
-    }
-    if (data.containsKey('user_id')) {
-      context.handle(
-        _userIdMeta,
-        userId.isAcceptableOrUnknown(data['user_id']!, _userIdMeta),
-      );
-    }
-    if (data.containsKey('guardian_id')) {
-      context.handle(
-        _guardianIdMeta,
-        guardianId.isAcceptableOrUnknown(data['guardian_id']!, _guardianIdMeta),
-      );
-    }
-    if (data.containsKey('expires_at')) {
-      context.handle(
-        _expiresAtMeta,
-        expiresAt.isAcceptableOrUnknown(data['expires_at']!, _expiresAtMeta),
-      );
-    } else if (isInserting) {
-      context.missing(_expiresAtMeta);
-    }
-    if (data.containsKey('used_at')) {
-      context.handle(
-        _usedAtMeta,
-        usedAt.isAcceptableOrUnknown(data['used_at']!, _usedAtMeta),
-      );
-    }
-    if (data.containsKey('used_by_device_id')) {
-      context.handle(
-        _usedByDeviceIdMeta,
-        usedByDeviceId.isAcceptableOrUnknown(
-          data['used_by_device_id']!,
-          _usedByDeviceIdMeta,
-        ),
-      );
-    }
-    if (data.containsKey('created_by_user_id')) {
-      context.handle(
-        _createdByUserIdMeta,
-        createdByUserId.isAcceptableOrUnknown(
-          data['created_by_user_id']!,
-          _createdByUserIdMeta,
-        ),
-      );
-    }
-    if (data.containsKey('created_at')) {
-      context.handle(
-        _createdAtMeta,
-        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
-      );
-    }
-    return context;
-  }
-
-  @override
-  Set<GeneratedColumn> get $primaryKey => {id};
-  @override
-  List<Set<GeneratedColumn>> get uniqueKeys => [
-    {code},
-  ];
-  @override
-  PairingCode map(Map<String, dynamic> data, {String? tablePrefix}) {
-    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
-    return PairingCode(
-      id: attachedDatabase.typeMapping.read(
-        DriftSqlType.int,
-        data['${effectivePrefix}id'],
-      )!,
-      code: attachedDatabase.typeMapping.read(
-        DriftSqlType.string,
-        data['${effectivePrefix}code'],
-      )!,
-      role: attachedDatabase.typeMapping.read(
-        DriftSqlType.string,
-        data['${effectivePrefix}role'],
-      )!,
-      userId: attachedDatabase.typeMapping.read(
-        DriftSqlType.int,
-        data['${effectivePrefix}user_id'],
-      ),
-      guardianId: attachedDatabase.typeMapping.read(
-        DriftSqlType.int,
-        data['${effectivePrefix}guardian_id'],
-      ),
-      expiresAt: attachedDatabase.typeMapping.read(
-        DriftSqlType.dateTime,
-        data['${effectivePrefix}expires_at'],
-      )!,
-      usedAt: attachedDatabase.typeMapping.read(
-        DriftSqlType.dateTime,
-        data['${effectivePrefix}used_at'],
-      ),
-      usedByDeviceId: attachedDatabase.typeMapping.read(
-        DriftSqlType.int,
-        data['${effectivePrefix}used_by_device_id'],
-      ),
-      createdByUserId: attachedDatabase.typeMapping.read(
-        DriftSqlType.int,
-        data['${effectivePrefix}created_by_user_id'],
-      ),
-      createdAt: attachedDatabase.typeMapping.read(
-        DriftSqlType.dateTime,
-        data['${effectivePrefix}created_at'],
-      )!,
-    );
-  }
-
-  @override
-  $PairingCodesTable createAlias(String alias) {
-    return $PairingCodesTable(attachedDatabase, alias);
-  }
-}
-
-class PairingCode extends DataClass implements Insertable<PairingCode> {
-  final int id;
-  final String code;
-
-  /// `manager` | `parent`
-  final String role;
-  final int? userId;
-  final int? guardianId;
-  final DateTime expiresAt;
-  final DateTime? usedAt;
-  final int? usedByDeviceId;
-  final int? createdByUserId;
-  final DateTime createdAt;
-  const PairingCode({
-    required this.id,
-    required this.code,
-    required this.role,
-    this.userId,
-    this.guardianId,
-    required this.expiresAt,
-    this.usedAt,
-    this.usedByDeviceId,
-    this.createdByUserId,
-    required this.createdAt,
-  });
-  @override
-  Map<String, Expression> toColumns(bool nullToAbsent) {
-    final map = <String, Expression>{};
-    map['id'] = Variable<int>(id);
-    map['code'] = Variable<String>(code);
-    map['role'] = Variable<String>(role);
-    if (!nullToAbsent || userId != null) {
-      map['user_id'] = Variable<int>(userId);
-    }
-    if (!nullToAbsent || guardianId != null) {
-      map['guardian_id'] = Variable<int>(guardianId);
-    }
-    map['expires_at'] = Variable<DateTime>(expiresAt);
-    if (!nullToAbsent || usedAt != null) {
-      map['used_at'] = Variable<DateTime>(usedAt);
-    }
-    if (!nullToAbsent || usedByDeviceId != null) {
-      map['used_by_device_id'] = Variable<int>(usedByDeviceId);
-    }
-    if (!nullToAbsent || createdByUserId != null) {
-      map['created_by_user_id'] = Variable<int>(createdByUserId);
-    }
-    map['created_at'] = Variable<DateTime>(createdAt);
-    return map;
-  }
-
-  PairingCodesCompanion toCompanion(bool nullToAbsent) {
-    return PairingCodesCompanion(
-      id: Value(id),
-      code: Value(code),
-      role: Value(role),
-      userId: userId == null && nullToAbsent
-          ? const Value.absent()
-          : Value(userId),
-      guardianId: guardianId == null && nullToAbsent
-          ? const Value.absent()
-          : Value(guardianId),
-      expiresAt: Value(expiresAt),
-      usedAt: usedAt == null && nullToAbsent
-          ? const Value.absent()
-          : Value(usedAt),
-      usedByDeviceId: usedByDeviceId == null && nullToAbsent
-          ? const Value.absent()
-          : Value(usedByDeviceId),
-      createdByUserId: createdByUserId == null && nullToAbsent
-          ? const Value.absent()
-          : Value(createdByUserId),
-      createdAt: Value(createdAt),
-    );
-  }
-
-  factory PairingCode.fromJson(
-    Map<String, dynamic> json, {
-    ValueSerializer? serializer,
-  }) {
-    serializer ??= driftRuntimeOptions.defaultSerializer;
-    return PairingCode(
-      id: serializer.fromJson<int>(json['id']),
-      code: serializer.fromJson<String>(json['code']),
-      role: serializer.fromJson<String>(json['role']),
-      userId: serializer.fromJson<int?>(json['userId']),
-      guardianId: serializer.fromJson<int?>(json['guardianId']),
-      expiresAt: serializer.fromJson<DateTime>(json['expiresAt']),
-      usedAt: serializer.fromJson<DateTime?>(json['usedAt']),
-      usedByDeviceId: serializer.fromJson<int?>(json['usedByDeviceId']),
-      createdByUserId: serializer.fromJson<int?>(json['createdByUserId']),
-      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
-    );
-  }
-  @override
-  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
-    serializer ??= driftRuntimeOptions.defaultSerializer;
-    return <String, dynamic>{
-      'id': serializer.toJson<int>(id),
-      'code': serializer.toJson<String>(code),
-      'role': serializer.toJson<String>(role),
-      'userId': serializer.toJson<int?>(userId),
-      'guardianId': serializer.toJson<int?>(guardianId),
-      'expiresAt': serializer.toJson<DateTime>(expiresAt),
-      'usedAt': serializer.toJson<DateTime?>(usedAt),
-      'usedByDeviceId': serializer.toJson<int?>(usedByDeviceId),
-      'createdByUserId': serializer.toJson<int?>(createdByUserId),
-      'createdAt': serializer.toJson<DateTime>(createdAt),
-    };
-  }
-
-  PairingCode copyWith({
-    int? id,
-    String? code,
-    String? role,
-    Value<int?> userId = const Value.absent(),
-    Value<int?> guardianId = const Value.absent(),
-    DateTime? expiresAt,
-    Value<DateTime?> usedAt = const Value.absent(),
-    Value<int?> usedByDeviceId = const Value.absent(),
-    Value<int?> createdByUserId = const Value.absent(),
-    DateTime? createdAt,
-  }) => PairingCode(
-    id: id ?? this.id,
-    code: code ?? this.code,
-    role: role ?? this.role,
-    userId: userId.present ? userId.value : this.userId,
-    guardianId: guardianId.present ? guardianId.value : this.guardianId,
-    expiresAt: expiresAt ?? this.expiresAt,
-    usedAt: usedAt.present ? usedAt.value : this.usedAt,
-    usedByDeviceId: usedByDeviceId.present
-        ? usedByDeviceId.value
-        : this.usedByDeviceId,
-    createdByUserId: createdByUserId.present
-        ? createdByUserId.value
-        : this.createdByUserId,
-    createdAt: createdAt ?? this.createdAt,
-  );
-  PairingCode copyWithCompanion(PairingCodesCompanion data) {
-    return PairingCode(
-      id: data.id.present ? data.id.value : this.id,
-      code: data.code.present ? data.code.value : this.code,
-      role: data.role.present ? data.role.value : this.role,
-      userId: data.userId.present ? data.userId.value : this.userId,
-      guardianId: data.guardianId.present
-          ? data.guardianId.value
-          : this.guardianId,
-      expiresAt: data.expiresAt.present ? data.expiresAt.value : this.expiresAt,
-      usedAt: data.usedAt.present ? data.usedAt.value : this.usedAt,
-      usedByDeviceId: data.usedByDeviceId.present
-          ? data.usedByDeviceId.value
-          : this.usedByDeviceId,
-      createdByUserId: data.createdByUserId.present
-          ? data.createdByUserId.value
-          : this.createdByUserId,
-      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
-    );
-  }
-
-  @override
-  String toString() {
-    return (StringBuffer('PairingCode(')
-          ..write('id: $id, ')
-          ..write('code: $code, ')
-          ..write('role: $role, ')
-          ..write('userId: $userId, ')
-          ..write('guardianId: $guardianId, ')
-          ..write('expiresAt: $expiresAt, ')
-          ..write('usedAt: $usedAt, ')
-          ..write('usedByDeviceId: $usedByDeviceId, ')
-          ..write('createdByUserId: $createdByUserId, ')
-          ..write('createdAt: $createdAt')
-          ..write(')'))
-        .toString();
-  }
-
-  @override
-  int get hashCode => Object.hash(
-    id,
-    code,
-    role,
-    userId,
-    guardianId,
-    expiresAt,
-    usedAt,
-    usedByDeviceId,
-    createdByUserId,
-    createdAt,
-  );
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      (other is PairingCode &&
-          other.id == this.id &&
-          other.code == this.code &&
-          other.role == this.role &&
-          other.userId == this.userId &&
-          other.guardianId == this.guardianId &&
-          other.expiresAt == this.expiresAt &&
-          other.usedAt == this.usedAt &&
-          other.usedByDeviceId == this.usedByDeviceId &&
-          other.createdByUserId == this.createdByUserId &&
-          other.createdAt == this.createdAt);
-}
-
-class PairingCodesCompanion extends UpdateCompanion<PairingCode> {
-  final Value<int> id;
-  final Value<String> code;
-  final Value<String> role;
-  final Value<int?> userId;
-  final Value<int?> guardianId;
-  final Value<DateTime> expiresAt;
-  final Value<DateTime?> usedAt;
-  final Value<int?> usedByDeviceId;
-  final Value<int?> createdByUserId;
-  final Value<DateTime> createdAt;
-  const PairingCodesCompanion({
-    this.id = const Value.absent(),
-    this.code = const Value.absent(),
-    this.role = const Value.absent(),
-    this.userId = const Value.absent(),
-    this.guardianId = const Value.absent(),
-    this.expiresAt = const Value.absent(),
-    this.usedAt = const Value.absent(),
-    this.usedByDeviceId = const Value.absent(),
-    this.createdByUserId = const Value.absent(),
-    this.createdAt = const Value.absent(),
-  });
-  PairingCodesCompanion.insert({
-    this.id = const Value.absent(),
-    required String code,
-    required String role,
-    this.userId = const Value.absent(),
-    this.guardianId = const Value.absent(),
-    required DateTime expiresAt,
-    this.usedAt = const Value.absent(),
-    this.usedByDeviceId = const Value.absent(),
-    this.createdByUserId = const Value.absent(),
-    this.createdAt = const Value.absent(),
-  }) : code = Value(code),
-       role = Value(role),
-       expiresAt = Value(expiresAt);
-  static Insertable<PairingCode> custom({
-    Expression<int>? id,
-    Expression<String>? code,
-    Expression<String>? role,
-    Expression<int>? userId,
-    Expression<int>? guardianId,
-    Expression<DateTime>? expiresAt,
-    Expression<DateTime>? usedAt,
-    Expression<int>? usedByDeviceId,
-    Expression<int>? createdByUserId,
-    Expression<DateTime>? createdAt,
-  }) {
-    return RawValuesInsertable({
-      if (id != null) 'id': id,
-      if (code != null) 'code': code,
-      if (role != null) 'role': role,
-      if (userId != null) 'user_id': userId,
-      if (guardianId != null) 'guardian_id': guardianId,
-      if (expiresAt != null) 'expires_at': expiresAt,
-      if (usedAt != null) 'used_at': usedAt,
-      if (usedByDeviceId != null) 'used_by_device_id': usedByDeviceId,
-      if (createdByUserId != null) 'created_by_user_id': createdByUserId,
-      if (createdAt != null) 'created_at': createdAt,
-    });
-  }
-
-  PairingCodesCompanion copyWith({
-    Value<int>? id,
-    Value<String>? code,
-    Value<String>? role,
-    Value<int?>? userId,
-    Value<int?>? guardianId,
-    Value<DateTime>? expiresAt,
-    Value<DateTime?>? usedAt,
-    Value<int?>? usedByDeviceId,
-    Value<int?>? createdByUserId,
-    Value<DateTime>? createdAt,
-  }) {
-    return PairingCodesCompanion(
-      id: id ?? this.id,
-      code: code ?? this.code,
-      role: role ?? this.role,
-      userId: userId ?? this.userId,
-      guardianId: guardianId ?? this.guardianId,
-      expiresAt: expiresAt ?? this.expiresAt,
-      usedAt: usedAt ?? this.usedAt,
-      usedByDeviceId: usedByDeviceId ?? this.usedByDeviceId,
-      createdByUserId: createdByUserId ?? this.createdByUserId,
-      createdAt: createdAt ?? this.createdAt,
-    );
-  }
-
-  @override
-  Map<String, Expression> toColumns(bool nullToAbsent) {
-    final map = <String, Expression>{};
-    if (id.present) {
-      map['id'] = Variable<int>(id.value);
-    }
-    if (code.present) {
-      map['code'] = Variable<String>(code.value);
-    }
-    if (role.present) {
-      map['role'] = Variable<String>(role.value);
-    }
-    if (userId.present) {
-      map['user_id'] = Variable<int>(userId.value);
-    }
-    if (guardianId.present) {
-      map['guardian_id'] = Variable<int>(guardianId.value);
-    }
-    if (expiresAt.present) {
-      map['expires_at'] = Variable<DateTime>(expiresAt.value);
-    }
-    if (usedAt.present) {
-      map['used_at'] = Variable<DateTime>(usedAt.value);
-    }
-    if (usedByDeviceId.present) {
-      map['used_by_device_id'] = Variable<int>(usedByDeviceId.value);
-    }
-    if (createdByUserId.present) {
-      map['created_by_user_id'] = Variable<int>(createdByUserId.value);
-    }
-    if (createdAt.present) {
-      map['created_at'] = Variable<DateTime>(createdAt.value);
-    }
-    return map;
-  }
-
-  @override
-  String toString() {
-    return (StringBuffer('PairingCodesCompanion(')
-          ..write('id: $id, ')
-          ..write('code: $code, ')
-          ..write('role: $role, ')
-          ..write('userId: $userId, ')
-          ..write('guardianId: $guardianId, ')
-          ..write('expiresAt: $expiresAt, ')
-          ..write('usedAt: $usedAt, ')
-          ..write('usedByDeviceId: $usedByDeviceId, ')
-          ..write('createdByUserId: $createdByUserId, ')
-          ..write('createdAt: $createdAt')
           ..write(')'))
         .toString();
   }
@@ -32938,6 +32464,2280 @@ class CalendarEventsCompanion extends UpdateCompanion<CalendarEvent> {
   }
 }
 
+class $LinkBoxesTable extends LinkBoxes
+    with TableInfo<$LinkBoxesTable, LinkBox> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $LinkBoxesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _keyMeta = const VerificationMeta('key');
+  @override
+  late final GeneratedColumn<String> key = GeneratedColumn<String>(
+    'key',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _roleMeta = const VerificationMeta('role');
+  @override
+  late final GeneratedColumn<String> role = GeneratedColumn<String>(
+    'role',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _guardianIdMeta = const VerificationMeta(
+    'guardianId',
+  );
+  @override
+  late final GeneratedColumn<int> guardianId = GeneratedColumn<int>(
+    'guardian_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES guardians (id)',
+    ),
+  );
+  static const VerificationMeta _userIdMeta = const VerificationMeta('userId');
+  @override
+  late final GeneratedColumn<int> userId = GeneratedColumn<int>(
+    'user_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+    defaultValue: currentDateAndTime,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    key,
+    role,
+    guardianId,
+    userId,
+    createdAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'link_boxes';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<LinkBox> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('key')) {
+      context.handle(
+        _keyMeta,
+        key.isAcceptableOrUnknown(data['key']!, _keyMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_keyMeta);
+    }
+    if (data.containsKey('role')) {
+      context.handle(
+        _roleMeta,
+        role.isAcceptableOrUnknown(data['role']!, _roleMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_roleMeta);
+    }
+    if (data.containsKey('guardian_id')) {
+      context.handle(
+        _guardianIdMeta,
+        guardianId.isAcceptableOrUnknown(data['guardian_id']!, _guardianIdMeta),
+      );
+    }
+    if (data.containsKey('user_id')) {
+      context.handle(
+        _userIdMeta,
+        userId.isAcceptableOrUnknown(data['user_id']!, _userIdMeta),
+      );
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  LinkBox map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return LinkBox(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      key: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}key'],
+      )!,
+      role: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}role'],
+      )!,
+      guardianId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}guardian_id'],
+      ),
+      userId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}user_id'],
+      ),
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}created_at'],
+      )!,
+    );
+  }
+
+  @override
+  $LinkBoxesTable createAlias(String alias) {
+    return $LinkBoxesTable(attachedDatabase, alias);
+  }
+}
+
+class LinkBox extends DataClass implements Insertable<LinkBox> {
+  final String id;
+
+  /// base64، ۳۲ بایټه. **یوازې په دې ډیټابیس او د هماغه کس په تلیفون
+  /// کې** — پوست‌بکس ته هېڅکله نه ځي.
+  final String key;
+
+  /// `parent` | `manager`
+  final String role;
+  final int? guardianId;
+  final int? userId;
+  final DateTime createdAt;
+  const LinkBox({
+    required this.id,
+    required this.key,
+    required this.role,
+    this.guardianId,
+    this.userId,
+    required this.createdAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['key'] = Variable<String>(key);
+    map['role'] = Variable<String>(role);
+    if (!nullToAbsent || guardianId != null) {
+      map['guardian_id'] = Variable<int>(guardianId);
+    }
+    if (!nullToAbsent || userId != null) {
+      map['user_id'] = Variable<int>(userId);
+    }
+    map['created_at'] = Variable<DateTime>(createdAt);
+    return map;
+  }
+
+  LinkBoxesCompanion toCompanion(bool nullToAbsent) {
+    return LinkBoxesCompanion(
+      id: Value(id),
+      key: Value(key),
+      role: Value(role),
+      guardianId: guardianId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(guardianId),
+      userId: userId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(userId),
+      createdAt: Value(createdAt),
+    );
+  }
+
+  factory LinkBox.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return LinkBox(
+      id: serializer.fromJson<String>(json['id']),
+      key: serializer.fromJson<String>(json['key']),
+      role: serializer.fromJson<String>(json['role']),
+      guardianId: serializer.fromJson<int?>(json['guardianId']),
+      userId: serializer.fromJson<int?>(json['userId']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'key': serializer.toJson<String>(key),
+      'role': serializer.toJson<String>(role),
+      'guardianId': serializer.toJson<int?>(guardianId),
+      'userId': serializer.toJson<int?>(userId),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+    };
+  }
+
+  LinkBox copyWith({
+    String? id,
+    String? key,
+    String? role,
+    Value<int?> guardianId = const Value.absent(),
+    Value<int?> userId = const Value.absent(),
+    DateTime? createdAt,
+  }) => LinkBox(
+    id: id ?? this.id,
+    key: key ?? this.key,
+    role: role ?? this.role,
+    guardianId: guardianId.present ? guardianId.value : this.guardianId,
+    userId: userId.present ? userId.value : this.userId,
+    createdAt: createdAt ?? this.createdAt,
+  );
+  LinkBox copyWithCompanion(LinkBoxesCompanion data) {
+    return LinkBox(
+      id: data.id.present ? data.id.value : this.id,
+      key: data.key.present ? data.key.value : this.key,
+      role: data.role.present ? data.role.value : this.role,
+      guardianId: data.guardianId.present
+          ? data.guardianId.value
+          : this.guardianId,
+      userId: data.userId.present ? data.userId.value : this.userId,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('LinkBox(')
+          ..write('id: $id, ')
+          ..write('key: $key, ')
+          ..write('role: $role, ')
+          ..write('guardianId: $guardianId, ')
+          ..write('userId: $userId, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(id, key, role, guardianId, userId, createdAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is LinkBox &&
+          other.id == this.id &&
+          other.key == this.key &&
+          other.role == this.role &&
+          other.guardianId == this.guardianId &&
+          other.userId == this.userId &&
+          other.createdAt == this.createdAt);
+}
+
+class LinkBoxesCompanion extends UpdateCompanion<LinkBox> {
+  final Value<String> id;
+  final Value<String> key;
+  final Value<String> role;
+  final Value<int?> guardianId;
+  final Value<int?> userId;
+  final Value<DateTime> createdAt;
+  final Value<int> rowid;
+  const LinkBoxesCompanion({
+    this.id = const Value.absent(),
+    this.key = const Value.absent(),
+    this.role = const Value.absent(),
+    this.guardianId = const Value.absent(),
+    this.userId = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  LinkBoxesCompanion.insert({
+    required String id,
+    required String key,
+    required String role,
+    this.guardianId = const Value.absent(),
+    this.userId = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       key = Value(key),
+       role = Value(role);
+  static Insertable<LinkBox> custom({
+    Expression<String>? id,
+    Expression<String>? key,
+    Expression<String>? role,
+    Expression<int>? guardianId,
+    Expression<int>? userId,
+    Expression<DateTime>? createdAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (key != null) 'key': key,
+      if (role != null) 'role': role,
+      if (guardianId != null) 'guardian_id': guardianId,
+      if (userId != null) 'user_id': userId,
+      if (createdAt != null) 'created_at': createdAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  LinkBoxesCompanion copyWith({
+    Value<String>? id,
+    Value<String>? key,
+    Value<String>? role,
+    Value<int?>? guardianId,
+    Value<int?>? userId,
+    Value<DateTime>? createdAt,
+    Value<int>? rowid,
+  }) {
+    return LinkBoxesCompanion(
+      id: id ?? this.id,
+      key: key ?? this.key,
+      role: role ?? this.role,
+      guardianId: guardianId ?? this.guardianId,
+      userId: userId ?? this.userId,
+      createdAt: createdAt ?? this.createdAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (key.present) {
+      map['key'] = Variable<String>(key.value);
+    }
+    if (role.present) {
+      map['role'] = Variable<String>(role.value);
+    }
+    if (guardianId.present) {
+      map['guardian_id'] = Variable<int>(guardianId.value);
+    }
+    if (userId.present) {
+      map['user_id'] = Variable<int>(userId.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('LinkBoxesCompanion(')
+          ..write('id: $id, ')
+          ..write('key: $key, ')
+          ..write('role: $role, ')
+          ..write('guardianId: $guardianId, ')
+          ..write('userId: $userId, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $LinkPartsTable extends LinkParts
+    with TableInfo<$LinkPartsTable, LinkPart> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $LinkPartsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _boxIdMeta = const VerificationMeta('boxId');
+  @override
+  late final GeneratedColumn<String> boxId = GeneratedColumn<String>(
+    'box_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _partMeta = const VerificationMeta('part');
+  @override
+  late final GeneratedColumn<String> part = GeneratedColumn<String>(
+    'part',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _vMeta = const VerificationMeta('v');
+  @override
+  late final GeneratedColumn<int> v = GeneratedColumn<int>(
+    'v',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _hashMeta = const VerificationMeta('hash');
+  @override
+  late final GeneratedColumn<String> hash = GeneratedColumn<String>(
+    'hash',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _dataMeta = const VerificationMeta('data');
+  @override
+  late final GeneratedColumn<String> data = GeneratedColumn<String>(
+    'data',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [boxId, part, v, hash, data];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'link_parts';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<LinkPart> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('box_id')) {
+      context.handle(
+        _boxIdMeta,
+        boxId.isAcceptableOrUnknown(data['box_id']!, _boxIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_boxIdMeta);
+    }
+    if (data.containsKey('part')) {
+      context.handle(
+        _partMeta,
+        part.isAcceptableOrUnknown(data['part']!, _partMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_partMeta);
+    }
+    if (data.containsKey('v')) {
+      context.handle(_vMeta, v.isAcceptableOrUnknown(data['v']!, _vMeta));
+    } else if (isInserting) {
+      context.missing(_vMeta);
+    }
+    if (data.containsKey('hash')) {
+      context.handle(
+        _hashMeta,
+        hash.isAcceptableOrUnknown(data['hash']!, _hashMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_hashMeta);
+    }
+    if (data.containsKey('data')) {
+      context.handle(
+        _dataMeta,
+        this.data.isAcceptableOrUnknown(data['data']!, _dataMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {boxId, part};
+  @override
+  LinkPart map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return LinkPart(
+      boxId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}box_id'],
+      )!,
+      part: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}part'],
+      )!,
+      v: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}v'],
+      )!,
+      hash: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}hash'],
+      )!,
+      data: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}data'],
+      ),
+    );
+  }
+
+  @override
+  $LinkPartsTable createAlias(String alias) {
+    return $LinkPartsTable(attachedDatabase, alias);
+  }
+}
+
+class LinkPart extends DataClass implements Insertable<LinkPart> {
+  final String boxId;
+
+  /// `head`، `att:12`، `res:12`، `msg`…
+  final String part;
+  final int v;
+
+  /// د ناتړلي متن SHA‑256 — که هماغه وي، نه تړل کېږي او نه لېږل کېږي.
+  final String hash;
+  final String? data;
+  const LinkPart({
+    required this.boxId,
+    required this.part,
+    required this.v,
+    required this.hash,
+    this.data,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['box_id'] = Variable<String>(boxId);
+    map['part'] = Variable<String>(part);
+    map['v'] = Variable<int>(v);
+    map['hash'] = Variable<String>(hash);
+    if (!nullToAbsent || data != null) {
+      map['data'] = Variable<String>(data);
+    }
+    return map;
+  }
+
+  LinkPartsCompanion toCompanion(bool nullToAbsent) {
+    return LinkPartsCompanion(
+      boxId: Value(boxId),
+      part: Value(part),
+      v: Value(v),
+      hash: Value(hash),
+      data: data == null && nullToAbsent ? const Value.absent() : Value(data),
+    );
+  }
+
+  factory LinkPart.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return LinkPart(
+      boxId: serializer.fromJson<String>(json['boxId']),
+      part: serializer.fromJson<String>(json['part']),
+      v: serializer.fromJson<int>(json['v']),
+      hash: serializer.fromJson<String>(json['hash']),
+      data: serializer.fromJson<String?>(json['data']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'boxId': serializer.toJson<String>(boxId),
+      'part': serializer.toJson<String>(part),
+      'v': serializer.toJson<int>(v),
+      'hash': serializer.toJson<String>(hash),
+      'data': serializer.toJson<String?>(data),
+    };
+  }
+
+  LinkPart copyWith({
+    String? boxId,
+    String? part,
+    int? v,
+    String? hash,
+    Value<String?> data = const Value.absent(),
+  }) => LinkPart(
+    boxId: boxId ?? this.boxId,
+    part: part ?? this.part,
+    v: v ?? this.v,
+    hash: hash ?? this.hash,
+    data: data.present ? data.value : this.data,
+  );
+  LinkPart copyWithCompanion(LinkPartsCompanion data) {
+    return LinkPart(
+      boxId: data.boxId.present ? data.boxId.value : this.boxId,
+      part: data.part.present ? data.part.value : this.part,
+      v: data.v.present ? data.v.value : this.v,
+      hash: data.hash.present ? data.hash.value : this.hash,
+      data: data.data.present ? data.data.value : this.data,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('LinkPart(')
+          ..write('boxId: $boxId, ')
+          ..write('part: $part, ')
+          ..write('v: $v, ')
+          ..write('hash: $hash, ')
+          ..write('data: $data')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(boxId, part, v, hash, data);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is LinkPart &&
+          other.boxId == this.boxId &&
+          other.part == this.part &&
+          other.v == this.v &&
+          other.hash == this.hash &&
+          other.data == this.data);
+}
+
+class LinkPartsCompanion extends UpdateCompanion<LinkPart> {
+  final Value<String> boxId;
+  final Value<String> part;
+  final Value<int> v;
+  final Value<String> hash;
+  final Value<String?> data;
+  final Value<int> rowid;
+  const LinkPartsCompanion({
+    this.boxId = const Value.absent(),
+    this.part = const Value.absent(),
+    this.v = const Value.absent(),
+    this.hash = const Value.absent(),
+    this.data = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  LinkPartsCompanion.insert({
+    required String boxId,
+    required String part,
+    required int v,
+    required String hash,
+    this.data = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : boxId = Value(boxId),
+       part = Value(part),
+       v = Value(v),
+       hash = Value(hash);
+  static Insertable<LinkPart> custom({
+    Expression<String>? boxId,
+    Expression<String>? part,
+    Expression<int>? v,
+    Expression<String>? hash,
+    Expression<String>? data,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (boxId != null) 'box_id': boxId,
+      if (part != null) 'part': part,
+      if (v != null) 'v': v,
+      if (hash != null) 'hash': hash,
+      if (data != null) 'data': data,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  LinkPartsCompanion copyWith({
+    Value<String>? boxId,
+    Value<String>? part,
+    Value<int>? v,
+    Value<String>? hash,
+    Value<String?>? data,
+    Value<int>? rowid,
+  }) {
+    return LinkPartsCompanion(
+      boxId: boxId ?? this.boxId,
+      part: part ?? this.part,
+      v: v ?? this.v,
+      hash: hash ?? this.hash,
+      data: data ?? this.data,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (boxId.present) {
+      map['box_id'] = Variable<String>(boxId.value);
+    }
+    if (part.present) {
+      map['part'] = Variable<String>(part.value);
+    }
+    if (v.present) {
+      map['v'] = Variable<int>(v.value);
+    }
+    if (hash.present) {
+      map['hash'] = Variable<String>(hash.value);
+    }
+    if (data.present) {
+      map['data'] = Variable<String>(data.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('LinkPartsCompanion(')
+          ..write('boxId: $boxId, ')
+          ..write('part: $part, ')
+          ..write('v: $v, ')
+          ..write('hash: $hash, ')
+          ..write('data: $data, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $LinkInvitesTable extends LinkInvites
+    with TableInfo<$LinkInvitesTable, LinkInvite> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $LinkInvitesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _boxIdMeta = const VerificationMeta('boxId');
+  @override
+  late final GeneratedColumn<String> boxId = GeneratedColumn<String>(
+    'box_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _codeMeta = const VerificationMeta('code');
+  @override
+  late final GeneratedColumn<String> code = GeneratedColumn<String>(
+    'code',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _keyMeta = const VerificationMeta('key');
+  @override
+  late final GeneratedColumn<String> key = GeneratedColumn<String>(
+    'key',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _dataMeta = const VerificationMeta('data');
+  @override
+  late final GeneratedColumn<String> data = GeneratedColumn<String>(
+    'data',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _vMeta = const VerificationMeta('v');
+  @override
+  late final GeneratedColumn<int> v = GeneratedColumn<int>(
+    'v',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _expiresAtMeta = const VerificationMeta(
+    'expiresAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> expiresAt = GeneratedColumn<DateTime>(
+    'expires_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _maxUsesMeta = const VerificationMeta(
+    'maxUses',
+  );
+  @override
+  late final GeneratedColumn<int> maxUses = GeneratedColumn<int>(
+    'max_uses',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(4),
+  );
+  static const VerificationMeta _usesMeta = const VerificationMeta('uses');
+  @override
+  late final GeneratedColumn<int> uses = GeneratedColumn<int>(
+    'uses',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+    defaultValue: currentDateAndTime,
+  );
+  static const VerificationMeta _createdByUserIdMeta = const VerificationMeta(
+    'createdByUserId',
+  );
+  @override
+  late final GeneratedColumn<int> createdByUserId = GeneratedColumn<int>(
+    'created_by_user_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    boxId,
+    code,
+    key,
+    data,
+    v,
+    expiresAt,
+    maxUses,
+    uses,
+    createdAt,
+    createdByUserId,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'link_invites';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<LinkInvite> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('box_id')) {
+      context.handle(
+        _boxIdMeta,
+        boxId.isAcceptableOrUnknown(data['box_id']!, _boxIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_boxIdMeta);
+    }
+    if (data.containsKey('code')) {
+      context.handle(
+        _codeMeta,
+        code.isAcceptableOrUnknown(data['code']!, _codeMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_codeMeta);
+    }
+    if (data.containsKey('key')) {
+      context.handle(
+        _keyMeta,
+        key.isAcceptableOrUnknown(data['key']!, _keyMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_keyMeta);
+    }
+    if (data.containsKey('data')) {
+      context.handle(
+        _dataMeta,
+        this.data.isAcceptableOrUnknown(data['data']!, _dataMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_dataMeta);
+    }
+    if (data.containsKey('v')) {
+      context.handle(_vMeta, v.isAcceptableOrUnknown(data['v']!, _vMeta));
+    } else if (isInserting) {
+      context.missing(_vMeta);
+    }
+    if (data.containsKey('expires_at')) {
+      context.handle(
+        _expiresAtMeta,
+        expiresAt.isAcceptableOrUnknown(data['expires_at']!, _expiresAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_expiresAtMeta);
+    }
+    if (data.containsKey('max_uses')) {
+      context.handle(
+        _maxUsesMeta,
+        maxUses.isAcceptableOrUnknown(data['max_uses']!, _maxUsesMeta),
+      );
+    }
+    if (data.containsKey('uses')) {
+      context.handle(
+        _usesMeta,
+        uses.isAcceptableOrUnknown(data['uses']!, _usesMeta),
+      );
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    }
+    if (data.containsKey('created_by_user_id')) {
+      context.handle(
+        _createdByUserIdMeta,
+        createdByUserId.isAcceptableOrUnknown(
+          data['created_by_user_id']!,
+          _createdByUserIdMeta,
+        ),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  LinkInvite map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return LinkInvite(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      boxId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}box_id'],
+      )!,
+      code: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}code'],
+      )!,
+      key: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}key'],
+      )!,
+      data: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}data'],
+      )!,
+      v: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}v'],
+      )!,
+      expiresAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}expires_at'],
+      )!,
+      maxUses: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}max_uses'],
+      )!,
+      uses: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}uses'],
+      )!,
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}created_at'],
+      )!,
+      createdByUserId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}created_by_user_id'],
+      ),
+    );
+  }
+
+  @override
+  $LinkInvitesTable createAlias(String alias) {
+    return $LinkInvitesTable(attachedDatabase, alias);
+  }
+}
+
+class LinkInvite extends DataClass implements Insertable<LinkInvite> {
+  /// له کوډه راوتلې پته — پوست‌بکس یوازې همدا پېژني.
+  final String id;
+  final String boxId;
+
+  /// پخپله کوډ — چې هماغه پاڼه بیا چاپ شي؛ او له کوډه راوتلی کلي
+  /// (base64) — چې د پتې له بدلېدو سره بلنه سمدلاسه بیا وتړل شي.
+  final String code;
+  final String key;
+  final String data;
+  final int v;
+  final DateTime expiresAt;
+  final int maxUses;
+  final int uses;
+  final DateTime createdAt;
+  final int? createdByUserId;
+  const LinkInvite({
+    required this.id,
+    required this.boxId,
+    required this.code,
+    required this.key,
+    required this.data,
+    required this.v,
+    required this.expiresAt,
+    required this.maxUses,
+    required this.uses,
+    required this.createdAt,
+    this.createdByUserId,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['box_id'] = Variable<String>(boxId);
+    map['code'] = Variable<String>(code);
+    map['key'] = Variable<String>(key);
+    map['data'] = Variable<String>(data);
+    map['v'] = Variable<int>(v);
+    map['expires_at'] = Variable<DateTime>(expiresAt);
+    map['max_uses'] = Variable<int>(maxUses);
+    map['uses'] = Variable<int>(uses);
+    map['created_at'] = Variable<DateTime>(createdAt);
+    if (!nullToAbsent || createdByUserId != null) {
+      map['created_by_user_id'] = Variable<int>(createdByUserId);
+    }
+    return map;
+  }
+
+  LinkInvitesCompanion toCompanion(bool nullToAbsent) {
+    return LinkInvitesCompanion(
+      id: Value(id),
+      boxId: Value(boxId),
+      code: Value(code),
+      key: Value(key),
+      data: Value(data),
+      v: Value(v),
+      expiresAt: Value(expiresAt),
+      maxUses: Value(maxUses),
+      uses: Value(uses),
+      createdAt: Value(createdAt),
+      createdByUserId: createdByUserId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(createdByUserId),
+    );
+  }
+
+  factory LinkInvite.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return LinkInvite(
+      id: serializer.fromJson<String>(json['id']),
+      boxId: serializer.fromJson<String>(json['boxId']),
+      code: serializer.fromJson<String>(json['code']),
+      key: serializer.fromJson<String>(json['key']),
+      data: serializer.fromJson<String>(json['data']),
+      v: serializer.fromJson<int>(json['v']),
+      expiresAt: serializer.fromJson<DateTime>(json['expiresAt']),
+      maxUses: serializer.fromJson<int>(json['maxUses']),
+      uses: serializer.fromJson<int>(json['uses']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+      createdByUserId: serializer.fromJson<int?>(json['createdByUserId']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'boxId': serializer.toJson<String>(boxId),
+      'code': serializer.toJson<String>(code),
+      'key': serializer.toJson<String>(key),
+      'data': serializer.toJson<String>(data),
+      'v': serializer.toJson<int>(v),
+      'expiresAt': serializer.toJson<DateTime>(expiresAt),
+      'maxUses': serializer.toJson<int>(maxUses),
+      'uses': serializer.toJson<int>(uses),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+      'createdByUserId': serializer.toJson<int?>(createdByUserId),
+    };
+  }
+
+  LinkInvite copyWith({
+    String? id,
+    String? boxId,
+    String? code,
+    String? key,
+    String? data,
+    int? v,
+    DateTime? expiresAt,
+    int? maxUses,
+    int? uses,
+    DateTime? createdAt,
+    Value<int?> createdByUserId = const Value.absent(),
+  }) => LinkInvite(
+    id: id ?? this.id,
+    boxId: boxId ?? this.boxId,
+    code: code ?? this.code,
+    key: key ?? this.key,
+    data: data ?? this.data,
+    v: v ?? this.v,
+    expiresAt: expiresAt ?? this.expiresAt,
+    maxUses: maxUses ?? this.maxUses,
+    uses: uses ?? this.uses,
+    createdAt: createdAt ?? this.createdAt,
+    createdByUserId: createdByUserId.present
+        ? createdByUserId.value
+        : this.createdByUserId,
+  );
+  LinkInvite copyWithCompanion(LinkInvitesCompanion data) {
+    return LinkInvite(
+      id: data.id.present ? data.id.value : this.id,
+      boxId: data.boxId.present ? data.boxId.value : this.boxId,
+      code: data.code.present ? data.code.value : this.code,
+      key: data.key.present ? data.key.value : this.key,
+      data: data.data.present ? data.data.value : this.data,
+      v: data.v.present ? data.v.value : this.v,
+      expiresAt: data.expiresAt.present ? data.expiresAt.value : this.expiresAt,
+      maxUses: data.maxUses.present ? data.maxUses.value : this.maxUses,
+      uses: data.uses.present ? data.uses.value : this.uses,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      createdByUserId: data.createdByUserId.present
+          ? data.createdByUserId.value
+          : this.createdByUserId,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('LinkInvite(')
+          ..write('id: $id, ')
+          ..write('boxId: $boxId, ')
+          ..write('code: $code, ')
+          ..write('key: $key, ')
+          ..write('data: $data, ')
+          ..write('v: $v, ')
+          ..write('expiresAt: $expiresAt, ')
+          ..write('maxUses: $maxUses, ')
+          ..write('uses: $uses, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('createdByUserId: $createdByUserId')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    boxId,
+    code,
+    key,
+    data,
+    v,
+    expiresAt,
+    maxUses,
+    uses,
+    createdAt,
+    createdByUserId,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is LinkInvite &&
+          other.id == this.id &&
+          other.boxId == this.boxId &&
+          other.code == this.code &&
+          other.key == this.key &&
+          other.data == this.data &&
+          other.v == this.v &&
+          other.expiresAt == this.expiresAt &&
+          other.maxUses == this.maxUses &&
+          other.uses == this.uses &&
+          other.createdAt == this.createdAt &&
+          other.createdByUserId == this.createdByUserId);
+}
+
+class LinkInvitesCompanion extends UpdateCompanion<LinkInvite> {
+  final Value<String> id;
+  final Value<String> boxId;
+  final Value<String> code;
+  final Value<String> key;
+  final Value<String> data;
+  final Value<int> v;
+  final Value<DateTime> expiresAt;
+  final Value<int> maxUses;
+  final Value<int> uses;
+  final Value<DateTime> createdAt;
+  final Value<int?> createdByUserId;
+  final Value<int> rowid;
+  const LinkInvitesCompanion({
+    this.id = const Value.absent(),
+    this.boxId = const Value.absent(),
+    this.code = const Value.absent(),
+    this.key = const Value.absent(),
+    this.data = const Value.absent(),
+    this.v = const Value.absent(),
+    this.expiresAt = const Value.absent(),
+    this.maxUses = const Value.absent(),
+    this.uses = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.createdByUserId = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  LinkInvitesCompanion.insert({
+    required String id,
+    required String boxId,
+    required String code,
+    required String key,
+    required String data,
+    required int v,
+    required DateTime expiresAt,
+    this.maxUses = const Value.absent(),
+    this.uses = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.createdByUserId = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       boxId = Value(boxId),
+       code = Value(code),
+       key = Value(key),
+       data = Value(data),
+       v = Value(v),
+       expiresAt = Value(expiresAt);
+  static Insertable<LinkInvite> custom({
+    Expression<String>? id,
+    Expression<String>? boxId,
+    Expression<String>? code,
+    Expression<String>? key,
+    Expression<String>? data,
+    Expression<int>? v,
+    Expression<DateTime>? expiresAt,
+    Expression<int>? maxUses,
+    Expression<int>? uses,
+    Expression<DateTime>? createdAt,
+    Expression<int>? createdByUserId,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (boxId != null) 'box_id': boxId,
+      if (code != null) 'code': code,
+      if (key != null) 'key': key,
+      if (data != null) 'data': data,
+      if (v != null) 'v': v,
+      if (expiresAt != null) 'expires_at': expiresAt,
+      if (maxUses != null) 'max_uses': maxUses,
+      if (uses != null) 'uses': uses,
+      if (createdAt != null) 'created_at': createdAt,
+      if (createdByUserId != null) 'created_by_user_id': createdByUserId,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  LinkInvitesCompanion copyWith({
+    Value<String>? id,
+    Value<String>? boxId,
+    Value<String>? code,
+    Value<String>? key,
+    Value<String>? data,
+    Value<int>? v,
+    Value<DateTime>? expiresAt,
+    Value<int>? maxUses,
+    Value<int>? uses,
+    Value<DateTime>? createdAt,
+    Value<int?>? createdByUserId,
+    Value<int>? rowid,
+  }) {
+    return LinkInvitesCompanion(
+      id: id ?? this.id,
+      boxId: boxId ?? this.boxId,
+      code: code ?? this.code,
+      key: key ?? this.key,
+      data: data ?? this.data,
+      v: v ?? this.v,
+      expiresAt: expiresAt ?? this.expiresAt,
+      maxUses: maxUses ?? this.maxUses,
+      uses: uses ?? this.uses,
+      createdAt: createdAt ?? this.createdAt,
+      createdByUserId: createdByUserId ?? this.createdByUserId,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (boxId.present) {
+      map['box_id'] = Variable<String>(boxId.value);
+    }
+    if (code.present) {
+      map['code'] = Variable<String>(code.value);
+    }
+    if (key.present) {
+      map['key'] = Variable<String>(key.value);
+    }
+    if (data.present) {
+      map['data'] = Variable<String>(data.value);
+    }
+    if (v.present) {
+      map['v'] = Variable<int>(v.value);
+    }
+    if (expiresAt.present) {
+      map['expires_at'] = Variable<DateTime>(expiresAt.value);
+    }
+    if (maxUses.present) {
+      map['max_uses'] = Variable<int>(maxUses.value);
+    }
+    if (uses.present) {
+      map['uses'] = Variable<int>(uses.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    if (createdByUserId.present) {
+      map['created_by_user_id'] = Variable<int>(createdByUserId.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('LinkInvitesCompanion(')
+          ..write('id: $id, ')
+          ..write('boxId: $boxId, ')
+          ..write('code: $code, ')
+          ..write('key: $key, ')
+          ..write('data: $data, ')
+          ..write('v: $v, ')
+          ..write('expiresAt: $expiresAt, ')
+          ..write('maxUses: $maxUses, ')
+          ..write('uses: $uses, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('createdByUserId: $createdByUserId, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $LinkCommandsTable extends LinkCommands
+    with TableInfo<$LinkCommandsTable, LinkCommand> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $LinkCommandsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _boxIdMeta = const VerificationMeta('boxId');
+  @override
+  late final GeneratedColumn<String> boxId = GeneratedColumn<String>(
+    'box_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _deviceIdMeta = const VerificationMeta(
+    'deviceId',
+  );
+  @override
+  late final GeneratedColumn<int> deviceId = GeneratedColumn<int>(
+    'device_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _kindMeta = const VerificationMeta('kind');
+  @override
+  late final GeneratedColumn<String> kind = GeneratedColumn<String>(
+    'kind',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _replyMeta = const VerificationMeta('reply');
+  @override
+  late final GeneratedColumn<String> reply = GeneratedColumn<String>(
+    'reply',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _toldMeta = const VerificationMeta('told');
+  @override
+  late final GeneratedColumn<bool> told = GeneratedColumn<bool>(
+    'told',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("told" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  static const VerificationMeta _atMeta = const VerificationMeta('at');
+  @override
+  late final GeneratedColumn<DateTime> at = GeneratedColumn<DateTime>(
+    'at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+    defaultValue: currentDateAndTime,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    boxId,
+    deviceId,
+    kind,
+    reply,
+    told,
+    at,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'link_commands';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<LinkCommand> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('box_id')) {
+      context.handle(
+        _boxIdMeta,
+        boxId.isAcceptableOrUnknown(data['box_id']!, _boxIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_boxIdMeta);
+    }
+    if (data.containsKey('device_id')) {
+      context.handle(
+        _deviceIdMeta,
+        deviceId.isAcceptableOrUnknown(data['device_id']!, _deviceIdMeta),
+      );
+    }
+    if (data.containsKey('kind')) {
+      context.handle(
+        _kindMeta,
+        kind.isAcceptableOrUnknown(data['kind']!, _kindMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_kindMeta);
+    }
+    if (data.containsKey('reply')) {
+      context.handle(
+        _replyMeta,
+        reply.isAcceptableOrUnknown(data['reply']!, _replyMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_replyMeta);
+    }
+    if (data.containsKey('told')) {
+      context.handle(
+        _toldMeta,
+        told.isAcceptableOrUnknown(data['told']!, _toldMeta),
+      );
+    }
+    if (data.containsKey('at')) {
+      context.handle(_atMeta, at.isAcceptableOrUnknown(data['at']!, _atMeta));
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  LinkCommand map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return LinkCommand(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      boxId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}box_id'],
+      )!,
+      deviceId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}device_id'],
+      ),
+      kind: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}kind'],
+      )!,
+      reply: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}reply'],
+      )!,
+      told: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}told'],
+      )!,
+      at: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}at'],
+      )!,
+    );
+  }
+
+  @override
+  $LinkCommandsTable createAlias(String alias) {
+    return $LinkCommandsTable(attachedDatabase, alias);
+  }
+}
+
+class LinkCommand extends DataClass implements Insertable<LinkCommand> {
+  final String id;
+  final String boxId;
+  final int? deviceId;
+  final String kind;
+
+  /// تړلی ځواب.
+  final String reply;
+
+  /// پوست‌بکس ته ویل شوی؟
+  final bool told;
+  final DateTime at;
+  const LinkCommand({
+    required this.id,
+    required this.boxId,
+    this.deviceId,
+    required this.kind,
+    required this.reply,
+    required this.told,
+    required this.at,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['box_id'] = Variable<String>(boxId);
+    if (!nullToAbsent || deviceId != null) {
+      map['device_id'] = Variable<int>(deviceId);
+    }
+    map['kind'] = Variable<String>(kind);
+    map['reply'] = Variable<String>(reply);
+    map['told'] = Variable<bool>(told);
+    map['at'] = Variable<DateTime>(at);
+    return map;
+  }
+
+  LinkCommandsCompanion toCompanion(bool nullToAbsent) {
+    return LinkCommandsCompanion(
+      id: Value(id),
+      boxId: Value(boxId),
+      deviceId: deviceId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(deviceId),
+      kind: Value(kind),
+      reply: Value(reply),
+      told: Value(told),
+      at: Value(at),
+    );
+  }
+
+  factory LinkCommand.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return LinkCommand(
+      id: serializer.fromJson<String>(json['id']),
+      boxId: serializer.fromJson<String>(json['boxId']),
+      deviceId: serializer.fromJson<int?>(json['deviceId']),
+      kind: serializer.fromJson<String>(json['kind']),
+      reply: serializer.fromJson<String>(json['reply']),
+      told: serializer.fromJson<bool>(json['told']),
+      at: serializer.fromJson<DateTime>(json['at']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'boxId': serializer.toJson<String>(boxId),
+      'deviceId': serializer.toJson<int?>(deviceId),
+      'kind': serializer.toJson<String>(kind),
+      'reply': serializer.toJson<String>(reply),
+      'told': serializer.toJson<bool>(told),
+      'at': serializer.toJson<DateTime>(at),
+    };
+  }
+
+  LinkCommand copyWith({
+    String? id,
+    String? boxId,
+    Value<int?> deviceId = const Value.absent(),
+    String? kind,
+    String? reply,
+    bool? told,
+    DateTime? at,
+  }) => LinkCommand(
+    id: id ?? this.id,
+    boxId: boxId ?? this.boxId,
+    deviceId: deviceId.present ? deviceId.value : this.deviceId,
+    kind: kind ?? this.kind,
+    reply: reply ?? this.reply,
+    told: told ?? this.told,
+    at: at ?? this.at,
+  );
+  LinkCommand copyWithCompanion(LinkCommandsCompanion data) {
+    return LinkCommand(
+      id: data.id.present ? data.id.value : this.id,
+      boxId: data.boxId.present ? data.boxId.value : this.boxId,
+      deviceId: data.deviceId.present ? data.deviceId.value : this.deviceId,
+      kind: data.kind.present ? data.kind.value : this.kind,
+      reply: data.reply.present ? data.reply.value : this.reply,
+      told: data.told.present ? data.told.value : this.told,
+      at: data.at.present ? data.at.value : this.at,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('LinkCommand(')
+          ..write('id: $id, ')
+          ..write('boxId: $boxId, ')
+          ..write('deviceId: $deviceId, ')
+          ..write('kind: $kind, ')
+          ..write('reply: $reply, ')
+          ..write('told: $told, ')
+          ..write('at: $at')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(id, boxId, deviceId, kind, reply, told, at);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is LinkCommand &&
+          other.id == this.id &&
+          other.boxId == this.boxId &&
+          other.deviceId == this.deviceId &&
+          other.kind == this.kind &&
+          other.reply == this.reply &&
+          other.told == this.told &&
+          other.at == this.at);
+}
+
+class LinkCommandsCompanion extends UpdateCompanion<LinkCommand> {
+  final Value<String> id;
+  final Value<String> boxId;
+  final Value<int?> deviceId;
+  final Value<String> kind;
+  final Value<String> reply;
+  final Value<bool> told;
+  final Value<DateTime> at;
+  final Value<int> rowid;
+  const LinkCommandsCompanion({
+    this.id = const Value.absent(),
+    this.boxId = const Value.absent(),
+    this.deviceId = const Value.absent(),
+    this.kind = const Value.absent(),
+    this.reply = const Value.absent(),
+    this.told = const Value.absent(),
+    this.at = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  LinkCommandsCompanion.insert({
+    required String id,
+    required String boxId,
+    this.deviceId = const Value.absent(),
+    required String kind,
+    required String reply,
+    this.told = const Value.absent(),
+    this.at = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       boxId = Value(boxId),
+       kind = Value(kind),
+       reply = Value(reply);
+  static Insertable<LinkCommand> custom({
+    Expression<String>? id,
+    Expression<String>? boxId,
+    Expression<int>? deviceId,
+    Expression<String>? kind,
+    Expression<String>? reply,
+    Expression<bool>? told,
+    Expression<DateTime>? at,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (boxId != null) 'box_id': boxId,
+      if (deviceId != null) 'device_id': deviceId,
+      if (kind != null) 'kind': kind,
+      if (reply != null) 'reply': reply,
+      if (told != null) 'told': told,
+      if (at != null) 'at': at,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  LinkCommandsCompanion copyWith({
+    Value<String>? id,
+    Value<String>? boxId,
+    Value<int?>? deviceId,
+    Value<String>? kind,
+    Value<String>? reply,
+    Value<bool>? told,
+    Value<DateTime>? at,
+    Value<int>? rowid,
+  }) {
+    return LinkCommandsCompanion(
+      id: id ?? this.id,
+      boxId: boxId ?? this.boxId,
+      deviceId: deviceId ?? this.deviceId,
+      kind: kind ?? this.kind,
+      reply: reply ?? this.reply,
+      told: told ?? this.told,
+      at: at ?? this.at,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (boxId.present) {
+      map['box_id'] = Variable<String>(boxId.value);
+    }
+    if (deviceId.present) {
+      map['device_id'] = Variable<int>(deviceId.value);
+    }
+    if (kind.present) {
+      map['kind'] = Variable<String>(kind.value);
+    }
+    if (reply.present) {
+      map['reply'] = Variable<String>(reply.value);
+    }
+    if (told.present) {
+      map['told'] = Variable<bool>(told.value);
+    }
+    if (at.present) {
+      map['at'] = Variable<DateTime>(at.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('LinkCommandsCompanion(')
+          ..write('id: $id, ')
+          ..write('boxId: $boxId, ')
+          ..write('deviceId: $deviceId, ')
+          ..write('kind: $kind, ')
+          ..write('reply: $reply, ')
+          ..write('told: $told, ')
+          ..write('at: $at, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $LinkStateTable extends LinkState
+    with TableInfo<$LinkStateTable, LinkStateRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $LinkStateTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _keyMeta = const VerificationMeta('key');
+  @override
+  late final GeneratedColumn<String> key = GeneratedColumn<String>(
+    'key',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _valueMeta = const VerificationMeta('value');
+  @override
+  late final GeneratedColumn<String> value = GeneratedColumn<String>(
+    'value',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [key, value];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'link_state';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<LinkStateRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('key')) {
+      context.handle(
+        _keyMeta,
+        key.isAcceptableOrUnknown(data['key']!, _keyMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_keyMeta);
+    }
+    if (data.containsKey('value')) {
+      context.handle(
+        _valueMeta,
+        value.isAcceptableOrUnknown(data['value']!, _valueMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_valueMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {key};
+  @override
+  LinkStateRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return LinkStateRow(
+      key: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}key'],
+      )!,
+      value: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}value'],
+      )!,
+    );
+  }
+
+  @override
+  $LinkStateTable createAlias(String alias) {
+    return $LinkStateTable(attachedDatabase, alias);
+  }
+}
+
+class LinkStateRow extends DataClass implements Insertable<LinkStateRow> {
+  final String key;
+  final String value;
+  const LinkStateRow({required this.key, required this.value});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['key'] = Variable<String>(key);
+    map['value'] = Variable<String>(value);
+    return map;
+  }
+
+  LinkStateCompanion toCompanion(bool nullToAbsent) {
+    return LinkStateCompanion(key: Value(key), value: Value(value));
+  }
+
+  factory LinkStateRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return LinkStateRow(
+      key: serializer.fromJson<String>(json['key']),
+      value: serializer.fromJson<String>(json['value']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'key': serializer.toJson<String>(key),
+      'value': serializer.toJson<String>(value),
+    };
+  }
+
+  LinkStateRow copyWith({String? key, String? value}) =>
+      LinkStateRow(key: key ?? this.key, value: value ?? this.value);
+  LinkStateRow copyWithCompanion(LinkStateCompanion data) {
+    return LinkStateRow(
+      key: data.key.present ? data.key.value : this.key,
+      value: data.value.present ? data.value.value : this.value,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('LinkStateRow(')
+          ..write('key: $key, ')
+          ..write('value: $value')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(key, value);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is LinkStateRow &&
+          other.key == this.key &&
+          other.value == this.value);
+}
+
+class LinkStateCompanion extends UpdateCompanion<LinkStateRow> {
+  final Value<String> key;
+  final Value<String> value;
+  final Value<int> rowid;
+  const LinkStateCompanion({
+    this.key = const Value.absent(),
+    this.value = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  LinkStateCompanion.insert({
+    required String key,
+    required String value,
+    this.rowid = const Value.absent(),
+  }) : key = Value(key),
+       value = Value(value);
+  static Insertable<LinkStateRow> custom({
+    Expression<String>? key,
+    Expression<String>? value,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (key != null) 'key': key,
+      if (value != null) 'value': value,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  LinkStateCompanion copyWith({
+    Value<String>? key,
+    Value<String>? value,
+    Value<int>? rowid,
+  }) {
+    return LinkStateCompanion(
+      key: key ?? this.key,
+      value: value ?? this.value,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (key.present) {
+      map['key'] = Variable<String>(key.value);
+    }
+    if (value.present) {
+      map['value'] = Variable<String>(value.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('LinkStateCompanion(')
+          ..write('key: $key, ')
+          ..write('value: $value, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $LinkDirtyTable extends LinkDirty
+    with TableInfo<$LinkDirtyTable, LinkDirtyRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $LinkDirtyTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _kindMeta = const VerificationMeta('kind');
+  @override
+  late final GeneratedColumn<String> kind = GeneratedColumn<String>(
+    'kind',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _refMeta = const VerificationMeta('ref');
+  @override
+  late final GeneratedColumn<int> ref = GeneratedColumn<int>(
+    'ref',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [kind, ref];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'link_dirty';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<LinkDirtyRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('kind')) {
+      context.handle(
+        _kindMeta,
+        kind.isAcceptableOrUnknown(data['kind']!, _kindMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_kindMeta);
+    }
+    if (data.containsKey('ref')) {
+      context.handle(
+        _refMeta,
+        ref.isAcceptableOrUnknown(data['ref']!, _refMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_refMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {kind, ref};
+  @override
+  LinkDirtyRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return LinkDirtyRow(
+      kind: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}kind'],
+      )!,
+      ref: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}ref'],
+      )!,
+    );
+  }
+
+  @override
+  $LinkDirtyTable createAlias(String alias) {
+    return $LinkDirtyTable(attachedDatabase, alias);
+  }
+}
+
+class LinkDirtyRow extends DataClass implements Insertable<LinkDirtyRow> {
+  final String kind;
+  final int ref;
+  const LinkDirtyRow({required this.kind, required this.ref});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['kind'] = Variable<String>(kind);
+    map['ref'] = Variable<int>(ref);
+    return map;
+  }
+
+  LinkDirtyCompanion toCompanion(bool nullToAbsent) {
+    return LinkDirtyCompanion(kind: Value(kind), ref: Value(ref));
+  }
+
+  factory LinkDirtyRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return LinkDirtyRow(
+      kind: serializer.fromJson<String>(json['kind']),
+      ref: serializer.fromJson<int>(json['ref']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'kind': serializer.toJson<String>(kind),
+      'ref': serializer.toJson<int>(ref),
+    };
+  }
+
+  LinkDirtyRow copyWith({String? kind, int? ref}) =>
+      LinkDirtyRow(kind: kind ?? this.kind, ref: ref ?? this.ref);
+  LinkDirtyRow copyWithCompanion(LinkDirtyCompanion data) {
+    return LinkDirtyRow(
+      kind: data.kind.present ? data.kind.value : this.kind,
+      ref: data.ref.present ? data.ref.value : this.ref,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('LinkDirtyRow(')
+          ..write('kind: $kind, ')
+          ..write('ref: $ref')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(kind, ref);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is LinkDirtyRow &&
+          other.kind == this.kind &&
+          other.ref == this.ref);
+}
+
+class LinkDirtyCompanion extends UpdateCompanion<LinkDirtyRow> {
+  final Value<String> kind;
+  final Value<int> ref;
+  final Value<int> rowid;
+  const LinkDirtyCompanion({
+    this.kind = const Value.absent(),
+    this.ref = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  LinkDirtyCompanion.insert({
+    required String kind,
+    required int ref,
+    this.rowid = const Value.absent(),
+  }) : kind = Value(kind),
+       ref = Value(ref);
+  static Insertable<LinkDirtyRow> custom({
+    Expression<String>? kind,
+    Expression<int>? ref,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (kind != null) 'kind': kind,
+      if (ref != null) 'ref': ref,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  LinkDirtyCompanion copyWith({
+    Value<String>? kind,
+    Value<int>? ref,
+    Value<int>? rowid,
+  }) {
+    return LinkDirtyCompanion(
+      kind: kind ?? this.kind,
+      ref: ref ?? this.ref,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (kind.present) {
+      map['kind'] = Variable<String>(kind.value);
+    }
+    if (ref.present) {
+      map['ref'] = Variable<int>(ref.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('LinkDirtyCompanion(')
+          ..write('kind: $kind, ')
+          ..write('ref: $ref, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -32964,7 +34764,6 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $LeaveRequestsTable leaveRequests = $LeaveRequestsTable(this);
   late final $AuditLogsTable auditLogs = $AuditLogsTable(this);
   late final $DevicesTable devices = $DevicesTable(this);
-  late final $PairingCodesTable pairingCodes = $PairingCodesTable(this);
   late final $MessageTemplatesTable messageTemplates = $MessageTemplatesTable(
     this,
   );
@@ -33001,6 +34800,12 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $InventoryItemsTable inventoryItems = $InventoryItemsTable(this);
   late final $InventoryMovesTable inventoryMoves = $InventoryMovesTable(this);
   late final $CalendarEventsTable calendarEvents = $CalendarEventsTable(this);
+  late final $LinkBoxesTable linkBoxes = $LinkBoxesTable(this);
+  late final $LinkPartsTable linkParts = $LinkPartsTable(this);
+  late final $LinkInvitesTable linkInvites = $LinkInvitesTable(this);
+  late final $LinkCommandsTable linkCommands = $LinkCommandsTable(this);
+  late final $LinkStateTable linkState = $LinkStateTable(this);
+  late final $LinkDirtyTable linkDirty = $LinkDirtyTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -33025,7 +34830,6 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     leaveRequests,
     auditLogs,
     devices,
-    pairingCodes,
     messageTemplates,
     messages,
     appNotifications,
@@ -33055,6 +34859,12 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     inventoryItems,
     inventoryMoves,
     calendarEvents,
+    linkBoxes,
+    linkParts,
+    linkInvites,
+    linkCommands,
+    linkState,
+    linkDirty,
   ];
   @override
   StreamQueryUpdateRules get streamUpdateRules => const StreamQueryUpdateRules([
@@ -40138,27 +41948,6 @@ final class $$GuardiansTableReferences
     );
   }
 
-  static MultiTypedResultKey<$PairingCodesTable, List<PairingCode>>
-  _pairingCodesRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
-    db.pairingCodes,
-    aliasName: $_aliasNameGenerator(
-      db.guardians.id,
-      db.pairingCodes.guardianId,
-    ),
-  );
-
-  $$PairingCodesTableProcessedTableManager get pairingCodesRefs {
-    final manager = $$PairingCodesTableTableManager(
-      $_db,
-      $_db.pairingCodes,
-    ).filter((f) => f.guardianId.id.sqlEquals($_itemColumn<int>('id')!));
-
-    final cache = $_typedResult.readTableOrNull(_pairingCodesRefsTable($_db));
-    return ProcessedTableManager(
-      manager.$state.copyWith(prefetchedData: cache),
-    );
-  }
-
   static MultiTypedResultKey<$MessagesTable, List<Message>> _messagesRefsTable(
     _$AppDatabase db,
   ) => MultiTypedResultKey.fromTable(
@@ -40196,6 +41985,24 @@ final class $$GuardiansTableReferences
     final cache = $_typedResult.readTableOrNull(
       _appNotificationsRefsTable($_db),
     );
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+
+  static MultiTypedResultKey<$LinkBoxesTable, List<LinkBox>>
+  _linkBoxesRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
+    db.linkBoxes,
+    aliasName: $_aliasNameGenerator(db.guardians.id, db.linkBoxes.guardianId),
+  );
+
+  $$LinkBoxesTableProcessedTableManager get linkBoxesRefs {
+    final manager = $$LinkBoxesTableTableManager(
+      $_db,
+      $_db.linkBoxes,
+    ).filter((f) => f.guardianId.id.sqlEquals($_itemColumn<int>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(_linkBoxesRefsTable($_db));
     return ProcessedTableManager(
       manager.$state.copyWith(prefetchedData: cache),
     );
@@ -40316,31 +42123,6 @@ class $$GuardiansTableFilterComposer
     return f(composer);
   }
 
-  Expression<bool> pairingCodesRefs(
-    Expression<bool> Function($$PairingCodesTableFilterComposer f) f,
-  ) {
-    final $$PairingCodesTableFilterComposer composer = $composerBuilder(
-      composer: this,
-      getCurrentColumn: (t) => t.id,
-      referencedTable: $db.pairingCodes,
-      getReferencedColumn: (t) => t.guardianId,
-      builder:
-          (
-            joinBuilder, {
-            $addJoinBuilderToRootComposer,
-            $removeJoinBuilderFromRootComposer,
-          }) => $$PairingCodesTableFilterComposer(
-            $db: $db,
-            $table: $db.pairingCodes,
-            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
-            joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer:
-                $removeJoinBuilderFromRootComposer,
-          ),
-    );
-    return f(composer);
-  }
-
   Expression<bool> messagesRefs(
     Expression<bool> Function($$MessagesTableFilterComposer f) f,
   ) {
@@ -40382,6 +42164,31 @@ class $$GuardiansTableFilterComposer
           }) => $$AppNotificationsTableFilterComposer(
             $db: $db,
             $table: $db.appNotifications,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<bool> linkBoxesRefs(
+    Expression<bool> Function($$LinkBoxesTableFilterComposer f) f,
+  ) {
+    final $$LinkBoxesTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.linkBoxes,
+      getReferencedColumn: (t) => t.guardianId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$LinkBoxesTableFilterComposer(
+            $db: $db,
+            $table: $db.linkBoxes,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
             $removeJoinBuilderFromRootComposer:
@@ -40557,31 +42364,6 @@ class $$GuardiansTableAnnotationComposer
     return f(composer);
   }
 
-  Expression<T> pairingCodesRefs<T extends Object>(
-    Expression<T> Function($$PairingCodesTableAnnotationComposer a) f,
-  ) {
-    final $$PairingCodesTableAnnotationComposer composer = $composerBuilder(
-      composer: this,
-      getCurrentColumn: (t) => t.id,
-      referencedTable: $db.pairingCodes,
-      getReferencedColumn: (t) => t.guardianId,
-      builder:
-          (
-            joinBuilder, {
-            $addJoinBuilderToRootComposer,
-            $removeJoinBuilderFromRootComposer,
-          }) => $$PairingCodesTableAnnotationComposer(
-            $db: $db,
-            $table: $db.pairingCodes,
-            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
-            joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer:
-                $removeJoinBuilderFromRootComposer,
-          ),
-    );
-    return f(composer);
-  }
-
   Expression<T> messagesRefs<T extends Object>(
     Expression<T> Function($$MessagesTableAnnotationComposer a) f,
   ) {
@@ -40631,6 +42413,31 @@ class $$GuardiansTableAnnotationComposer
     );
     return f(composer);
   }
+
+  Expression<T> linkBoxesRefs<T extends Object>(
+    Expression<T> Function($$LinkBoxesTableAnnotationComposer a) f,
+  ) {
+    final $$LinkBoxesTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.linkBoxes,
+      getReferencedColumn: (t) => t.guardianId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$LinkBoxesTableAnnotationComposer(
+            $db: $db,
+            $table: $db.linkBoxes,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
 }
 
 class $$GuardiansTableTableManager
@@ -40649,9 +42456,9 @@ class $$GuardiansTableTableManager
           PrefetchHooks Function({
             bool studentGuardiansRefs,
             bool devicesRefs,
-            bool pairingCodesRefs,
             bool messagesRefs,
             bool appNotificationsRefs,
+            bool linkBoxesRefs,
           })
         > {
   $$GuardiansTableTableManager(_$AppDatabase db, $GuardiansTable table)
@@ -40729,18 +42536,18 @@ class $$GuardiansTableTableManager
               ({
                 studentGuardiansRefs = false,
                 devicesRefs = false,
-                pairingCodesRefs = false,
                 messagesRefs = false,
                 appNotificationsRefs = false,
+                linkBoxesRefs = false,
               }) {
                 return PrefetchHooks(
                   db: db,
                   explicitlyWatchedTables: [
                     if (studentGuardiansRefs) db.studentGuardians,
                     if (devicesRefs) db.devices,
-                    if (pairingCodesRefs) db.pairingCodes,
                     if (messagesRefs) db.messages,
                     if (appNotificationsRefs) db.appNotifications,
+                    if (linkBoxesRefs) db.linkBoxes,
                   ],
                   addJoins: null,
                   getPrefetchedDataCallback: (items) async {
@@ -40781,27 +42588,6 @@ class $$GuardiansTableTableManager
                                 table,
                                 p0,
                               ).devicesRefs,
-                          referencedItemsForCurrentItem:
-                              (item, referencedItems) => referencedItems.where(
-                                (e) => e.guardianId == item.id,
-                              ),
-                          typedResults: items,
-                        ),
-                      if (pairingCodesRefs)
-                        await $_getPrefetchedData<
-                          Guardian,
-                          $GuardiansTable,
-                          PairingCode
-                        >(
-                          currentTable: table,
-                          referencedTable: $$GuardiansTableReferences
-                              ._pairingCodesRefsTable(db),
-                          managerFromTypedResult: (p0) =>
-                              $$GuardiansTableReferences(
-                                db,
-                                table,
-                                p0,
-                              ).pairingCodesRefs,
                           referencedItemsForCurrentItem:
                               (item, referencedItems) => referencedItems.where(
                                 (e) => e.guardianId == item.id,
@@ -40850,6 +42636,27 @@ class $$GuardiansTableTableManager
                               ),
                           typedResults: items,
                         ),
+                      if (linkBoxesRefs)
+                        await $_getPrefetchedData<
+                          Guardian,
+                          $GuardiansTable,
+                          LinkBox
+                        >(
+                          currentTable: table,
+                          referencedTable: $$GuardiansTableReferences
+                              ._linkBoxesRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$GuardiansTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).linkBoxesRefs,
+                          referencedItemsForCurrentItem:
+                              (item, referencedItems) => referencedItems.where(
+                                (e) => e.guardianId == item.id,
+                              ),
+                          typedResults: items,
+                        ),
                     ];
                   },
                 );
@@ -40873,9 +42680,9 @@ typedef $$GuardiansTableProcessedTableManager =
       PrefetchHooks Function({
         bool studentGuardiansRefs,
         bool devicesRefs,
-        bool pairingCodesRefs,
         bool messagesRefs,
         bool appNotificationsRefs,
+        bool linkBoxesRefs,
       })
     >;
 typedef $$StudentGuardiansTableCreateCompanionBuilder =
@@ -44615,6 +46422,9 @@ typedef $$DevicesTableCreateCompanionBuilder =
       Value<int?> guardianId,
       required String tokenHash,
       Value<String?> pushToken,
+      Value<String?> boxId,
+      Value<String?> inviteId,
+      Value<int> linkV,
       Value<DateTime> pairedAt,
       Value<DateTime?> lastSeenAt,
       Value<String?> lastIp,
@@ -44630,6 +46440,9 @@ typedef $$DevicesTableUpdateCompanionBuilder =
       Value<int?> guardianId,
       Value<String> tokenHash,
       Value<String?> pushToken,
+      Value<String?> boxId,
+      Value<String?> inviteId,
+      Value<int> linkV,
       Value<DateTime> pairedAt,
       Value<DateTime?> lastSeenAt,
       Value<String?> lastIp,
@@ -44701,6 +46514,21 @@ class $$DevicesTableFilterComposer
 
   ColumnFilters<String> get pushToken => $composableBuilder(
     column: $table.pushToken,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get boxId => $composableBuilder(
+    column: $table.boxId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get inviteId => $composableBuilder(
+    column: $table.inviteId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get linkV => $composableBuilder(
+    column: $table.linkV,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -44792,6 +46620,21 @@ class $$DevicesTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get boxId => $composableBuilder(
+    column: $table.boxId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get inviteId => $composableBuilder(
+    column: $table.inviteId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get linkV => $composableBuilder(
+    column: $table.linkV,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<DateTime> get pairedAt => $composableBuilder(
     column: $table.pairedAt,
     builder: (column) => ColumnOrderings(column),
@@ -44865,6 +46708,15 @@ class $$DevicesTableAnnotationComposer
 
   GeneratedColumn<String> get pushToken =>
       $composableBuilder(column: $table.pushToken, builder: (column) => column);
+
+  GeneratedColumn<String> get boxId =>
+      $composableBuilder(column: $table.boxId, builder: (column) => column);
+
+  GeneratedColumn<String> get inviteId =>
+      $composableBuilder(column: $table.inviteId, builder: (column) => column);
+
+  GeneratedColumn<int> get linkV =>
+      $composableBuilder(column: $table.linkV, builder: (column) => column);
 
   GeneratedColumn<DateTime> get pairedAt =>
       $composableBuilder(column: $table.pairedAt, builder: (column) => column);
@@ -44940,6 +46792,9 @@ class $$DevicesTableTableManager
                 Value<int?> guardianId = const Value.absent(),
                 Value<String> tokenHash = const Value.absent(),
                 Value<String?> pushToken = const Value.absent(),
+                Value<String?> boxId = const Value.absent(),
+                Value<String?> inviteId = const Value.absent(),
+                Value<int> linkV = const Value.absent(),
                 Value<DateTime> pairedAt = const Value.absent(),
                 Value<DateTime?> lastSeenAt = const Value.absent(),
                 Value<String?> lastIp = const Value.absent(),
@@ -44953,6 +46808,9 @@ class $$DevicesTableTableManager
                 guardianId: guardianId,
                 tokenHash: tokenHash,
                 pushToken: pushToken,
+                boxId: boxId,
+                inviteId: inviteId,
+                linkV: linkV,
                 pairedAt: pairedAt,
                 lastSeenAt: lastSeenAt,
                 lastIp: lastIp,
@@ -44968,6 +46826,9 @@ class $$DevicesTableTableManager
                 Value<int?> guardianId = const Value.absent(),
                 required String tokenHash,
                 Value<String?> pushToken = const Value.absent(),
+                Value<String?> boxId = const Value.absent(),
+                Value<String?> inviteId = const Value.absent(),
+                Value<int> linkV = const Value.absent(),
                 Value<DateTime> pairedAt = const Value.absent(),
                 Value<DateTime?> lastSeenAt = const Value.absent(),
                 Value<String?> lastIp = const Value.absent(),
@@ -44981,6 +46842,9 @@ class $$DevicesTableTableManager
                 guardianId: guardianId,
                 tokenHash: tokenHash,
                 pushToken: pushToken,
+                boxId: boxId,
+                inviteId: inviteId,
+                linkV: linkV,
                 pairedAt: pairedAt,
                 lastSeenAt: lastSeenAt,
                 lastIp: lastIp,
@@ -45051,418 +46915,6 @@ typedef $$DevicesTableProcessedTableManager =
       $$DevicesTableUpdateCompanionBuilder,
       (Device, $$DevicesTableReferences),
       Device,
-      PrefetchHooks Function({bool guardianId})
-    >;
-typedef $$PairingCodesTableCreateCompanionBuilder =
-    PairingCodesCompanion Function({
-      Value<int> id,
-      required String code,
-      required String role,
-      Value<int?> userId,
-      Value<int?> guardianId,
-      required DateTime expiresAt,
-      Value<DateTime?> usedAt,
-      Value<int?> usedByDeviceId,
-      Value<int?> createdByUserId,
-      Value<DateTime> createdAt,
-    });
-typedef $$PairingCodesTableUpdateCompanionBuilder =
-    PairingCodesCompanion Function({
-      Value<int> id,
-      Value<String> code,
-      Value<String> role,
-      Value<int?> userId,
-      Value<int?> guardianId,
-      Value<DateTime> expiresAt,
-      Value<DateTime?> usedAt,
-      Value<int?> usedByDeviceId,
-      Value<int?> createdByUserId,
-      Value<DateTime> createdAt,
-    });
-
-final class $$PairingCodesTableReferences
-    extends BaseReferences<_$AppDatabase, $PairingCodesTable, PairingCode> {
-  $$PairingCodesTableReferences(super.$_db, super.$_table, super.$_typedResult);
-
-  static $GuardiansTable _guardianIdTable(_$AppDatabase db) =>
-      db.guardians.createAlias(
-        $_aliasNameGenerator(db.pairingCodes.guardianId, db.guardians.id),
-      );
-
-  $$GuardiansTableProcessedTableManager? get guardianId {
-    final $_column = $_itemColumn<int>('guardian_id');
-    if ($_column == null) return null;
-    final manager = $$GuardiansTableTableManager(
-      $_db,
-      $_db.guardians,
-    ).filter((f) => f.id.sqlEquals($_column));
-    final item = $_typedResult.readTableOrNull(_guardianIdTable($_db));
-    if (item == null) return manager;
-    return ProcessedTableManager(
-      manager.$state.copyWith(prefetchedData: [item]),
-    );
-  }
-}
-
-class $$PairingCodesTableFilterComposer
-    extends Composer<_$AppDatabase, $PairingCodesTable> {
-  $$PairingCodesTableFilterComposer({
-    required super.$db,
-    required super.$table,
-    super.joinBuilder,
-    super.$addJoinBuilderToRootComposer,
-    super.$removeJoinBuilderFromRootComposer,
-  });
-  ColumnFilters<int> get id => $composableBuilder(
-    column: $table.id,
-    builder: (column) => ColumnFilters(column),
-  );
-
-  ColumnFilters<String> get code => $composableBuilder(
-    column: $table.code,
-    builder: (column) => ColumnFilters(column),
-  );
-
-  ColumnFilters<String> get role => $composableBuilder(
-    column: $table.role,
-    builder: (column) => ColumnFilters(column),
-  );
-
-  ColumnFilters<int> get userId => $composableBuilder(
-    column: $table.userId,
-    builder: (column) => ColumnFilters(column),
-  );
-
-  ColumnFilters<DateTime> get expiresAt => $composableBuilder(
-    column: $table.expiresAt,
-    builder: (column) => ColumnFilters(column),
-  );
-
-  ColumnFilters<DateTime> get usedAt => $composableBuilder(
-    column: $table.usedAt,
-    builder: (column) => ColumnFilters(column),
-  );
-
-  ColumnFilters<int> get usedByDeviceId => $composableBuilder(
-    column: $table.usedByDeviceId,
-    builder: (column) => ColumnFilters(column),
-  );
-
-  ColumnFilters<int> get createdByUserId => $composableBuilder(
-    column: $table.createdByUserId,
-    builder: (column) => ColumnFilters(column),
-  );
-
-  ColumnFilters<DateTime> get createdAt => $composableBuilder(
-    column: $table.createdAt,
-    builder: (column) => ColumnFilters(column),
-  );
-
-  $$GuardiansTableFilterComposer get guardianId {
-    final $$GuardiansTableFilterComposer composer = $composerBuilder(
-      composer: this,
-      getCurrentColumn: (t) => t.guardianId,
-      referencedTable: $db.guardians,
-      getReferencedColumn: (t) => t.id,
-      builder:
-          (
-            joinBuilder, {
-            $addJoinBuilderToRootComposer,
-            $removeJoinBuilderFromRootComposer,
-          }) => $$GuardiansTableFilterComposer(
-            $db: $db,
-            $table: $db.guardians,
-            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
-            joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer:
-                $removeJoinBuilderFromRootComposer,
-          ),
-    );
-    return composer;
-  }
-}
-
-class $$PairingCodesTableOrderingComposer
-    extends Composer<_$AppDatabase, $PairingCodesTable> {
-  $$PairingCodesTableOrderingComposer({
-    required super.$db,
-    required super.$table,
-    super.joinBuilder,
-    super.$addJoinBuilderToRootComposer,
-    super.$removeJoinBuilderFromRootComposer,
-  });
-  ColumnOrderings<int> get id => $composableBuilder(
-    column: $table.id,
-    builder: (column) => ColumnOrderings(column),
-  );
-
-  ColumnOrderings<String> get code => $composableBuilder(
-    column: $table.code,
-    builder: (column) => ColumnOrderings(column),
-  );
-
-  ColumnOrderings<String> get role => $composableBuilder(
-    column: $table.role,
-    builder: (column) => ColumnOrderings(column),
-  );
-
-  ColumnOrderings<int> get userId => $composableBuilder(
-    column: $table.userId,
-    builder: (column) => ColumnOrderings(column),
-  );
-
-  ColumnOrderings<DateTime> get expiresAt => $composableBuilder(
-    column: $table.expiresAt,
-    builder: (column) => ColumnOrderings(column),
-  );
-
-  ColumnOrderings<DateTime> get usedAt => $composableBuilder(
-    column: $table.usedAt,
-    builder: (column) => ColumnOrderings(column),
-  );
-
-  ColumnOrderings<int> get usedByDeviceId => $composableBuilder(
-    column: $table.usedByDeviceId,
-    builder: (column) => ColumnOrderings(column),
-  );
-
-  ColumnOrderings<int> get createdByUserId => $composableBuilder(
-    column: $table.createdByUserId,
-    builder: (column) => ColumnOrderings(column),
-  );
-
-  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
-    column: $table.createdAt,
-    builder: (column) => ColumnOrderings(column),
-  );
-
-  $$GuardiansTableOrderingComposer get guardianId {
-    final $$GuardiansTableOrderingComposer composer = $composerBuilder(
-      composer: this,
-      getCurrentColumn: (t) => t.guardianId,
-      referencedTable: $db.guardians,
-      getReferencedColumn: (t) => t.id,
-      builder:
-          (
-            joinBuilder, {
-            $addJoinBuilderToRootComposer,
-            $removeJoinBuilderFromRootComposer,
-          }) => $$GuardiansTableOrderingComposer(
-            $db: $db,
-            $table: $db.guardians,
-            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
-            joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer:
-                $removeJoinBuilderFromRootComposer,
-          ),
-    );
-    return composer;
-  }
-}
-
-class $$PairingCodesTableAnnotationComposer
-    extends Composer<_$AppDatabase, $PairingCodesTable> {
-  $$PairingCodesTableAnnotationComposer({
-    required super.$db,
-    required super.$table,
-    super.joinBuilder,
-    super.$addJoinBuilderToRootComposer,
-    super.$removeJoinBuilderFromRootComposer,
-  });
-  GeneratedColumn<int> get id =>
-      $composableBuilder(column: $table.id, builder: (column) => column);
-
-  GeneratedColumn<String> get code =>
-      $composableBuilder(column: $table.code, builder: (column) => column);
-
-  GeneratedColumn<String> get role =>
-      $composableBuilder(column: $table.role, builder: (column) => column);
-
-  GeneratedColumn<int> get userId =>
-      $composableBuilder(column: $table.userId, builder: (column) => column);
-
-  GeneratedColumn<DateTime> get expiresAt =>
-      $composableBuilder(column: $table.expiresAt, builder: (column) => column);
-
-  GeneratedColumn<DateTime> get usedAt =>
-      $composableBuilder(column: $table.usedAt, builder: (column) => column);
-
-  GeneratedColumn<int> get usedByDeviceId => $composableBuilder(
-    column: $table.usedByDeviceId,
-    builder: (column) => column,
-  );
-
-  GeneratedColumn<int> get createdByUserId => $composableBuilder(
-    column: $table.createdByUserId,
-    builder: (column) => column,
-  );
-
-  GeneratedColumn<DateTime> get createdAt =>
-      $composableBuilder(column: $table.createdAt, builder: (column) => column);
-
-  $$GuardiansTableAnnotationComposer get guardianId {
-    final $$GuardiansTableAnnotationComposer composer = $composerBuilder(
-      composer: this,
-      getCurrentColumn: (t) => t.guardianId,
-      referencedTable: $db.guardians,
-      getReferencedColumn: (t) => t.id,
-      builder:
-          (
-            joinBuilder, {
-            $addJoinBuilderToRootComposer,
-            $removeJoinBuilderFromRootComposer,
-          }) => $$GuardiansTableAnnotationComposer(
-            $db: $db,
-            $table: $db.guardians,
-            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
-            joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer:
-                $removeJoinBuilderFromRootComposer,
-          ),
-    );
-    return composer;
-  }
-}
-
-class $$PairingCodesTableTableManager
-    extends
-        RootTableManager<
-          _$AppDatabase,
-          $PairingCodesTable,
-          PairingCode,
-          $$PairingCodesTableFilterComposer,
-          $$PairingCodesTableOrderingComposer,
-          $$PairingCodesTableAnnotationComposer,
-          $$PairingCodesTableCreateCompanionBuilder,
-          $$PairingCodesTableUpdateCompanionBuilder,
-          (PairingCode, $$PairingCodesTableReferences),
-          PairingCode,
-          PrefetchHooks Function({bool guardianId})
-        > {
-  $$PairingCodesTableTableManager(_$AppDatabase db, $PairingCodesTable table)
-    : super(
-        TableManagerState(
-          db: db,
-          table: table,
-          createFilteringComposer: () =>
-              $$PairingCodesTableFilterComposer($db: db, $table: table),
-          createOrderingComposer: () =>
-              $$PairingCodesTableOrderingComposer($db: db, $table: table),
-          createComputedFieldComposer: () =>
-              $$PairingCodesTableAnnotationComposer($db: db, $table: table),
-          updateCompanionCallback:
-              ({
-                Value<int> id = const Value.absent(),
-                Value<String> code = const Value.absent(),
-                Value<String> role = const Value.absent(),
-                Value<int?> userId = const Value.absent(),
-                Value<int?> guardianId = const Value.absent(),
-                Value<DateTime> expiresAt = const Value.absent(),
-                Value<DateTime?> usedAt = const Value.absent(),
-                Value<int?> usedByDeviceId = const Value.absent(),
-                Value<int?> createdByUserId = const Value.absent(),
-                Value<DateTime> createdAt = const Value.absent(),
-              }) => PairingCodesCompanion(
-                id: id,
-                code: code,
-                role: role,
-                userId: userId,
-                guardianId: guardianId,
-                expiresAt: expiresAt,
-                usedAt: usedAt,
-                usedByDeviceId: usedByDeviceId,
-                createdByUserId: createdByUserId,
-                createdAt: createdAt,
-              ),
-          createCompanionCallback:
-              ({
-                Value<int> id = const Value.absent(),
-                required String code,
-                required String role,
-                Value<int?> userId = const Value.absent(),
-                Value<int?> guardianId = const Value.absent(),
-                required DateTime expiresAt,
-                Value<DateTime?> usedAt = const Value.absent(),
-                Value<int?> usedByDeviceId = const Value.absent(),
-                Value<int?> createdByUserId = const Value.absent(),
-                Value<DateTime> createdAt = const Value.absent(),
-              }) => PairingCodesCompanion.insert(
-                id: id,
-                code: code,
-                role: role,
-                userId: userId,
-                guardianId: guardianId,
-                expiresAt: expiresAt,
-                usedAt: usedAt,
-                usedByDeviceId: usedByDeviceId,
-                createdByUserId: createdByUserId,
-                createdAt: createdAt,
-              ),
-          withReferenceMapper: (p0) => p0
-              .map(
-                (e) => (
-                  e.readTable(table),
-                  $$PairingCodesTableReferences(db, table, e),
-                ),
-              )
-              .toList(),
-          prefetchHooksCallback: ({guardianId = false}) {
-            return PrefetchHooks(
-              db: db,
-              explicitlyWatchedTables: [],
-              addJoins:
-                  <
-                    T extends TableManagerState<
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic
-                    >
-                  >(state) {
-                    if (guardianId) {
-                      state =
-                          state.withJoin(
-                                currentTable: table,
-                                currentColumn: table.guardianId,
-                                referencedTable: $$PairingCodesTableReferences
-                                    ._guardianIdTable(db),
-                                referencedColumn: $$PairingCodesTableReferences
-                                    ._guardianIdTable(db)
-                                    .id,
-                              )
-                              as T;
-                    }
-
-                    return state;
-                  },
-              getPrefetchedDataCallback: (items) async {
-                return [];
-              },
-            );
-          },
-        ),
-      );
-}
-
-typedef $$PairingCodesTableProcessedTableManager =
-    ProcessedTableManager<
-      _$AppDatabase,
-      $PairingCodesTable,
-      PairingCode,
-      $$PairingCodesTableFilterComposer,
-      $$PairingCodesTableOrderingComposer,
-      $$PairingCodesTableAnnotationComposer,
-      $$PairingCodesTableCreateCompanionBuilder,
-      $$PairingCodesTableUpdateCompanionBuilder,
-      (PairingCode, $$PairingCodesTableReferences),
-      PairingCode,
       PrefetchHooks Function({bool guardianId})
     >;
 typedef $$MessageTemplatesTableCreateCompanionBuilder =
@@ -59543,6 +60995,1367 @@ typedef $$CalendarEventsTableProcessedTableManager =
       CalendarEvent,
       PrefetchHooks Function()
     >;
+typedef $$LinkBoxesTableCreateCompanionBuilder =
+    LinkBoxesCompanion Function({
+      required String id,
+      required String key,
+      required String role,
+      Value<int?> guardianId,
+      Value<int?> userId,
+      Value<DateTime> createdAt,
+      Value<int> rowid,
+    });
+typedef $$LinkBoxesTableUpdateCompanionBuilder =
+    LinkBoxesCompanion Function({
+      Value<String> id,
+      Value<String> key,
+      Value<String> role,
+      Value<int?> guardianId,
+      Value<int?> userId,
+      Value<DateTime> createdAt,
+      Value<int> rowid,
+    });
+
+final class $$LinkBoxesTableReferences
+    extends BaseReferences<_$AppDatabase, $LinkBoxesTable, LinkBox> {
+  $$LinkBoxesTableReferences(super.$_db, super.$_table, super.$_typedResult);
+
+  static $GuardiansTable _guardianIdTable(_$AppDatabase db) =>
+      db.guardians.createAlias(
+        $_aliasNameGenerator(db.linkBoxes.guardianId, db.guardians.id),
+      );
+
+  $$GuardiansTableProcessedTableManager? get guardianId {
+    final $_column = $_itemColumn<int>('guardian_id');
+    if ($_column == null) return null;
+    final manager = $$GuardiansTableTableManager(
+      $_db,
+      $_db.guardians,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_guardianIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
+
+class $$LinkBoxesTableFilterComposer
+    extends Composer<_$AppDatabase, $LinkBoxesTable> {
+  $$LinkBoxesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get key => $composableBuilder(
+    column: $table.key,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get role => $composableBuilder(
+    column: $table.role,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get userId => $composableBuilder(
+    column: $table.userId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $$GuardiansTableFilterComposer get guardianId {
+    final $$GuardiansTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.guardianId,
+      referencedTable: $db.guardians,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$GuardiansTableFilterComposer(
+            $db: $db,
+            $table: $db.guardians,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$LinkBoxesTableOrderingComposer
+    extends Composer<_$AppDatabase, $LinkBoxesTable> {
+  $$LinkBoxesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get key => $composableBuilder(
+    column: $table.key,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get role => $composableBuilder(
+    column: $table.role,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get userId => $composableBuilder(
+    column: $table.userId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$GuardiansTableOrderingComposer get guardianId {
+    final $$GuardiansTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.guardianId,
+      referencedTable: $db.guardians,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$GuardiansTableOrderingComposer(
+            $db: $db,
+            $table: $db.guardians,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$LinkBoxesTableAnnotationComposer
+    extends Composer<_$AppDatabase, $LinkBoxesTable> {
+  $$LinkBoxesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get key =>
+      $composableBuilder(column: $table.key, builder: (column) => column);
+
+  GeneratedColumn<String> get role =>
+      $composableBuilder(column: $table.role, builder: (column) => column);
+
+  GeneratedColumn<int> get userId =>
+      $composableBuilder(column: $table.userId, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  $$GuardiansTableAnnotationComposer get guardianId {
+    final $$GuardiansTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.guardianId,
+      referencedTable: $db.guardians,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$GuardiansTableAnnotationComposer(
+            $db: $db,
+            $table: $db.guardians,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$LinkBoxesTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $LinkBoxesTable,
+          LinkBox,
+          $$LinkBoxesTableFilterComposer,
+          $$LinkBoxesTableOrderingComposer,
+          $$LinkBoxesTableAnnotationComposer,
+          $$LinkBoxesTableCreateCompanionBuilder,
+          $$LinkBoxesTableUpdateCompanionBuilder,
+          (LinkBox, $$LinkBoxesTableReferences),
+          LinkBox,
+          PrefetchHooks Function({bool guardianId})
+        > {
+  $$LinkBoxesTableTableManager(_$AppDatabase db, $LinkBoxesTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$LinkBoxesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$LinkBoxesTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$LinkBoxesTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> key = const Value.absent(),
+                Value<String> role = const Value.absent(),
+                Value<int?> guardianId = const Value.absent(),
+                Value<int?> userId = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => LinkBoxesCompanion(
+                id: id,
+                key: key,
+                role: role,
+                guardianId: guardianId,
+                userId: userId,
+                createdAt: createdAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String key,
+                required String role,
+                Value<int?> guardianId = const Value.absent(),
+                Value<int?> userId = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => LinkBoxesCompanion.insert(
+                id: id,
+                key: key,
+                role: role,
+                guardianId: guardianId,
+                userId: userId,
+                createdAt: createdAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable(table),
+                  $$LinkBoxesTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({guardianId = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (guardianId) {
+                      state =
+                          state.withJoin(
+                                currentTable: table,
+                                currentColumn: table.guardianId,
+                                referencedTable: $$LinkBoxesTableReferences
+                                    ._guardianIdTable(db),
+                                referencedColumn: $$LinkBoxesTableReferences
+                                    ._guardianIdTable(db)
+                                    .id,
+                              )
+                              as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$LinkBoxesTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $LinkBoxesTable,
+      LinkBox,
+      $$LinkBoxesTableFilterComposer,
+      $$LinkBoxesTableOrderingComposer,
+      $$LinkBoxesTableAnnotationComposer,
+      $$LinkBoxesTableCreateCompanionBuilder,
+      $$LinkBoxesTableUpdateCompanionBuilder,
+      (LinkBox, $$LinkBoxesTableReferences),
+      LinkBox,
+      PrefetchHooks Function({bool guardianId})
+    >;
+typedef $$LinkPartsTableCreateCompanionBuilder =
+    LinkPartsCompanion Function({
+      required String boxId,
+      required String part,
+      required int v,
+      required String hash,
+      Value<String?> data,
+      Value<int> rowid,
+    });
+typedef $$LinkPartsTableUpdateCompanionBuilder =
+    LinkPartsCompanion Function({
+      Value<String> boxId,
+      Value<String> part,
+      Value<int> v,
+      Value<String> hash,
+      Value<String?> data,
+      Value<int> rowid,
+    });
+
+class $$LinkPartsTableFilterComposer
+    extends Composer<_$AppDatabase, $LinkPartsTable> {
+  $$LinkPartsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get boxId => $composableBuilder(
+    column: $table.boxId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get part => $composableBuilder(
+    column: $table.part,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get v => $composableBuilder(
+    column: $table.v,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get hash => $composableBuilder(
+    column: $table.hash,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get data => $composableBuilder(
+    column: $table.data,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$LinkPartsTableOrderingComposer
+    extends Composer<_$AppDatabase, $LinkPartsTable> {
+  $$LinkPartsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get boxId => $composableBuilder(
+    column: $table.boxId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get part => $composableBuilder(
+    column: $table.part,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get v => $composableBuilder(
+    column: $table.v,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get hash => $composableBuilder(
+    column: $table.hash,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get data => $composableBuilder(
+    column: $table.data,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$LinkPartsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $LinkPartsTable> {
+  $$LinkPartsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get boxId =>
+      $composableBuilder(column: $table.boxId, builder: (column) => column);
+
+  GeneratedColumn<String> get part =>
+      $composableBuilder(column: $table.part, builder: (column) => column);
+
+  GeneratedColumn<int> get v =>
+      $composableBuilder(column: $table.v, builder: (column) => column);
+
+  GeneratedColumn<String> get hash =>
+      $composableBuilder(column: $table.hash, builder: (column) => column);
+
+  GeneratedColumn<String> get data =>
+      $composableBuilder(column: $table.data, builder: (column) => column);
+}
+
+class $$LinkPartsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $LinkPartsTable,
+          LinkPart,
+          $$LinkPartsTableFilterComposer,
+          $$LinkPartsTableOrderingComposer,
+          $$LinkPartsTableAnnotationComposer,
+          $$LinkPartsTableCreateCompanionBuilder,
+          $$LinkPartsTableUpdateCompanionBuilder,
+          (LinkPart, BaseReferences<_$AppDatabase, $LinkPartsTable, LinkPart>),
+          LinkPart,
+          PrefetchHooks Function()
+        > {
+  $$LinkPartsTableTableManager(_$AppDatabase db, $LinkPartsTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$LinkPartsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$LinkPartsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$LinkPartsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> boxId = const Value.absent(),
+                Value<String> part = const Value.absent(),
+                Value<int> v = const Value.absent(),
+                Value<String> hash = const Value.absent(),
+                Value<String?> data = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => LinkPartsCompanion(
+                boxId: boxId,
+                part: part,
+                v: v,
+                hash: hash,
+                data: data,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String boxId,
+                required String part,
+                required int v,
+                required String hash,
+                Value<String?> data = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => LinkPartsCompanion.insert(
+                boxId: boxId,
+                part: part,
+                v: v,
+                hash: hash,
+                data: data,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$LinkPartsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $LinkPartsTable,
+      LinkPart,
+      $$LinkPartsTableFilterComposer,
+      $$LinkPartsTableOrderingComposer,
+      $$LinkPartsTableAnnotationComposer,
+      $$LinkPartsTableCreateCompanionBuilder,
+      $$LinkPartsTableUpdateCompanionBuilder,
+      (LinkPart, BaseReferences<_$AppDatabase, $LinkPartsTable, LinkPart>),
+      LinkPart,
+      PrefetchHooks Function()
+    >;
+typedef $$LinkInvitesTableCreateCompanionBuilder =
+    LinkInvitesCompanion Function({
+      required String id,
+      required String boxId,
+      required String code,
+      required String key,
+      required String data,
+      required int v,
+      required DateTime expiresAt,
+      Value<int> maxUses,
+      Value<int> uses,
+      Value<DateTime> createdAt,
+      Value<int?> createdByUserId,
+      Value<int> rowid,
+    });
+typedef $$LinkInvitesTableUpdateCompanionBuilder =
+    LinkInvitesCompanion Function({
+      Value<String> id,
+      Value<String> boxId,
+      Value<String> code,
+      Value<String> key,
+      Value<String> data,
+      Value<int> v,
+      Value<DateTime> expiresAt,
+      Value<int> maxUses,
+      Value<int> uses,
+      Value<DateTime> createdAt,
+      Value<int?> createdByUserId,
+      Value<int> rowid,
+    });
+
+class $$LinkInvitesTableFilterComposer
+    extends Composer<_$AppDatabase, $LinkInvitesTable> {
+  $$LinkInvitesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get boxId => $composableBuilder(
+    column: $table.boxId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get code => $composableBuilder(
+    column: $table.code,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get key => $composableBuilder(
+    column: $table.key,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get data => $composableBuilder(
+    column: $table.data,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get v => $composableBuilder(
+    column: $table.v,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get expiresAt => $composableBuilder(
+    column: $table.expiresAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get maxUses => $composableBuilder(
+    column: $table.maxUses,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get uses => $composableBuilder(
+    column: $table.uses,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get createdByUserId => $composableBuilder(
+    column: $table.createdByUserId,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$LinkInvitesTableOrderingComposer
+    extends Composer<_$AppDatabase, $LinkInvitesTable> {
+  $$LinkInvitesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get boxId => $composableBuilder(
+    column: $table.boxId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get code => $composableBuilder(
+    column: $table.code,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get key => $composableBuilder(
+    column: $table.key,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get data => $composableBuilder(
+    column: $table.data,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get v => $composableBuilder(
+    column: $table.v,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get expiresAt => $composableBuilder(
+    column: $table.expiresAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get maxUses => $composableBuilder(
+    column: $table.maxUses,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get uses => $composableBuilder(
+    column: $table.uses,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get createdByUserId => $composableBuilder(
+    column: $table.createdByUserId,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$LinkInvitesTableAnnotationComposer
+    extends Composer<_$AppDatabase, $LinkInvitesTable> {
+  $$LinkInvitesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get boxId =>
+      $composableBuilder(column: $table.boxId, builder: (column) => column);
+
+  GeneratedColumn<String> get code =>
+      $composableBuilder(column: $table.code, builder: (column) => column);
+
+  GeneratedColumn<String> get key =>
+      $composableBuilder(column: $table.key, builder: (column) => column);
+
+  GeneratedColumn<String> get data =>
+      $composableBuilder(column: $table.data, builder: (column) => column);
+
+  GeneratedColumn<int> get v =>
+      $composableBuilder(column: $table.v, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get expiresAt =>
+      $composableBuilder(column: $table.expiresAt, builder: (column) => column);
+
+  GeneratedColumn<int> get maxUses =>
+      $composableBuilder(column: $table.maxUses, builder: (column) => column);
+
+  GeneratedColumn<int> get uses =>
+      $composableBuilder(column: $table.uses, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumn<int> get createdByUserId => $composableBuilder(
+    column: $table.createdByUserId,
+    builder: (column) => column,
+  );
+}
+
+class $$LinkInvitesTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $LinkInvitesTable,
+          LinkInvite,
+          $$LinkInvitesTableFilterComposer,
+          $$LinkInvitesTableOrderingComposer,
+          $$LinkInvitesTableAnnotationComposer,
+          $$LinkInvitesTableCreateCompanionBuilder,
+          $$LinkInvitesTableUpdateCompanionBuilder,
+          (
+            LinkInvite,
+            BaseReferences<_$AppDatabase, $LinkInvitesTable, LinkInvite>,
+          ),
+          LinkInvite,
+          PrefetchHooks Function()
+        > {
+  $$LinkInvitesTableTableManager(_$AppDatabase db, $LinkInvitesTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$LinkInvitesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$LinkInvitesTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$LinkInvitesTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> boxId = const Value.absent(),
+                Value<String> code = const Value.absent(),
+                Value<String> key = const Value.absent(),
+                Value<String> data = const Value.absent(),
+                Value<int> v = const Value.absent(),
+                Value<DateTime> expiresAt = const Value.absent(),
+                Value<int> maxUses = const Value.absent(),
+                Value<int> uses = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<int?> createdByUserId = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => LinkInvitesCompanion(
+                id: id,
+                boxId: boxId,
+                code: code,
+                key: key,
+                data: data,
+                v: v,
+                expiresAt: expiresAt,
+                maxUses: maxUses,
+                uses: uses,
+                createdAt: createdAt,
+                createdByUserId: createdByUserId,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String boxId,
+                required String code,
+                required String key,
+                required String data,
+                required int v,
+                required DateTime expiresAt,
+                Value<int> maxUses = const Value.absent(),
+                Value<int> uses = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<int?> createdByUserId = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => LinkInvitesCompanion.insert(
+                id: id,
+                boxId: boxId,
+                code: code,
+                key: key,
+                data: data,
+                v: v,
+                expiresAt: expiresAt,
+                maxUses: maxUses,
+                uses: uses,
+                createdAt: createdAt,
+                createdByUserId: createdByUserId,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$LinkInvitesTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $LinkInvitesTable,
+      LinkInvite,
+      $$LinkInvitesTableFilterComposer,
+      $$LinkInvitesTableOrderingComposer,
+      $$LinkInvitesTableAnnotationComposer,
+      $$LinkInvitesTableCreateCompanionBuilder,
+      $$LinkInvitesTableUpdateCompanionBuilder,
+      (
+        LinkInvite,
+        BaseReferences<_$AppDatabase, $LinkInvitesTable, LinkInvite>,
+      ),
+      LinkInvite,
+      PrefetchHooks Function()
+    >;
+typedef $$LinkCommandsTableCreateCompanionBuilder =
+    LinkCommandsCompanion Function({
+      required String id,
+      required String boxId,
+      Value<int?> deviceId,
+      required String kind,
+      required String reply,
+      Value<bool> told,
+      Value<DateTime> at,
+      Value<int> rowid,
+    });
+typedef $$LinkCommandsTableUpdateCompanionBuilder =
+    LinkCommandsCompanion Function({
+      Value<String> id,
+      Value<String> boxId,
+      Value<int?> deviceId,
+      Value<String> kind,
+      Value<String> reply,
+      Value<bool> told,
+      Value<DateTime> at,
+      Value<int> rowid,
+    });
+
+class $$LinkCommandsTableFilterComposer
+    extends Composer<_$AppDatabase, $LinkCommandsTable> {
+  $$LinkCommandsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get boxId => $composableBuilder(
+    column: $table.boxId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get deviceId => $composableBuilder(
+    column: $table.deviceId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get kind => $composableBuilder(
+    column: $table.kind,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get reply => $composableBuilder(
+    column: $table.reply,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get told => $composableBuilder(
+    column: $table.told,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get at => $composableBuilder(
+    column: $table.at,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$LinkCommandsTableOrderingComposer
+    extends Composer<_$AppDatabase, $LinkCommandsTable> {
+  $$LinkCommandsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get boxId => $composableBuilder(
+    column: $table.boxId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get deviceId => $composableBuilder(
+    column: $table.deviceId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get kind => $composableBuilder(
+    column: $table.kind,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get reply => $composableBuilder(
+    column: $table.reply,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get told => $composableBuilder(
+    column: $table.told,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get at => $composableBuilder(
+    column: $table.at,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$LinkCommandsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $LinkCommandsTable> {
+  $$LinkCommandsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get boxId =>
+      $composableBuilder(column: $table.boxId, builder: (column) => column);
+
+  GeneratedColumn<int> get deviceId =>
+      $composableBuilder(column: $table.deviceId, builder: (column) => column);
+
+  GeneratedColumn<String> get kind =>
+      $composableBuilder(column: $table.kind, builder: (column) => column);
+
+  GeneratedColumn<String> get reply =>
+      $composableBuilder(column: $table.reply, builder: (column) => column);
+
+  GeneratedColumn<bool> get told =>
+      $composableBuilder(column: $table.told, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get at =>
+      $composableBuilder(column: $table.at, builder: (column) => column);
+}
+
+class $$LinkCommandsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $LinkCommandsTable,
+          LinkCommand,
+          $$LinkCommandsTableFilterComposer,
+          $$LinkCommandsTableOrderingComposer,
+          $$LinkCommandsTableAnnotationComposer,
+          $$LinkCommandsTableCreateCompanionBuilder,
+          $$LinkCommandsTableUpdateCompanionBuilder,
+          (
+            LinkCommand,
+            BaseReferences<_$AppDatabase, $LinkCommandsTable, LinkCommand>,
+          ),
+          LinkCommand,
+          PrefetchHooks Function()
+        > {
+  $$LinkCommandsTableTableManager(_$AppDatabase db, $LinkCommandsTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$LinkCommandsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$LinkCommandsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$LinkCommandsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> boxId = const Value.absent(),
+                Value<int?> deviceId = const Value.absent(),
+                Value<String> kind = const Value.absent(),
+                Value<String> reply = const Value.absent(),
+                Value<bool> told = const Value.absent(),
+                Value<DateTime> at = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => LinkCommandsCompanion(
+                id: id,
+                boxId: boxId,
+                deviceId: deviceId,
+                kind: kind,
+                reply: reply,
+                told: told,
+                at: at,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String boxId,
+                Value<int?> deviceId = const Value.absent(),
+                required String kind,
+                required String reply,
+                Value<bool> told = const Value.absent(),
+                Value<DateTime> at = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => LinkCommandsCompanion.insert(
+                id: id,
+                boxId: boxId,
+                deviceId: deviceId,
+                kind: kind,
+                reply: reply,
+                told: told,
+                at: at,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$LinkCommandsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $LinkCommandsTable,
+      LinkCommand,
+      $$LinkCommandsTableFilterComposer,
+      $$LinkCommandsTableOrderingComposer,
+      $$LinkCommandsTableAnnotationComposer,
+      $$LinkCommandsTableCreateCompanionBuilder,
+      $$LinkCommandsTableUpdateCompanionBuilder,
+      (
+        LinkCommand,
+        BaseReferences<_$AppDatabase, $LinkCommandsTable, LinkCommand>,
+      ),
+      LinkCommand,
+      PrefetchHooks Function()
+    >;
+typedef $$LinkStateTableCreateCompanionBuilder =
+    LinkStateCompanion Function({
+      required String key,
+      required String value,
+      Value<int> rowid,
+    });
+typedef $$LinkStateTableUpdateCompanionBuilder =
+    LinkStateCompanion Function({
+      Value<String> key,
+      Value<String> value,
+      Value<int> rowid,
+    });
+
+class $$LinkStateTableFilterComposer
+    extends Composer<_$AppDatabase, $LinkStateTable> {
+  $$LinkStateTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get key => $composableBuilder(
+    column: $table.key,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get value => $composableBuilder(
+    column: $table.value,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$LinkStateTableOrderingComposer
+    extends Composer<_$AppDatabase, $LinkStateTable> {
+  $$LinkStateTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get key => $composableBuilder(
+    column: $table.key,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get value => $composableBuilder(
+    column: $table.value,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$LinkStateTableAnnotationComposer
+    extends Composer<_$AppDatabase, $LinkStateTable> {
+  $$LinkStateTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get key =>
+      $composableBuilder(column: $table.key, builder: (column) => column);
+
+  GeneratedColumn<String> get value =>
+      $composableBuilder(column: $table.value, builder: (column) => column);
+}
+
+class $$LinkStateTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $LinkStateTable,
+          LinkStateRow,
+          $$LinkStateTableFilterComposer,
+          $$LinkStateTableOrderingComposer,
+          $$LinkStateTableAnnotationComposer,
+          $$LinkStateTableCreateCompanionBuilder,
+          $$LinkStateTableUpdateCompanionBuilder,
+          (
+            LinkStateRow,
+            BaseReferences<_$AppDatabase, $LinkStateTable, LinkStateRow>,
+          ),
+          LinkStateRow,
+          PrefetchHooks Function()
+        > {
+  $$LinkStateTableTableManager(_$AppDatabase db, $LinkStateTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$LinkStateTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$LinkStateTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$LinkStateTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> key = const Value.absent(),
+                Value<String> value = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => LinkStateCompanion(key: key, value: value, rowid: rowid),
+          createCompanionCallback:
+              ({
+                required String key,
+                required String value,
+                Value<int> rowid = const Value.absent(),
+              }) => LinkStateCompanion.insert(
+                key: key,
+                value: value,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$LinkStateTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $LinkStateTable,
+      LinkStateRow,
+      $$LinkStateTableFilterComposer,
+      $$LinkStateTableOrderingComposer,
+      $$LinkStateTableAnnotationComposer,
+      $$LinkStateTableCreateCompanionBuilder,
+      $$LinkStateTableUpdateCompanionBuilder,
+      (
+        LinkStateRow,
+        BaseReferences<_$AppDatabase, $LinkStateTable, LinkStateRow>,
+      ),
+      LinkStateRow,
+      PrefetchHooks Function()
+    >;
+typedef $$LinkDirtyTableCreateCompanionBuilder =
+    LinkDirtyCompanion Function({
+      required String kind,
+      required int ref,
+      Value<int> rowid,
+    });
+typedef $$LinkDirtyTableUpdateCompanionBuilder =
+    LinkDirtyCompanion Function({
+      Value<String> kind,
+      Value<int> ref,
+      Value<int> rowid,
+    });
+
+class $$LinkDirtyTableFilterComposer
+    extends Composer<_$AppDatabase, $LinkDirtyTable> {
+  $$LinkDirtyTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get kind => $composableBuilder(
+    column: $table.kind,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get ref => $composableBuilder(
+    column: $table.ref,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$LinkDirtyTableOrderingComposer
+    extends Composer<_$AppDatabase, $LinkDirtyTable> {
+  $$LinkDirtyTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get kind => $composableBuilder(
+    column: $table.kind,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get ref => $composableBuilder(
+    column: $table.ref,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$LinkDirtyTableAnnotationComposer
+    extends Composer<_$AppDatabase, $LinkDirtyTable> {
+  $$LinkDirtyTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get kind =>
+      $composableBuilder(column: $table.kind, builder: (column) => column);
+
+  GeneratedColumn<int> get ref =>
+      $composableBuilder(column: $table.ref, builder: (column) => column);
+}
+
+class $$LinkDirtyTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $LinkDirtyTable,
+          LinkDirtyRow,
+          $$LinkDirtyTableFilterComposer,
+          $$LinkDirtyTableOrderingComposer,
+          $$LinkDirtyTableAnnotationComposer,
+          $$LinkDirtyTableCreateCompanionBuilder,
+          $$LinkDirtyTableUpdateCompanionBuilder,
+          (
+            LinkDirtyRow,
+            BaseReferences<_$AppDatabase, $LinkDirtyTable, LinkDirtyRow>,
+          ),
+          LinkDirtyRow,
+          PrefetchHooks Function()
+        > {
+  $$LinkDirtyTableTableManager(_$AppDatabase db, $LinkDirtyTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$LinkDirtyTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$LinkDirtyTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$LinkDirtyTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> kind = const Value.absent(),
+                Value<int> ref = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => LinkDirtyCompanion(kind: kind, ref: ref, rowid: rowid),
+          createCompanionCallback:
+              ({
+                required String kind,
+                required int ref,
+                Value<int> rowid = const Value.absent(),
+              }) =>
+                  LinkDirtyCompanion.insert(kind: kind, ref: ref, rowid: rowid),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$LinkDirtyTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $LinkDirtyTable,
+      LinkDirtyRow,
+      $$LinkDirtyTableFilterComposer,
+      $$LinkDirtyTableOrderingComposer,
+      $$LinkDirtyTableAnnotationComposer,
+      $$LinkDirtyTableCreateCompanionBuilder,
+      $$LinkDirtyTableUpdateCompanionBuilder,
+      (
+        LinkDirtyRow,
+        BaseReferences<_$AppDatabase, $LinkDirtyTable, LinkDirtyRow>,
+      ),
+      LinkDirtyRow,
+      PrefetchHooks Function()
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -59585,8 +62398,6 @@ class $AppDatabaseManager {
       $$AuditLogsTableTableManager(_db, _db.auditLogs);
   $$DevicesTableTableManager get devices =>
       $$DevicesTableTableManager(_db, _db.devices);
-  $$PairingCodesTableTableManager get pairingCodes =>
-      $$PairingCodesTableTableManager(_db, _db.pairingCodes);
   $$MessageTemplatesTableTableManager get messageTemplates =>
       $$MessageTemplatesTableTableManager(_db, _db.messageTemplates);
   $$MessagesTableTableManager get messages =>
@@ -59645,4 +62456,16 @@ class $AppDatabaseManager {
       $$InventoryMovesTableTableManager(_db, _db.inventoryMoves);
   $$CalendarEventsTableTableManager get calendarEvents =>
       $$CalendarEventsTableTableManager(_db, _db.calendarEvents);
+  $$LinkBoxesTableTableManager get linkBoxes =>
+      $$LinkBoxesTableTableManager(_db, _db.linkBoxes);
+  $$LinkPartsTableTableManager get linkParts =>
+      $$LinkPartsTableTableManager(_db, _db.linkParts);
+  $$LinkInvitesTableTableManager get linkInvites =>
+      $$LinkInvitesTableTableManager(_db, _db.linkInvites);
+  $$LinkCommandsTableTableManager get linkCommands =>
+      $$LinkCommandsTableTableManager(_db, _db.linkCommands);
+  $$LinkStateTableTableManager get linkState =>
+      $$LinkStateTableTableManager(_db, _db.linkState);
+  $$LinkDirtyTableTableManager get linkDirty =>
+      $$LinkDirtyTableTableManager(_db, _db.linkDirty);
 }

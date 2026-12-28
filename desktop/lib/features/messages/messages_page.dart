@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/utils/clock.dart';
+import '../../core/widgets/form_kit.dart';
 import '../../core/widgets/live_reload.dart';
 import '../../core/l10n/strings.dart';
 import '../../core/utils/calendars.dart';
@@ -13,6 +14,8 @@ import '../../data/repositories/attendance_repository.dart';
 import '../../data/repositories/message_repository.dart';
 import '../../data/repositories/notification_repository.dart';
 import '../../data/repositories/student_repository.dart' show Paged;
+import '../../data/repositories/user_repository.dart' show Perm;
+import 'announce_dialog.dart';
 import '../../widgets/data_table_view.dart';
 import '../auth/auth_service.dart';
 import '../../core/l10n/tr.dart';
@@ -175,6 +178,32 @@ class _MessagesPageState extends State<MessagesPage>
     );
   }
 
+  Future<void> _announce() async {
+    final r = await showDialog<DispatchResult>(
+      context: context,
+      builder: (_) => AnnounceDialog(
+        messages: widget.messages,
+        byUserId: widget.session.userId,
+        now: widget.clock ?? appNow,
+      ),
+    );
+    if (r == null || !mounted) return;
+    setState(() => _tab = 1);
+    await _load();
+    if (!mounted) return;
+    final locale = S.of(context).locale;
+    showToast(
+      context,
+      r.failed == 0
+          ? tr('اعلان {0} کورونو ته ولېږل شو.', [locale.num(r.sent)])
+          : tr('اعلان {0} کورونو ته ولېږل شو؛ {1} کورونه اپ نه لري.', [
+              locale.num(r.sent),
+              locale.num(r.failed),
+            ]),
+      color: r.sent == 0 ? AppColors.warning : AppColors.success,
+    );
+  }
+
   Future<void> _retry() async {
     final r = await widget.messages.retryFailed();
     if (!mounted) return;
@@ -244,6 +273,17 @@ class _MessagesPageState extends State<MessagesPage>
                   const SizedBox(width: 8),
                 ],
                 const Spacer(),
+                if (widget.session.permissions.can(
+                  'messages',
+                  Perm.create,
+                )) ...[
+                  FilledButton.icon(
+                    onPressed: _announce,
+                    icon: const Icon(Icons.campaign_rounded, size: 18),
+                    label: Text(tr('نوی اعلان')),
+                  ),
+                  const SizedBox(width: 14),
+                ],
                 _StatPill(
                   label: tr('رسېدلي'),
                   value: _stats.delivered,

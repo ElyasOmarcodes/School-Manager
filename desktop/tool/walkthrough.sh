@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# د ټول پروګرام ریښتینی ازموینه: یو ځل build، بیا پنځه برخې یوځای —
-# هره یوه خپل سکرین، خپل ډیټابیس او خپل تنظیمات لري (e = لومړی پیل).
-#   bash tool/walkthrough.sh OUT [a b c d e]     NO_BUILD=1 = بیا build مه کوه
+# د ټول پروګرام ریښتینی ازموینه: یو ځل build، بیا شپږ برخې یوځای —
+# هره یوه خپل سکرین، خپل ډیټابیس او خپل تنظیمات لري (e = لومړی پیل، f = والدین او موبایل).
+#   bash tool/walkthrough.sh OUT [a b c d e f]     NO_BUILD=1 = بیا build مه کوه
 set -u
 cd "$(dirname "$0")/.."
 OUT=$(realpath -m "${1:?د وتلو فولډر ورکړئ}"); shift
-PARTS=("$@"); [ $# -eq 0 ] && PARTS=(a b c d e)
+PARTS=("$@"); [ $# -eq 0 ] && PARTS=(a b c d e f)
 DB=$PWD/build/demo/school.db
 [ -f "$DB" ] || flutter test tool/make_demo_db.dart
 if [ -z "${NO_BUILD:-}" ]; then

@@ -5,6 +5,8 @@ import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
 
+import 'stretch.dart';
+
 /// **د نښلولو کوډ** — ۱۶ شمېرې، لکه د بانک کارت: `4821 9035 1172 6608`.
 ///
 /// ولې یوازې شمېرې؟ هر تلیفون يې د شمېرو کیبورډ لري، هر څوک يې په
@@ -69,23 +71,9 @@ class InviteKeys {
   static const int _rounds = 10000;
 
   static InviteKeys of(String code) {
-    // PBKDF2-HMAC-SHA256، یو بلاک. هر اټکل لس زره ځله حساب غواړي، نو
-    // د ټولو ممکنو کوډونو ازمویل ناشوني دي.
-    final mac = Hmac(sha256, utf8.encode(code));
-    var u = mac.convert([
-      ...utf8.encode('school-link/invite'),
-      0,
-      0,
-      0,
-      1,
-    ]).bytes;
-    final master = Uint8List.fromList(u);
-    for (var i = 1; i < _rounds; i++) {
-      u = mac.convert(u).bytes;
-      for (var j = 0; j < master.length; j++) {
-        master[j] ^= u[j];
-      }
-    }
+    // هر اټکل لس زره ځله حساب غواړي، نو د ټولو ممکنو کوډونو ازمویل
+    // ناشوني دي.
+    final master = stretch(code, 'school-link/invite', _rounds);
     final m = Hmac(sha256, master);
     return InviteKeys(
       hex(m.convert(utf8.encode('id')).bytes.sublist(0, 16)),

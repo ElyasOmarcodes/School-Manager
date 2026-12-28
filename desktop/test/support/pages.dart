@@ -13,6 +13,7 @@ import 'package:school_manager/core/widgets/panel.dart';
 import 'package:school_manager/data/db/database.dart';
 import 'package:school_manager/features/auth/auth_service.dart';
 import 'package:school_manager/features/auth/login_page.dart';
+import 'package:school_manager/features/link/link_status.dart';
 import 'package:school_manager/features/setup/closing_page.dart';
 import 'package:school_manager/features/setup/places.dart';
 import 'package:school_manager/features/setup/recovery_page.dart';
@@ -395,6 +396,42 @@ void registerPages(PageShot page) {
   act('p46-timetable', '/timetable', (t) => t.rest());
   act('p47-leave', '/leave', (t) => t.rest());
   act('p48-messages', '/messages', (t) => t.rest());
+  // ── والدین او موبایل ──────────────────────────────────────
+  act('pa1-phones', '/messages/phones', (t) => t.rest());
+  act('pa2-phones-filters', '/messages/phones', (t) async {
+    await t.hit(find.text(S(appLocale).advancedFilters));
+    await t.hit(find.text(ui('بلل شوي، لا نه دي نښتي')));
+  });
+  act('pa3-invite', '/messages/phones', (t) async {
+    await t.hit(find.text(ui('لا نه دي بلل شوي')));
+    await t.hit(find.text(ui('بلنه')).first);
+    await t.wait(find.byType(CodeText));
+  });
+  act('pa4-home-phones', '/messages/phones', (t) async {
+    await t.hit(find.text(ui('نښلول شوي کورونه')));
+    await t.hit(find.text(ui('تلیفونونه')).first);
+    await t.wait(find.byIcon(Icons.phonelink_erase_rounded));
+  });
+  act('pa5-my-phone', '/messages/phones', (t) async {
+    await t.hit(find.text(ui('زما تلیفون')).first);
+    await t.wait(find.byIcon(Icons.phonelink_erase_rounded));
+    await t.hit(find.text(ui('بل تلیفون ونښلوه')));
+    await t.wait(find.byType(CodeText));
+  });
+  act('pa6-link-settings', '/messages/phones', (t) async {
+    await t.hit(find.byIcon(Icons.settings_rounded).last);
+  });
+  act('pa7-announce', '/messages', (t) async {
+    await t.hit(find.text(ui('نوی اعلان')));
+    await t.enterText(
+      find.descendant(
+        of: find.byType(AppDialog),
+        matching: find.byType(TextField),
+      ),
+      ui('سبا د واورې له امله رخصتي ده.'),
+    );
+    await t.rest();
+  });
   act('p49-users', '/users', (t) => t.rest());
   act('p50-reports', '/reports', (t) => t.rest());
   act('p51-id-cards', '/id-cards', (t) => t.rest());

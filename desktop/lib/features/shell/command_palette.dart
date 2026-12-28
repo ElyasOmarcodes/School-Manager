@@ -64,6 +64,7 @@ Map<String, String> get _synonyms => {
   '/hostel': tr('خونه اطاق بستر شپه'),
   '/inventory': tr('جنس شیان سامان ګدام شمېر'),
   '/users/audit': tr('تاریخچه لاګ چا کړي'),
+  '/messages/phones': tr('اپ موبایل والدین کور qr نښلول وای فای انټرنټ اړیکه'),
   '/settings/database': tr('بیک اپ بیکاپ backup روغتیا'),
   '/settings/school': tr('لوګو نوم پته'),
   '/settings/modules': tr('پټول برخې'),

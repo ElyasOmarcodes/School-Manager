@@ -3,7 +3,6 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:file_selector/file_selector.dart';
-import 'package:flutter/services.dart';
 
 import '../../core/utils/photo_image.dart';
 import '../../core/widgets/form_kit.dart';
@@ -22,20 +21,13 @@ import '../../data/db/database.dart';
 import 'health_card.dart';
 import '../../core/widgets/panel.dart';
 import '../../data/repositories/academic_repository.dart';
-import '../../data/repositories/device_repository.dart';
 import '../../data/repositories/user_repository.dart' show Perm, roleLabel;
-import '../../server/local_server.dart';
 import '../auth/auth_service.dart';
 import '../../core/l10n/tr.dart';
 
-/// د تنظیماتو پاڼه.
-///
-/// **د څلورم پړاو زړه دلته دی:** «اړیکه» برخه. هلته مدیر سرور
-/// چالانوي، د تړلو کوډ جوړوي، او ګوري چې کوم تلیفونونه تړل شوي دي.
+/// د تنظیماتو پاڼه — عمومي، د ښوونځي معلومات، او ډیټابیس.
 class SettingsPage extends StatefulWidget {
   final AppDatabase db;
-  final DeviceRepository devices;
-  final LocalServer server;
   final Session session;
   final AppConfig config;
   final ValueChanged<AppConfig> onConfigChanged;
@@ -44,7 +36,7 @@ class SettingsPage extends StatefulWidget {
   final SystemBridge? system;
   final String schoolName;
 
-  /// کومه برخه ښکاري: `general` | `school` | `database` | `network`.
+  /// کومه برخه ښکاري: `general` | `school` | `database`.
   ///
   /// **ولې له لارې راځي او نه دننه tab؟** ځکه چې فرعي سایډبار لا
   /// دمخه څلور برخې ښيي. که پاڼې خپل tabونه هم لرل، کارن به دوه
@@ -61,11 +53,6 @@ class SettingsPage extends StatefulWidget {
   /// کله چې د ښوونځي نوم بدل شي — چوکاټ يې پورته کرښه تازه کوي.
   final VoidCallback? onSchoolChanged;
 
-  /// د شبکې د پتو لټون. تلواله `LocalServer.lanEndpoints` ده؛
-  /// ازموینه يې بدلوي، ځکه چې ریښتیني I/O د ویجیټ ازموینې دننه
-  /// نه پای ته رسېږي.
-  final Future<List<LanEndpoint>> Function(int port)? lanLookup;
-
   /// له بیک‌اپه بېرته راوستل او بل ډیټابیس پرانیستل. پروګرام خپله
   /// ډیټابیس تړي او بیا يې پرانیزي؛ دلته یوازې پوښتنه کېږي.
   final ValueChanged<String>? onRestore;
@@ -74,19 +61,16 @@ class SettingsPage extends StatefulWidget {
   const SettingsPage({
     super.key,
     required this.db,
-    required this.devices,
-    required this.server,
     required this.session,
     required this.config,
     required this.onConfigChanged,
     this.system,
     required this.schoolName,
-    this.section = 'network',
+    this.section = 'general',
     this.academic,
     this.themeMode = ThemeMode.light,
     this.onThemeChanged,
     this.onSchoolChanged,
-    this.lanLookup,
     this.onRestore,
     this.onOpenDatabase,
   });
@@ -96,12 +80,7 @@ class SettingsPage extends StatefulWidget {
 }
 
 class _SettingsPageState extends State<SettingsPage> {
-  List<Device> _devices = const [];
-  List<PairingCode> _codes = const [];
-  List<LanEndpoint> _endpoints = const [];
-  List<Guardian> _guardians = const [];
   List<BackupFile> _backups = const [];
-  bool _loading = true;
   bool _autostart = false;
   bool _busy = false;
 
@@ -140,16 +119,6 @@ class _SettingsPageState extends State<SettingsPage> {
   }
 
   Future<void> _load() async {
-    setState(() => _loading = true);
-    final devices = await widget.devices.list();
-    final codes = await widget.devices.activeCodes();
-    final port = widget.server.port ?? LocalServer.defaultPort;
-    final endpoints = await (widget.lanLookup == null
-        ? LocalServer.lanEndpoints(port: port)
-        : widget.lanLookup!(port));
-    final guardians = await (widget.db.select(
-      widget.db.guardians,
-    )..limit(500)).get();
     final backups = widget.config.backupPath == null
         ? const <BackupFile>[]
         : await DatabaseBackup.list(widget.config.backupPath!);
@@ -168,51 +137,8 @@ class _SettingsPageState extends State<SettingsPage> {
       _logoPath = school.logoPath;
     }
     setState(() {
-      _devices = devices;
-      _codes = codes;
-      _endpoints = endpoints;
-      _guardians = guardians;
       _backups = backups;
-      _loading = false;
     });
-  }
-
-  /// د ویندوز فایروال قاعده په اداري اجازې سره ځغلوي.
-  ///
-  /// **ولې پخپله نه؟** ځکه چې دا د سیسټم بدلون دی — کارن باید
-  /// د ویندوز پوښتنې (UAC) ته «هو» ووايي. زه يې پرته له پوښتنې
-  /// نه کوم.
-  Future<void> _addFirewallRule() async {
-    if (!Platform.isWindows) return;
-    setState(() => _busy = true);
-    try {
-      final r = await Process.run('powershell', [
-        '-NoProfile',
-        '-Command',
-        "Start-Process cmd -ArgumentList '/c ${widget.server.firewallCommand()}'"
-            ' -Verb RunAs -Wait',
-      ]);
-      if (!mounted) return;
-      final ok = r.exitCode == 0;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          behavior: SnackBarBehavior.floating,
-          width: 560,
-          backgroundColor: ok ? AppColors.success : AppColors.danger,
-          content: Text(
-            ok
-                ? tr(
-                    'د فایروال قاعده زیاته شوه. اوس په تلیفون کې بیا هڅه وکړئ.',
-                  )
-                : tr(
-                    'قاعده زیاته نه شوه. بلنه کاپي کړئ او په «Command Prompt (Administrator)» کې يې وځغلوئ.',
-                  ),
-          ),
-        ),
-      );
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
   }
 
   Future<void> _pickLogo() async {
@@ -403,126 +329,6 @@ class _SettingsPageState extends State<SettingsPage> {
     );
   }
 
-  Future<void> _toggleServer() async {
-    setState(() => _busy = true);
-    try {
-      if (widget.server.isRunning) {
-        await widget.server.stop();
-      } else {
-        await widget.server.start();
-      }
-      widget.onConfigChanged(
-        widget.config.copyWith(serverOn: widget.server.isRunning),
-      );
-    } on Object catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            behavior: SnackBarBehavior.floating,
-            width: 520,
-            backgroundColor: AppColors.danger,
-            content: Text(tr('سرور ونه چالانېد: {0}', [e])),
-          ),
-        );
-      }
-    }
-    if (!mounted) return;
-    setState(() => _busy = false);
-    await _load();
-  }
-
-  Future<void> _newCode({required String role, int? guardianId}) async {
-    final code = await widget.devices.createCode(
-      role: role,
-      userId: role == 'manager' ? widget.session.userId : null,
-      guardianId: guardianId,
-      createdByUserId: widget.session.userId,
-    );
-    if (!mounted) return;
-    await _load();
-    if (!mounted) return;
-    await _showCode(code);
-  }
-
-  Future<void> _showCode(PairingCode code) {
-    final p = context.palette;
-    final locale = S.of(context).locale;
-    final address = _endpoints.isEmpty
-        ? tr('د شبکې پته ونه موندل شوه')
-        : _endpoints.first.url;
-
-    return showDialog<void>(
-      context: context,
-      builder: (context) => AlertDialog(
-        backgroundColor: p.surface,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppTheme.radiusLg),
-        ),
-        title: Text(
-          tr('د تړلو کوډ'),
-          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
-        ),
-        content: SizedBox(
-          width: 380,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Container(
-                padding: const EdgeInsets.symmetric(vertical: 22),
-                decoration: BoxDecoration(
-                  color: AppColors.primary.withValues(alpha: 0.09),
-                  borderRadius: BorderRadius.circular(AppTheme.radius),
-                ),
-                child: Center(
-                  child: SelectableText(
-                    code.code,
-                    style: const TextStyle(
-                      fontSize: 34,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: 10,
-                      color: AppColors.primary,
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 16),
-              _KeyValue(label: tr('د سرور پته'), value: address),
-              _KeyValue(
-                label: tr('تر کومه وخته'),
-                value: locale.num(
-                  '${code.expiresAt.hour.toString().padLeft(2, '0')}:'
-                  '${code.expiresAt.minute.toString().padLeft(2, '0')}',
-                ),
-              ),
-              const SizedBox(height: 14),
-              Text(
-                tr(
-                  'په تلیفون کې اپ پرانیزئ، دا پته او کوډ ولیکئ. کوډ یوازې یو ځل کار کوي او {0} دقیقې وروسته ختمېږي.',
-                  [locale.num(DeviceRepository.codeLifetime.inMinutes)],
-                ),
-                style: TextStyle(fontSize: 12, height: 1.8, color: p.muted),
-              ),
-            ],
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () {
-              Clipboard.setData(ClipboardData(text: '$address\n${code.code}'));
-              Navigator.pop(context);
-            },
-            child: Text(tr('کاپي کړه')),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context),
-            child: Text(tr('ښه')),
-          ),
-        ],
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
@@ -539,10 +345,9 @@ class _SettingsPageState extends State<SettingsPage> {
         child: KeyedSubtree(
           key: ValueKey(widget.section),
           child: switch (widget.section) {
-            'general' => _buildGeneral(p),
             'school' => _buildSchool(p),
             'database' => _buildDatabase(p),
-            _ => _buildConnect(p),
+            _ => _buildGeneral(p),
           },
         ),
       ),
@@ -689,518 +494,6 @@ class _SettingsPageState extends State<SettingsPage> {
               if (mounted) setState(() => _autostart = now);
             },
           ),
-        ],
-      ),
-    );
-  }
-
-  // ── ۱: اړیکه ────────────────────────────────────────────
-
-  Widget _buildConnect(AppPalette p) {
-    final locale = S.of(context).locale;
-    final running = widget.server.isRunning;
-
-    return ListView(
-      children: [
-        // ── د سرور حالت ──────────────────────────────────
-        _Card(
-          child: Row(
-            children: [
-              AnimatedContainer(
-                duration: AppMotion.normal,
-                curve: AppMotion.standard,
-                width: 52,
-                height: 52,
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    colors: running
-                        ? AppColors.gradEmerald
-                        : [p.surfaceAlt, p.surfaceAlt],
-                  ),
-                  borderRadius: BorderRadius.circular(15),
-                ),
-                child: Icon(
-                  running
-                      ? Icons.wifi_tethering_rounded
-                      : Icons.wifi_off_rounded,
-                  size: 25,
-                  color: running ? Colors.white : p.faint,
-                ),
-              ),
-              const SizedBox(width: 16),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      running ? tr('سرور روان دی') : tr('سرور ولاړ دی'),
-                      style: TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w700,
-                        color: p.ink,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      running
-                          ? tr(
-                              'تلیفونونه چې د ښوونځي Wi-Fi ته وصل وي، کولی شي دې کمپیوټر ته وصل شي. بل ځل چې پروګرام پرانیزئ، سرور پخپله چالانېږي.',
-                            )
-                          : tr(
-                              'تر څو چې سرور ولاړ وي، موبایل اپ نه شي معلومات راښکلی.',
-                            ),
-                      style: TextStyle(
-                        fontSize: 12.5,
-                        height: 1.7,
-                        color: p.muted,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 16),
-              FilledButton(
-                onPressed: _busy ? null : _toggleServer,
-                style: FilledButton.styleFrom(
-                  backgroundColor: running
-                      ? AppColors.danger
-                      : AppColors.success,
-                  minimumSize: const Size(126, 44),
-                  textStyle: const TextStyle(
-                    fontFamily: AppTheme.fontFamily,
-                    fontWeight: FontWeight.w700,
-                    fontSize: 13.5,
-                  ),
-                ),
-                child: Text(running ? tr('ودروه') : tr('چالان کړه')),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 14),
-
-        // ── پتې ──────────────────────────────────────────
-        _Card(
-          title: tr('د شبکې پتې'),
-          hint: tr(
-            'دا هغه پتې دي چې په تلیفون کې ولیکل شي. که ډېرې وي، هغه وټاکئ چې د ښوونځي له Wi-Fi سره سمون خوري.',
-          ),
-          child: _endpoints.isEmpty
-              ? Text(
-                  tr(
-                    'هېڅ شبکه ونه موندل شوه — کمپیوټر Wi-Fi یا کیبل ته وصل کړئ.',
-                  ),
-                  style: const TextStyle(
-                    fontSize: 12.5,
-                    color: AppColors.warning,
-                  ),
-                )
-              : Column(
-                  children: [
-                    for (final e in _endpoints)
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 8),
-                        child: Row(
-                          children: [
-                            Icon(Icons.lan_rounded, size: 16, color: p.muted),
-                            const SizedBox(width: 10),
-                            SelectableText(
-                              e.url,
-                              style: AppTheme.tabular(
-                                TextStyle(
-                                  fontSize: 13.5,
-                                  fontWeight: FontWeight.w600,
-                                  color: p.ink,
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 10),
-                            Text(
-                              e.interfaceName,
-                              style: TextStyle(fontSize: 11.5, color: p.faint),
-                            ),
-                            const Spacer(),
-                            IconButton(
-                              tooltip: tr('کاپي'),
-                              icon: Icon(
-                                Icons.copy_rounded,
-                                size: 15,
-                                color: p.muted,
-                              ),
-                              onPressed: () =>
-                                  Clipboard.setData(ClipboardData(text: e.url)),
-                            ),
-                          ],
-                        ),
-                      ),
-                  ],
-                ),
-        ),
-        const SizedBox(height: 14),
-
-        // ── تشخیص ────────────────────────────────────────
-        if (running) _buildDiagnostics(p),
-        if (running) const SizedBox(height: 14),
-
-        // ── نوی تړاو ─────────────────────────────────────
-        _Card(
-          title: tr('نوې وسیله وتړئ'),
-          hint: tr(
-            'د مدیر لپاره یو کوډ، او د هر کور لپاره جلا کوډ. د والدینو کوډ يوازې د هغوی د ماشومانو معلومات ښیي.',
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
-                children: [
-                  FilledButton.icon(
-                    onPressed: () => _newCode(role: 'manager'),
-                    icon: const Icon(
-                      Icons.admin_panel_settings_rounded,
-                      size: 17,
-                    ),
-                    label: Text(tr('د مدیر کوډ')),
-                    style: FilledButton.styleFrom(
-                      minimumSize: const Size(0, 42),
-                      padding: const EdgeInsets.symmetric(horizontal: 18),
-                      textStyle: const TextStyle(
-                        fontFamily: AppTheme.fontFamily,
-                        fontWeight: FontWeight.w700,
-                        fontSize: 13,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: _GuardianPicker(
-                      guardians: _guardians,
-                      onPicked: (g) =>
-                          _newCode(role: 'parent', guardianId: g.id),
-                    ),
-                  ),
-                ],
-              ),
-              if (_codes.isNotEmpty) ...[
-                const SizedBox(height: 16),
-                Text(
-                  tr('ژوندي کوډونه'),
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
-                    color: p.muted,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    for (final c in _codes)
-                      GestureDetector(
-                        onTap: () => _showCode(c),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 12,
-                            vertical: 8,
-                          ),
-                          decoration: BoxDecoration(
-                            color: AppColors.primary.withValues(alpha: 0.09),
-                            borderRadius: BorderRadius.circular(9),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Text(
-                                c.code,
-                                style: const TextStyle(
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w800,
-                                  letterSpacing: 2,
-                                  color: AppColors.primary,
-                                ),
-                              ),
-                              const SizedBox(width: 8),
-                              Text(
-                                c.role == 'manager' ? tr('مدیر') : tr('والدین'),
-                                style: TextStyle(fontSize: 11, color: p.muted),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
-              ],
-            ],
-          ),
-        ),
-        const SizedBox(height: 14),
-
-        // ── تړل شوي وسایل ────────────────────────────────
-        _Card(
-          title: tr('تړل شوي وسایل ({0})', [locale.num(_devices.length)]),
-          child: _loading
-              ? const Center(
-                  child: Padding(
-                    padding: EdgeInsets.all(20),
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  ),
-                )
-              : _devices.isEmpty
-              ? Text(
-                  tr('لا هېڅ تلیفون نه دی تړل شوی.'),
-                  style: TextStyle(fontSize: 12.5, color: p.muted),
-                )
-              : Column(
-                  children: [
-                    for (final d in _devices)
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 10),
-                        child: Row(
-                          children: [
-                            Container(
-                              width: 34,
-                              height: 34,
-                              decoration: BoxDecoration(
-                                color:
-                                    (d.role == 'manager'
-                                            ? AppColors.primary
-                                            : AppColors.modLeave)
-                                        .withValues(alpha: 0.12),
-                                borderRadius: BorderRadius.circular(10),
-                              ),
-                              child: Icon(
-                                d.role == 'manager'
-                                    ? Icons.admin_panel_settings_rounded
-                                    : Icons.family_restroom_rounded,
-                                size: 17,
-                                color: d.role == 'manager'
-                                    ? AppColors.primary
-                                    : AppColors.modLeave,
-                              ),
-                            ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Text(
-                                    d.name,
-                                    style: TextStyle(
-                                      fontSize: 13,
-                                      fontWeight: FontWeight.w600,
-                                      color: p.ink,
-                                    ),
-                                  ),
-                                  Text(
-                                    d.lastSeenAt == null
-                                        ? tr('لا نه دی راغلی')
-                                        : tr('وروستی ځل: {0}{1}', [
-                                            locale.num(_stamp(d.lastSeenAt!)),
-                                            d.lastIp == null
-                                                ? ''
-                                                : '  •  ${d.lastIp}',
-                                          ]),
-                                    style: TextStyle(
-                                      fontSize: 11.5,
-                                      color: p.faint,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            TextButton(
-                              onPressed: () async {
-                                await widget.devices.revoke(
-                                  d.id,
-                                  byUserId: widget.session.userId,
-                                );
-                                await _load();
-                              },
-                              style: TextButton.styleFrom(
-                                foregroundColor: AppColors.danger,
-                              ),
-                              child: Text(
-                                tr('باطل کړه'),
-                                style: const TextStyle(fontSize: 12.5),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                  ],
-                ),
-        ),
-      ],
-    );
-  }
-
-  /// **«سرور روان دی» بس نه دی.**
-  ///
-  /// دا کارت هغه پوښتنه ځواب کوي چې مدیر يې پوښتي: «ولې زما تلیفون
-  /// نه وصلېږي؟» — او لومړی ځواب دا دی چې ایا اصلاً څه راغلي که نه.
-  Widget _buildDiagnostics(AppPalette p) {
-    final locale = S.of(context).locale;
-    final stats = widget.server.stats;
-    final silent = stats.silent;
-
-    return _Card(
-      title: tr('تشخیص'),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              Container(
-                width: 40,
-                height: 40,
-                decoration: BoxDecoration(
-                  color: (silent ? AppColors.warning : AppColors.success)
-                      .withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Icon(
-                  silent
-                      ? Icons.help_outline_rounded
-                      : Icons.check_circle_rounded,
-                  size: 19,
-                  color: silent ? AppColors.warning : AppColors.success,
-                ),
-              ),
-              const SizedBox(width: 13),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      silent
-                          ? tr('لا هېڅ غوښتنه نه ده راغلې')
-                          : tr('{0} غوښتنې راغلې', [
-                              locale.grouped(stats.requests),
-                            ]),
-                      style: TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w700,
-                        color: p.ink,
-                      ),
-                    ),
-                    const SizedBox(height: 3),
-                    Text(
-                      silent
-                          ? tr(
-                              'د دې معنا دا ده چې تلیفون تر دې کمپیوټر پورې نه دی رسېدلی — نه دا چې کوډ غلط دی.',
-                            )
-                          : tr('له {0} وسیلو څخه — شبکه کار کوي.', [
-                              locale.num(stats.clientIps.length),
-                            ]),
-                      style: TextStyle(
-                        fontSize: 12.5,
-                        height: 1.7,
-                        color: p.muted,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              IconButton(
-                tooltip: tr('بیا وګوره'),
-                onPressed: () => setState(() {}),
-                icon: Icon(Icons.refresh_rounded, size: 18, color: p.muted),
-              ),
-            ],
-          ),
-
-          if (silent) ...[
-            const SizedBox(height: 18),
-            Divider(color: p.line, height: 1),
-            const SizedBox(height: 16),
-            Text(
-              tr('دا درې شیان په ترتیب سره وګورئ'),
-              style: TextStyle(
-                fontSize: 12.5,
-                fontWeight: FontWeight.w700,
-                color: p.ink,
-              ),
-            ),
-            const SizedBox(height: 12),
-            _Step(
-              n: 1,
-              title: tr('د ویندوز فایروال'),
-              body: tr(
-                'تر ټولو ډېر ځله همدا لامل دی. ویندوز پرته له پوښتنې د بهرنیو اړیکو مخه نیسي. لاندې تڼۍ يې حل کوي — ویندوز به یوه پوښتنه وکړي، «هو» ورکړئ.',
-              ),
-            ),
-            _Step(
-              n: 2,
-              title: tr('یوه Wi-Fi، نه دوه'),
-              body: tr(
-                'کمپیوټر ښايي په کیبل وصل وي او تلیفون په Wi-Fi — دا دوه بېلې شبکې دي. پورته پته وګورئ چې د تلیفون د Wi-Fi پتې سره سمون خوري (لومړي درې برخې يې یو شان وي).',
-              ),
-            ),
-            _Step(
-              n: 3,
-              title: tr('د راوټر جلاوالی'),
-              body: tr(
-                'ځینې راوټرونه «AP Isolation» یا «Client Isolation» لري چې د تلیفونونو خبرې اترې بندوي. په راوټر کې يې وګورئ او بند يې کړئ.',
-              ),
-            ),
-            const SizedBox(height: 14),
-
-            if (Platform.isWindows)
-              FilledButton.icon(
-                onPressed: _busy ? null : _addFirewallRule,
-                icon: const Icon(Icons.shield_rounded, size: 17),
-                label: Text(tr('د فایروال قاعده زیاته کړه')),
-                style: FilledButton.styleFrom(
-                  backgroundColor: AppColors.warning,
-                  minimumSize: const Size.fromHeight(44),
-                  textStyle: const TextStyle(
-                    fontFamily: AppTheme.fontFamily,
-                    fontWeight: FontWeight.w700,
-                    fontSize: 13.5,
-                  ),
-                ),
-              ),
-            const SizedBox(height: 10),
-            Text(
-              tr('یا دا بلنه په «Command Prompt (Administrator)» کې وځغلوئ:'),
-              style: TextStyle(fontSize: 11.5, color: p.muted),
-            ),
-            const SizedBox(height: 8),
-            Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: p.surfaceAlt,
-                borderRadius: BorderRadius.circular(AppTheme.radiusSm),
-                border: Border.all(color: p.line),
-              ),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: SelectableText(
-                      widget.server.firewallCommand(),
-                      textDirection: TextDirection.ltr,
-                      style: const TextStyle(
-                        fontSize: 11.5,
-                        height: 1.6,
-                        fontFamily: 'monospace',
-                      ),
-                    ),
-                  ),
-                  IconButton(
-                    tooltip: tr('کاپي'),
-                    icon: Icon(Icons.copy_rounded, size: 16, color: p.muted),
-                    onPressed: () => Clipboard.setData(
-                      ClipboardData(text: widget.server.firewallCommand()),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
         ],
       ),
     );
@@ -1816,126 +1109,6 @@ class _KeyValue extends StatelessWidget {
                 fontWeight: FontWeight.w600,
                 color: p.ink,
               ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// د یوه سرپرست ټاکل — د والدینو د کوډ لپاره.
-class _GuardianPicker extends StatelessWidget {
-  final List<Guardian> guardians;
-  final ValueChanged<Guardian> onPicked;
-
-  const _GuardianPicker({required this.guardians, required this.onPicked});
-
-  @override
-  Widget build(BuildContext context) {
-    final p = context.palette;
-
-    return PopupMenuButton<Guardian>(
-      tooltip: '',
-      onSelected: onPicked,
-      itemBuilder: (_) => [
-        for (final g in guardians.take(60))
-          PopupMenuItem(
-            value: g,
-            child: Text(
-              '${g.fullName}${g.phone == null ? '' : '  •  ${g.phone}'}',
-              style: const TextStyle(fontSize: 12.5),
-            ),
-          ),
-      ],
-      child: Container(
-        height: 42,
-        padding: const EdgeInsets.symmetric(horizontal: 16),
-        decoration: BoxDecoration(
-          color: p.surfaceAlt,
-          borderRadius: BorderRadius.circular(AppTheme.radiusSm),
-          border: Border.all(color: p.line),
-        ),
-        child: Row(
-          children: [
-            const Icon(
-              Icons.family_restroom_rounded,
-              size: 17,
-              color: AppColors.modLeave,
-            ),
-            const SizedBox(width: 9),
-            Text(
-              guardians.isEmpty
-                  ? tr('لا هېڅ سرپرست نشته')
-                  : tr('د یوه کور لپاره کوډ جوړ کړه'),
-              style: TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
-                color: p.inkSoft,
-              ),
-            ),
-            const Spacer(),
-            Icon(Icons.expand_more_rounded, size: 17, color: p.muted),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _Step extends StatelessWidget {
-  final int n;
-  final String title;
-  final String body;
-
-  const _Step({required this.n, required this.title, required this.body});
-
-  @override
-  Widget build(BuildContext context) {
-    final p = context.palette;
-    final locale = S.of(context).locale;
-
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 13),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(
-            width: 22,
-            height: 22,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: AppColors.warning.withValues(alpha: 0.14),
-              shape: BoxShape.circle,
-            ),
-            child: Text(
-              locale.num(n),
-              style: const TextStyle(
-                fontSize: 11.5,
-                fontWeight: FontWeight.w800,
-                color: AppColors.warning,
-              ),
-            ),
-          ),
-          const SizedBox(width: 11),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: TextStyle(
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w700,
-                    color: p.ink,
-                  ),
-                ),
-                const SizedBox(height: 3),
-                Text(
-                  body,
-                  style: TextStyle(fontSize: 12, height: 1.75, color: p.muted),
-                ),
-              ],
             ),
           ),
         ],

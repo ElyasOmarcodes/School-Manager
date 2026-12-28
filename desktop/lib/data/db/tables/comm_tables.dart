@@ -30,8 +30,15 @@ class Devices extends Table {
   /// د bearer توکن SHA-256.
   TextColumn get tokenHash => text()();
 
-  /// د FCM/پش لپاره — اوس یوازې ساتل کېږي، په اوږد مهال کې کارېږي.
+  /// زوړ ستنه — د چټکې خبرتیا توکن اوس یوازې په پوست‌بکس کې دی.
   TextColumn get pushToken => text().nullable()();
+
+  /// د چا بکس اخلي (`link_boxes`).
+  TextColumn get boxId => text().nullable()();
+  TextColumn get inviteId => text().nullable()();
+
+  /// وروستی بدلون (تړل، لرې کول) — چې پوست‌بکس ته ورسېږي.
+  IntColumn get linkV => integer().withDefault(const Constant(0))();
 
   DateTimeColumn get pairedAt => dateTime().withDefault(currentDateAndTime)();
   DateTimeColumn get lastSeenAt => dateTime().nullable()();
@@ -41,33 +48,6 @@ class Devices extends Table {
   @override
   List<Set<Column>> get uniqueKeys => [
     {tokenHash},
-  ];
-}
-
-/// د تړلو یوځلي کوډ — مدیر يې جوړوي، تلیفون يې مصرفوي.
-///
-/// **ولې لنډ عمر لري؟** کوډ یوازې شپږ توري دی چې کارن يې په لاس
-/// ولیکلی شي. که تل ژوندی وای، د اټکل وړ کېده. پنځلس دقیقې بس دي
-/// چې مدیر يې یوه چا ته ورکړي.
-class PairingCodes extends Table {
-  IntColumn get id => integer().autoIncrement()();
-  TextColumn get code => text()();
-
-  /// `manager` | `parent`
-  TextColumn get role => text()();
-  IntColumn get userId => integer().nullable()();
-  IntColumn get guardianId => integer().nullable().references(Guardians, #id)();
-
-  DateTimeColumn get expiresAt => dateTime()();
-  DateTimeColumn get usedAt => dateTime().nullable()();
-  IntColumn get usedByDeviceId => integer().nullable()();
-
-  IntColumn get createdByUserId => integer().nullable()();
-  DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
-
-  @override
-  List<Set<Column>> get uniqueKeys => [
-    {code},
   ];
 }
 

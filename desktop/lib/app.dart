@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
+import 'package:school_link/school_link.dart' show Secret;
 
 import 'core/config/app_config.dart';
 import 'core/platform/app_window.dart';
@@ -27,7 +28,6 @@ import 'data/repositories/attendance_repository.dart';
 import 'data/repositories/attendance_session_repository.dart';
 import 'data/repositories/card_repository.dart';
 import 'data/repositories/cash_repository.dart';
-import 'data/repositories/device_repository.dart';
 import 'data/repositories/exam_repository.dart';
 import 'data/repositories/fee_repository.dart';
 import 'data/repositories/holiday_repository.dart';
@@ -42,8 +42,7 @@ import 'data/repositories/student_repository.dart';
 import 'data/repositories/teacher_repository.dart';
 import 'data/repositories/timetable_repository.dart';
 import 'data/repositories/user_repository.dart';
-import 'server/api_router.dart';
-import 'server/local_server.dart';
+import 'link/link_hub.dart';
 import 'features/auth/auth_service.dart';
 import 'features/auth/login_page.dart';
 import 'features/setup/closing_page.dart';
@@ -100,12 +99,15 @@ class _SchoolManagerAppState extends State<SchoolManagerApp> {
   String _schoolName = '';
   String? _logoPath;
 
-  /// د ښوونځي محلي سرور — د موبایل اپ لپاره.
+  /// د کورونو له تلیفونونو سره اړیکه — په Wi‑Fi او په انټرنټ کې.
   ///
-  /// **لومړی ځل يې مدیر چالانوي**، ځکه چې سرور د شبکې پورټ نیسي او د
-  /// ویندوز فایروال پوښتنه کوي — مدیر باید پوه شي ولې. وروسته
-  /// پروګرام حالت یاد ساتي (`serverOn`) او پخپله يې چالانوي.
-  LocalServer? _server;
+  /// **لومړی ځل يې مدیر چالانوي**، ځکه چې د شبکې پورټ نیسي او د ویندوز
+  /// فایروال پوښتنه کوي — مدیر باید پوه شي ولې. وروسته پروګرام حالت یاد
+  /// ساتي (`serverOn`) او پخپله يې چالانوي.
+  LinkHub? _hub;
+
+  /// ډیټابیس له بیک‌اپه راغلی — تلیفونونه باید هر څه له سره وګوري.
+  bool _restored = false;
 
   /// کمپیوټر ښايي څو ورځې بند نه شي — نو نوې ورځ د ساعت له مخې نیسو.
   Timer? _backupTimer;
@@ -169,7 +171,7 @@ class _SchoolManagerAppState extends State<SchoolManagerApp> {
     _background?.dispose();
     _backupTimer?.cancel();
     _dayTimer?.cancel();
-    _server?.stop();
+    _hub?.dispose();
     _db?.close();
     super.dispose();
   }
@@ -184,6 +186,9 @@ class _SchoolManagerAppState extends State<SchoolManagerApp> {
   /// نه وي (USB ایستل شوی) یا خراب وي، د ژغورلو پاڼې ته — هېڅکله بېرته
   /// «نوی ښوونځی» ته، ځکه مدیر به ګومان کاوه چې هر څه ورک شول.
   Future<void> _boot({bool first = false}) async {
+    if (_config.instance == null) {
+      await _saveConfig(_config.copyWith(instance: Secret.id()));
+    }
     final path = _config.databasePath;
     if (!_config.setupComplete || path == null) {
       setState(() => _stage = _Stage.setup);
@@ -212,7 +217,7 @@ class _SchoolManagerAppState extends State<SchoolManagerApp> {
       });
       return;
     }
-    await _resumeServer();
+    await _resumeHub();
     if (!mounted) return;
     setState(() => _stage = _Stage.login);
     unawaited(_dailyBackup());
@@ -270,6 +275,7 @@ class _SchoolManagerAppState extends State<SchoolManagerApp> {
       databasePath: target,
     );
     if (r is RestoreFailed) return r.reason;
+    _restored = true;
     await _saveConfig(_config.copyWith(databasePath: target));
     return null;
   }
@@ -289,8 +295,7 @@ class _SchoolManagerAppState extends State<SchoolManagerApp> {
     final session = _session;
     if (session != null) await _auth?.signOut(session);
     _session = null;
-    await _server?.stop();
-    _server = null;
+    await _closeHub();
     final db = _db;
     _db = null;
     await db?.close();
@@ -300,16 +305,13 @@ class _SchoolManagerAppState extends State<SchoolManagerApp> {
   /// ویندوز بندېږي: څو ثانیې وخت لرو. هر ثبت لا دمخه پر ډیسک دی.
   void _onEnding() {
     widget.store.endSync();
-    unawaited(_server?.stop());
+    unawaited(_hub?.stop());
     unawaited(_db?.close());
   }
 
   /// کمپیوټر له خوبه پاڅېد: شبکه ښايي بله وي او سرور مړ.
   Future<void> _onResumed() async {
-    if (_config.serverOn && !(await _server?.isAlive() ?? true)) {
-      await _server?.stop();
-      await _resumeServer();
-    }
+    unawaited(_hub?.wakeUp());
     _checkDay();
     unawaited(_dailyBackup());
   }
@@ -351,15 +353,29 @@ class _SchoolManagerAppState extends State<SchoolManagerApp> {
     return tr('بیک‌اپ واخیستل شو — ټول معلومات خوندي دي.');
   }
 
-  Future<void> _resumeServer() async {
-    if (!_config.serverOn) return;
-    // که پورټ نیول شوی وي، پروګرام دې پرې نه دروي — «اړیکه» پاڼه
-    // حالت ښیي او تڼۍ هلته ده.
-    try {
-      await _server?.start();
-    } on Object catch (e) {
-      debugPrint('سرور ونه چالانېد: $e');
+  /// که پورټ نیول شوی وي یا انټرنټ نه وي، پروګرام دې پرې نه دروي — حالت
+  /// د «والدین او موبایل» په پاڼه کې ښکاري.
+  Future<void> _resumeHub() async {
+    final restored = _restored;
+    if (!_config.serverOn) {
+      // بنده ده، خو چې کله چالانه شي، باید پوه شي.
+      if (restored) await _hub?.mailbox.restamp();
+      _restored = false;
+      return;
     }
+    try {
+      await _hub?.start(restored: restored);
+      _restored = false;
+    } on Object catch (e, st) {
+      CrashLog.current?.write('phone link: $e', st);
+    }
+  }
+
+  Future<void> _closeHub() async {
+    final hub = _hub;
+    _hub = null;
+    await hub?.stop();
+    hub?.dispose();
   }
 
   /// ورځنی بیک‌اپ. ناکامي پروګرام نه دروي: ډاشبورډ د زاړه بیک‌اپ
@@ -396,8 +412,7 @@ class _SchoolManagerAppState extends State<SchoolManagerApp> {
     await Future<void>.delayed(const Duration(milliseconds: 250));
     if (by != null) await _auth?.signOut(by);
     _session = null;
-    await _server?.stop();
-    _server = null;
+    await _closeHub();
     final db = _db;
     _db = null;
     await db?.close();
@@ -446,7 +461,8 @@ class _SchoolManagerAppState extends State<SchoolManagerApp> {
           );
     }
     await _system.busy(null);
-    await _resumeServer();
+    _restored = problem == null;
+    await _resumeHub();
     if (!mounted) return;
     setState(() => _stage = _Stage.login);
     _messenger.currentState?.showSnackBar(
@@ -475,11 +491,12 @@ class _SchoolManagerAppState extends State<SchoolManagerApp> {
     _schoolName = school?.name ?? '';
     await DatabaseBackup.relinkPhotos(db, path);
     _logoPath = (await db.select(db.schools).getSingleOrNull())?.logoPath;
-    await _prepareServer(db);
+    await _prepare(db, path);
   }
 
-  /// سرور جوړوي (چالانول يې د `_boot` کار دی) او تلوالې کینډۍ کېږدي.
-  Future<void> _prepareServer(AppDatabase db) async {
+  /// تلوالې کینډۍ او نومونه کېږدي، او اړیکه جوړوي (چالانول يې د `_boot`
+  /// کار دی).
+  Future<void> _prepare(AppDatabase db, String path) async {
     // لومړی د موجودو نومونو ژبه — که نه، تلواله به په دوو ژبو دوه ځله وي.
     await SeedNames.sync(db, _locale);
     await MessageRepository(db).ensureDefaultTemplates();
@@ -496,7 +513,8 @@ class _SchoolManagerAppState extends State<SchoolManagerApp> {
     await CardRepository(db).ensureDefaultTemplates();
     // هر کس ته QR کلید — پرته له هغه کارت يې د سکینر وړ نه دی.
     await CardRepository(db).backfillQrSecrets();
-    _server = LocalServer(ApiDeps.of(db, schoolName: () => _schoolName));
+    _hub = LinkHub(db: db, instance: _config.instance!, now: appNow)
+      ..databaseFolder = p.dirname(path);
   }
 
   /// د ویزارډ پای — ډیټابیس جوړوي، ښوونځی ثبتوي، مدیر جوړوي. د ژغورنې کوډ
@@ -592,7 +610,7 @@ class _SchoolManagerAppState extends State<SchoolManagerApp> {
     _schoolName = school?.name ?? r.schoolName;
     await DatabaseBackup.relinkPhotos(db, r.databasePath);
     _logoPath = (await db.select(db.schools).getSingleOrNull())?.logoPath;
-    await _prepareServer(db);
+    await _prepare(db, r.databasePath);
 
     if (mounted) {
       setState(() {
@@ -741,7 +759,6 @@ class _SchoolManagerAppState extends State<SchoolManagerApp> {
       leaveRepo: LeaveRepository(_db!),
       messageRepo: MessageRepository(_db!),
       notificationRepo: NotificationRepository(_db!),
-      deviceRepo: DeviceRepository(_db!),
       timetableRepo: TimetableRepository(_db!),
       examRepo: ExamRepository(_db!),
       staffRepo: StaffRepository(_db!),
@@ -759,7 +776,7 @@ class _SchoolManagerAppState extends State<SchoolManagerApp> {
           _logoPath = school?.logoPath;
         });
       },
-      server: _server,
+      hub: _hub,
       db: _db,
       config: _config,
       onConfigChanged: (c) async {

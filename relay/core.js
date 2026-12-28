@@ -155,6 +155,10 @@ export function createRelay(db, options = {}) {
       if (!isId(p.b) || !isText(p.p, 80) || !isInt(p.v) || p.v > top) return fail(400, 'put');
       if (p.d != null && typeof p.d !== 'string') return fail(400, 'put');
     }
+    for (const i of Array.isArray(b.invites) ? b.invites : []) {
+      if (!isId(i.id) || !isId(i.b) || !isText(i.d, 8000)) return fail(400, 'invite');
+      if (!Number.isSafeInteger(i.ttl) || !isInt(i.max)) return fail(400, 'invite');
+    }
     if (puts.length && s.bytes > LIMIT.schoolBytes) return fail(413, 'full');
 
     const t = now();
@@ -174,11 +178,13 @@ export function createRelay(db, options = {}) {
       work.push([
         `INSERT INTO invites(id, school, box, d, exp, max)
          SELECT json_extract(value, '$.id'), ?1, json_extract(value, '$.b'),
-                json_extract(value, '$.d'), json_extract(value, '$.exp'), json_extract(value, '$.max')
+                json_extract(value, '$.d'), ?3 + json_extract(value, '$.ttl'), json_extract(value, '$.max')
          FROM json_each(?2) WHERE 1
          ON CONFLICT(id) DO UPDATE SET d = excluded.d, exp = excluded.exp, max = excluded.max
          WHERE school = excluded.school`,
-        [id, JSON.stringify(b.invites)],
+        // د پای وخت د **پوست‌بکس** په ساعت: د ښوونځي کمپیوټر ساعت ډېر
+        // وخت غلط وي (زړه بېټرۍ)، او بلنه به له جوړېدو سره «زړه» وه.
+        [id, JSON.stringify(b.invites), t],
       ]);
     }
     if (b.phones?.length) {
@@ -188,11 +194,16 @@ export function createRelay(db, options = {}) {
          SELECT json_extract(value, '$.t'), ?1, json_extract(value, '$.b'),
                 json_extract(value, '$.os'), ?3, ?3, json_extract(value, '$.off')
          FROM json_each(?2) WHERE 1
-         ON CONFLICT(token) DO UPDATE SET off = excluded.off,
+         ON CONFLICT(token) DO UPDATE SET off = MAX(off, excluded.off),
            push = CASE WHEN excluded.off THEN NULL ELSE push END
          WHERE school = excluded.school`,
         [id, JSON.stringify(b.phones), t],
       ]);
+    }
+    // ډیټابیس له زوړ بیک‌اپه راغی: ټول تلیفونونه بیا ورښیو، چې هغه هم
+    // وپېژني چې وروسته نښتي وو.
+    if (b.resync === true) {
+      work.push(['UPDATE phones SET told = 0 WHERE school = ? AND off = 0', [id]]);
     }
     if (b.told?.length) {
       work.push([
@@ -235,7 +246,7 @@ export function createRelay(db, options = {}) {
       ),
       db.all(
         `SELECT token AS t, box AS b, invite AS i, n, os, created AS at FROM phones
-         WHERE school = ? AND told = 0 LIMIT 200`,
+         WHERE school = ? AND told = 0 AND off = 0 LIMIT 200`,
         [id],
       ),
       isInt(b.seenSince)

@@ -1242,11 +1242,6 @@ const shellCatalog = <String, (String, String, String)>{
     'Who changed what, and when',
     'من غيّر ماذا ومتى',
   ),
-  'ژبه، کلیز، د ادارې پته، بیک‌اپ او شبکه': (
-    'زبان، تقویم، آدرس اداره، نسخهٔ پشتیبان و شبکه',
-    'Language, calendar, address, backup and network',
-    'اللغة والتقويم والعنوان والنسخ الاحتياطي والشبكة',
-  ),
   'ژبه، بڼه (روښانه/تیاره) او کلیز': (
     'زبان، ظاهر (روشن/تاریک) و تقویم',
     'Language, appearance (light/dark) and calendar',
@@ -1266,10 +1261,5 @@ const shellCatalog = <String, (String, String, String)>{
     'نسخهٔ پشتیبان، بازگردانی و سلامت دیتابیس',
     'Backup, restore and database health',
     'النسخ الاحتياطي والاستعادة وسلامة قاعدة البيانات',
-  ),
-  'د مبایل اپ نښلول': (
-    'وصل کردن اپ موبایل',
-    'Connecting the mobile app',
-    'ربط تطبيق الجوال',
   ),
 };

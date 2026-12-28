@@ -21,6 +21,10 @@ enum LinkProblem {
   /// ښوونځي دا تلیفون لرې کړی.
   revoked,
 
+  /// دا ځای تلیفون (لا) نه پېژني — ښايي پوست‌بکس نوی وي او ښوونځي لا نه
+  /// وي ډک کړی. **پرې کول نه دي**؛ بل ځل بیا هڅه.
+  unknownPhone,
+
   /// ځواب راغی خو د ښوونځي د پوست‌بکس نه دی (د هوټل Wi‑Fi پاڼه…).
   strange,
 
@@ -153,7 +157,8 @@ class LinkClient {
       410 when path == '/v1/claim' => throw const LinkFailure(
         LinkProblem.usedUp,
       ),
-      401 || 410 => throw const LinkFailure(LinkProblem.revoked),
+      401 => throw const LinkFailure(LinkProblem.unknownPhone),
+      410 => throw const LinkFailure(LinkProblem.revoked),
       429 || >= 500 => throw const LinkFailure(LinkProblem.busy),
       _ => throw LinkFailure(LinkProblem.strange, 'HTTP ${r.statusCode}'),
     };

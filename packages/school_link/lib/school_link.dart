@@ -9,3 +9,4 @@ export 'src/code.dart';
 export 'src/link.dart';
 export 'src/seal.dart';
 export 'src/wire.dart';
+export 'src/phone.dart';

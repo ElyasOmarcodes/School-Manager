@@ -1,10 +1,41 @@
 import 'dart:convert';
 import 'dart:math';
 
+import 'package:crypto/crypto.dart';
 import 'package:school_link/school_link.dart';
+import 'package:school_link/src/stretch.dart';
 import 'package:test/test.dart';
 
 void main() {
+  test('stretch هماغه PBKDF2 دی چې معیار يې غواړي', () {
+    // د `package:crypto` سره پرتله، او د RFC 7914 یو ثبت شوی ځواب.
+    List<int> slow(String secret, String salt, int rounds) {
+      final mac = Hmac(sha256, utf8.encode(secret));
+      var u = mac.convert([...utf8.encode(salt), 0, 0, 0, 1]).bytes;
+      final t = [...u];
+      for (var i = 1; i < rounds; i++) {
+        u = mac.convert(u).bytes;
+        for (var j = 0; j < 32; j++) {
+          t[j] ^= u[j];
+        }
+      }
+      return t;
+    }
+
+    expect(
+      hex(stretch('passwd', 'salt', 1)),
+      '55ac046e56e3089fec1691c22544b605f94185216dde0465e68b9d57c20dacbc',
+    );
+    final r = Random(3);
+    for (final n in [1, 2, 3, 50, 777]) {
+      final secret = [for (var i = 0; i < 40 * n % 150; i++) r.nextInt(9)];
+      expect(
+        stretch(secret.join(), 'مالګه$n', n),
+        slow(secret.join(), 'مالګه$n', n),
+      );
+    }
+  });
+
   group('کوډ', () {
     test('هر کوډ ۱۶ شمېرې دی او خپله کتنه تېروي', () {
       for (var i = 0; i < 500; i++) {

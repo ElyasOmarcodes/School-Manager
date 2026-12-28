@@ -20,12 +20,12 @@ export function landing(url, options) {
   if (url.pathname === '/app' || url.pathname === '/app.apk') {
     return options.apkUrl
       ? Response.redirect(options.apkUrl, 302)
-      : html(page(options, 'noapp'), 404);
+      : html(landingHtml(options, 'noapp'), 404);
   }
   if (url.pathname === '/robots.txt') return new Response('User-agent: *\nDisallow: /\n');
-  if (url.pathname.endsWith('/j')) return html(page(options, 'join'));
-  if (url.pathname === '/') return html(page(options, 'home'));
-  return html(page(options, 'lost'), 404);
+  if (url.pathname.endsWith('/j')) return html(landingHtml(options, 'join'));
+  if (url.pathname === '/') return html(landingHtml(options, 'home'));
+  return html(landingHtml(options, 'lost'), 404);
 }
 
 const TEXT = {
@@ -75,7 +75,7 @@ const TEXT = {
   },
 };
 
-const page = (options, kind) => `<!doctype html>
+export const landingHtml = (options, kind) => `<!doctype html>
 <html lang="ps" dir="rtl"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex"><title>${TEXT.ps.title}</title>

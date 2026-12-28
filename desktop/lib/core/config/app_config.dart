@@ -46,7 +46,7 @@ class AppConfig {
   /// ایا د لومړي ران ویزارډ بشپړ شوی؟
   final bool setupComplete;
 
-  /// ایا د موبایل اپ سرور چالان و؟ یو ځل چې مدیر يې چالان کړي، له هر
+  /// ایا د تلیفونونو اړیکه چالانه وه؟ یو ځل چې مدیر يې چالان کړي، له هر
   /// بیا پرانیستو سره پخپله چالانېږي — که نه، د والدینو اپ به هر سهار
   /// مړ و تر څو چا په تنظیماتو کې تڼۍ وهلې وای.
   final bool serverOn;
@@ -59,6 +59,10 @@ class AppConfig {
   /// وروستی کارن‌نوم — د ننوتلو په پاڼه کې دمخه ډک وي.
   final String? lastUser;
 
+  /// د **دې کمپیوټر** نښه — په ډیټابیس کې نه، ځکه چې ډیټابیس بل کمپیوټر ته
+  /// کاپي کېږي. پوست‌بکس پرې پوهېږي چې دوه کمپیوټرونه یو ښوونځی نه دي.
+  final String? instance;
+
   const AppConfig({
     this.databasePath,
     this.backupPath,
@@ -70,6 +74,7 @@ class AppConfig {
     this.onClose = CloseAction.ask,
     this.closeNotice = true,
     this.lastUser,
+    this.instance,
   });
 
   AppConfig copyWith({
@@ -83,6 +88,7 @@ class AppConfig {
     CloseAction? onClose,
     bool? closeNotice,
     String? lastUser,
+    String? instance,
   }) {
     return AppConfig(
       databasePath: databasePath ?? this.databasePath,
@@ -95,6 +101,7 @@ class AppConfig {
       onClose: onClose ?? this.onClose,
       closeNotice: closeNotice ?? this.closeNotice,
       lastUser: lastUser ?? this.lastUser,
+      instance: instance ?? this.instance,
     );
   }
 
@@ -109,6 +116,7 @@ class AppConfig {
     'onClose': onClose.name,
     'closeNotice': closeNotice,
     'lastUser': lastUser,
+    'instance': instance,
   };
 
   factory AppConfig.fromJson(Map<String, dynamic> j) => AppConfig(
@@ -122,6 +130,7 @@ class AppConfig {
     onClose: CloseAction.values.asNameMap()[j['onClose']] ?? CloseAction.ask,
     closeNotice: j['closeNotice'] as bool? ?? true,
     lastUser: j['lastUser'] as String?,
+    instance: j['instance'] as String?,
   );
 }
 

@@ -11,6 +11,7 @@ void main() {
 
   // پاڼه ← د کوډ پوښۍ. اوږد مسیر لومړی.
   const folders = {
+    '/messages/phones': 'link',
     '/students/logs': 'logs',
     '/students/certificates': 'certificates',
     '/classes/years': 'years',

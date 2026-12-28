@@ -71,56 +71,11 @@ const messagesCatalog = <String, (String, String, String)>{
     'Placeholders: {student} {guardian} {class} {date} {school} {count}',
     'المتغيرات: {student} {guardian} {class} {date} {school} {count}',
   ),
-  'توکن نه دی سم یا باطل شوی': (
-    'توکن درست نیست یا باطل شده',
-    'The token is invalid or revoked',
-    'الرمز المميز غير صالح أو أُلغي',
-  ),
-  'دې برخې ته اجازه نشته': (
-    'به این بخش اجازه نیست',
-    'No permission for this part',
-    'لا صلاحية لهذا القسم',
-  ),
   'کوډ ولیکئ': ('کود را بنویسید', 'Enter the code', 'اكتب الرمز'),
   'وسیله': ('وسیله', 'Device', 'الجهاز'),
-  'کوډ ختم شوی ({0}:{1}). له مدیر څخه نوی وغواړئ.': (
-    'کود ختم شده ({0}:{1}). از مدیر کود نو بخواهید.',
-    'The code has expired ({0}:{1}). Ask the manager for a new one.',
-    'انتهى الرمز ({0}:{1}). اطلب رمزًا جديدًا من المدير.',
-  ),
-  'دا کوډ نه پېژندل کېږي یا کارول شوی': (
-    'این کود شناخته نمی‌شود یا استفاده شده',
-    'This code is unknown or already used',
-    'هذا الرمز غير معروف أو مستخدم',
-  ),
-  'pushToken تش دی': (
-    'pushToken خالی است',
-    'pushToken is empty',
-    'pushToken فارغ',
-  ),
-  'دا وسیله سرپرست ته نه ده تړل شوې': (
-    'این وسیله به سرپرست وصل نشده',
-    'This device is not linked to a guardian',
-    'هذا الجهاز غير مرتبط بولي أمر',
-  ),
-  'دا شاګرد ستاسو نه دی': (
-    'این شاگرد از شما نیست',
-    'This student is not yours',
-    'هذا الطالب ليس من أولادك',
-  ),
   'شاګرد نه دی ټاکل شوی': (
     'شاگرد تعیین نشده',
     'No student chosen',
     'لم يُحدّد الطالب',
-  ),
-  'دا لار نشته': (
-    'این راه نیست',
-    'This path does not exist',
-    'هذا المسار غير موجود',
-  ),
-  'د سرور تېروتنه: {0}': (
-    'خطای سرور: {0}',
-    'Server error: {0}',
-    'خطأ في الخادم: {0}',
   ),
 };

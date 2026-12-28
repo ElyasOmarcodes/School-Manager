@@ -5,11 +5,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pdf/pdf.dart';
+import 'package:qr_flutter/qr_flutter.dart';
 import 'package:school_manager/core/l10n/strings.dart';
 import 'package:school_manager/features/auth/recovery_dialog.dart';
 import 'package:school_manager/core/widgets/form_kit.dart';
 import 'package:school_manager/core/widgets/panel.dart';
+import 'package:school_manager/core/utils/pdf_kit.dart';
 import 'package:school_manager/features/exams/exam_filters.dart';
+import 'package:school_manager/features/link/invite_slips.dart';
 
 import 'support/demo.dart';
 import 'support/pages.dart';
@@ -246,6 +249,53 @@ void main() {
     },
     size: _a4,
     pages: 18,
+  );
+  test('د بلنې پاڼه: اوږد نومونه هېڅ ګام نه پټوي', () async {
+    final pdf = await buildInviteSlips([
+      for (final n in [1, 5])
+        InviteSlip(
+          link: n == 1
+              ? 'https://post.example/j#0789682110344837'
+              : 'https://school-postbox.noor-madrasa.workers.dev/j#0789682110344837',
+          code: '0789682110344837',
+          title: List.filled(n, 'عبدالرحمن محمدزی').join('، '),
+          detail: List.filled(
+            n,
+            'درجه ثامنه · سرپرست: حاجي عبدالرازق',
+          ).join('، '),
+          until: DateTime(2026, 7, 9),
+        ),
+    ], head: const Letterhead(name: 'د دارالعلوم نور مدرسه', logo: null));
+    if (_out.isNotEmpty) File('$_out/invite-long.pdf').writeAsBytesSync(pdf);
+    expect(_pages(pdf), [_a4]);
+  });
+
+  // د کورونو بلنې: هره پاڼه اته، او د یوه کور یوازې خپله.
+  doc('invites', '/messages/phones', (t) async {
+    await press(t, 'لا نه دي بلل شوي');
+    await press(t, 'د بلنې پاڼې');
+    await press(t, 'چاپ يې کړه');
+  }, size: _a4);
+  doc(
+    'invite-one',
+    '/messages/phones',
+    (t) async {
+      await press(t, 'لا نه دي بلل شوي');
+      await press(t, 'بلنه');
+      for (
+        var i = 0;
+        i < 100 && find.byType(QrImageView).evaluate().isEmpty;
+        i++
+      ) {
+        await t.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 20)),
+        );
+        await t.rest(1);
+      }
+      await press(t, 'پاڼه چاپ کړه');
+    },
+    size: _a4,
+    pages: 1,
   );
   doc('leaders', '/exams/results', (t) async {
     await t.rest(6);

@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 import 'package:school_manager/core/l10n/strings.dart';
@@ -19,7 +20,11 @@ import 'package:school_manager/features/exams/paper_editor.dart';
 import 'package:school_manager/features/id_cards/card_canvas.dart';
 import 'package:school_manager/features/id_cards/card_layout.dart';
 import 'package:school_manager/features/id_cards/card_pdf.dart';
+import 'package:school_link/school_link.dart';
 import 'package:school_manager/data/repositories/timetable_repository.dart';
+import 'package:school_manager/features/link/link_settings.dart';
+import 'package:school_manager/features/link/phones_page.dart';
+import 'package:school_manager/features/messages/announce_dialog.dart';
 import 'package:school_manager/features/attendance/holidays_page.dart';
 import 'package:school_manager/features/attendance/sessions_page.dart';
 import 'package:school_manager/features/reports/report_pdf.dart';
@@ -28,6 +33,7 @@ import 'package:school_manager/features/timetable/timetable_pdf.dart';
 import 'package:school_manager/widgets/filter_bar.dart';
 
 import 'package:sqlite3/sqlite3.dart' show sqlite3;
+import '../test/support/phone.dart';
 import 'walkthrough_test.dart';
 
 // ── کوچنۍ مرستې ─────────────────────────────────────────────
@@ -89,7 +95,7 @@ String _month(int by) => periodLabel(
   AppLocale.fromCode('ps'),
 );
 
-/// ټولې برخې، یا یوازې یوه (`a`…`e`) — هره برخه خپله کاپي او خپل
+/// ټولې برخې، یا یوازې یوه (`a`…`f`) — هره برخه خپله کاپي او خپل
 /// ننوتل لري، نو په جلا پروسو کې یوځای ځغلېدلی شي. `e` = لومړی پیل په
 /// تش کمپیوټر کې، او څلور ژبې.
 Future<void> runSteps(Walker w, String part) async {
@@ -101,6 +107,7 @@ Future<void> runSteps(Walker w, String part) async {
     'b': [_attendance, _classes, _timetable],
     'c': [_exams, _papers, _finance],
     'd': [_people, _cards, _settings, _backup],
+    'f': [_phones],
   };
   for (final e in parts.entries) {
     if (part != 'all' && part != e.key) continue;
@@ -1312,69 +1319,12 @@ Future<void> _settings(Walker w) async {
     await w.sidebarTop();
     w.expect(r, w.has('ډاشبورډ'), 'سایډبار پښتو شو');
   });
-  for (final sub in const ['ښوونځی', 'ډیټابیس', 'اړیکه']) {
+  for (final sub in const ['ښوونځی', 'ډیټابیس']) {
     await w.step('تنظیمات', sub, (r) async {
       await w.nav('تنظیمات', sub);
       w.expect(r, true, 'پاڼه');
     });
   }
-
-  await w.step('اړیکه', 'سرور چالانول؛ یو تلیفون په رښتیا تړل کېږي', (r) async {
-    await w.tapText('چالان کړه', wait: 2500);
-    w.expect(r, w.has('سرور روان دی'), 'سرور روان دی');
-    await w.tapText('د مدیر کوډ', wait: 1500);
-    final code = w.sql('SELECT code FROM pairing_codes ORDER BY rowid DESC');
-    w.expect(r, w.hasPart('$code'), 'کوډ ښکاري: $code');
-
-    const base = 'http://127.0.0.1:8787/api';
-    Future<Map<String, dynamic>> curl(List<String> args) async {
-      final x = await Process.run('curl', ['-sS', '--noproxy', '*', ...args]);
-      return jsonDecode('${x.stdout}') as Map<String, dynamic>;
-    }
-
-    final head = await Process.run('curl', [
-      '-sSi',
-      '--noproxy',
-      '*',
-      '$base/ping',
-    ]);
-    w.expect(
-      r,
-      '${head.stdout}'.contains('x-school-calendar: jalali'),
-      'کلیز له ځواب سره',
-    );
-    final pair = await curl([
-      '$base/pair',
-      '-H',
-      'content-type: application/json',
-      '-d',
-      jsonEncode({'code': '$code', 'deviceName': 'E2E تلیفون'}),
-    ]);
-    w.expect(r, pair['role'] == 'manager', 'تلیفون وتړل شو');
-    final sum = await curl([
-      '$base/manager/summary',
-      '-H',
-      'authorization: Bearer ${pair['token']}',
-    ]);
-    w.expect(
-      r,
-      sum['total'] ==
-          w.count(
-            "SELECT COUNT(*) FROM students WHERE status = 'active' "
-            'AND deleted_at IS NULL',
-          ),
-      'اپ ته د شاګردانو سم شمېر: ${sum['total']}',
-    );
-    await w.esc();
-    await w.nav('تنظیمات', 'ډیټابیس');
-    await w.nav('تنظیمات', 'اړیکه');
-    w.expect(r, w.hasPart('E2E تلیفون'), 'په تړل شویو وسایلو کې');
-    w.expect(
-      r,
-      (await w.store.load()).serverOn,
-      'پروګرام یاد ساتي: بل ځل پخپله چالانېږي',
-    );
-  });
 
   // ═════════════ سایډبار ═════════════
   Finder collapseBtn() => find.byKey(const ValueKey('sidebar-collapse'));
@@ -1536,7 +1486,7 @@ Future<void> _backup(Walker w) async {
       '-sS',
       '--noproxy',
       '*',
-      'http://127.0.0.1:8787/api/ping',
+      'http://127.0.0.1:8787/v1/ping',
     ]);
     w.expect(r, ping.exitCode == 0, 'سرور بېرته چالان دی');
   });
@@ -1593,6 +1543,207 @@ Future<void> _backup(Walker w) async {
     w.dbPath = path;
   });
   await _login(w);
+}
+
+// ═══════════════════════════════════════════════════════════
+//  والدین او موبایل: ریښتینی پوست‌بکس، د اپ ریښتینی انجن
+// ═══════════════════════════════════════════════════════════
+Future<void> _phones(Walker w) async {
+  const area = 'موبایل';
+  final post = await Process.start(
+    'node',
+    ['${Directory.current.path}/../relay/server.mjs'],
+    environment: {'PORT': '0', 'DB': '${w.out.path}/postbox.db'},
+  );
+  final said = await post.stdout.transform(utf8.decoder).first;
+  final address = 'http://127.0.0.1:${said.trim().split(':').last}';
+  late PhoneLink phone;
+
+  /// څو ځله ګوري، تر څو چې [ok] شي — لکه اپ چې پخپله کوي.
+  Future<bool> until(bool Function() ok, {int seconds = 30}) async {
+    for (var i = 0; i < seconds; i++) {
+      try {
+        // له کوره: د ښوونځي Wi‑Fi نشته، یوازې انټرنټ.
+        await phone.sync(tryLan: false);
+      } on LinkFailure {
+        // بیا هڅه.
+      }
+      if (ok()) return true;
+      await w.settle(1000);
+    }
+    return false;
+  }
+
+  await w.step(area, 'بنده اړیکه پخپله وايي چې څه وکړو؛ یو کلیک', (r) async {
+    await w.nav('پیغامونه', 'والدین او موبایل');
+    w.expect(r, w.has('اړیکه بنده ده'), 'حالت');
+    await w.tapText('چالان يې کړه', wait: 2500);
+    w.expect(r, w.has('یوازې د ښوونځي په Wi‑Fi کې کار کوي'), 'یوازې Wi‑Fi');
+    w.expect(
+      r,
+      (await w.store.load()).serverOn,
+      'پروګرام یاد ساتي: بل ځل پخپله چالانېږي',
+    );
+  });
+  await w.step(area, 'د پوست‌بکس غلطه او سمه پته', (r) async {
+    await w.tap(find.byTooltip('د اړیکې تنظیمات'), wait: 900);
+    final field = find.descendant(
+      of: find.byType(LinkSettingsDialog),
+      matching: find.byType(TextField),
+    );
+    await w.enter(field, 'http://127.0.0.1:9');
+    await w.tapText('وازمویه او وساته', wait: 2500);
+    w.expect(r, w.hasPart('انټرنټ نشته'), 'غلطه پته نه ساتل کېږي');
+    await w.enter(field, address);
+    await w.tapText('وازمویه او وساته', wait: 2500);
+    w.expect(r, w.hasPart('پوست‌بکس ځواب ورکوي'), 'سمه پته');
+    await w.tapText('وتړه');
+    await w.waitFor(find.text('هر څه کار کوي'), ms: 15000);
+    w.expect(r, w.has('هر څه کار کوي'), 'نقشه شنه شوه');
+  });
+  await w.step(area, 'بلنه: لینک کاپي ← تلیفون له لرې نښلي', (r) async {
+    await w.tapText('لا نه دي بلل شوي', wait: 1200);
+    await w.tapText('بلنه', wait: 2500);
+    final code = w.sql(
+      'SELECT code FROM link_invites ORDER BY created_at DESC LIMIT 1',
+    );
+    w.expect(r, w.has(InviteCode.pretty('$code')), 'کوډ ښکاري: $code');
+    await w.tapText('یوازې لینک', wait: 600);
+    final link = (await Clipboard.getData('text/plain'))?.text ?? '';
+    w.expect(r, link.startsWith(address), 'لینک د پوست‌بکس دی: $link');
+    phone = await joinPhone(link, device: 'E2E تلیفون');
+    await w.waitFor(find.textContaining('ونښلول شو'), ms: 20000);
+    w.expect(r, w.hasPart('«E2E تلیفون» ونښلول شو'), 'کړکۍ پخپله خبره شوه');
+    w.expect(
+      r,
+      await until(() => phone.part('head').isNotEmpty),
+      'معلومات ورسېدل',
+    );
+    final kids = phone.part('head')['children'] as List;
+    w.expect(
+      r,
+      kids.length ==
+          w.count(
+            'SELECT COUNT(*) FROM student_guardians g JOIN link_boxes b '
+            'ON b.guardian_id = g.guardian_id '
+            "JOIN students s ON s.id = g.student_id AND s.status = 'active' "
+            'WHERE b.id = ?',
+            [phone.box],
+          ),
+      'یوازې خپل ماشومان: ${kids.length}',
+    );
+    await w.tapText('وتړه', wait: 900);
+  });
+  await w.step(area, 'اعلان ← د کور تلیفون', (r) async {
+    await w.nav('پیغامونه', 'پیغامونه');
+    await w.tapText('نوی اعلان', wait: 900);
+    await w.enter(
+      find.descendant(
+        of: find.byType(AnnounceDialog),
+        matching: find.byType(TextField),
+      ),
+      'سبا د واورې له امله رخصتي ده.',
+    );
+    await w.tapText('ولېږه', wait: 2000);
+    w.expect(r, !w.dialogOpen, 'ولېږل شو');
+    w.expect(
+      r,
+      await until(
+        () => phone.items('msg').any((m) => '${m['body']}'.contains('د واورې')),
+      ),
+      'اعلان تلیفون ته ورسېد',
+    );
+  });
+  await w.step(area, 'له کوره د رخصتۍ غوښتنه ← پروګرام ← ځواب', (r) async {
+    final child = (phone.part('head')['children'] as List).first as Map;
+    final day = DateTime.now().add(const Duration(days: 1));
+    final on = day.toIso8601String().split('T').first;
+    phone.ask('leave.new', {
+      'child': child['id'],
+      'type': 'sick',
+      'text': 'له تلیفونه: تبه لري',
+      'from': on,
+      'to': on,
+    });
+    w.expect(
+      r,
+      await until(() => phone.queue.isEmpty, seconds: 90),
+      'ښوونځي ومنله',
+    );
+    w.expect(
+      r,
+      w.count(
+            'SELECT COUNT(*) FROM leave_requests '
+            "WHERE requested_via = 'parent_app' AND reason_text LIKE 'له تلیفونه%'",
+          ) ==
+          1,
+      'په ډیټابیس کې یو ځل ثبت',
+    );
+    await w.nav('اجازت نامې');
+    w.expect(r, w.hasPart('${child['name']}'), 'مدیر يې ویني');
+    w.expect(
+      r,
+      await until(
+        () => phone.items('leave').any((l) => l['status'] == 'pending'),
+      ),
+      'کور: په تمه',
+    );
+  });
+  await w.step(area, 'انټرنټ لاړ ← په Wi‑Fi کې هم کار کوي', (r) async {
+    post.kill();
+    await post.exitCode;
+    await w.nav('پیغامونه', 'والدین او موبایل');
+    var offline = false;
+    try {
+      await phone.sync(tryLan: false);
+    } on LinkFailure catch (e) {
+      offline = e.problem == LinkProblem.offline;
+    }
+    w.expect(
+      r,
+      offline && !phone.revoked && phone.items('msg').isNotEmpty,
+      'له کوره وروستي معلومات پاتې دي',
+    );
+    phone.lan = [Uri.parse('http://127.0.0.1:8787')];
+    final s = await phone.sync();
+    w.expect(r, s.lan, 'نېغ له کمپیوټر سره');
+  });
+  await w.step(area, 'د بلنې پاڼې: چاپ', (r) async {
+    await w.tapText('لا نه دي بلل شوي', wait: 1200);
+    w.printer.last = null;
+    await w.tapText('د بلنې پاڼې', wait: 900);
+    await w.tapText('چاپ يې کړه', wait: 2500);
+    final homes = w.count(
+      'SELECT COUNT(DISTINCT box_id) FROM link_invites WHERE uses = 0',
+    );
+    final pages = await w.printed('invites');
+    w.expect(r, pages > 1, '$pages پاڼې، $homes ژوندۍ بلنې');
+  });
+  await w.step(area, 'تلیفون لرې کول ← نور هېڅ نه اخلي', (r) async {
+    await w.tapText('نښلول شوي کورونه', wait: 1200);
+    final name =
+        ((phone.part('head')['children'] as List).first as Map)['name'];
+    await w.enter(
+      find.descendant(
+        of: find.byType(PhonesPage),
+        matching: find.byType(TextField),
+      ),
+      '$name',
+    );
+    await w.settle(900);
+    await w.tapText('تلیفونونه', wait: 1200);
+    w.expect(r, w.has('E2E تلیفون'), 'په لیست کې');
+    await w.tapIcon(Icons.phonelink_erase_rounded);
+    await w.tapText('لرې يې کړه', wait: 1500, last: true);
+    var off = false;
+    try {
+      await phone.sync();
+    } on LinkFailure catch (e) {
+      off = e.problem == LinkProblem.revoked;
+    }
+    w.expect(r, off && phone.revoked, 'تلیفون پوه شو');
+    await w.closeDialog();
+  });
 }
 
 Future<void> _logout(Walker w) async {

@@ -12,6 +12,7 @@ import 'tables/comm_tables.dart';
 import 'tables/core_tables.dart';
 import 'tables/finance_tables.dart';
 import 'tables/life_tables.dart';
+import 'tables/link_tables.dart';
 
 part 'database.g.dart';
 
@@ -101,7 +102,6 @@ String examRosterSql(String e, String examId) =>
     AuditLogs,
     // ── څلورم پړاو: اړیکه ─────────────────────────────────
     Devices,
-    PairingCodes,
     MessageTemplates,
     Messages,
     AppNotifications,
@@ -134,6 +134,13 @@ String examRosterSql(String e, String examId) =>
     InventoryItems,
     InventoryMoves,
     CalendarEvents,
+    // ── نسخه ۱۷: د تلیفونونو تړلي پاکټونه ─────────────────
+    LinkBoxes,
+    LinkParts,
+    LinkInvites,
+    LinkCommands,
+    LinkState,
+    LinkDirty,
   ],
 )
 class AppDatabase extends _$AppDatabase {
@@ -184,7 +191,7 @@ class AppDatabase extends _$AppDatabase {
   int get schemaVersion => version;
 
   /// د سکیما نسخه — د بیک‌اپ د کتنې لپاره هم، پرته له پرانیستلو.
-  static const version = 16;
+  static const version = 17;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -199,7 +206,6 @@ class AppDatabase extends _$AppDatabase {
       // زاړه نه لمسوو.
       if (from < 2) {
         await m.createTable(devices);
-        await m.createTable(pairingCodes);
         await m.createTable(messageTemplates);
         await m.createTable(messages);
         await m.createTable(appNotifications);
@@ -387,6 +393,31 @@ class AppDatabase extends _$AppDatabase {
         await m.addColumn(schools, schools.recoverySalt);
         await m.addColumn(schools, schools.recoverySetAt);
       }
+
+      // ── ۱۶ → ۱۷: د تلیفونونو نوې اړیکه ─────────────────────
+      if (from < 17) {
+        for (final t in <TableInfo<Table, dynamic>>[
+          linkBoxes,
+          linkParts,
+          linkInvites,
+          linkCommands,
+          linkState,
+          linkDirty,
+        ]) {
+          await m.createTable(t);
+        }
+        if (from >= 2) {
+          await m.addColumn(devices, devices.boxId);
+          await m.addColumn(devices, devices.inviteId);
+          await m.addColumn(devices, devices.linkV);
+          // د زاړه اپ تلیفونونه (بې پوست‌بکسه) نور کار نه کوي.
+          await customStatement(
+            'UPDATE devices SET revoked_at = paired_at '
+            'WHERE box_id IS NULL AND revoked_at IS NULL',
+          );
+          await customStatement('DROP TABLE IF EXISTS pairing_codes');
+        }
+      }
       await _createIndexes();
     },
     beforeOpen: (details) async {
@@ -459,8 +490,13 @@ class AppDatabase extends _$AppDatabase {
           'ON devices (token_hash) WHERE revoked_at IS NULL',
       'CREATE INDEX IF NOT EXISTS ix_devices_guardian '
           'ON devices (guardian_id)',
-      'CREATE INDEX IF NOT EXISTS ix_pairing_code '
-          'ON pairing_codes (code) WHERE used_at IS NULL',
+      'CREATE INDEX IF NOT EXISTS ix_link_parts_v ON link_parts (v)',
+      'CREATE UNIQUE INDEX IF NOT EXISTS ux_box_guardian '
+          'ON link_boxes (guardian_id) WHERE guardian_id IS NOT NULL',
+      'CREATE UNIQUE INDEX IF NOT EXISTS ux_box_user '
+          'ON link_boxes (user_id) WHERE user_id IS NOT NULL',
+      'CREATE INDEX IF NOT EXISTS ix_link_invites_box '
+          'ON link_invites (box_id, expires_at)',
 
       // د پیغامونو لیست او د بیا-هڅې قطار.
       'CREATE INDEX IF NOT EXISTS ix_msg_created '
@@ -558,7 +594,7 @@ class AppDatabase extends _$AppDatabase {
       'CREATE UNIQUE INDEX IF NOT EXISTS ux_stay_open '
           'ON hostel_stays (student_id) WHERE to_date IS NULL',
     ];
-    for (final s in stmts) {
+    for (final s in [...stmts, ...linkTriggers]) {
       await customStatement(s);
     }
   }

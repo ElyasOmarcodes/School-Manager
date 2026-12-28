@@ -299,6 +299,19 @@ class Walker {
   Future<void> enter(Finder field, String text) async {
     await waitFor(field);
     await t.ensureVisible(field.first);
+    // `enterText` ګڼي چې خانه لا فعاله ده، که څه هم تڼۍ يې فوکس اخیستی وي.
+    t
+        .state<EditableTextState>(
+          find
+              .descendant(
+                of: field.first,
+                matching: find.byType(EditableText),
+                matchRoot: true,
+              )
+              .first,
+        )
+        .requestKeyboard();
+    await t.pump();
     await t.enterText(field.first, text);
     await settle(400);
   }

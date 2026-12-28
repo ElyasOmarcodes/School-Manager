@@ -20,6 +20,8 @@ import 'dart:math';
 
 import 'package:drift/drift.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:school_link/school_link.dart';
+import 'package:school_manager/link/link_store.dart';
 import 'package:school_manager/core/l10n/strings.dart';
 import 'package:school_manager/core/utils/numerals.dart';
 import 'package:school_manager/core/utils/calendars.dart';
@@ -1330,47 +1332,51 @@ Future<void> _comms(
     now: _today.subtract(const Duration(days: 4)),
   );
 
-  // وسیلې او د جوړېدو کوډونه.
-  await db
+  // د کورونو تلیفونونه: ډېری نښلول شوي، ځینې يې بلنه په لاس کې لري.
+  final link = LinkStore(db, random: _rand);
+  final children = await db.select(db.studentGuardians).get();
+  final homes = <int>{for (final c in children) c.guardianId}.toList();
+  const models = [
+    'Samsung A14',
+    'Redmi Note 12',
+    'Infinix Hot 30',
+    'Tecno Spark 10',
+    'Nokia G21',
+    'Samsung A54',
+  ];
+  Future<void> phone(LinkBox box, String name, DateTime at) => db
       .into(db.devices)
       .insert(
         DevicesCompanion.insert(
-          name: 'د مدیر ټیلیفون (Samsung A54)',
-          platform: const Value('android'),
-          role: 'manager',
-          userId: const Value(1),
-          tokenHash: 'demo-hash-manager-01',
-          pushToken: const Value('demo-push-manager'),
-          pairedAt: Value(_today.subtract(const Duration(days: 40))),
-          lastSeenAt: Value(_today),
-          lastIp: const Value('192.168.1.24'),
+          name: name,
+          role: box.role,
+          guardianId: Value(box.guardianId),
+          userId: Value(box.userId),
+          tokenHash: Secret.hash('demo ${box.id} $name'),
+          boxId: Value(box.id),
+          pairedAt: Value(at),
+          lastSeenAt: Value(
+            _daysAgo(_rand.nextInt(10) == 0 ? 11 : _rand.nextInt(3)),
+          ),
         ),
       );
-  await db
-      .into(db.devices)
-      .insert(
-        DevicesCompanion.insert(
-          name: 'د والد ټیلیفون',
-          platform: const Value('android'),
-          role: 'guardian',
-          guardianId: Value(guardians.first.id),
-          tokenHash: 'demo-hash-guardian-01',
-          pairedAt: Value(_today.subtract(const Duration(days: 12))),
-          lastSeenAt: Value(_today.subtract(const Duration(days: 1))),
-          lastIp: const Value('192.168.1.55'),
-        ),
-      );
-  await db
-      .into(db.pairingCodes)
-      .insert(
-        PairingCodesCompanion.insert(
-          code: '482913',
-          role: 'guardian',
-          guardianId: Value(guardians[3].id),
-          expiresAt: _today.add(const Duration(days: 2)),
-          createdByUserId: const Value(1),
-        ),
-      );
+  await phone(await link.managerBox(1), 'Samsung S23', _daysAgo(40));
+  for (final box in await link.parentBoxes(
+    homes.take(homes.length * 6 ~/ 10).toList(),
+  )) {
+    await phone(
+      box,
+      models[_rand.nextInt(models.length)],
+      _daysAgo(5 + _rand.nextInt(60)),
+    );
+  }
+  await link.invite(
+    await link.parentBoxes(
+      homes.skip(homes.length * 6 ~/ 10).take(homes.length ~/ 8).toList(),
+    ),
+    now: _today,
+    routes: const LinkRoutes(),
+  );
 }
 
 // ═══════════════════════════════════════════════════════════

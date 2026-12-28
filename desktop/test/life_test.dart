@@ -1083,6 +1083,31 @@ void main() {
       for (final c in ['recovery_hash', 'recovery_salt', 'recovery_set_at']) {
         r.execute('ALTER TABLE schools DROP COLUMN $c');
       }
+      // نسخه ۱۷: د تلیفونونو نوې اړیکه.
+      final triggers = r.select(
+        "SELECT name FROM sqlite_master WHERE type = 'trigger'",
+      );
+      for (final t in triggers) {
+        r.execute('DROP TRIGGER "${t['name']}"');
+      }
+      for (final t in [
+        'link_boxes',
+        'link_parts',
+        'link_invites',
+        'link_commands',
+        'link_state',
+        'link_dirty',
+      ]) {
+        r.execute('DROP TABLE $t');
+      }
+      for (final c in ['box_id', 'invite_id', 'link_v']) {
+        r.execute('ALTER TABLE devices DROP COLUMN $c');
+      }
+      r.execute('CREATE TABLE pairing_codes (id INTEGER PRIMARY KEY)');
+      r.execute(
+        'INSERT INTO devices (name, role, token_hash) '
+        "VALUES ('زوړ تلیفون', 'parent', 'x')",
+      );
       r.execute('ALTER TABLE academic_years DROP COLUMN closed_at');
       r.execute('ALTER TABLE enrollments DROP COLUMN outcome');
       // هغه زیانمن index چې نسخه ۱۴ يې لرې کوي.
@@ -1098,6 +1123,18 @@ void main() {
       await CashRepository(up).seedCategories();
       expect(await up.select(up.cashCategories).get(), isNotEmpty);
       expect((await HealthRepository(up).check()).fileOk, isTrue);
+      // د پخواني اپ تلیفون نور نه شي راتلای؛ نوې بلنه غواړي.
+      expect((await up.select(up.devices).getSingle()).revokedAt, isNotNull);
+      final names = {
+        for (final x
+            in await up.customSelect('SELECT name FROM sqlite_master').get())
+          x.read<String>('name'),
+      };
+      expect(names, isNot(contains('pairing_codes')));
+      expect(
+        names,
+        containsAll([for (final x in triggers) x['name'] as String]),
+      );
       final v = await up
           .customSelect('PRAGMA user_version', variables: const <Variable>[])
           .getSingle();

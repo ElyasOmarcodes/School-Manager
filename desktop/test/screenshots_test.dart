@@ -3,9 +3,11 @@ library;
 
 import 'dart:io';
 
-import 'package:drift/drift.dart' show Value, Variable;
+import 'package:drift/drift.dart' show Value;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:school_manager/core/utils/pdf_kit.dart';
+import 'package:school_manager/features/link/phones_page.dart';
 import 'package:school_manager/core/config/app_config.dart';
 import 'package:school_manager/core/l10n/strings.dart';
 import 'package:school_manager/core/l10n/tr.dart';
@@ -22,7 +24,6 @@ import 'package:school_manager/features/shell/app_shell.dart';
 import 'package:school_manager/features/attendance/attendance_page.dart';
 import 'package:school_manager/features/classes/classes_page.dart';
 import 'package:school_manager/features/leave/leave_page.dart';
-import 'package:school_manager/data/repositories/device_repository.dart';
 import 'package:school_manager/data/repositories/message_repository.dart';
 import 'package:school_manager/data/repositories/notification_repository.dart';
 import 'package:school_manager/features/id_cards/card_designer_page.dart';
@@ -48,8 +49,6 @@ import 'package:school_manager/features/staff/staff_page.dart';
 import 'package:school_manager/features/timetable/timetable_page.dart';
 import 'package:school_manager/features/timetable/timetable_settings_page.dart';
 import 'package:school_manager/features/settings/settings_page.dart';
-import 'package:school_manager/server/api_router.dart';
-import 'package:school_manager/server/local_server.dart';
 import 'package:school_manager/features/teachers/teacher_profile_page.dart';
 import 'package:school_manager/features/teachers/teachers_page.dart';
 import 'package:school_manager/features/students/admission_wizard.dart';
@@ -67,6 +66,7 @@ import 'package:school_manager/features/attendance/holidays_page.dart';
 import 'package:school_manager/features/attendance/live_attendance.dart';
 
 import 'support/shoot.dart';
+import 'support/demo_hub.dart';
 
 /// د UI سکرین‌شاټونه — پرته له دې چې پروګرام په ویندوز کې وځغلوو.
 ///
@@ -402,43 +402,26 @@ void main() {
     );
   });
 
-  testWidgets('19 — تنظیمات: اړیکه او وسایل', (tester) async {
+  testWidgets('19 — والدین او موبایل', (tester) async {
     final db = AppDatabase.memory();
     addTearDown(db.close);
     await _seedSchool(db);
-    await _seedDevices(db);
+    await _seedPhones(db);
+    final hub = DemoHub(db);
+    addTearDown(hub.dispose);
 
     await shoot(
       tester,
-      name: '19-settings-connect',
+      name: '19-phones',
       settle: const Duration(milliseconds: 600),
       child: Scaffold(
-        body: SettingsPage(
-          db: db,
-          devices: DeviceRepository(db),
-          server: LocalServer(ApiDeps.of(db, schoolName: () => 'د نور لیسه')),
+        body: PhonesPage(
+          hub: hub,
           session: _session,
-          config: const AppConfig(
-            databasePath: r'D:\\SchoolData\\school.db',
-            setupComplete: true,
-          ),
+          config: const AppConfig(setupComplete: true, serverOn: true),
           onConfigChanged: (_) {},
-          schoolName: 'د نور لیسه',
-          section: 'network',
-          // ریښتینې شبکه نه پوښتو — د ازموینې دننه I/O نه ځواب کوي،
-          // او عکس باید هره ورځ یو شان وي.
-          lanLookup: (port) async => [
-            LanEndpoint(
-              interfaceName: 'Wi-Fi',
-              address: '192.168.1.14',
-              port: port,
-            ),
-            LanEndpoint(
-              interfaceName: 'Ethernet',
-              address: '10.0.0.7',
-              port: port,
-            ),
-          ],
+          head: const Letterhead(name: 'د نور لیسه'),
+          clock: () => DateTime(2026, 5, 12, 9),
         ),
       ),
     );
@@ -515,8 +498,6 @@ void main() {
       child: Scaffold(
         body: SettingsPage(
           db: db,
-          devices: DeviceRepository(db),
-          server: LocalServer(ApiDeps.of(db, schoolName: () => 'د نور لیسه')),
           session: _session,
           config: const AppConfig(
             databasePath: r'D:\SchoolData\school.db',
@@ -526,7 +507,6 @@ void main() {
           schoolName: 'د نور لیسه',
           section: 'school',
           academic: AcademicRepository(db),
-          lanLookup: (_) async => const [],
         ),
       ),
     );
@@ -557,8 +537,6 @@ void main() {
       child: Scaffold(
         body: SettingsPage(
           db: db,
-          devices: DeviceRepository(db),
-          server: LocalServer(ApiDeps.of(db, schoolName: () => 'د نور لیسه')),
           session: _session,
           config: AppConfig(
             databasePath: '/home/school/school.db',
@@ -571,7 +549,6 @@ void main() {
           schoolName: 'د نور لیسه',
           section: 'database',
           academic: AcademicRepository(db),
-          lanLookup: (_) async => const [],
         ),
       ),
       after: (tester) async {
@@ -600,8 +577,6 @@ void main() {
       child: Scaffold(
         body: SettingsPage(
           db: db,
-          devices: DeviceRepository(db),
-          server: LocalServer(ApiDeps.of(db, schoolName: () => 'د نور لیسه')),
           session: _session,
           config: const AppConfig(
             databasePath: r'D:\SchoolData\school.db',
@@ -613,7 +588,6 @@ void main() {
           academic: AcademicRepository(db),
           themeMode: ThemeMode.light,
           onThemeChanged: (_) {},
-          lanLookup: (_) async => const [],
         ),
       ),
     );
@@ -2516,18 +2490,14 @@ Future<void> _seedSentMessages(AppDatabase db) async {
   ).absentees(DateTime(2026, 5, 12));
 
   // د لومړیو دریو کورونو اپ تړل شوی — نو هغه بریالي دي، پاتې ناکام.
-  final devices = DeviceRepository(db);
   final links = await db.select(db.studentGuardians).get();
   for (final a in absent.take(3)) {
     final link = links.firstWhere((l) => l.studentId == a.student.id);
-    final code = await devices.createCode(
-      role: 'parent',
+    await seedPhone(
+      db,
       guardianId: link.guardianId,
-    );
-    await devices.redeem(
-      code: code.code,
-      deviceName: 'د ${a.student.firstName} کور',
-      now: DateTime(2026, 5, 12, 8, 0),
+      name: 'د ${a.student.firstName} کور',
+      at: DateTime(2026, 5, 12, 8, 0),
     );
   }
 
@@ -2540,52 +2510,18 @@ Future<void> _seedSentMessages(AppDatabase db) async {
   );
 }
 
-/// څو تړل شوي تلیفونونه — د تنظیماتو د پاڼې لپاره.
-Future<void> _seedDevices(AppDatabase db) async {
-  final devices = DeviceRepository(db);
+/// څو نښلول شوي کورونه — د «والدین او موبایل» پاڼې لپاره.
+Future<void> _seedPhones(AppDatabase db) async {
   final links = await db.select(db.studentGuardians).get();
-
-  final manager = await devices.createCode(
-    role: 'manager',
-    userId: 1,
-    now: DateTime(2026, 5, 12, 8, 0),
-  );
-  await devices.redeem(
-    code: manager.code,
-    deviceName: 'د مدیر Samsung A54',
-    now: DateTime(2026, 5, 12, 8, 1),
-  );
-
-  // **هر وسیلې ته جلا وخت.** لیست د `paired_at` له مخې ترتیبېږي؛
-  // که دوه وسیلې هماغه وخت ولري، SQLite يې ترتیب خپله ټاکي او د
-  // گولډن عکس هر ځل بدلېږي.
   for (final (i, link) in links.take(2).indexed) {
-    final c = await devices.createCode(
-      role: 'parent',
+    await seedPhone(
+      db,
       guardianId: link.guardianId,
-      now: DateTime(2026, 5, 12, 8, 0),
-    );
-    await devices.redeem(
-      code: c.code,
-      deviceName: i == 0 ? 'د احمد پلار — Infinix' : 'د زرغونې پلار — Nokia',
-      now: DateTime(2026, 5, 12, 8, 3 + i),
+      name: i == 0 ? 'Infinix Hot 30' : 'Nokia G21',
+      at: DateTime(2026, 5, 2, 8, i),
+      seen: DateTime(2026, 5, i == 0 ? 12 : 3, 8, 40),
     );
   }
-
-  // یو ژوندی کوډ چې لا نه دی کارول شوی — پرده يې ښیي.
-  await devices.createCode(role: 'parent', guardianId: links.last.guardianId);
-
-  // **د کوډ ثابتول.** `createCode()` تصادفي شپږ توري جوړوي — هغه په
-  // تولید کې سم دی، خو د گولډن عکس يې هر ځل بدلوي. نو د عکس لپاره
-  // ثابت کوډ او ثابت وخت ورکوو.
-  // پای‌وخت لرې راتلونکي ته — که نه، د ریښتیني ساعت په تېرېدو سره
-  // کوډ «ختم شوی» ګڼل کېږي او له پردې ورکېږي.
-  await db.customUpdate(
-    "UPDATE pairing_codes SET code = 'KX7M4D', expires_at = ? "
-    'WHERE used_at IS NULL',
-    variables: [Variable<DateTime>(DateTime(2099, 1, 1, 8, 20))],
-    updates: {db.pairingCodes},
-  );
 }
 
 /// د لومړي بخش لپاره یو ډک اونیز مهالویش.

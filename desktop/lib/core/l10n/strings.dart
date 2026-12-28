@@ -141,7 +141,6 @@ class S {
   String get settingsGeneral => tr('عمومي');
   String get settingsSchool => tr('ښوونځی');
   String get settingsDatabase => tr('ډیټابیس');
-  String get settingsNetwork => tr('اړیکه');
 
   // ── ازموینې ───────────────────────────────────────────
   String get marks => tr('نمرې');

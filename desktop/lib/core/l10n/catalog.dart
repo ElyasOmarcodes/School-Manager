@@ -4,6 +4,7 @@ import 'catalog/cards.dart';
 import 'catalog/common.dart';
 import 'catalog/data.dart';
 import 'catalog/exams.dart';
+import 'catalog/link.dart';
 import 'catalog/messages.dart';
 import 'catalog/money.dart';
 import 'catalog/names.dart';
@@ -28,6 +29,7 @@ const catalog = <String, (String, String, String)>{
   ...commonCatalog,
   ...dataCatalog,
   ...examsCatalog,
+  ...linkCatalog,
   ...messagesCatalog,
   ...moneyCatalog,
   ...namesCatalog,

@@ -22,7 +22,6 @@ import '../../data/db/database.dart';
 import '../../data/repositories/academic_repository.dart';
 import '../../data/repositories/attendance_repository.dart';
 import '../../data/repositories/attendance_session_repository.dart';
-import '../../data/repositories/device_repository.dart';
 import '../../data/repositories/exam_repository.dart';
 import '../../data/repositories/fee_repository.dart';
 import '../../data/repositories/holiday_repository.dart';
@@ -38,7 +37,8 @@ import '../../data/repositories/student_repository.dart';
 import '../../data/repositories/teacher_repository.dart';
 import '../../data/repositories/timetable_repository.dart';
 import '../../data/repositories/user_repository.dart';
-import '../../server/local_server.dart';
+import '../../link/link_hub.dart';
+import '../link/phones_page.dart';
 import '../auth/auth_service.dart';
 import '../dashboard/dashboard_page.dart';
 import '../attendance/attendance_page.dart';
@@ -106,17 +106,15 @@ class AppShell extends StatefulWidget {
   // ── څلورم پړاو ────────────────────────────────────────
   final MessageRepository? messageRepo;
   final NotificationRepository? notificationRepo;
-  final DeviceRepository? deviceRepo;
-  final LocalServer? server;
+
+  /// د کورونو له تلیفونونو سره اړیکه.
+  final LinkHub? hub;
   final AppDatabase? db;
   final AppConfig? config;
 
   /// د ویندوز برخه (نښه، خبرتیا…) — په تنظیماتو کې ښکاري.
   final SystemBridge? system;
   final ValueChanged<AppConfig>? onConfigChanged;
-
-  /// د ازموینې لپاره — ریښتینې شبکه نه لټوي.
-  final Future<List<LanEndpoint>> Function(int port)? lanLookup;
 
   /// کله چې د ښوونځي نوم په تنظیماتو کې بدل شي.
   final VoidCallback? onSchoolChanged;
@@ -162,13 +160,11 @@ class AppShell extends StatefulWidget {
     this.leaveRepo,
     this.messageRepo,
     this.notificationRepo,
-    this.deviceRepo,
-    this.server,
+    this.hub,
     this.db,
     this.config,
     this.system,
     this.onConfigChanged,
-    this.lanLookup,
     this.onSchoolChanged,
     this.onRestore,
     this.onOpenDatabase,
@@ -920,6 +916,18 @@ class _AppShellState extends State<AppShell> with LiveReload<AppShell> {
         schoolName: widget.schoolName,
       );
     }
+    if (_route == '/messages/phones' &&
+        widget.hub != null &&
+        widget.config != null) {
+      return PhonesPage(
+        hub: widget.hub!,
+        session: widget.session,
+        config: widget.config!,
+        onConfigChanged: widget.onConfigChanged ?? (_) {},
+        head: _head,
+        clock: widget.clock,
+      );
+    }
     if (_route.startsWith('/timetable') &&
         widget.timetableRepo != null &&
         academic != null &&
@@ -1026,15 +1034,10 @@ class _AppShellState extends State<AppShell> with LiveReload<AppShell> {
     }
     if (_route.startsWith('/settings') &&
         widget.db != null &&
-        widget.deviceRepo != null &&
-        widget.server != null &&
         widget.config != null) {
       return SettingsPage(
         key: ValueKey(_route),
         db: widget.db!,
-        devices: widget.deviceRepo!,
-        server: widget.server!,
-        lanLookup: widget.lanLookup,
         session: widget.session,
         config: widget.config!,
         system: widget.system,
@@ -1049,7 +1052,6 @@ class _AppShellState extends State<AppShell> with LiveReload<AppShell> {
         section: switch (_route) {
           '/settings/school' => 'school',
           '/settings/database' => 'database',
-          '/settings/network' => 'network',
           _ => 'general',
         },
       );
