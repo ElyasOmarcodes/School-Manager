@@ -54,7 +54,7 @@ void main() {
 
   for (final l in AppLocale.values) {
     testWidgets('ټولې صحنې — ${l.code}', (t) async {
-      const n = 7;
+      final n = motionScenes().length;
       for (var i = 0; i < n; i++) {
         for (final m in moments) {
           await show(

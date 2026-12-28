@@ -104,6 +104,23 @@ PORT=8080 DB=./postbox.db node server.mjs   # Node 22.5 یا نوی
 په Cloudflare کې پټ ارزښتونه `npx wrangler secret put نوم` سره لیکل کېږي،
 هېڅکله په فایل کې نه.
 
+### د اپ دایمي لاسلیک — **مخکې له دې چې اپ والدینو ته ورکړئ**
+
+اندروید یو اپ یوازې هغه وخت نوی کوي چې نوې نسخه د پخوانۍ په **هماغه کلي**
+لاسلیک وي. بې له دې به هر والد اپ لرې کړي، بیا يې نصب کړي، او بیا سکین
+وکړي. نو یو ځل کلی جوړ کړئ او تل يې وساتئ:
+
+```bash
+keytool -genkeypair -v -keystore release.p12 -storetype PKCS12 \
+  -alias school -keyalg RSA -keysize 4096 -validity 20000
+base64 -w0 release.p12
+```
+
+په GitHub کې: *Settings › Secrets and variables › Actions* —
+`ANDROID_KEYSTORE_BASE64` (د پورته کمانډ ځواب) او `ANDROID_STORE_PASS`
+(پاسورډ). نور هر APK پخپله لاسلیک کېږي. د `release.p12` یوه کاپي پر USB
+وساتئ: که ورکه شي، هماغه اپ نور هېڅکله نه شي نوی کېدای. په ګټ کې يې مه ږدئ.
+
 ## ۴. خبرتیا څومره ژر رسېږي؟
 
 | حالت | څومره ژر |
@@ -154,7 +171,8 @@ Huawei، Xiaomi، OnePlus او Samsung ځینې اپونه په شا کې وژن
 
 ازموینې: `relay/test`، `packages/school_link/test`،
 `desktop/test/link_test.dart` (Wi‑Fi)، `desktop/test/relay_test.dart`
-(ریښتینی پوست‌بکس، له پرې کېدونکې اړیکې سره).
+(ریښتینی پوست‌بکس، له پرې کېدونکې اړیکې سره)، او ټوله لاره یوځای —
+کمپیوټر ↔ پوست‌بکس ↔ د موبایل اپ: `desktop/tool/live_link.dart`.
 
 ## سرچینې
 

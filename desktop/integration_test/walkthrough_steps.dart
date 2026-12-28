@@ -129,7 +129,7 @@ Future<void> _firstRun(Walker w) async {
   await w.step('پیل', 'معرفي پخپله خوځېږي', (r) async {
     w.expect(r, w.has('ښه راغلاست'), 'د معرفي پاڼه');
     w.expect(r, w.has('حاضري په یوه سکین'), 'لومړۍ صحنه');
-    await w.waitFor(find.text('مهالویش بې ټکره'), ms: 9000);
+    await w.waitFor(find.text('کور هر چېرته وي، خبر ورته رسېږي'), ms: 9000);
     await w.settle(4600);
     w.expect(r, w.has('هېڅ ټکر نشته'), 'دویمه صحنه روانه ده');
   });
@@ -142,6 +142,12 @@ Future<void> _firstRun(Walker w) async {
       Directionality.of(w.t.element(find.byType(FilledButton).first)) ==
           TextDirection.ltr,
       'له کیڼ لوري',
+    );
+    w.expect(r, w.has('School Manager'), 'معرفي هم انګلیسي شوه');
+    w.expect(
+      r,
+      !w.has('کور هر چېرته وي، خبر ورته رسېږي'),
+      'د صحنې سرلیک په پخوانۍ ژبه نه دی پاتې',
     );
     await w.shot('intro-en');
     await w.tapText('پښتو', wait: 900);

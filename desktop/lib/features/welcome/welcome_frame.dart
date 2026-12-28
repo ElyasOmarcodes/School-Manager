@@ -74,19 +74,24 @@ class _Story extends StatelessWidget {
   const _Story();
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(34, 28, 34, 24),
-    child: Column(
-      children: [
-        const Align(
-          alignment: AlignmentDirectional.centerStart,
-          child: MotionBrand(),
-        ),
-        const SizedBox(height: 22),
-        Expanded(child: MotionStage(scenes: motionScenes())),
-      ],
-    ),
-  );
+  Widget build(BuildContext context) {
+    // دا ویجیټ `const` دی: بې له دې کرښې به د ژبې له بدلون سره سرلیکونه
+    // په پخوانۍ ژبه پاتې کېدل.
+    S.of(context);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(34, 28, 34, 24),
+      child: Column(
+        children: [
+          const Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: MotionBrand(),
+          ),
+          const SizedBox(height: 22),
+          Expanded(child: MotionStage(scenes: motionScenes())),
+        ],
+      ),
+    );
+  }
 }
 
 /// ژبې تل په خپل نوم ښکاري: څوک چې روانه ژبه نه پېژني، خپله پیدا کوي.

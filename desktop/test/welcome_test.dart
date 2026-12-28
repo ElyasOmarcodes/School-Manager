@@ -6,6 +6,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 import 'package:school_manager/app.dart';
 import 'package:school_manager/core/config/app_config.dart';
+import 'package:school_manager/core/l10n/strings.dart';
+import 'package:school_manager/core/l10n/tr.dart';
 import 'package:school_manager/core/platform/system_bridge.dart';
 import 'package:school_manager/core/theme/app_theme.dart';
 import 'package:school_manager/data/db/database.dart';
@@ -240,6 +242,33 @@ void main() {
     expect(cfg.backupPath, p.join(work.path, 'Backup'));
     expect(Directory(cfg.backupPath!).existsSync(), isTrue);
     expect(DatabaseFile.isValidSqlite(cfg.databasePath!), isTrue);
+    await _close(t);
+  });
+
+  testWidgets('ژبه ژوندۍ بدلېږي — هېڅ کرښه په پخوانۍ ژبه نه پاتې کېږي', (
+    t,
+  ) async {
+    await start(t, work.path);
+    final foreign = RegExp('[\u0600-\u06ff]');
+    List<String> left() => [
+      for (final w in t.widgetList<Text>(find.byType(Text)))
+        if (foreign.hasMatch(w.data ?? '') &&
+            !AppLocale.values.any((l) => l.label == w.data))
+          w.data!,
+    ];
+    await t.tap(find.text('English'));
+    await until(t, find.text("Let's get started"));
+    await t.pumpAndSettle();
+    expect(left(), isEmpty, reason: 'معرفي');
+    await t.tap(find.text('پښتو'));
+    await until(t, find.text('راځئ پیل يې کړو'));
+    await t.tap(find.text('راځئ پیل يې کړو'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('English'));
+    await until(t, find.text('Next'));
+    await t.pumpAndSettle();
+    expect(left(), isEmpty, reason: 'ځای');
+    appLocale = AppLocale.ps;
     await _close(t);
   });
 

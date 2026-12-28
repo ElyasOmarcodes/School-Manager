@@ -24,6 +24,13 @@ List<MotionScene> motionScenes() => [
     build: (_, t) => _Attendance(t),
   ),
   MotionScene(
+    title: tr('کور هر چېرته وي، خبر ورته رسېږي'),
+    text: tr(
+      'مور او پلار یو ځل سکین کوي — بیا حاضري، نمرې او اعلانونه په خپل تلیفون ګوري.',
+    ),
+    build: (_, t) => _Families(t),
+  ),
+  MotionScene(
     title: tr('مهالویش بې ټکره'),
     text: tr(
       'یو استاد په دوو ټولګیو کې؟ پروګرام يې سمدلاسه نښه کوي او تش ساعت وړاندې کوي.',
@@ -557,7 +564,403 @@ class _FinderPainter extends CustomPainter {
 }
 
 // ═══════════════════════════════════════════════════════════
-//  ۲. مهالویش
+//  ۲. لرې کورونه
+// ═══════════════════════════════════════════════════════════
+
+/// د ښوونځي کمپیوټر ← تړلي پاکټونه د انټرنټ له لارې ← د پلار تلیفون؛ او د
+/// رخصتۍ غوښتنه له کوره بېرته.
+class _Families extends StatelessWidget {
+  final double t;
+  const _Families(this.t);
+
+  /// د هر پاکټ د روانېدو شېبه؛ لار [_trip] ثانیې نیسي.
+  static const _leaves = [0.8, 1.8, 2.8];
+  static const _asks = 4.1;
+  static const _trip = 0.85;
+
+  static const _from = 190.0;
+  static const _to = 372.0;
+  static const _y = 172.0;
+
+  @override
+  Widget build(BuildContext context) {
+    final news = [
+      (
+        Icons.event_busy_rounded,
+        AppColors.danger,
+        tr('غیرحاضر'),
+        tr('زبیر نن ښوونځي ته نه دی راغلی.'),
+      ),
+      (
+        Icons.workspace_premium_rounded,
+        AppColors.modHifz,
+        tr('پایله'),
+        tr('زبیر: ۹۱ له ۱۰۰'),
+      ),
+      (
+        Icons.campaign_rounded,
+        AppColors.modTimetable,
+        tr('د ښوونځي اعلان'),
+        tr('سبا د والدینو غونډه ده.'),
+      ),
+    ];
+    return Stack(
+      children: [
+        // ── لار ─────────────────────────────────────────────
+        Positioned.fill(
+          child: _In(
+            t,
+            0.3,
+            dy: 0,
+            child: CustomPaint(
+              painter: _RoadPainter(from: _from, to: _to, y: _y, t: t),
+            ),
+          ),
+        ),
+        PositionedDirectional(
+          start: (_from + _to) / 2 - 34,
+          top: _y - 34,
+          width: 68,
+          height: 68,
+          child: _In(
+            t,
+            0.35,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: const Color(0xFF4A3BB8),
+                shape: BoxShape.circle,
+                border: Border.all(color: Colors.white54, width: 1.4),
+              ),
+              child: const Icon(
+                Icons.cloud_rounded,
+                color: Colors.white,
+                size: 34,
+              ),
+            ),
+          ),
+        ),
+        PositionedDirectional(
+          start: _from + 6,
+          top: _y + 50,
+          width: _to - _from - 12,
+          child: _In(
+            t,
+            0.5,
+            child: _T(
+              tr('تړلی — یوازې همدا کور يې لولي'),
+              size: 12,
+              color: Colors.white,
+              align: TextAlign.center,
+            ),
+          ),
+        ),
+        // ── ښوونځی ──────────────────────────────────────────
+        PositionedDirectional(
+          start: 0,
+          top: 44,
+          width: 186,
+          height: 268,
+          child: _In(
+            t,
+            0.1,
+            child: _Sheet(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Container(
+                    width: 42,
+                    height: 42,
+                    decoration: BoxDecoration(
+                      color: AppColors.modStudents.withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: const Icon(
+                      Icons.desktop_windows_rounded,
+                      color: AppColors.modStudents,
+                      size: 22,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  _T(tr('ښوونځی'), size: 15, weight: FontWeight.w800),
+                  const SizedBox(height: 6),
+                  for (var i = 0; i < news.length; i++)
+                    Expanded(child: _sent(news[i], _leaves[i])),
+                  Expanded(child: _request()),
+                ],
+              ),
+            ),
+          ),
+        ),
+        // ── د پلار تلیفون ───────────────────────────────────
+        PositionedDirectional(
+          end: 0,
+          top: 0,
+          width: 184,
+          height: 360,
+          child: _In(t, 0.2, child: _phone(news)),
+        ),
+        // ── پاکټونه د لارې پر سر ────────────────────────────
+        for (var i = 0; i < news.length; i++)
+          _packet(_leaves[i], news[i].$2, news[i].$1),
+        _packet(_asks, AppColors.success, Icons.luggage_rounded, back: true),
+      ],
+    );
+  }
+
+  Widget _sent((IconData, Color, String, String) n, double at) {
+    final gone = seg(t, at, 0.3);
+    return Row(
+      children: [
+        Icon(n.$1, size: 15, color: n.$2),
+        const SizedBox(width: 7),
+        Expanded(child: _T(n.$3, size: 11.5, color: _muted)),
+        Opacity(
+          opacity: gone,
+          child: const Icon(
+            Icons.check_circle_rounded,
+            size: 15,
+            color: AppColors.success,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _request() {
+    final here = seg(t, _asks + _trip, 0.35);
+    return Opacity(
+      opacity: here,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8),
+        decoration: BoxDecoration(
+          color: AppColors.success.withValues(alpha: 0.12),
+          borderRadius: BorderRadius.circular(9),
+        ),
+        child: Row(
+          children: [
+            const Icon(
+              Icons.luggage_rounded,
+              size: 15,
+              color: AppColors.success,
+            ),
+            const SizedBox(width: 7),
+            Expanded(
+              child: _T(
+                tr('د رخصتۍ غوښتنه'),
+                size: 11.5,
+                weight: FontWeight.w700,
+                color: AppColors.success,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _phone(List<(IconData, Color, String, String)> news) {
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: const Color(0xFF14122E),
+        borderRadius: BorderRadius.circular(28),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x40080626),
+            blurRadius: 30,
+            offset: Offset(0, 14),
+          ),
+        ],
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(7),
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: const Color(0xFFF4F3FB),
+            borderRadius: BorderRadius.circular(22),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(11, 12, 11, 12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Center(
+                  child: Container(
+                    width: 44,
+                    height: 5,
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFD9D7EA),
+                      borderRadius: BorderRadius.circular(3),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    const Icon(
+                      Icons.home_rounded,
+                      size: 17,
+                      color: AppColors.modStudents,
+                    ),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: _T(
+                        tr('د پلار تلیفون'),
+                        size: 12.5,
+                        weight: FontWeight.w800,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                for (var i = 0; i < news.length; i++) ...[
+                  _In(t, _leaves[i] + _trip, child: _bubble(news[i])),
+                  const SizedBox(height: 8),
+                ],
+                const Spacer(),
+                Opacity(
+                  opacity: seg(t, _asks - 0.5, 0.35),
+                  child: Container(
+                    height: 34,
+                    alignment: Alignment.center,
+                    padding: const EdgeInsets.symmetric(horizontal: 10),
+                    decoration: BoxDecoration(
+                      color: Color.lerp(
+                        AppColors.modStudents,
+                        AppColors.success,
+                        seg(t, _asks, 0.3),
+                      ),
+                      borderRadius: BorderRadius.circular(11),
+                    ),
+                    child: _T(
+                      tr('رخصتي وغواړئ'),
+                      size: 12,
+                      weight: FontWeight.w700,
+                      color: Colors.white,
+                      align: TextAlign.center,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _bubble((IconData, Color, String, String) n) => Container(
+    height: 64,
+    padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+    decoration: BoxDecoration(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(12),
+      border: Border.all(color: _line),
+    ),
+    child: Row(
+      children: [
+        Container(
+          width: 28,
+          height: 28,
+          decoration: BoxDecoration(
+            color: n.$2.withValues(alpha: 0.13),
+            borderRadius: BorderRadius.circular(9),
+          ),
+          child: Icon(n.$1, size: 16, color: n.$2),
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _T(n.$3, size: 11.5, weight: FontWeight.w800, color: n.$2),
+              Text(
+                n.$4,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 10.5,
+                  fontWeight: FontWeight.w600,
+                  color: _ink,
+                  height: 1.45,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    ),
+  );
+
+  /// یو تړلی پاکټ د لارې پر سر — له ښوونځي کور ته، یا [back].
+  Widget _packet(double at, Color color, IconData icon, {bool back = false}) {
+    final v = seg(t, at, _trip, Curves.easeInOutCubic);
+    if (v == 0 || v == 1) return const SizedBox.shrink();
+    final x = back ? _to - (_to - _from) * v : _from + (_to - _from) * v;
+    // په پیل او پای کې نرم ښکاره او نرم ورک.
+    final show = math.min(1.0, math.min(v, 1 - v) * 7);
+    return PositionedDirectional(
+      start: x - 17,
+      top: _y - 17 - math.sin(v * math.pi) * 46,
+      width: 34,
+      height: 34,
+      child: Opacity(
+        opacity: show,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(11),
+            border: Border.all(color: color, width: 2),
+          ),
+          child: Icon(
+            // پر لاره تړلی دی: څه پکې دي، یوازې دواړه خواوې پوهېږي.
+            v > 0.14 && v < 0.86 ? Icons.lock_rounded : icon,
+            size: 17,
+            color: color,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// د ښوونځي او کور ترمنځ نقطه‌يي لار؛ نقطې ورو د کور خوا ته ځي.
+class _RoadPainter extends CustomPainter {
+  final double from, to, y, t;
+  const _RoadPainter({
+    required this.from,
+    required this.to,
+    required this.y,
+    required this.t,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rtl = appLocale.direction == TextDirection.rtl;
+    final dot = Paint()..color = const Color(0x8CFFFFFF);
+    const gap = 11.0;
+    for (var x = from + (t * 14) % gap; x < to; x += gap) {
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(
+          Rect.fromCenter(
+            center: Offset(rtl ? size.width - x : x, y),
+            width: 4,
+            height: 3,
+          ),
+          const Radius.circular(1.5),
+        ),
+        dot,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_RoadPainter old) => old.t != t;
+}
+
+// ═══════════════════════════════════════════════════════════
+//  ۳. مهالویش
 // ═══════════════════════════════════════════════════════════
 
 class _Timetable extends StatelessWidget {
@@ -759,7 +1162,7 @@ class _Timetable extends StatelessWidget {
 }
 
 // ═══════════════════════════════════════════════════════════
-//  ۳. ازموینې
+//  ۴. ازموینې
 // ═══════════════════════════════════════════════════════════
 
 class _Exams extends StatelessWidget {
@@ -921,7 +1324,7 @@ class _Exams extends StatelessWidget {
 }
 
 // ═══════════════════════════════════════════════════════════
-//  ۴. پیسې
+//  ۵. پیسې
 // ═══════════════════════════════════════════════════════════
 
 class _Money extends StatelessWidget {
@@ -1153,7 +1556,7 @@ class _Money extends StatelessWidget {
 }
 
 // ═══════════════════════════════════════════════════════════
-//  ۵. کارتونه — د پروګرام خپلې کینډۍ
+//  ۶. کارتونه — د پروګرام خپلې کینډۍ
 // ═══════════════════════════════════════════════════════════
 
 class _Cards extends StatelessWidget {
@@ -1248,7 +1651,7 @@ class _Cards extends StatelessWidget {
 }
 
 // ═══════════════════════════════════════════════════════════
-//  ۶. خوندیتوب
+//  ۷. خوندیتوب
 // ═══════════════════════════════════════════════════════════
 
 class _Safety extends StatelessWidget {
@@ -1406,7 +1809,7 @@ class _Safety extends StatelessWidget {
 }
 
 // ═══════════════════════════════════════════════════════════
-//  ۷. ژبې او کلیزونه
+//  ۸. ژبې او کلیزونه
 // ═══════════════════════════════════════════════════════════
 
 class _Languages extends StatelessWidget {

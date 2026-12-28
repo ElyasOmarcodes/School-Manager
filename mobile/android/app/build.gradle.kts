@@ -30,6 +30,9 @@ android {
         release {
             // ریښتینی لاسلیک په CI کې کېږي (`.github/workflows/build.yml`).
             signingConfig = signingConfigs.getByName("debug")
+            // بې له دې د QR لوستونکی د کمپیوټر (x86) کوډ هم راوړي: ۶ MB
+            // بېځایه، او پر داسې وسیله به اپ نصب شي خو نه پرانیستل کېږي.
+            ndk { abiFilters += listOf("armeabi-v7a", "arm64-v8a") }
         }
     }
 }

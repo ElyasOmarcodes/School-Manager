@@ -1,6 +1,9 @@
+import 'dart:ui' as ui;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 
+import '../../core/l10n/strings.dart';
 import '../../core/l10n/tr.dart';
 import '../../core/theme/app_motion.dart';
 
@@ -338,18 +341,24 @@ class _BackdropPainter extends CustomPainter {
     glow(const Alignment(0.95, 0.75), 0.9, const Color(0x55EC4899));
 
     // لویې نرمې کړۍ — ژوروالی، بې له دې چې سترګې ځانته راکاږي.
-    final ring = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1
-      ..color = const Color(0x14FFFFFF);
+    //
+    // د رنګ له بدلون جوړې دي، نه له کرښې: د لینکس Impeller لویه نرۍ کړۍ
+    // (که `drawCircle` وي که `Path`) ډکه رسموي او ټول انځور خړوي.
     final c = Offset(size.width * 0.5, size.height * 0.40);
+    const ring = Color(0x1CFFFFFF);
+    const none = Color(0x00FFFFFF);
     for (var i = 1; i <= 4; i++) {
-      // `Path`، نه `drawCircle`: د لینکس Impeller لویه نرۍ کړۍ ډکه رسموي.
-      canvas.drawPath(
-        Path()..addOval(
-          Rect.fromCircle(center: c, radius: size.shortestSide * 0.22 * i),
-        ),
-        ring,
+      final r = size.shortestSide * 0.22 * i;
+      final edge = 1.1 / r;
+      canvas.drawRect(
+        box,
+        Paint()
+          ..shader = ui.Gradient.radial(
+            c,
+            r * (1 + edge),
+            const [none, none, ring, none],
+            [0, 1 - 2 * edge, 1 - edge, 1],
+          ),
       );
     }
   }
@@ -364,6 +373,7 @@ class MotionBrand extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    S.of(context); // چې د ژبې له بدلون سره یوځای تازه شي.
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
