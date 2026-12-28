@@ -162,6 +162,67 @@ ThemeData buildMobileTheme(Brightness b) {
           surface: p.surface,
         ),
     dividerTheme: DividerThemeData(color: p.line, thickness: 1, space: 1),
+    appBarTheme: AppBarTheme(
+      backgroundColor: p.surface,
+      foregroundColor: p.ink,
+      surfaceTintColor: Colors.transparent,
+      scrolledUnderElevation: 0,
+      shape: Border(bottom: BorderSide(color: p.line)),
+      titleTextStyle: TextStyle(
+        fontFamily: M.fontFamily,
+        fontSize: 18,
+        height: 1.5,
+        fontWeight: FontWeight.w700,
+        color: p.ink,
+      ),
+    ),
+    bottomSheetTheme: BottomSheetThemeData(
+      backgroundColor: p.surface,
+      surfaceTintColor: Colors.transparent,
+    ),
+    dialogTheme: DialogThemeData(
+      backgroundColor: p.surface,
+      surfaceTintColor: Colors.transparent,
+    ),
+    chipTheme: ChipThemeData(
+      backgroundColor: p.surface,
+      selectedColor: M.primary.withValues(alpha: isDark ? 0.34 : 0.13),
+      showCheckmark: false,
+      side: WidgetStateBorderSide.resolveWith(
+        (s) => BorderSide(
+          color: s.contains(WidgetState.selected)
+              ? (isDark ? M.primaryLight : M.primary)
+              : p.line,
+        ),
+      ),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
+      labelStyle: TextStyle(
+        fontFamily: M.fontFamily,
+        fontSize: 13.5,
+        height: 1.4,
+        fontWeight: FontWeight.w600,
+        color: p.ink,
+      ),
+    ),
+    segmentedButtonTheme: SegmentedButtonThemeData(
+      style: SegmentedButton.styleFrom(
+        side: BorderSide(color: p.line),
+        selectedBackgroundColor: M.primary.withValues(
+          alpha: isDark ? 0.34 : 0.13,
+        ),
+        foregroundColor: p.inkSoft,
+        selectedForegroundColor: p.ink,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(M.radius),
+        ),
+        textStyle: const TextStyle(
+          fontFamily: M.fontFamily,
+          fontWeight: FontWeight.w600,
+          fontSize: 13,
+        ),
+      ),
+    ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
       fillColor: p.surfaceAlt,

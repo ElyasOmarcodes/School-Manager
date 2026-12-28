@@ -1256,6 +1256,9 @@ Future<void> _comms(
       );
 
   final guardians = await db.select(db.guardians).get();
+  final names = {
+    for (final s in await db.select(db.students).get()) s.id: s.firstName,
+  };
 
   const bodies = [
     'ستاسو زوی {name} نن غیرحاضر و. مهرباني وکړئ خبر راکړئ.',
@@ -1288,7 +1291,7 @@ Future<void> _comms(
         toName: Value(g.fullName),
         toPhone: Value(g.phone),
         channel: Value(['app', 'sms', 'whatsapp'][i % 3]),
-        body: bodies[i % bodies.length],
+        body: bodies[i % bodies.length].replaceAll('{name}', names[s.id]!),
         status: Value(status),
         attempts: Value(status == 'failed' ? 3 : 1),
         error: Value(status == 'failed' ? 'د شبکې تېروتنه' : null),

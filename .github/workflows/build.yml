@@ -231,6 +231,11 @@ jobs:
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
+          # دلته نسخه تړلې ده (د ویندوز دنده نه، پورته یې دلیل شته):
+          # د Flutter هره نوې نسخه د Android Gradle Plugin لږه نسخه لوړوي،
+          # او APK يې ناڅاپه نه جوړوي. نسخه له `settings.gradle.kts` سره
+          # یوځای لوړه کړه.
+          flutter-version: 3.47.0
           cache: true
 
       - uses: actions/cache@v4
@@ -261,13 +266,13 @@ jobs:
       - run: flutter test --exclude-tags screenshots
         working-directory: ${{ env.MOBILE_DIR }}
 
-      # یوازې arm64 — تر یونیورسل APK ډېر کوچنی دی او له ~۲۰۱۹ راهیسې
-      # ټول فونونه پوښي.
-      - name: Build compact APK (arm64)
+      # د ۶۴ او ۳۲ بټه تلیفونونه دواړه: په افغانستان کې ډېر ارزانه تلیفونونه
+      # (Go edition) لا هم ۳۲ بټه دي — له arm64 یوازې سره به نه نصبېده.
+      - name: Build the APK (arm64 + arm)
         working-directory: ${{ env.MOBILE_DIR }}
         run: |
           flutter build apk --release \
-            --target-platform android-arm64 \
+            --target-platform android-arm,android-arm64 \
             --obfuscate --split-debug-info=build/symbols
 
       - name: Sign the APK (falls back to the Flutter build if no keystore)

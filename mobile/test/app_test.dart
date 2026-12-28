@@ -1,263 +1,296 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:school_manager_mobile/app.dart';
-import 'package:school_manager_mobile/core/api_client.dart';
-import 'package:school_manager_mobile/core/session_store.dart';
+import 'package:school_manager_mobile/boss/boss_shell.dart';
+import 'package:school_manager_mobile/core/calendar.dart';
+import 'package:school_manager_mobile/core/engine.dart';
+import 'package:school_manager_mobile/core/model.dart';
+import 'package:school_manager_mobile/core/tr.dart';
+import 'package:school_manager_mobile/join/join_page.dart';
+import 'package:school_manager_mobile/parent/parent_shell.dart';
+import 'package:school_manager_mobile/settings/settings_page.dart';
 
-import 'fake_server.dart';
+import 'support/school.dart';
+import 'support/screens.dart';
 
-/// **دا ازموینې ولې ریښتینې دي؟** ځکه چې د اپ کوډ هماغه `ApiClient`
-/// کاروي چې په تولید کې. یوازې د HTTP اخري ګام جعلي دی — نو د JSON
-/// تجزیه، د غلطیو ښودل، او د پردو جریان ټول ریښتیني ازمویل کېږي.
+/// د کارن ریښتیني کارونه، تر پایه: کلیک ← د ښوونځي کمپیوټر ته څه ورسېدل
+/// ← پرده څه وښودل.
 void main() {
-  late FakeServer server;
+  setUpAll(loadFonts);
 
-  setUp(() => server = FakeServer());
-
-  Widget app({SchoolSession? saved}) => SchoolManagerMobile(
-    store: MemoryStore(saved),
-    clientFactory: (s) => ApiClient(
-      baseUrl: s.baseUrl,
-      token: s.token,
-      client: server.client,
-    ),
-    pairingClientFactory: (url) =>
-        ApiClient(baseUrl: url, client: server.client),
-  );
-
-  group('تړل', () {
-    testWidgets('اپ د تړلو پاڼې سره پیلېږي', (tester) async {
-      await tester.pumpWidget(app());
-      await tester.pumpAndSettle();
-
-      expect(find.text('ښوونځي ته وصل شئ'), findsOneWidget);
+  late FakeSchool school;
+  Future<LinkEngine> open(
+    WidgetTester t,
+    String? role, {
+    Size size = const Size(390, 844),
+  }) async {
+    t.view
+      ..physicalSize = size * 2
+      ..devicePixelRatio = 2;
+    t.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      const MethodChannel('school/phone'),
+      (_) async => 'Samsung A14',
+    );
+    PhoneState.load = () async =>
+        const PhoneState(allowed: true, battery: true, maker: '');
+    appLang.value = AppLang.ps;
+    addTearDown(() {
+      t.view.reset();
+      appLang.value = AppLang.ps;
     });
+    school = FakeSchool(savedLink(role ?? 'parent'));
+    final e = await engineWith([
+      if (role != null) savedLink(role),
+    ], school: school);
+    await t.pumpWidget(SchoolApp(engine: e));
+    await t.pumpAndSettle();
+    return e;
+  }
 
-    testWidgets('پته وګوره — د ښوونځي نوم راښیي', (tester) async {
-      await tester.pumpWidget(app());
-      await tester.pumpAndSettle();
+  Future<void> tap(WidgetTester t, String text, {int at = -1}) async {
+    final f = find.text(text);
+    final w = at < 0 ? f.last : f.at(at);
+    await t.ensureVisible(w);
+    await t.pumpAndSettle();
+    await t.tap(w);
+    await t.pumpAndSettle();
+  }
 
-      await tester.enterText(
-        find.byType(TextField).first,
-        '192.168.1.14:8787',
-      );
-      await tester.tap(find.text('وګوره'));
-      await tester.pumpAndSettle();
+  testWidgets('د کوډ په لیکلو نښلول ← د کور پاڼه', (t) async {
+    final e = await open(t, null);
+    final full = savedLink('parent');
+    full.parts.forEach(school.put);
+    await tap(t, 'کوډ ولیکئ');
+    final go = find.widgetWithText(FilledButton, 'ونښلوه');
+    // یوه غلطه شمېره سمدلاسه معلومېږي — سرور ته نه ځي.
+    final bad =
+        '${FakeSchool.code[0] == '1' ? 2 : 1}'
+        '${FakeSchool.code.substring(1)}';
+    await t.enterText(find.byType(TextField), num_(bad));
+    await t.pumpAndSettle();
+    expect(find.text('یوه شمېره غلطه ده — بیا يې وګورئ'), findsOneWidget);
+    expect(t.widget<FilledButton>(go).onPressed, isNull);
 
-      expect(find.textContaining('د نور لیسه'), findsOneWidget);
-    });
-
-    testWidgets('غلطه پته د پښتو پیغام راکوي، نه تخنیکي متن', (tester) async {
-      server.reachable = false;
-      await tester.pumpWidget(app());
-      await tester.pumpAndSettle();
-
-      await tester.enterText(find.byType(TextField).first, '10.0.0.9');
-      await tester.tap(find.text('وګوره'));
-      await tester.pumpAndSettle();
-
-      expect(find.textContaining('اړیکه ونه شوه'), findsOneWidget);
-    });
-
-    testWidgets('ناسم کوډ د سرور پیغام ښیي', (tester) async {
-      await tester.pumpWidget(app());
-      await tester.pumpAndSettle();
-
-      await tester.enterText(find.byType(TextField).first, '192.168.1.14');
-      await tester.enterText(find.byType(TextField).last, 'ZZZZZZ');
-      await tester.tap(find.text('وصل شه'));
-      await tester.pumpAndSettle();
-
-      expect(find.textContaining('نه پېژندل کېږي'), findsOneWidget);
-    });
-
-    testWidgets('سم کوډ مدیر ډاشبورډ ته بیايي', (tester) async {
-      await tester.pumpWidget(app());
-      await tester.pumpAndSettle();
-
-      await tester.enterText(find.byType(TextField).first, '192.168.1.14');
-      await tester.enterText(find.byType(TextField).last, 'MGR123');
-      await tester.tap(find.text('وصل شه'));
-      await tester.pumpAndSettle();
-
-      expect(find.text('نن غیرحاضر'), findsWidgets);
-      expect(find.text('نن حاضر'), findsWidgets);
-    });
+    final code = FakeSchool.code;
+    await t.enterText(find.byType(TextField), num_(code));
+    await t.pumpAndSettle();
+    expect(find.text('کوډ سم دی'), findsOneWidget);
+    await t.tap(go);
+    await t.pumpAndSettle();
+    // بې پتې: اپ وايي چې پته هم پکار ده، نه «انټرنټ نشته».
+    expect(find.text('د ښوونځي پته ولیکئ'), findsOneWidget);
+    await t.enterText(find.byType(TextField), 'post.example');
+    await tap(t, 'ونښلوه');
+    expect(find.byType(ParentShell), findsOneWidget);
+    expect(find.text('معاذ لوګري'), findsWidgets);
+    expect(e.links, hasLength(1));
+    await closeShot(t, e);
   });
 
-  group('د مدیر پرده', () {
-    Widget managerApp() => app(
-      saved: const SchoolSession(
-        baseUrl: 'http://192.168.1.14:8787',
-        token: 'manager-token',
-        role: 'manager',
-        school: 'د نور لیسه',
-        deviceName: 'تلیفون',
-      ),
+  testWidgets('رخصتي وغواړئ ← ښوونځي ته رسېږي، بیا لغوه', (t) async {
+    final e = await open(t, 'parent');
+    await tap(t, 'رخصتي وغواړئ');
+    await tap(t, 'نوې غوښتنه');
+    await tap(t, 'یوسف لوګري');
+    await tap(t, 'سفر');
+    await tap(t, 'سبا');
+    await t.enterText(find.byType(TextField), 'د تره کره ځو');
+    school.awake = false;
+    await tap(t, 'ښوونځي ته يې ولېږئ');
+    final (kind, body) = school.asked.single;
+    expect(kind, 'leave.new');
+    expect(body, {
+      'child': 25,
+      'type': 'travel',
+      'from': isoOf(fixtureNow.add(const Duration(days: 1))),
+      'to': isoOf(fixtureNow.add(const Duration(days: 1))),
+      'text': 'د تره کره ځو',
+    });
+    expect(
+      find.text('ولېږل شوه — د ښوونځي کمپیوټر يې لا نه ده لیدلې'),
+      findsOneWidget,
     );
 
-    testWidgets('ساتل شوې غونډه سمدلاسه ډاشبورډ پرانیزي', (tester) async {
-      await tester.pumpWidget(managerApp());
-      await tester.pumpAndSettle();
+    // ښوونځی يې نه مني (نېټه سمه نه ده) → کارن دلیل ویني.
+    school
+      ..answer = ((_, _) => {'ok': false, 'why': 'dates'})
+      ..wake();
+    await e.refresh(e.current!);
+    await t.pumpAndSettle();
+    expect(find.text('نېټې سمې نه دي.'), findsOneWidget);
+    expect(e.current!.queue, isEmpty);
+    await t.pump(const Duration(seconds: 6));
+    await t.pumpAndSettle();
 
-      expect(find.text('د نور لیسه'), findsOneWidget);
-      // د حاضرۍ شمېره له سرور څخه راغلې.
-      expect(find.text('۷۹۵'), findsOneWidget);
-      expect(find.text('۴۷'), findsOneWidget);
-    });
-
-    testWidgets('د غیرحاضرۍ خبرتیا د لېږلو تڼۍ لري', (tester) async {
-      await tester.pumpWidget(managerApp());
-      await tester.pumpAndSettle();
-
-      expect(find.textContaining('غیرحاضر دي'), findsWidgets);
-      expect(find.text('والدینو ته پیغام واستوه'), findsOneWidget);
-    });
-
-    testWidgets('تڼۍ ریښتیا سرور ته غږ کوي', (tester) async {
-      await tester.pumpWidget(managerApp());
-      await tester.pumpAndSettle();
-
-      await tester.tap(find.text('والدینو ته پیغام واستوه'));
-      await tester.pumpAndSettle();
-
-      expect(server.notifyCalls, 1);
-      expect(find.textContaining('پیغامونه ولېږل شول'), findsOneWidget);
-    });
-
-    testWidgets('د غیرحاضرو ټب لیست او د ټاکنې خانې ښیي', (tester) async {
-      await tester.pumpWidget(managerApp());
-      await tester.pumpAndSettle();
-
-      await tester.tap(find.text('نن غیرحاضر').last);
-      await tester.pumpAndSettle();
-
-      expect(find.text('احمد ولي'), findsOneWidget);
-      expect(find.text('کریم الله'), findsOneWidget);
-      expect(find.textContaining('کورونو ته ولېږه'), findsOneWidget);
-    });
-
-    testWidgets('د اجازې غوښتنه له تلیفونه منل کېږي', (tester) async {
-      await tester.pumpWidget(managerApp());
-      await tester.pumpAndSettle();
-
-      await tester.tap(find.text('د تصویب په تمه اجازې').last);
-      await tester.pumpAndSettle();
-
-      expect(find.text('زرغونه نوري'), findsOneWidget);
-      expect(find.text('د والدینو له اپ'), findsOneWidget);
-
-      // دوه غوښتنې دي — لومړۍ يې منو.
-      await tester.tap(find.text('ومنه').first);
-      await tester.pumpAndSettle();
-
-      expect(server.decidedLeaves, [(3, true)]);
-    });
-
-    testWidgets('باطل شوی توکن اپ بېرته تړلو ته بیايي', (tester) async {
-      server.tokenRevoked = true;
-      await tester.pumpWidget(managerApp());
-      await tester.pumpAndSettle();
-
-      expect(find.text('ښوونځي ته وصل شئ'), findsOneWidget);
-    });
-
-    testWidgets('کله چې سرور بند وي، پرده يې څرګنده وايي', (tester) async {
-      server.reachable = false;
-      await tester.pumpWidget(managerApp());
-      await tester.pumpAndSettle();
-
-      expect(find.textContaining('اړیکه ونه شوه'), findsOneWidget);
-      expect(find.text('بیا هڅه وکړه'), findsOneWidget);
-    });
+    await tap(t, 'غوښتنه لغوه کړئ', at: 0);
+    await tap(t, 'هو، لغوه يې کړئ');
+    expect(school.asked.last.$1, 'leave.cancel');
+    await closeShot(t, e);
   });
 
-  group('د والدینو پرده', () {
-    Widget parentApp() => app(
-      saved: const SchoolSession(
-        baseUrl: 'http://192.168.1.14:8787',
-        token: 'parent-token',
-        role: 'parent',
-        school: 'د نور لیسه',
-        deviceName: 'تلیفون',
-        guardianId: 7,
-        guardianName: 'محمود',
-      ),
+  testWidgets('انټرنټ نشته ← غوښتنه په تمه، بیا پخپله ځي', (t) async {
+    final e = await open(t, 'parent');
+    school.online = false;
+    await tap(t, 'رخصتي وغواړئ');
+    await tap(t, 'نوې غوښتنه');
+    await tap(t, 'ښوونځي ته يې ولېږئ');
+    expect(find.text('کله چې انټرنټ راشي، پخپله ځي'), findsOneWidget);
+    school.online = true;
+    // اپ پخپله هره څو ثانیې ګوري.
+    await t.pump(const Duration(seconds: 46));
+    await t.pumpAndSettle();
+    expect(school.asked.single.$1, 'leave.new');
+    expect(find.text('کله چې انټرنټ راشي، پخپله ځي'), findsNothing);
+    await closeShot(t, e);
+  });
+
+  testWidgets('پیغام یوازې د پیغامونو په پاڼه کې «لوستل» کېږي', (t) async {
+    final e = await open(t, 'parent');
+    expect(e.unread(e.current!), 1);
+    expect(school.asked, isEmpty);
+    await t.tap(find.byType(NavigationDestination).at(3));
+    await t.pumpAndSettle();
+    expect(e.unread(e.current!), 0);
+    expect(school.asked.single.$1, 'msg.read');
+    await closeShot(t, e);
+  });
+
+  testWidgets('ماشوم بدلول ټولې پاڼې بدلوي', (t) async {
+    final e = await open(t, 'parent');
+    expect(e.child!.id, 4);
+    await tap(t, 'یوسف لوګري', at: 0);
+    expect(e.child!.id, 25);
+    await tap(t, 'فیس', at: 0);
+    expect(find.text('د یوسف لوګري پاتې فیس'), findsOneWidget);
+    await closeShot(t, e);
+  });
+
+  testWidgets('د حاضرۍ ورځ ← جزئیات او مخکنۍ میاشت', (t) async {
+    final e = await open(t, 'parent');
+    await t.tap(find.byType(NavigationDestination).at(1));
+    await t.pumpAndSettle();
+    expect(find.text('جدي ۱۴۰۵'), findsOneWidget);
+    await t.tap(find.byTooltip('مخکنۍ میاشت'));
+    await t.pumpAndSettle();
+    expect(find.text('قوس ۱۴۰۵'), findsOneWidget);
+    await closeShot(t, e);
+  });
+
+  testWidgets('مدیر: غیرحاضر ← د ټولو کورونو خبر', (t) async {
+    final e = await open(t, 'manager');
+    await tap(t, 'غیرحاضر', at: 0);
+    final n = e.current!.absent.length;
+    await tap(t, '${num_(n)} کورونو ته خبر ورکړئ');
+    await tap(t, 'هو، خبر يې کړئ');
+    final (kind, body) = school.asked.single;
+    expect(kind, 'absent.notify');
+    expect(body['ids'], hasLength(n));
+    expect(body['on'], isoOf(fixtureNow));
+    await closeShot(t, e);
+  });
+
+  testWidgets('مدیر: رخصتي منل او نه منل (له دلیل سره)', (t) async {
+    final e = await open(t, 'manager');
+    school.awake = false;
+    await t.tap(find.byType(NavigationDestination).at(2));
+    await t.pumpAndSettle();
+    final open_ = e.current!.leaves.where((l) => l.status == 'pending');
+    final first = open_.first.id;
+    await tap(t, 'ومنئ', at: 0);
+    expect(school.asked.last.$2, {'id': first, 'yes': true});
+    await tap(t, 'مه يې منئ', at: 0);
+    await t.enterText(find.byType(TextField), 'ازموینې دي');
+    await tap(t, 'ځواب ولېږئ');
+    final (_, body) = school.asked.last;
+    expect(body['yes'], isFalse);
+    expect(body['note'], 'ازموینې دي');
+    expect(body['id'], isNot(first), reason: 'لومړۍ له لیسته وتلې');
+    await closeShot(t, e);
+  });
+
+  testWidgets('مدیر: اعلان یوه ټولګي ته، پیغام یوه کور ته', (t) async {
+    final e = await open(t, 'manager');
+    await t.tap(find.byType(NavigationDestination).at(3));
+    await t.pumpAndSettle();
+    await tap(t, 'نوی اعلان', at: 0);
+    final send = find.widgetWithText(FilledButton, 'ولېږئ');
+    expect(t.widget<FilledButton>(send).onPressed, isNull, reason: 'تش متن');
+    await tap(t, 'یو ټولګی…');
+    await tap(t, 'متوسطه — الف');
+    await t.enterText(find.byType(TextField), 'سبا کتابونه راوړئ');
+    await t.pumpAndSettle();
+    expect(find.text('متوسطه — الف: ټول کورونه'), findsOneWidget);
+    await t.tap(send);
+    await t.pumpAndSettle();
+    await tap(t, 'هو، ولېږئ');
+    expect(school.asked.single.$2, {'body': 'سبا کتابونه راوړئ', 'section': 2});
+
+    await tap(t, 'نوی اعلان', at: 0);
+    await tap(t, 'یو کور…');
+    // ي/ی او د کلیمو ترتیب مهم نه دي.
+    await t.enterText(find.byType(TextField), 'لوگری يوسف');
+    await t.pumpAndSettle();
+    await tap(t, 'یوسف لوګري');
+    await t.enterText(find.byType(TextField), 'سلام');
+    await t.pumpAndSettle();
+    await t.tap(send);
+    await t.pumpAndSettle();
+    expect(school.asked.last.$2, {
+      'body': 'سلام',
+      'ids': [25],
+    });
+    await closeShot(t, e);
+  });
+
+  testWidgets('مدیر: د ادارې خبرتیا لوستل د زنګ شمېره ورکوي', (t) async {
+    final e = await open(t, 'manager');
+    expect(e.unread(e.current!), 4);
+    await t.tap(find.byTooltip('خبرتیاوې'));
+    await t.pumpAndSettle();
+    expect(find.byType(AlertsPage), findsOneWidget);
+    expect(e.unread(e.current!), 0);
+    expect(school.asked.single.$1, 'noti.read');
+    await closeShot(t, e);
+  });
+
+  testWidgets('تنظیمات: ژبه سمدلاسه، خبرتیا بندول، تړاو لرې کول', (t) async {
+    final e = await open(t, 'parent');
+    await t.tap(find.byTooltip('تنظیمات'));
+    await t.pumpAndSettle();
+    await tap(t, 'فیس');
+    expect(e.prefs.muted, {'fee'});
+    await tap(t, 'English');
+    expect(find.text('Settings'), findsOneWidget);
+    expect(
+      Directionality.of(t.element(find.text('Settings'))),
+      TextDirection.ltr,
     );
-
-    testWidgets('ماشومان او د میاشتې سلنه ښکاري', (tester) async {
-      await tester.pumpWidget(parentApp());
-      await tester.pumpAndSettle();
-
-      expect(find.text('احمد ولي'), findsOneWidget);
-      expect(find.text('زرغونه ولي'), findsOneWidget);
-      // د حاضرۍ کړۍ سلنه ښیي.
-      expect(find.text('۹۴'), findsOneWidget);
-    });
-
-    testWidgets('د حاضرۍ کلیز د میاشتې ورځې رنګوي', (tester) async {
-      await tester.binding.setSurfaceSize(const Size(412, 892));
-      addTearDown(() => tester.binding.setSurfaceSize(null));
-      await tester.pumpWidget(parentApp());
-      await tester.pumpAndSettle();
-
-      await tester.tap(find.text('حاضري').last);
-      await tester.pumpAndSettle();
-
-      expect(find.text('غیرحاضر'), findsOneWidget);
-      expect(find.text('رخصت'), findsOneWidget);
-    });
-
-    testWidgets('د خپرو شویو نمرو کارت پرانیستل کېږي', (tester) async {
-      await tester.pumpWidget(parentApp());
-      await tester.pumpAndSettle();
-
-      await tester.tap(find.text('حاضري').last);
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('نمرې').last);
-      await tester.pumpAndSettle();
-
-      expect(find.text('د لومړۍ ربعې ازموینه'), findsOneWidget);
-      expect(find.text('٪۸۵'), findsOneWidget);
-
-      // مضمونونه تر هغې پټ دي چې کارت پرانیستل شي.
-      expect(find.text('ریاضي'), findsNothing);
-      await tester.tap(find.text('د لومړۍ ربعې ازموینه'));
-      await tester.pumpAndSettle();
-      expect(find.text('ریاضي'), findsOneWidget);
-      expect(find.text('اسلامیات'), findsOneWidget);
-    });
-
-    testWidgets('پیغامونه راځي او لوستل کېږي', (tester) async {
-      await tester.pumpWidget(parentApp());
-      await tester.pumpAndSettle();
-
-      await tester.tap(find.text('پیغامونه').last);
-      await tester.pumpAndSettle();
-
-      expect(find.textContaining('غیرحاضر و'), findsOneWidget);
-
-      await tester.tap(find.textContaining('غیرحاضر و'));
-      await tester.pumpAndSettle();
-      expect(server.readMessageIds, contains(11));
-    });
+    expect(e.prefs.lang, 'en');
+    await tap(t, 'Dark');
+    expect(
+      Theme.of(t.element(find.text('Settings'))).brightness,
+      Brightness.dark,
+    );
+    final off = find.byTooltip('Disconnect');
+    await t.ensureVisible(off);
+    await t.pumpAndSettle();
+    await t.tap(off);
+    await t.pumpAndSettle();
+    await tap(t, 'Yes, disconnect');
+    expect(e.links, isEmpty);
+    expect(find.byType(JoinPage), findsOneWidget);
+    await closeShot(t, e);
   });
-}
 
-/// د ازموینې لپاره — فایل ته نه لیکي.
-class MemoryStore implements SessionStore {
-  SchoolSession? _s;
-  MemoryStore(this._s);
-
-  @override
-  Future<SchoolSession?> load() async => _s;
-
-  @override
-  Future<void> save(SchoolSession s) async => _s = s;
-
-  @override
-  Future<void> clear() async => _s = null;
-
-  @override
-  noSuchMethod(Invocation i) => super.noSuchMethod(i);
+  testWidgets('لرې شوی تلیفون: معلومات پاتې، نوې بلنه يې خلاصوي', (t) async {
+    final e = await open(t, 'parent');
+    school.revoked = true;
+    await e.refresh(e.current!);
+    await t.pumpAndSettle();
+    expect(find.text('معاذ لوګري'), findsWidgets);
+    await tap(t, 'نوې بلنه لرم');
+    expect(find.byType(JoinPage), findsOneWidget);
+    await closeShot(t, e);
+  });
 }

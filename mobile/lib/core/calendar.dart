@@ -2,14 +2,11 @@ import 'package:flutter/foundation.dart';
 import 'package:hijri/hijri_calendar.dart';
 import 'package:shamsi_date/shamsi_date.dart';
 
-import 'strings.dart';
+import 'tr.dart';
 
-/// **د ښوونځي کلیز.** اپ خپل کلیز نه ټاکي — کمپیوټر يې له هر ځواب سره
-/// رالېږي (`x-school-calendar`)، نو د مور او پلار په تلیفون کې هماغه
-/// نېټه ښکاري چې د ښوونځي په کارت او پاڼه کې ده.
-///
-/// د میاشتو نومونه او قواعد له ډیسکټاپ سره یو دي
-/// (`desktop/lib/core/utils/calendars.dart`).
+/// **د ښوونځي کلیز.** اپ خپل کلیز نه ټاکي — ښوونځی يې وايي (`head`)، نو د
+/// مور او پلار په تلیفون کې هماغه نېټه ښکاري چې د ښوونځي پر کارت او پاڼه ده.
+/// نومونه او قواعد له ډیسکټاپ سره یو دي (`core/utils/calendars.dart`).
 enum SchoolCalendar { jalali, hijri, gregorian }
 
 final ValueNotifier<SchoolCalendar> schoolCalendar = ValueNotifier(
@@ -37,11 +34,23 @@ const _months = {
   ],
 };
 
-/// د اونۍ ورځې، له شنبې — د جدول د سر لپاره.
-const weekdayShort = ['ش', 'ی', 'د', 'س', 'چ', 'پ', 'ج'];
+const weekdayNames = [
+  'شنبه', 'یکشنبه', 'دوشنبه', 'سه‌شنبه', 'چهارشنبه', 'پنجشنبه', 'جمعه', //
+];
 
 /// شنبه = ۰ … جمعه = ۶.
 int weekdayIndex(DateTime g) => (g.weekday + 1) % 7;
+
+String weekdayName(DateTime g) => tr(weekdayNames[weekdayIndex(g)]);
+
+/// د اونۍ د ورځې لنډ نوم د میاشتې د جدول لپاره.
+String weekdayShort(int i) => tr(
+  const ['ش¦ورځ', 'ی¦ورځ', 'د¦ورځ', 'س¦ورځ', 'چ¦ورځ', 'پ¦ورځ', 'ج¦ورځ'][i],
+).split('¦').first;
+
+DateTime dayOf(DateTime t) => DateTime(t.year, t.month, t.day);
+String isoOf(DateTime t) =>
+    '${t.year}-${'${t.month}'.padLeft(2, '0')}-${'${t.day}'.padLeft(2, '0')}';
 
 ({int y, int m, int d}) _parts(DateTime g) {
   switch (schoolCalendar.value) {
@@ -56,33 +65,64 @@ int weekdayIndex(DateTime g) => (g.weekday + 1) % 7;
   }
 }
 
-String _name(int m) => _months[schoolCalendar.value]![m - 1];
+String _name(int m) => tr(_months[schoolCalendar.value]![m - 1]);
 
 /// «۲۲ ثور ۱۴۰۵»
-String dateLong(DateTime g, MLocale l) {
+String dateLong(DateTime g) {
   final p = _parts(g);
-  return '${num_(p.d, l)} ${_name(p.m)} ${num_(p.y, l)}';
+  return '${num_(p.d)} ${_name(p.m)} ${num_(p.y)}';
 }
 
 /// «۲۲ ثور»
-String dateShort(DateTime g, MLocale l) {
+String dateShort(DateTime g) {
   final p = _parts(g);
-  return '${num_(p.d, l)} ${_name(p.m)}';
+  return '${num_(p.d)} ${_name(p.m)}';
 }
+
+int dayNumber(DateTime g) => _parts(g).d;
 
 /// «۲۲ ثور – ۲۴ ثور ۱۴۰۵»؛ یوه ورځ یو ځل لیکل کېږي.
-String dateRange(DateTime a, DateTime b, MLocale l) {
-  if (!DateTime(b.year, b.month, b.day).isAfter(a)) return dateLong(a, l);
+String dateRange(DateTime a, DateTime b) {
+  if (!dayOf(b).isAfter(dayOf(a))) return dateLong(a);
   return _parts(a).y == _parts(b).y
-      ? '${dateShort(a, l)} – ${dateLong(b, l)}'
-      : '${dateLong(a, l)} – ${dateLong(b, l)}';
+      ? '${dateShort(a)} – ${dateLong(b)}'
+      : '${dateLong(a)} – ${dateLong(b)}';
 }
 
-/// د سرور ISO نېټه («2026-05-12») د ښوونځي په کلیز. که نه وي لوستل
-/// شوې، هماغه متن — هېڅکله تش نه.
-String isoLong(String iso, MLocale l) {
-  final d = DateTime.tryParse(iso);
-  return d == null ? num_(iso, l) : dateLong(d, l);
+/// «نن»، «پرون»، «سبا»؛ نور «شنبه، ۲۲ ثور».
+String dayWord(DateTime d, DateTime now) {
+  final n = dayOf(d).difference(dayOf(now)).inHours / 24;
+  return switch (n.round()) {
+    0 => tr('نن'),
+    -1 => tr('پرون'),
+    1 => tr('سبا'),
+    _ => tr('{0}، {1}', [weekdayName(d), dateShort(d)]),
+  };
+}
+
+/// «همدا اوس»، «۵ دقیقې مخکې»، «پرون»…
+String agoWord(DateTime t, DateTime now) {
+  final d = now.difference(t);
+  if (d.inMinutes < 1) return tr('همدا اوس');
+  if (d.inMinutes < 60) return tr('{0} دقیقې مخکې', [d.inMinutes]);
+  if (d.inHours < 24 && dayOf(t) == dayOf(now)) {
+    return tr('{0} {0|ساعت|ساعته} مخکې', [d.inHours]);
+  }
+  return dayWord(t, now);
+}
+
+/// «1405-03» (د فیس موده) → «جوزا ۱۴۰۵»؛ بل ډول متن هماغسې.
+String periodWord(String period) {
+  final m = RegExp(r'^(\d{4})-(\d{1,2})$').firstMatch(period);
+  if (m == null) return num_(period);
+  final y = int.parse(m[1]!), n = int.parse(m[2]!);
+  if (n < 1 || n > 12) return num_(period);
+  final cal = y > 1700
+      ? SchoolCalendar.gregorian
+      : y > 1420
+      ? SchoolCalendar.hijri
+      : SchoolCalendar.jalali;
+  return '${tr(_months[cal]![n - 1])} ${num_(y)}';
 }
 
 /// د کلیز یوه میاشت: پیل، د ورځو شمېر او نوم.
@@ -125,9 +165,12 @@ class CalMonth {
   }
 
   DateTime day(int d) => DateTime(first.year, first.month, first.day + d - 1);
+  DateTime get last => day(days);
+  bool contains(DateTime d) {
+    final x = dayOf(d);
+    return !x.isBefore(dayOf(first)) && !x.isAfter(dayOf(last));
+  }
 
-  /// «1405-10» — د سرور لپاره.
-  String get key => '$year-${month.toString().padLeft(2, '0')}';
-
-  String label(MLocale l) => '${_name(month)} ${num_(year, l)}';
+  String get key => '$year-${'$month'.padLeft(2, '0')}';
+  String get label => '${_name(month)} ${num_(year)}';
 }
